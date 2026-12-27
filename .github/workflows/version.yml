@@ -1,0 +1,36 @@
+name: Version
+
+# À part de la CI : changer un label ne relance pas les tests.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+# Seul le dernier état des labels compte.
+concurrency:
+  group: version-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Version supérieure à main, ou label « sans-release » (docs/adr/0003-version-et-pr.md).
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      NO_RELEASE: ${{ contains(github.event.pull_request.labels.*.name, 'sans-release') }}
+    steps:
+      # GitHub teste la PR déjà fusionnée : le premier parent (HEAD^1) est main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: |
+          if [ "$NO_RELEASE" = "true" ]; then
+            echo "Label sans-release : version non contrôlée."
+            exit 0
+          fi
+          git show HEAD^1:Cargo.toml > "$RUNNER_TEMP/base.toml"
+          sh scripts/check-version.sh "$RUNNER_TEMP/base.toml" Cargo.toml

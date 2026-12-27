@@ -1,0 +1,18 @@
+[package]
+name = "ngblays-devtoolbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "NgBlays-DevToolBox"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# F-01 : fenêtre et interface. Version figée (RG-24). Les options par défaut sont coupées pour rester léger.
+# "x11" ne sert qu'à compiler et tester sous Linux.
+eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow", "x11"] }

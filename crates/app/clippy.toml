@@ -1,0 +1,9 @@
+# RG-23 : l'appli n'utilise pas le réseau de Rust.
+disallowed-types = [
+    { path = "std::net::TcpStream", reason = "RG-23" },
+    { path = "std::net::TcpListener", reason = "RG-23" },
+    { path = "std::net::UdpSocket", reason = "RG-23" },
+]
+disallowed-methods = [
+    { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "RG-23" },
+]
