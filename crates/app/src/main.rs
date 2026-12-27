@@ -12,12 +12,24 @@ use std::{
 
 use eframe::egui;
 
-use crate::{app::App, i18n::Language};
+use crate::{
+    app::{App, Setup},
+    folder::AppFolder,
+    i18n::Language,
+    logger::{Event, Logger},
+    settings::SettingsStore,
+    single_instance::Lock,
+};
 
 mod app;
+mod folder;
 mod home;
 mod i18n;
+mod logger;
+mod notices;
 mod settings;
+mod settings_page;
+mod single_instance;
 mod startup_error;
 mod style;
 mod theme;
@@ -55,29 +67,59 @@ fn failed_to_start(started: &AtomicBool, run: impl FnOnce() -> eframe::Result) -
 }
 
 fn main() -> ExitCode {
-    // RG-59 : au premier lancement, la langue est celle de Windows.
-    let language = Language::from_locale(sys_locale::get_locale().as_deref());
+    let folder = AppFolder::locate();
+    // RG-05 : si une fenêtre est déjà ouverte depuis ce dossier, elle passe devant et tout s'arrête ici.
+    let lock = match folder.root().map(Lock::acquire) {
+        Some(None) => return ExitCode::SUCCESS,
+        Some(lock) => lock,
+        None => None,
+    };
+
+    let (store, problem) = SettingsStore::load(&folder);
+    let logger = Arc::new(Logger::new(&folder, &store.values));
+    logger::log_crashes(&logger);
+    logger.write(Event::Started);
+
+    // RG-59 : tant que je n'ai pas choisi, la langue est celle de Windows.
+    let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
+    let language = store.values.language.unwrap_or(system_language);
+    let started = Arc::new(AtomicBool::new(false));
+    let setup = Setup {
+        folder,
+        store,
+        problem,
+        logger: Arc::clone(&logger),
+        system_language,
+        started: Arc::clone(&started),
+    };
     let options = eframe::NativeOptions {
         viewport: viewport(),
         ..Default::default()
     };
-    let started = Arc::new(AtomicBool::new(false));
-    let app_started = Arc::clone(&started);
 
     let failed = failed_to_start(&started, || {
         eframe::run_native(
             APP_NAME,
             options,
-            Box::new(move |cc| {
+            Box::new(|cc| {
                 window::add_shadow(cc);
-                let app = App::new(&cc.egui_ctx, tools::all(), language, app_started);
-                Ok(Box::new(app))
+                if let Some(lock) = &lock {
+                    let ctx = cc.egui_ctx.clone();
+                    let logger = Arc::clone(&logger);
+                    lock.on_second_launch(move || {
+                        logger.write(Event::CalledBySecondLaunch);
+                        window::bring_to_front(&ctx);
+                    });
+                }
+                Ok(Box::new(App::new(&cc.egui_ctx, tools::all(), setup)))
             }),
         )
     });
     if failed {
+        logger.write(Event::DisplayFailed);
         startup_error::show(APP_NAME, &language.texts().startup.display_error);
         return ExitCode::FAILURE;
     }
+    logger.write(Event::Stopped);
     ExitCode::SUCCESS
 }

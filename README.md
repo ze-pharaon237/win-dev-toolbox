@@ -2,7 +2,17 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Aucun outil n'est encore disponible.
+**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages et tient un journal. Aucun outil n'est encore disponible.
+
+## Fichiers de l'appli
+
+L'appli n'écrit que dans son propre dossier, celui de l'exe.
+
+| Fichier ou dossier | Contenu |
+|---|---|
+| `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
+| `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
+| `cache/` | Fichiers temporaires, à supprimer sans risque |
 
 ## Développer
 

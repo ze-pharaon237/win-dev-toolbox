@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 #[path = "i18n_test.rs"]
@@ -15,9 +15,12 @@ const ENGLISH_SOURCE: &str = include_str!("../locales/en.toml");
 static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Les codes « fr » et « en » sont ceux de `settings.toml`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
+    #[serde(rename = "fr")]
     French,
+    #[serde(rename = "en")]
     English,
 }
 
@@ -51,6 +54,7 @@ pub struct Texts {
     pub bar: BarTexts,
     pub home: HomeTexts,
     pub settings: SettingsTexts,
+    pub notices: NoticeTexts,
     pub startup: StartupTexts,
 }
 
@@ -83,6 +87,46 @@ pub struct SettingsTexts {
     pub dark: String,
     pub language: String,
     pub language_help: String,
+    pub log: String,
+    pub log_enabled: String,
+    pub log_enabled_help: String,
+    pub enabled: String,
+    pub disabled: String,
+    pub log_level: String,
+    pub log_level_help: String,
+    pub level_error: String,
+    pub level_warning: String,
+    pub level_info: String,
+    pub level_debug: String,
+    pub log_days: String,
+    pub log_days_help: String,
+    pub days: String,
+    pub log_folder: String,
+    pub log_folder_help: String,
+    pub open_folder: String,
+    pub updates: String,
+    pub coming_later: String,
+    pub auto_update: String,
+    pub auto_update_help: String,
+    pub never: String,
+    pub at_startup: String,
+    pub check_update: String,
+    pub check_update_help: String,
+    pub check_now: String,
+    pub about: String,
+    pub version: String,
+    pub app_folder: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NoticeTexts {
+    pub dismiss: String,
+    pub folder_read_only: String,
+    pub settings_set_aside: String,
+    pub settings_stuck: String,
+    pub settings_not_saved: String,
+    pub folder_not_opened: String,
 }
 
 #[derive(Deserialize)]

@@ -1,3 +1,5 @@
+use std::fs;
+
 use eframe::egui::{
     Key, ResizeDirection, ViewportCommand, ViewportId, accesskit::Role, accesskit::Toggled, pos2,
     vec2,
@@ -8,6 +10,7 @@ use egui_kittest::{
 };
 
 use super::*;
+use crate::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder};
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.
 struct FakeTool {
@@ -54,27 +57,41 @@ fn fake_tools(count: usize) -> Vec<Box<dyn Tool>> {
     tools
 }
 
-/// L'appli à la taille minimale (RG-04), en français.
+/// L'appli à la taille minimale (RG-04), en français. Sans dossier : rien n'est écrit.
 fn harness(tool_count: usize) -> Harness<'static, App> {
     harness_with_width(tool_count, 900.0)
 }
 
 fn harness_with_width(tool_count: usize, width: f32) -> Harness<'static, App> {
-    let ctx_ready = Arc::new(AtomicBool::new(false));
-    let app = App {
-        tools: fake_tools(tool_count),
-        view: View::Home,
-        language: Language::French,
-        started: ctx_ready,
+    let mut harness = open(AppFolder::new(None), tool_count, width);
+    // Le bandeau du dossier non modifiable a ses propres tests.
+    harness.state_mut().notices.clear();
+    harness.run();
+    harness
+}
+
+/// Ouvre l'appli comme `main`, avec les réglages de ce dossier.
+fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static, App> {
+    let (store, problem) = SettingsStore::load(&folder);
+    let logger = Arc::new(Logger::new(&folder, &store.values));
+    let setup = Setup {
+        folder,
+        store,
+        problem,
+        logger,
+        system_language: Language::French,
+        started: Arc::default(),
     };
+    let values = setup.store.values.clone();
+    // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
+    let ctx = egui::Context::default();
+    let app = App::new(&ctx, fake_tools(tool_count), setup);
     let mut harness = Harness::builder()
         .with_size(vec2(width, 600.0))
         // Images assez rapprochées pour un double-clic.
         .with_step_dt(0.05)
-        .with_context_setup(|ctx| {
-            style::install(ctx);
-            theme::install(ctx);
-        })
+        .with_theme(ctx.theme())
+        .with_context_setup(move |ctx| install_look(ctx, &values))
         .build_ui_state(|ui, app: &mut App| app.show(ui), app);
     harness.run();
     harness
@@ -106,14 +123,8 @@ fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
 // RG-01 : à l'ouverture, l'accueil, sans outil choisi.
 #[test]
 fn new_app_opens_on_home() {
-    let app = App::new(
-        &egui::Context::default(),
-        fake_tools(1),
-        Language::French,
-        Arc::default(),
-    );
-    assert_eq!(app.view, View::Home);
     let harness = harness(1);
+    assert_eq!(harness.state().view, View::Home);
     harness.get_by_label("Choisis un outil");
     assert!(!is_selected(&harness, "Exemple"));
 }
@@ -335,36 +346,203 @@ fn keyboard_reaches_the_settings() {
 }
 
 // RG-04, RG-63 : à la taille minimale, rien ne sort de la fenêtre et rien ne se superpose, dans
-// les deux langues. Il reste de quoi attraper la fenêtre.
+// les deux langues, avec ou sans messages. Il reste de quoi attraper la fenêtre.
 #[test]
 fn nothing_is_cut_or_overlaps_at_minimum_size() {
-    let window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 600.0));
     for language in Language::ALL {
         for view in [View::Home, View::Settings, View::Tool(0)] {
-            let mut harness = harness(6);
-            let app = harness.state_mut();
-            app.language = language;
-            app.view = view;
-            harness.run();
-
-            let mut buttons: Vec<egui::Rect> = Vec::new();
-            for node in harness.query_all_by_role(Role::Button) {
-                let rect = node.rect();
-                assert!(window.contains_rect(rect), "{language:?} {view:?} {rect:?}");
-                for other in &buttons {
-                    let overlap = rect.intersect(*other);
-                    assert!(
-                        overlap.width() <= 0.5 || overlap.height() <= 0.5,
-                        "{language:?} {view:?} {rect:?} {other:?}"
-                    );
-                }
-                buttons.push(rect);
+            for notices in [&[][..], &ALL_NOTICES] {
+                check_layout(language, view, notices);
             }
-            // Accueil, six onglets, Réglages et les trois boutons de la fenêtre.
-            assert!(buttons.len() >= 11);
-            let bar = buttons.iter().filter(|rect| rect.top() < 1.0);
-            let used: f32 = bar.map(|rect| rect.width()).sum();
-            assert!(window.width() - used >= 100.0, "{language:?} {view:?}");
         }
+    }
+}
+
+fn check_layout(language: Language, view: View, notices: &[Notice]) {
+    let mut window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 600.0));
+    let mut harness = harness(6);
+    let app = harness.state_mut();
+    app.store.values.language = Some(language);
+    app.view = view;
+    app.notices = notices.to_vec();
+    harness.run();
+    let place = format!("{language:?} {view:?}, {} messages", notices.len());
+
+    // Le bas des Réglages, et de l'accueil sous une pile de messages, s'atteint en défilant.
+    if view == View::Settings || !notices.is_empty() {
+        window.max.y = f32::INFINITY;
+    }
+    // Les textes longs passent à la ligne au lieu de sortir de la fenêtre.
+    for node in harness.query_all_by_role(Role::Label) {
+        let rect = node.rect();
+        assert!(window.contains_rect(rect), "{place} {rect:?}");
+    }
+    let mut buttons: Vec<egui::Rect> = Vec::new();
+    for node in harness.query_all_by_role(Role::Button) {
+        let rect = node.rect();
+        assert!(window.contains_rect(rect), "{place} {rect:?}");
+        for other in &buttons {
+            let overlap = rect.intersect(*other);
+            assert!(
+                overlap.width() <= 0.5 || overlap.height() <= 0.5,
+                "{place} {rect:?} {other:?}"
+            );
+        }
+        buttons.push(rect);
+    }
+    // Accueil, six onglets, Réglages, les trois boutons de la fenêtre et une croix par message.
+    assert!(buttons.len() >= 11 + notices.len(), "{place}");
+    let bar = buttons.iter().filter(|rect| rect.top() < 1.0);
+    let used: f32 = bar.map(|rect| rect.width()).sum();
+    assert!(window.width() - used >= 100.0, "{place}");
+}
+
+const ALL_NOTICES: [Notice; 5] = [
+    Notice::FolderReadOnly,
+    Notice::SettingsSetAside,
+    Notice::SettingsStuck,
+    Notice::SettingsNotSaved,
+    Notice::FolderNotOpened,
+];
+
+fn log(test: &TestFolder) -> String {
+    let mut text = String::new();
+    for file in fs::read_dir(test.path().join(LOGS)).expect("logs folder") {
+        let path = file.expect("readable entry").path();
+        text += &fs::read_to_string(path).expect("log file");
+    }
+    text
+}
+
+// RG-36, RG-38, RG-59 : thème, langue et durée du journal sont retrouvés à l'ouverture suivante.
+#[test]
+fn choices_are_kept_after_a_restart() {
+    let test = TestFolder::new();
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    assert!(harness.state().notices.is_empty());
+    click(&mut harness, "Réglages");
+    // Sans choix de ma part, rien n'est écrit.
+    assert!(!test.names().contains(&SETTINGS_FILE.to_owned()));
+    for label in ["Clair", "30 jours", "English"] {
+        click(&mut harness, label);
+    }
+    drop(harness);
+
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    assert_eq!(harness.ctx.theme(), egui::Theme::Light);
+    click(&mut harness, "Settings");
+    for label in ["Light", "30 days", "English"] {
+        assert!(is_selected(&harness, label), "{label}");
+    }
+}
+
+// RG-65, RG-66 : le niveau et l'arrêt du journal s'appliquent tout de suite, et sont retrouvés.
+#[test]
+fn the_log_can_be_configured_and_disabled() {
+    let test = TestFolder::new();
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    click(&mut harness, "Réglages");
+    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Infos"));
+    assert!(!test.names().contains(&LOGS.to_owned()));
+    click(&mut harness, "Débogage");
+    let before = log(&test);
+    assert!(before.ends_with("DEBUG settings saved\n"), "{before}");
+
+    click(&mut harness, "Désactivé");
+    let level = harness.get_by_label("Débogage");
+    assert!(level.accesskit_node().is_disabled());
+    click(&mut harness, "Clair");
+    harness.state().logger.write(Event::SettingsStuck);
+    assert_eq!(log(&test), before);
+    drop(harness);
+
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    harness.state().logger.write(Event::SettingsStuck);
+    assert_eq!(log(&test), before);
+    click(&mut harness, "Réglages");
+    assert!(is_selected(&harness, "Désactivé") && is_selected(&harness, "Débogage"));
+}
+
+// RG-42 : réduire la durée supprime tout de suite les fichiers devenus trop vieux.
+#[test]
+fn a_shorter_duration_cleans_the_log_immediately() {
+    let test = TestFolder::new();
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    let ten_days_ago = chrono::Local::now().date_naive() - chrono::Days::new(10);
+    let old = test.path().join(LOGS).join(format!("{ten_days_ago}.log"));
+    fs::create_dir_all(test.path().join(LOGS)).expect("logs folder created");
+    fs::write(&old, "fake").expect("fake log written");
+    click(&mut harness, "Réglages");
+    click(&mut harness, "7 jours");
+    // Le nettoyage se fait dans un autre fil.
+    for _ in 0..200 {
+        if !old.exists() {
+            return;
+        }
+        thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the old log is still there");
+}
+
+// RG-41 : dossier non modifiable, l'appli démarre, avertit, fonctionne et n'enregistre rien.
+#[test]
+fn a_read_only_folder_is_announced_and_stays_empty() {
+    let test = TestFolder::new();
+    test.set_read_only(true);
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    harness.get_by_label_contains("n'est pas modifiable");
+    click(&mut harness, "Réglages");
+    click(&mut harness, "Clair");
+    assert_eq!(harness.ctx.theme(), egui::Theme::Light);
+    let open_logs = harness.get_by_label("Ouvrir le dossier");
+    assert!(open_logs.accesskit_node().is_disabled());
+    assert!(test.names().is_empty());
+
+    click(&mut harness, "Masquer ce message");
+    assert!(harness.query_by_label_contains("modifiable").is_none());
+}
+
+// RG-37 : un fichier illisible est signalé à l'écran et dans le journal, sans citer son contenu.
+#[test]
+fn unreadable_settings_are_announced() {
+    let test = TestFolder::new();
+    fs::write(test.path().join(SETTINGS_FILE), "faux-repere = ").expect("fake settings");
+    let harness = open(test.app_folder(), 0, 900.0);
+    harness.get_by_label_contains("était illisible");
+    let log = log(&test);
+    assert!(
+        log.contains("WARN  settings unreadable, set aside"),
+        "{log}"
+    );
+    assert!(!log.contains("faux-repere"), "{log}");
+}
+
+// Disque plein ou fichier bloqué : un message, et l'appli continue. Un essai réussi l'efface.
+#[test]
+fn a_failed_save_is_announced_until_it_works() {
+    let test = TestFolder::new();
+    let blocker = test.path().join(CACHE);
+    fs::write(&blocker, "").expect("fake file written");
+    let mut harness = open(test.app_folder(), 0, 900.0);
+    click(&mut harness, "Réglages");
+    click(&mut harness, "Clair");
+    harness.get_by_label_contains("n'ont pas pu être enregistrés");
+    assert!(log(&test).contains("ERROR settings not saved: "));
+
+    fs::remove_file(&blocker).expect("fake file removed");
+    click(&mut harness, "Sombre");
+    assert!(harness.state().notices.is_empty());
+    assert!(test.names().contains(&SETTINGS_FILE.to_owned()));
+}
+
+// ADR 0008 : les mises à jour sont visibles mais inactives jusqu'à la livraison 7.
+#[test]
+fn updates_are_shown_but_disabled() {
+    let mut harness = harness(0);
+    click(&mut harness, "Réglages");
+    harness.get_by_label("Disponible dans une prochaine version");
+    for label in ["Jamais", "Au démarrage", "Chercher maintenant"] {
+        let button = harness.get_by_label(label);
+        assert!(button.accesskit_node().is_disabled(), "{label}");
     }
 }

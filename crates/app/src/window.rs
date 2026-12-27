@@ -1,6 +1,8 @@
 //! Ce que Windows ne fait plus sans sa barre de titre : bords et ombre (RG-64).
 
-use eframe::egui::{CursorIcon, Id, Pos2, Rect, ResizeDirection, Sense, Ui, ViewportCommand, pos2};
+use eframe::egui::{
+    self, CursorIcon, Id, Pos2, Rect, ResizeDirection, Sense, Ui, ViewportCommand, pos2,
+};
 
 #[cfg(test)]
 #[path = "window_test.rs"]
@@ -12,6 +14,13 @@ const CORNER: f32 = 12.0;
 
 pub fn is_maximized(ui: &Ui) -> bool {
     ui.input(|input| input.viewport().maximized.unwrap_or(false))
+}
+
+/// RG-05 : un second lancement ramène cette fenêtre devant, même réduite. Appelé depuis un autre fil.
+pub fn bring_to_front(ctx: &egui::Context) {
+    // Dans cet ordre : Windows ignore la demande pour une fenêtre encore réduite.
+    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+    ctx.send_viewport_cmd(ViewportCommand::Focus);
 }
 
 /// RG-64 : tirer un bord ou un coin redimensionne la fenêtre. À appeler en dernier, pour passer

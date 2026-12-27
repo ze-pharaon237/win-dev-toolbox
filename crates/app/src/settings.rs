@@ -1,67 +1,162 @@
-//! La page Réglages (F-10). Pour l'instant le thème et la langue, sans enregistrement (ADR 0004).
+//! Les réglages, lus et enregistrés dans `settings.toml` (RG-36, RG-37). Sans affichage.
 
-use eframe::egui::{Align, Button, Frame, Layout, Margin, RichText, Theme, Ui};
+use std::{
+    fs::{self, File},
+    io::{self, Write as _},
+    num::NonZeroU16,
+    path::{Path, PathBuf},
+};
 
-use crate::{APP_NAME, i18n::Language, style};
+use serde::{Deserialize, Serialize};
 
-const MAX_WIDTH: f32 = 720.0;
-const ROW_PADDING: Margin = Margin::symmetric(16, 12);
+use crate::{
+    folder::{AppFolder, CACHE, SETTINGS_FILE},
+    i18n::Language,
+};
 
-/// RG-36 : un choix s'applique tout de suite.
-pub fn show(ui: &mut Ui, language: &mut Language) {
-    let texts = &language.texts().settings;
-    ui.set_max_width(MAX_WIDTH);
-    ui.heading(&texts.title);
-    ui.add_space(style::SECTION_SPACING);
-    ui.label(RichText::new(&texts.appearance).size(style::SECTION_TITLE_SIZE));
+#[cfg(test)]
+#[path = "settings_test.rs"]
+mod settings_test;
 
-    let current = ui.ctx().theme();
-    let themes = [(Theme::Light, &*texts.light), (Theme::Dark, &*texts.dark)];
-    if let Some(theme) = row(ui, &texts.theme, &texts.theme_help, current, themes) {
-        ui.ctx().set_theme(theme);
-    }
+/// RG-42 : 14 jours par défaut. Zéro est impossible : le journal du jour serait supprimé.
+const DEFAULT_LOG_DAYS: NonZeroU16 = NonZeroU16::new(14).expect("not zero");
 
-    let languages = Language::ALL.map(|choice| (choice, &*choice.texts().language_name));
-    let (name, help) = (&texts.language, &texts.language_help);
-    if let Some(choice) = row(ui, name, help, *language, languages) {
-        *language = choice;
-    }
-
-    ui.add_space(style::SECTION_SPACING);
-    ui.weak(format!("{APP_NAME}, v{}", env!("CARGO_PKG_VERSION")));
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    Light,
+    Dark,
 }
 
-/// Une ligne : le nom et l'aide à gauche, les choix à droite. Rend le choix cliqué.
-fn row<T: Copy + PartialEq, const N: usize>(
-    ui: &mut Ui,
-    name: &str,
-    help: &str,
-    current: T,
-    choices: [(T, &str); N],
-) -> Option<T> {
-    let mut clicked = None;
-    Frame::new()
-        .fill(ui.visuals().window_fill)
-        .stroke(ui.visuals().window_stroke)
-        .corner_radius(style::CARD_RADIUS)
-        .inner_margin(ROW_PADDING)
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(name);
-                    ui.weak(help);
+/// RG-66 : du plus grave au plus détaillé. Chaque niveau comprend ceux qui le précèdent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogLevel {
+    Error,
+    Warning,
+    Info,
+    Debug,
+}
+
+/// Un réglage absent du fichier prend sa valeur par défaut. Un réglage inconnu est ignoré (ADR 0008).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// RG-38 : vide tant que je n'ai pas choisi, c'est alors celui de Windows.
+    pub theme: Option<ThemeChoice>,
+    /// RG-59 : même principe.
+    pub language: Option<Language>,
+    /// RG-65 : désactivé, plus rien n'est noté.
+    pub log_enabled: bool,
+    pub log_level: LogLevel,
+    pub log_days: NonZeroU16,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: None,
+            language: None,
+            log_enabled: true,
+            log_level: LogLevel::Info,
+            log_days: DEFAULT_LOG_DAYS,
+        }
+    }
+}
+
+/// RG-37 : ce qui n'allait pas dans le fichier de réglages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoadProblem {
+    /// Illisible, et renommé pour ne pas être écrasé.
+    SetAside,
+    /// Illisible, et impossible à renommer : rien ne sera enregistré.
+    Stuck,
+}
+
+/// Où enregistrer les réglages.
+#[derive(Debug, PartialEq, Eq)]
+enum Target {
+    Folder(PathBuf),
+    /// RG-41 : dossier non modifiable, déjà annoncé à l'ouverture.
+    Nowhere,
+    /// RG-37 : un fichier illisible est resté en place, il ne faut pas l'écraser.
+    Blocked,
+}
+
+pub struct SettingsStore {
+    pub values: Settings,
+    target: Target,
+}
+
+impl SettingsStore {
+    /// N'échoue jamais : sans fichier utilisable, les valeurs par défaut s'appliquent.
+    pub fn load(folder: &AppFolder) -> (Self, Option<LoadProblem>) {
+        let mut target = match folder.writable_root() {
+            Some(root) => Target::Folder(root.to_owned()),
+            None => Target::Nowhere,
+        };
+        let (values, problem) = match folder.root().map(read) {
+            None | Some(Ok(None)) => (Settings::default(), None),
+            Some(Ok(Some(values))) => (values, None),
+            Some(Err(Unreadable)) => {
+                let moved = folder.writable_root().is_some_and(|root| {
+                    let from = root.join(SETTINGS_FILE);
+                    fs::rename(from, free_name(root)).is_ok()
                 });
-                // De droite à gauche : la liste est donc parcourue à l'envers.
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    for (value, label) in choices.into_iter().rev() {
-                        let button = Button::selectable(value == current, label);
-                        if ui.add(button.frame_when_inactive(true)).clicked() {
-                            clicked = Some(value);
-                        }
+                let problem = if moved {
+                    LoadProblem::SetAside
+                } else {
+                    if target != Target::Nowhere {
+                        target = Target::Blocked;
                     }
-                });
-            });
-        });
-    clicked
+                    LoadProblem::Stuck
+                };
+                (Settings::default(), Some(problem))
+            }
+        };
+        (Self { values, target }, problem)
+    }
+
+    /// Écrit d'abord dans `cache/`, puis remplace : une coupure ne laisse pas un fichier à moitié écrit.
+    pub fn save(&self) -> io::Result<()> {
+        let root = match &self.target {
+            Target::Folder(root) => root,
+            Target::Nowhere => return Ok(()),
+            Target::Blocked => return Err(io::ErrorKind::PermissionDenied.into()),
+        };
+        let text = toml::to_string(&self.values).map_err(io::Error::other)?;
+        let cache = root.join(CACHE);
+        fs::create_dir_all(&cache)?;
+        let temporary = cache.join(SETTINGS_FILE);
+        let mut file = File::create(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        // Windows refuse parfois de renommer un fichier encore ouvert.
+        drop(file);
+        fs::rename(&temporary, root.join(SETTINGS_FILE))
+    }
+}
+
+/// L'erreur d'origine n'est pas gardée : elle peut citer le contenu du fichier (RG-15).
+struct Unreadable;
+
+/// Rend `None` si le fichier n'existe pas, ce qui est normal au premier lancement.
+fn read(root: &Path) -> Result<Option<Settings>, Unreadable> {
+    let text = match fs::read_to_string(root.join(SETTINGS_FILE)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(Unreadable),
+    };
+    toml::from_str(&text).map(Some).map_err(|_| Unreadable)
+}
+
+/// RG-37 : un nom libre, pour ne pas écraser un fichier déjà mis de côté.
+fn free_name(root: &Path) -> PathBuf {
+    let mut path = root.join("settings.invalid.toml");
+    let mut number = 2;
+    while path.exists() {
+        path = root.join(format!("settings.invalid-{number}.toml"));
+        number += 1;
+    }
+    path
 }

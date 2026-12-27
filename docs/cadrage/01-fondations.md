@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraisons 1 et 2 faites.
+**État :** fiche validée, livraisons 1 à 3 faites.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -26,7 +26,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
-| **F-14** | Journal quotidien dans `./logs` | Première | Prévu |
+| **F-14** | Journal quotidien dans `./logs` | Première | En cours |
 | **F-15** | Installeur sans droits administrateur | Première | Prévu |
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Prévu |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Prévu |
@@ -280,11 +280,11 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [ ] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
 - [ ] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
 - [ ] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
-- [ ] Réglages absents, abîmés et relus (RG-36, RG-37).
+- [x] Réglages absents, abîmés et relus (RG-36, RG-37).
 - [x] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
 - [x] Mêmes textes présents dans les deux langues, et bon choix de langue pour un Windows en français, en anglais et en allemand (RG-59, RG-60).
-- [ ] Dossier non modifiable : l'appli démarre, avertit et n'enregistre rien (RG-41).
-- [ ] Changement de fichier à minuit et suppression après 14 jours (RG-42).
+- [x] Dossier non modifiable : l'appli démarre, avertit et n'enregistre rien (RG-41).
+- [x] Changement de fichier à minuit et suppression après 14 jours (RG-42).
 - [ ] Un texte repère, saisi puis suivi d'une erreur et d'un plantage provoqué, n'apparaît nulle part dans `logs/`. Le journal est en anglais, quelle que soit l'interface (RG-15, RG-43, RG-44, RG-61).
 - [ ] Aucune connexion et aucune écriture hors du dossier pendant le parcours complet. Le test échoue bien si on ajoute exprès l'une ou l'autre (RG-12, RG-13).
 - [x] Une bibliothèque réseau ajoutée exprès fait échouer `make check` (RG-22, RG-23).
@@ -297,7 +297,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 **Automatiques, sur Windows dans GitHub Actions**
 
 - [ ] L'exe démarre, n'ouvre aucune connexion, n'écrit que dans son dossier et ne laisse aucun processus (RG-06, RG-12, RG-13).
-- [ ] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
+- [x] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
 - [ ] Le contenu gardé est relu au démarrage suivant (RG-03).
 - [ ] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
 
@@ -326,7 +326,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 |---|---|---|---|
 | **1** | Dépôt public, `README.md`, `LICENSE`, Docker, `make check`, `make build`, CI, fenêtre vide | L'exe s'ouvre sous Windows | Fait |
 | **2** | Accueil, menu, structure des outils, thèmes et langues | La navigation, l'aspect et les deux langues | Fait |
-| **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Prévu |
+| **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Fait |
 | **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Prévu |
 | **5** | Contenu gardé, tests de confidentialité, mesures | Les contrôles passent, le budget est tenu | Prévu |
 | **6** | Installeur et `.zip` | L'installation sans droits administrateur | Prévu |

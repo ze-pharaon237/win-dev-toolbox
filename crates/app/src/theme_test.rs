@@ -76,6 +76,7 @@ fn text_is_readable_in_both_themes() {
 fn theme_follows_the_system_until_one_is_chosen() {
     let ctx = egui::Context::default();
     install(&ctx);
+    select(&ctx, None);
     for system in [egui::Theme::Light, egui::Theme::Dark] {
         let input = egui::RawInput {
             system_theme: Some(system),
@@ -84,6 +85,6 @@ fn theme_follows_the_system_until_one_is_chosen() {
         ctx.run_ui(input, |_ui| {}).drop_without_applying_deltas();
         assert_eq!(ctx.theme(), system);
     }
-    ctx.set_theme(egui::Theme::Light);
+    select(&ctx, Some(ThemeChoice::Light));
     assert_eq!(ctx.theme(), egui::Theme::Light);
 }

@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 use eframe::egui::{self, Color32, Stroke, Visuals};
 use serde::{Deserialize, Deserializer, de::Error as _};
 
+use crate::settings::ThemeChoice;
+
 #[cfg(test)]
 #[path = "theme_test.rs"]
 mod theme_test;
@@ -87,7 +89,7 @@ fn built_in(source: &str) -> Theme {
     parse(source).expect("built-in theme file is valid")
 }
 
-/// Donne les deux thèmes à egui. RG-38 : sans choix de ma part, celui de Windows est utilisé.
+/// Donne les deux thèmes à egui.
 pub fn install(ctx: &egui::Context) {
     for theme in [&*LIGHT, &*DARK] {
         let base = match theme.base {
@@ -96,7 +98,15 @@ pub fn install(ctx: &egui::Context) {
         };
         ctx.set_visuals_of(base, visuals(theme));
     }
-    ctx.set_theme(egui::ThemePreference::System);
+}
+
+/// RG-38 : sans choix de ma part, le thème est celui de Windows.
+pub fn select(ctx: &egui::Context, choice: Option<ThemeChoice>) {
+    ctx.set_theme(match choice {
+        None => egui::ThemePreference::System,
+        Some(ThemeChoice::Light) => egui::ThemePreference::Light,
+        Some(ThemeChoice::Dark) => egui::ThemePreference::Dark,
+    });
 }
 
 /// Traduit les rôles du thème dans le vocabulaire d'egui.
