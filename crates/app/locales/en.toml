@@ -1,0 +1,30 @@
+# Textes de l'interface en anglais. Les mêmes clés existent dans fr.toml (RG-60).
+language_name = "English"
+
+[bar]
+home = "Home"
+settings = "Settings"
+minimize = "Minimize"
+maximize = "Maximize"
+restore = "Restore"
+close = "Close"
+
+[home]
+title = "Choose a tool"
+no_tools = "No tools available."
+
+[settings]
+title = "Settings"
+appearance = "Appearance"
+theme = "Theme"
+theme_help = "On first launch, same as Windows"
+light = "Light"
+dark = "Dark"
+language = "Language"
+language_help = "On first launch, same as Windows"
+
+[startup]
+display_error = """
+The display could not start. OpenGL is probably missing or too old on this PC.
+
+Update the graphics driver, then start the app again."""

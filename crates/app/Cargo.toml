@@ -16,3 +16,20 @@ workspace = true
 # F-01 : fenêtre et interface. Version figée (RG-24). Les options par défaut sont coupées pour rester léger.
 # "x11" ne sert qu'à compiler et tester sous Linux.
 eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow", "x11"] }
+# ADR 0005 : icônes Phosphor, toutes du même style, intégrées à l'exe.
+egui-phosphor = "=0.15.0"
+# RG-39, RG-60 : lire les fichiers de thème et de langue intégrés à l'exe, puis settings.toml (livraison 3).
+serde = { version = "=1.0.230", features = ["derive"] }
+toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse"] }
+# RG-59 : langue de Windows, sans écrire de code « unsafe » ici.
+sys-locale = "=0.3.2"
+
+# RG-17 : message Windows quand l'affichage ne démarre pas. Déjà utilisée par egui, même version.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
+# RG-64 : ombre et coins arrondis d'une fenêtre sans barre Windows. Déjà utilisée par eframe, même version.
+winit = { version = "=0.30.13", default-features = false, features = ["rwh_06"] }
+
+# F-17 : tests de l'interface sans fenêtre. Absente de l'exe.
+[dev-dependencies]
+egui_kittest = { version = "=0.38.1", default-features = false }

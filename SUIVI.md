@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 1 des fondations (Docker, `make check`, `make build`, CI, fenêtre vide).
+- **Dernière tâche réalisée :** livraison 2 des fondations (accueil, barre de titre avec onglets, structure des outils, thèmes et langues, message si OpenGL est absent).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 2 des fondations (accueil, menu, structure des outils, thèmes et langues, message si OpenGL est absent).
+- **Tâche suivante :** livraison 3 des fondations (dossiers à côté de l'exe, réglages, journal, fenêtre unique).

@@ -1,0 +1,30 @@
+# Textes de l'interface en français. Les mêmes clés existent dans en.toml (RG-60).
+language_name = "Français"
+
+[bar]
+home = "Accueil"
+settings = "Réglages"
+minimize = "Réduire"
+maximize = "Agrandir"
+restore = "Restaurer"
+close = "Fermer"
+
+[home]
+title = "Choisis un outil"
+no_tools = "Aucun outil disponible."
+
+[settings]
+title = "Réglages"
+appearance = "Apparence"
+theme = "Thème"
+theme_help = "Au premier lancement, celui de Windows"
+light = "Clair"
+dark = "Sombre"
+language = "Langue"
+language_help = "Au premier lancement, celle de Windows"
+
+[startup]
+display_error = """
+L'affichage n'a pas pu démarrer. OpenGL est sans doute absent ou trop ancien sur ce PC.
+
+Mets à jour le pilote de la carte graphique, puis relance l'appli."""

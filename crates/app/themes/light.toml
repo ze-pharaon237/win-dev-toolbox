@@ -1,0 +1,18 @@
+# Thème clair. Une couleur par rôle (RG-39), contraste vérifié par les tests (RG-40).
+schema = 1
+name = "Light"
+base = "light"
+
+[colors]
+background = "#f6f7f9"
+surface = "#ffffff"
+surface_hover = "#e8ebf0"
+text = "#1c2027"
+text_muted = "#565e6c"
+border = "#cdd2da"
+accent = "#1f5fd0"
+text_on_accent = "#ffffff"
+success = "#1a7440"
+warning = "#8a5200"
+error = "#b3261e"
+info = "#1f5fd0"

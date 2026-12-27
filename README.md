@@ -2,7 +2,7 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** fondations en cours. L'appli s'ouvre sur une fenêtre vide, aucun outil n'est encore disponible.
+**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Aucun outil n'est encore disponible.
 
 ## Développer
 
@@ -19,6 +19,18 @@ Il faut `make` et Docker, rien d'autre.
 Le premier lancement est long : il prépare l'image Docker et compile les bibliothèques.
 
 La version est écrite à un seul endroit, dans le `Cargo.toml` de la racine. Une PR doit l'augmenter, ou porter le label `sans-release`.
+
+### Changer un texte
+
+Les textes de l'appli sont dans `crates/app/locales/`, un fichier par langue. `make check` échoue si un texte manque dans l'une des deux.
+
+### Ajouter un outil
+
+1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : sa logique dans un fichier sans egui, son affichage et ses textes dans les deux langues.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage.
+3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
+
+L'accueil et la barre de titre l'affichent alors sans autre changement.
 
 ## Documentation
 
