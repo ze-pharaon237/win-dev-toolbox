@@ -166,10 +166,10 @@ Points faibles d'egui à traiter : l'aspect, seulement passable dans la démo, e
 
 ## Étape 1 : fondations
 
-- [ ] Dépôt git public et propre, avec un `README.md` court et une licence MIT.
+- [x] Dépôt git public et propre, avec un `README.md` court et une licence MIT.
 - [x] `make check` lance le formatage, le lint et les tests dans Docker.
 - [x] `make build` produit l'exe Windows.
-- [ ] La CI lance les mêmes contrôles.
+- [x] La CI lance les mêmes contrôles.
 - [x] Un contrôle automatique échoue si une bibliothèque réseau entre dans les dépendances.
 - [ ] La fenêtre s'ouvre sur un accueil, avec une liste d'outils et un outil d'exemple.
 - [ ] Thèmes, langues, réglages, notifications, journal, installeur et mises à jour fonctionnent.

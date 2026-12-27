@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraison 1 en cours.
+**État :** fiche validée, livraison 1 faite.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -20,7 +20,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-04** | Messages d'erreur communs à tous les outils | Première | Prévu |
 | **F-05** | Style de base commun : espacements, boutons, champs | Première | Prévu |
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
-| **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | En cours |
+| **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
 | **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Prévu |
 | **F-10** | Page Réglages | Première | Prévu |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Prévu |
@@ -324,7 +324,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 | Livraison | Contenu | Je peux vérifier | Statut |
 |---|---|---|---|
-| **1** | Dépôt public, `README.md`, `LICENSE`, Docker, `make check`, `make build`, CI, fenêtre vide | L'exe s'ouvre sous Windows | En cours |
+| **1** | Dépôt public, `README.md`, `LICENSE`, Docker, `make check`, `make build`, CI, fenêtre vide | L'exe s'ouvre sous Windows | Fait |
 | **2** | Accueil, menu, structure des outils, thèmes et langues | La navigation, l'aspect et les deux langues | Prévu |
 | **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Prévu |
 | **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Prévu |
