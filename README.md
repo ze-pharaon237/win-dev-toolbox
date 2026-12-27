@@ -20,7 +20,8 @@ Il faut `make` et Docker, rien d'autre.
 
 | Commande | Effet |
 |---|---|
-| `make check` | Vérifie le formatage, le lint, les tests et les dépendances |
+| `make check` | Vérifie le formatage, le lint, les tests, la confidentialité et les dépendances |
+| `make check-ci` | La même chose sans les tests d'interface et de confidentialité, pour la CI |
 | `make build` | Produit `dist/NgBlays-DevToolBox.exe` |
 | `make fmt` | Remet le code en forme |
 | `make lock` | Met `Cargo.lock` à jour après un changement de version |

@@ -25,6 +25,9 @@ use crate::{
 #[cfg(test)]
 #[path = "app_test.rs"]
 mod app_test;
+#[cfg(test)]
+#[path = "journey_test.rs"]
+mod journey_test;
 
 /// La page affichée. Un outil est désigné par sa place dans la liste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

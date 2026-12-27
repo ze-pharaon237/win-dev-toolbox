@@ -71,7 +71,7 @@ fn harness_with_width(tool_count: usize, width: f32) -> Harness<'static, App> {
 }
 
 /// Ouvre l'appli comme `main`, avec les réglages de ce dossier.
-fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static, App> {
+pub fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static, App> {
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
     let setup = Setup {
@@ -97,13 +97,13 @@ fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static, Ap
     harness
 }
 
-fn click(harness: &mut Harness<'_, App>, label: &str) {
+pub fn click(harness: &mut Harness<'_, App>, label: &str) {
     harness.get_by_label(label).click();
     harness.run();
 }
 
 /// L'accueil a aussi une carte du même nom : l'onglet, affiché avant, vient en premier.
-fn click_tab(harness: &mut Harness<'_, App>, label: &str) {
+pub fn click_tab(harness: &mut Harness<'_, App>, label: &str) {
     harness
         .get_all_by_label(label)
         .next()
@@ -129,7 +129,7 @@ fn new_app_opens_on_home() {
     assert!(!is_selected(&harness, "Exemple"));
 }
 
-// ADR 0004 : la liste est vide jusqu'à la livraison 4.
+// ADR 0010 : la liste est vide jusqu'au premier outil.
 #[test]
 fn home_without_tools_says_so() {
     harness(0).get_by_label("Aucun outil disponible.");

@@ -58,7 +58,7 @@ struct Colors {
     accent: Color32,
     #[serde(deserialize_with = "hex_color")]
     text_on_accent: Color32,
-    // Servira aux états d'un traitement et aux notifications (livraison 4).
+    // Servira aux états d'un traitement et aux notifications (ADR 0010).
     #[allow(dead_code)]
     #[serde(deserialize_with = "hex_color")]
     success: Color32,

@@ -171,8 +171,8 @@ Points faibles d'egui à traiter : l'aspect, seulement passable dans la démo, e
 - [x] `make build` produit l'exe Windows.
 - [x] La CI lance les mêmes contrôles.
 - [x] Un contrôle automatique échoue si une bibliothèque réseau entre dans les dépendances.
-- [ ] La fenêtre s'ouvre sur un accueil, avec une liste d'outils et un outil d'exemple.
-- [ ] Thèmes, langues, réglages, notifications, journal, installeur et mises à jour fonctionnent.
+- [ ] La fenêtre s'ouvre sur un accueil, avec la liste des outils.
+- [ ] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
 - [ ] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
 - [ ] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
 - [ ] Le budget de performance est de nouveau mesuré.
@@ -282,3 +282,4 @@ Critères clés :
 | 2026-12-27 | Dépôt public sous licence MIT, documentation comprise | Partager le projet avec son code |
 | 2026-12-27 | Interface en français et en anglais, documentation et commentaires en français, code en anglais | L'appli suit la langue du PC |
 | 2026-12-27 | Publication par GitHub Actions avec attestation, sans clé de signature | L'origine est vérifiable sans clé à gérer |
+| 2026-12-27 | Pas d'outil d'exemple. Traitements, notifications et contenu gardé arrivent avec le premier outil concerné | Pas de code inutilisé, et chaque élément est essayé pour de vrai ([ADR 0010](adr/0010-sans-outil-exemple.md)) |

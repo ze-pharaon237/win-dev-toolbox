@@ -15,7 +15,7 @@ pub trait Tool {
     fn ui(&mut self, ui: &mut egui::Ui, language: Language);
 }
 
-/// Les outils, dans l'ordre des onglets. Vide jusqu'à l'outil d'exemple (F-02, livraison 4).
+/// Les outils, dans l'ordre des onglets. Vide jusqu'au premier outil (ADR 0010).
 pub fn all() -> Vec<Box<dyn Tool>> {
     Vec::new()
 }

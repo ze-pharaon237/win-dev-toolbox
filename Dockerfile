@@ -6,6 +6,9 @@ RUN apk add --no-cache mingw-w64-gcc \
  && rustup component add rustfmt clippy \
  && rustup target add x86_64-pc-windows-gnu
 
+# F-17 : observe les fichiers et le réseau pendant les tests de confidentialité (ADR 0011).
+RUN apk add --no-cache strace
+
 # Le cache de cargo reste dans target/, seul le dossier du projet est monté (RG-25).
 ENV HOME=/tmp \
     CARGO_HOME=/app/target/cargo-home \
