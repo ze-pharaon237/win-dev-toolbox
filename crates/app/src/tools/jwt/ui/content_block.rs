@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     tools::jwt::{
-        JwtTool, PASTE_LIMIT,
+        JwtTool,
         domain::{analysis::ContentKind, dates::DateValue},
         texts::Texts,
     },
@@ -33,6 +33,7 @@ impl JwtTool {
         actions: &mut Vec<Action>,
     ) {
         let mut clicks = Clicks::default();
+        let limit = self.settings.text_limit();
         let mut toggles = false;
         let mut formats = false;
         let mut lifetime = None;
@@ -55,7 +56,7 @@ impl JwtTool {
                 lifetime = dates_menu::show(ui, texts, can_date);
             },
             |ui, title| {
-                json_messages(ui, field, report, texts);
+                json_messages(ui, field, report, limit, texts);
                 match kind {
                     ContentKind::Json => large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts),
                     ContentKind::Text => message::info(ui, &texts.not_json),
@@ -72,12 +73,13 @@ impl JwtTool {
                     title_text: &texts.content,
                     read_only: !is_json,
                     texts,
-                    limit: PASTE_LIMIT,
+                    limit,
                     has_numbers: true,
                     has_icons: true,
                     is_masked: false,
                     dates: &report.dates,
                     describe_date: &describe,
+                    keeps_previous: false,
                 };
                 actions.extend(field.show(ui, &options).map(Action::Content));
             },

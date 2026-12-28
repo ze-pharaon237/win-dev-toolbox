@@ -1,6 +1,8 @@
 //! Un fichier par élément affiché. Ceux d'ici servent à l'appli ou à plusieurs outils.
 
 pub mod block;
+pub mod close_dialog;
+pub mod dialog;
 pub mod icon_button;
 pub mod message;
 pub mod notice_bar;

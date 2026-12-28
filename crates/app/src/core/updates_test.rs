@@ -168,7 +168,7 @@ fn stopping_ends_the_running_program() {
     assert!(updater.running.lock().expect("no panic").child.is_none());
 }
 
-// ADR 0013 : ce qui reste d'une mise à jour est supprimé, et rien d'autre.
+// ADR 0013, ADR 0016 : ce qui reste d'une mise à jour est supprimé, et rien d'autre.
 #[test]
 fn leftovers_are_cleaned() {
     let test = TestFolder::new();
@@ -177,7 +177,12 @@ fn leftovers_are_cleaned() {
     fs::create_dir_all(&previous).expect("fake folder");
     fs::write(previous.join(UPDATER_EXE), "old").expect("fake file");
     fs::write(cache.join("other"), "kept").expect("fake file");
+    // ADR 0016 : la 0.6.0 travaillait dans `cache/update/`, et y laisse son installeur.
+    let old = test.path().join(OLD_CACHE).join(UPDATE_FOLDER);
+    fs::create_dir_all(&old).expect("fake folder");
+    fs::write(old.join("setup.exe"), "old").expect("fake file");
     clean(test.path());
+    assert!(!test.path().join(OLD_CACHE).exists());
     assert!(!cache.join(UPDATE_FOLDER).exists());
     assert!(cache.join("other").exists());
     clean(test.path());

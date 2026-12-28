@@ -78,7 +78,7 @@ fn main() -> ExitCode {
     let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
     let language = store.values.language.unwrap_or(system_language);
     let started = Arc::new(AtomicBool::new(false));
-    let tools = tools::all(&logger);
+    let tools = tools::all(&logger, &folder);
     let setup = Setup {
         update_program: Arc::new(Updater::new(&folder)),
         // RG-52 : écrit par updater.exe quand il rouvre l'ancienne version.

@@ -13,8 +13,12 @@ pub mod folder_test;
 
 pub const SETTINGS_FILE: &str = "settings.toml";
 pub const LOGS: &str = "logs";
-/// Fichiers temporaires : peut être supprimé à tout moment.
-pub const CACHE: &str = "cache";
+/// Fichiers temporaires et travail pas encore gardé. Peut être supprimé, appli fermée (ADR 0016).
+pub use update_protocol::CACHE;
+/// Son nom jusqu'à la version 0.8.0.
+pub const OLD_CACHE: &str = "cache";
+/// Ce que les outils gardent d'une ouverture à l'autre (F-13).
+pub const SESSION: &str = "session";
 
 const WRITE_TEST_FILE: &str = ".write-test";
 

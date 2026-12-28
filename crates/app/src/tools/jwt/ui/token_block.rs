@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     tools::jwt::{
-        Interruption, JwtTool, PASTE_LIMIT,
+        Interruption, JwtTool,
         domain::analysis::{Part, Problem},
         texts::Texts,
     },
@@ -35,10 +35,12 @@ impl JwtTool {
         actions: &mut Vec<Action>,
     ) {
         let mut clicks = Clicks::default();
+        let limit = self.settings.text_limit();
         let mut toggles = false;
         let mut copies_bearer = false;
         let mut wants_original = false;
         let can_copy = self.can_copy_token();
+        let can_restore = self.can_restore_original();
         let is_locked = self.token.is_locked();
         block::show(
             ui,
@@ -50,9 +52,11 @@ impl JwtTool {
                 // RG-127
                 let icon = icons::IDENTIFICATION_CARD;
                 copies_bearer = icon_button::show(ui, icon, &texts.copy_bearer, None, can_copy);
+                // RG-104, RG-168
+                let icon = icons::ARROW_COUNTER_CLOCKWISE;
+                wants_original = icon_button::show(ui, icon, &texts.original, None, can_restore);
             },
             |ui, title| {
-                self.show_original_button(ui, texts, &mut wants_original);
                 bottom_messages(ui, self.has_token_messages(), |ui| {
                     self.token_messages(ui, texts, actions);
                 });
@@ -63,12 +67,13 @@ impl JwtTool {
                     title_text: &texts.token,
                     read_only: false,
                     texts,
-                    limit: PASTE_LIMIT,
+                    limit,
                     has_numbers: false,
                     has_icons: false,
                     is_masked: false,
                     dates: &[],
                     describe_date: &|_| String::new(),
+                    keeps_previous: true,
                 };
                 actions.extend(self.token.show(ui, &options).map(Action::Token));
             },
@@ -116,7 +121,7 @@ impl JwtTool {
                 actions.push(Action::Update);
             }
         }
-        too_long_message(ui, &self.token, texts);
+        too_long_message(ui, &self.token, self.settings.text_limit(), texts);
         if self.is_known()
             && let Some(problem) = self.report.problem
         {

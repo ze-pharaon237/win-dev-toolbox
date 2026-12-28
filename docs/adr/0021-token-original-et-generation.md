@@ -2,6 +2,7 @@
 
 **Date :** 2026-12-28
 **Complète :** la fiche [02-jwt](../cadrage/02-jwt.md) (RG-74, RG-76, RG-79, RG-104, RG-110, RG-126, RG-130, section « Écran »).
+**Modifié par :** l'[ADR 0023](0023-etats-au-dessus-des-blocs.md), qui remplace RG-157 par RG-168.
 
 ## Pourquoi
 

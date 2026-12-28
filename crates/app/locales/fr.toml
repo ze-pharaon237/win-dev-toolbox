@@ -63,8 +63,19 @@ settings_set_aside = "Le fichier de réglages était illisible. Il est mis de c�
 settings_stuck = "Le fichier de réglages est illisible et n'a pas pu être mis de côté. Corrige ou supprime settings.toml, puis relance l'appli. D'ici là, les réglages ne seront pas enregistrés."
 settings_not_saved = "Les réglages n'ont pas pu être enregistrés. Vérifie l'espace libre et le fichier settings.toml."
 folder_not_opened = "Le dossier du journal n'a pas pu être ouvert."
+content_not_saved = "Un contenu à garder n'a pas pu être enregistré. L'appli reste ouverte : libère de l'espace, puis ferme de nouveau."
 update_available = "La version {version} est disponible. Elle s'installe depuis les réglages."
 update_not_installed = "La mise à jour n'a pas pu être installée. La version précédente a été remise en place."
+
+[closing]
+keep_title = "Garder ce contenu pour la prochaine fois ?"
+tools = "Contenu non épinglé dans : {tools}"
+remember = "Ne plus demander"
+keep = "Garder"
+discard = "Ne pas garder"
+close_title = "Fermer l'appli ?"
+close = "Fermer"
+cancel = "Annuler"
 
 [update_failures]
 network = "GitHub est injoignable. Vérifie la connexion, puis réessaie."

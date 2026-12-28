@@ -48,6 +48,14 @@ pub enum Event<'a> {
     InstallingUpdate(Version),
     /// RG-52 : l'ancienne version a été remise en place.
     UpdateRolledBack,
+    /// RG-135 : un contenu à garder n'a pas pu être enregistré ou supprimé.
+    ContentNotSaved {
+        tool: &'static str,
+    },
+    /// RG-124 : un contenu gardé était illisible.
+    ContentSetAside {
+        tool: &'static str,
+    },
     /// RG-43 : le nom de l'outil est écrit dans le code, jamais saisi.
     Task {
         tool: &'static str,
@@ -74,11 +82,14 @@ impl Event<'_> {
             | Self::SettingsNotSaved(_)
             | Self::FolderNotOpened(_)
             | Self::UpdateRolledBack
+            | Self::ContentNotSaved { .. }
             | Self::Task {
                 end: TaskEnd::Failed,
                 ..
             } => LogLevel::Error,
-            Self::SettingsSetAside | Self::UpdateSearchFailed(_) => LogLevel::Warning,
+            Self::SettingsSetAside | Self::ContentSetAside { .. } | Self::UpdateSearchFailed(_) => {
+                LogLevel::Warning
+            }
             Self::Started
             | Self::Stopped
             | Self::UpdateFound(_)
@@ -111,6 +122,10 @@ impl fmt::Display for Event<'_> {
             Self::UpdateSearchFailed(failure) => write!(f, "update failed: {failure}"),
             Self::InstallingUpdate(version) => write!(f, "installing version {version}"),
             Self::UpdateRolledBack => write!(f, "update not installed, previous version restored"),
+            Self::ContentNotSaved { tool } => write!(f, "content not saved tool={tool}"),
+            Self::ContentSetAside { tool } => {
+                write!(f, "content unreadable, set aside tool={tool}")
+            }
             Self::Task { tool, end, elapsed } => {
                 let end = match end {
                     TaskEnd::Done => "done",

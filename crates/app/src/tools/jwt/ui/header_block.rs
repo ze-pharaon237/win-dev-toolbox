@@ -9,7 +9,7 @@ use super::{
     text_field::Options,
 };
 use crate::{
-    tools::jwt::{JwtTool, PASTE_LIMIT, texts::Texts},
+    tools::jwt::{JwtTool, texts::Texts},
     ui::components::block,
 };
 
@@ -26,6 +26,7 @@ impl JwtTool {
         actions: &mut Vec<Action>,
     ) {
         let mut clicks = Clicks::default();
+        let limit = self.settings.text_limit();
         let mut toggles = false;
         let can_copy = !self.header.is_blank();
         let is_locked = self.header.is_locked();
@@ -38,7 +39,7 @@ impl JwtTool {
             |ui| toggles = lock_button(ui, texts, &texts.header, is_locked, true),
             |ui| clicks.copy_and_paste(ui, texts, &texts.header, can_copy),
             |ui, title| {
-                json_messages(ui, field, report, texts);
+                json_messages(ui, field, report, limit, texts);
                 large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts);
                 let options = Options {
                     id: id(),
@@ -46,12 +47,13 @@ impl JwtTool {
                     title_text: &texts.header,
                     read_only: false,
                     texts,
-                    limit: PASTE_LIMIT,
+                    limit,
                     has_numbers: true,
                     has_icons: false,
                     is_masked: false,
                     dates: &[],
                     describe_date: &|_| String::new(),
+                    keeps_previous: false,
                 };
                 actions.extend(field.show(ui, &options).map(Action::Header));
             },

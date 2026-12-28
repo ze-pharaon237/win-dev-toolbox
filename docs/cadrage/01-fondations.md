@@ -25,7 +25,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-10** | Page Réglages | Première | En cours |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
-| **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
+| **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |
 | **F-14** | Journal quotidien dans `./logs` | Première | En cours |
 | **F-15** | Installeur sans droits administrateur | Première | Fait |
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |

@@ -63,8 +63,19 @@ settings_set_aside = "The settings file could not be read. It was set aside in t
 settings_stuck = "The settings file could not be read or set aside. Fix or delete settings.toml, then start the app again. Until then, settings will not be saved."
 settings_not_saved = "The settings could not be saved. Check the free space and the settings.toml file."
 folder_not_opened = "The log folder could not be opened."
+content_not_saved = "Some content to keep could not be saved. The app stays open: free some space, then close it again."
 update_available = "Version {version} is available. Install it from the settings."
 update_not_installed = "The update could not be installed. The previous version was put back."
+
+[closing]
+keep_title = "Keep this content for next time?"
+tools = "Unpinned content in: {tools}"
+remember = "Do not ask again"
+keep = "Keep"
+discard = "Do not keep"
+close_title = "Close the app?"
+close = "Close"
+cancel = "Cancel"
 
 [update_failures]
 network = "GitHub cannot be reached. Check the connection, then try again."

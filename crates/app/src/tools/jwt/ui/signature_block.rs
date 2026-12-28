@@ -8,11 +8,11 @@ use super::{
     algorithm_list,
     block_buttons::Clicks,
     field_messages::{bottom_messages, too_long_message},
-    text_field::Options,
+    text_field::{Options, line_height},
 };
 use crate::{
     tools::jwt::{
-        JwtTool, PASTE_LIMIT,
+        JwtTool,
         domain::{
             algorithm::{Algorithm, Named},
             analysis::{ContentKind, Part, Problem},
@@ -40,6 +40,7 @@ impl JwtTool {
         actions: &mut Vec<Action>,
     ) {
         let mut clicks = Clicks::default();
+        let limit = self.settings.text_limit();
         let mut toggles = false;
         let mut chosen = None;
         let algorithm = self.algorithm;
@@ -80,19 +81,27 @@ impl JwtTool {
                     self.no_secret_message(ui, texts);
                     return;
                 }
-                bottom_messages(ui, true, |ui| self.secret_messages(ui, texts, actions));
+                // RG-166 : le titre, un secret d'une ligne, et ses messages en entier.
+                let title_height = area.height() - ui.available_height();
+                let messages =
+                    bottom_messages(ui, true, |ui| self.secret_messages(ui, texts, actions));
+                let height = (title_height + line_height(ui) + messages).ceil();
+                if self.signature_height.replace(height) != Some(height) {
+                    ui.ctx().request_repaint();
+                }
                 let options = Options {
                     id: id(),
                     title,
                     title_text: &texts.signature,
                     read_only: false,
                     texts,
-                    limit: PASTE_LIMIT,
+                    limit,
                     has_numbers: false,
                     has_icons: false,
                     is_masked: !self.is_secret_shown,
                     dates: &[],
                     describe_date: &|_| String::new(),
+                    keeps_previous: false,
                 };
                 actions.extend(self.secret.show(ui, &options).map(Action::Secret));
             },
@@ -134,7 +143,7 @@ impl JwtTool {
                 actions.push(Action::Sign);
             }
         });
-        too_long_message(ui, &self.secret, texts);
+        too_long_message(ui, &self.secret, self.settings.text_limit(), texts);
         let notes = &self.report.secret;
         match notes.problem {
             Some(SecretProblem::NotBase64) => message::error(ui, &texts.secret_not_base64),

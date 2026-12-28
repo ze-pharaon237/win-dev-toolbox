@@ -1,6 +1,8 @@
 //! Les dates d'un token et sa validité dans le temps (RG-73 à RG-75, RG-128). Sans egui (RG-19).
 //! Tout est compté en secondes entières depuis 1970.
 
+use serde::{Deserialize, Serialize};
+
 use super::json::{self, Member};
 use crate::core::worker::{Cancel, Cancelled};
 
@@ -75,9 +77,16 @@ pub enum Validity {
     NoExpiry,
 }
 
+/// RG-117 : les deux dates qui donnent l'état d'un token. La liste des pages les retient.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Period {
+    pub expires: Option<i64>,
+    pub not_before: Option<i64>,
+}
+
 /// `None` si `exp` ou `nbf` n'est pas une date : la bulle le dit déjà (RG-128), et aucun des quatre
 /// états ne serait vrai.
-pub fn validity(marks: &[DateMark], now: i64) -> Option<Validity> {
+pub fn period(marks: &[DateMark]) -> Option<Period> {
     // Avec un champ en double, la plupart des bibliothèques gardent le dernier (RG-71).
     let find = |name| match marks.iter().rfind(|mark| mark.name == name) {
         None => Some(None),
@@ -86,14 +95,27 @@ pub fn validity(marks: &[DateMark], now: i64) -> Option<Validity> {
             DateValue::Milliseconds(_) | DateValue::Invalid => None,
         },
     };
-    let expires = find(EXPIRES)?;
-    let not_before = find(NOT_BEFORE)?;
-    Some(match (expires, not_before) {
-        (Some(since), _) if now >= since => Validity::Expired { since },
-        (_, Some(from)) if now < from => Validity::NotYet { from },
-        (Some(until), _) => Validity::Current { until },
-        (None, _) => Validity::NoExpiry,
+    Some(Period {
+        expires: find(EXPIRES)?,
+        not_before: find(NOT_BEFORE)?,
     })
+}
+
+impl Period {
+    pub fn validity(self, now: i64) -> Validity {
+        match (self.expires, self.not_before) {
+            (Some(since), _) if now >= since => Validity::Expired { since },
+            (_, Some(from)) if now < from => Validity::NotYet { from },
+            (Some(until), _) => Validity::Current { until },
+            (None, _) => Validity::NoExpiry,
+        }
+    }
+
+    /// RG-75 : dans combien de secondes l'état changera.
+    pub fn changes_in(self, now: i64) -> Option<i64> {
+        let dates = [self.expires, self.not_before].into_iter().flatten();
+        dates.filter(|at| *at > now).map(|at| at - now).min()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

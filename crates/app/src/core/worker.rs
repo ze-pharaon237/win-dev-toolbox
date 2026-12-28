@@ -1,7 +1,10 @@
 //! Un thread de calcul pour un outil (F-03, RG-144). Sans egui (RG-19).
 //! Jamais deux calculs en même temps, et au plus une demande en attente.
+//! RG-142 : il lit et enregistre aussi les fichiers de l'outil. Ces tâches-là ne sont ni annulées ni
+//! remplacées : elles passent dans l'ordre, avant le calcul qui attend.
 
 use std::{
+    collections::VecDeque,
     panic::{self, AssertUnwindSafe},
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError,
@@ -59,6 +62,7 @@ pub enum Outcome<O> {
 
 type Run<I, O> = dyn Fn(I, &Cancel) -> Result<O, Cancelled> + Send + Sync;
 type Wake = Box<dyn FnOnce() + Send>;
+type Task = Box<dyn FnOnce() + Send>;
 
 struct Pending<I> {
     input: I,
@@ -67,6 +71,8 @@ struct Pending<I> {
 }
 
 struct State<I, O> {
+    tasks: VecDeque<Task>,
+    is_task_running: bool,
     pending: Option<Pending<I>>,
     running: Option<Cancel>,
     outcome: Option<Outcome<O>>,
@@ -75,7 +81,10 @@ struct State<I, O> {
 
 struct Shared<I, O> {
     state: Mutex<State<I, O>>,
+    /// Pour le thread : il y a peut-être quelque chose à faire.
     changed: Condvar,
+    /// Pour `finish` : une tâche ou un calcul vient de se terminer.
+    finished: Condvar,
 }
 
 impl<I, O> Shared<I, O> {
@@ -99,12 +108,15 @@ impl<I: Send + 'static, O: Send + 'static> Worker<I, O> {
         Self {
             shared: Arc::new(Shared {
                 state: Mutex::new(State {
+                    tasks: VecDeque::new(),
+                    is_task_running: false,
                     pending: None,
                     running: None,
                     outcome: None,
                     closed: false,
                 }),
                 changed: Condvar::new(),
+                finished: Condvar::new(),
             }),
             run: Arc::new(run),
             has_thread: false,
@@ -122,6 +134,31 @@ impl<I: Send + 'static, O: Send + 'static> Worker<I, O> {
             wake: Box::new(wake),
         });
         self.asked_at = Some(Instant::now());
+        self.start();
+    }
+
+    /// RG-142 : lit ou enregistre un fichier, après les tâches déjà demandées. Une tâche rend
+    /// elle-même son résultat.
+    pub fn queue(&mut self, task: impl FnOnce() + Send + 'static) {
+        self.shared.lock().tasks.push_back(Box::new(task));
+        self.start();
+    }
+
+    /// RG-142 : attend la fin des tâches, et abandonne le calcul.
+    pub fn finish(&mut self) {
+        self.cancel();
+        let mut state = self.shared.lock();
+        while !state.tasks.is_empty() || state.is_task_running || state.running.is_some() {
+            state = self
+                .shared
+                .finished
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Réveille le thread, ou le crée.
+    fn start(&mut self) {
         self.shared.changed.notify_one();
         if !self.has_thread {
             self.has_thread = true;
@@ -155,7 +192,7 @@ impl<I: Send + 'static, O: Send + 'static> Worker<I, O> {
     }
 }
 
-/// L'outil disparaît : le calcul s'arrête et le thread se termine.
+/// L'outil disparaît : le calcul s'arrête, et le thread se termine après les tâches demandées.
 impl<I, O> Drop for Worker<I, O> {
     fn drop(&mut self) {
         let mut state = self.shared.lock();
@@ -168,33 +205,53 @@ impl<I, O> Drop for Worker<I, O> {
     }
 }
 
+enum Job<I> {
+    Task(Task),
+    Computation(Pending<I>),
+}
+
 /// La boucle du thread. Il dort tant qu'il n'y a rien à faire.
 fn work<I, O>(shared: &Shared<I, O>, run: &Run<I, O>) {
     loop {
         let mut state = shared.lock();
-        let Pending {
-            input,
-            cancel,
-            wake,
-        } = loop {
+        let job = loop {
+            if let Some(task) = state.tasks.pop_front() {
+                state.is_task_running = true;
+                break Job::Task(task);
+            }
             if state.closed {
                 return;
             }
             if let Some(pending) = state.pending.take() {
-                break pending;
+                state.running = Some(pending.cancel.clone());
+                break Job::Computation(pending);
             }
             state = shared
                 .changed
                 .wait(state)
                 .unwrap_or_else(PoisonError::into_inner);
         };
-        state.running = Some(cancel.clone());
         drop(state);
+        let Pending {
+            input,
+            cancel,
+            wake,
+        } = match job {
+            Job::Computation(pending) => pending,
+            Job::Task(task) => {
+                // Un plantage ne bloque pas les tâches suivantes. Il est déjà au journal (RG-44).
+                let _ = panic::catch_unwind(AssertUnwindSafe(task));
+                shared.lock().is_task_running = false;
+                shared.finished.notify_all();
+                continue;
+            }
+        };
 
         let result = panic::catch_unwind(AssertUnwindSafe(|| run(input, &cancel)));
 
         let mut state = shared.lock();
         state.running = None;
+        shared.finished.notify_all();
         // Annulé pendant sa dernière étape : le résultat est jeté quand même.
         if cancel.is_cancelled() {
             continue;

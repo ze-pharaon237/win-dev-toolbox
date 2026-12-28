@@ -20,20 +20,62 @@ pub enum Direction {
     Rows,
 }
 
-/// Deux zones et leur séparation. La taille est une part de la place : elle suit la fenêtre.
+/// Deux zones et leur séparation. Une taille choisie est une part de la place : elle suit la fenêtre.
 pub struct Splitter {
     direction: Direction,
-    share: f32,
+    /// Mon choix. `None` : la taille par défaut.
+    share: Option<f32>,
     default_share: f32,
+    /// Par défaut, la seconde zone a cette taille en points, et la première prend le reste.
+    second_size: Option<f32>,
+    /// Celui de chaque zone, en points.
+    minimums: [f32; 2],
 }
 
 impl Splitter {
-    pub fn new(direction: Direction, share: f32) -> Self {
+    pub fn new(direction: Direction, default_share: f32) -> Self {
+        let minimum = match direction {
+            Direction::Columns => MIN_WIDTH,
+            Direction::Rows => MIN_HEIGHT,
+        };
         Self {
             direction,
-            share,
-            default_share: share,
+            share: None,
+            default_share,
+            second_size: None,
+            minimums: [minimum; 2],
         }
+    }
+
+    pub fn with_minimums(mut self, minimums: [f32; 2]) -> Self {
+        self.minimums = minimums;
+        self
+    }
+
+    /// RG-138 : la taille retenue d'une ouverture à l'autre, en millièmes.
+    pub fn with_size(mut self, size: Option<u16>) -> Self {
+        self.share = size.map(|size| f32::from(size.min(1000)) / 1000.0);
+        self
+    }
+
+    pub fn size(&self) -> Option<u16> {
+        // Une part est toujours entre 0 et 1.
+        self.share.map(|share| (share * 1000.0).round() as u16)
+    }
+
+    /// Ce que la seconde zone occupe tant que je ne tire pas la séparation.
+    pub fn fit_second(&mut self, size: f32) {
+        self.second_size = Some(size);
+    }
+
+    /// La taille de la première zone.
+    fn first(&self, room: f32) -> f32 {
+        let share = match (self.share, self.second_size) {
+            (Some(share), _) => share,
+            (None, Some(second)) => (room - second) / room.max(1.0),
+            (None, None) => self.default_share,
+        };
+        first_size(room, share, self.minimums)
     }
 
     /// Coupe `area` en deux et gère la souris sur la séparation.
@@ -43,7 +85,7 @@ impl Splitter {
         let response = ui.interact(handle, id, Sense::CLICK | Sense::DRAG);
         let is_columns = self.direction == Direction::Columns;
         if response.double_clicked() {
-            self.share = self.default_share;
+            self.share = None;
         } else if response.dragged()
             && let Some(pointer) = response.interact_pointer_pos()
         {
@@ -53,8 +95,8 @@ impl Splitter {
                 (pointer.y - area.top(), area.height())
             };
             let room = (total - HANDLE).max(1.0);
-            let first = first_size(room, (at - HANDLE / 2.0) / room, self.minimum());
-            self.share = first / room;
+            let first = first_size(room, (at - HANDLE / 2.0) / room, self.minimums);
+            self.share = Some(first / room);
         }
         if response.hovered() || response.dragged() {
             ui.ctx().set_cursor_icon(if is_columns {
@@ -75,20 +117,13 @@ impl Splitter {
         [first, second]
     }
 
-    fn minimum(&self) -> f32 {
-        match self.direction {
-            Direction::Columns => MIN_WIDTH,
-            Direction::Rows => MIN_HEIGHT,
-        }
-    }
-
     /// La première zone, la séparation et la seconde zone.
     fn cut(&self, area: Rect) -> [Rect; 3] {
         let (min, max) = (area.min, area.max);
         match self.direction {
             Direction::Columns => {
                 let room = (area.width() - HANDLE).max(0.0);
-                let left = min.x + first_size(room, self.share, MIN_WIDTH);
+                let left = min.x + self.first(room);
                 [
                     Rect::from_min_max(min, pos2(left, max.y)),
                     Rect::from_min_max(pos2(left, min.y), pos2(left + HANDLE, max.y)),
@@ -97,7 +132,7 @@ impl Splitter {
             }
             Direction::Rows => {
                 let room = (area.height() - HANDLE).max(0.0);
-                let top = min.y + first_size(room, self.share, MIN_HEIGHT);
+                let top = min.y + self.first(room);
                 [
                     Rect::from_min_max(min, pos2(max.x, top)),
                     Rect::from_min_max(pos2(min.x, top), pos2(max.x, top + HANDLE)),
@@ -108,8 +143,10 @@ impl Splitter {
     }
 }
 
-/// La taille de la première zone. S'il n'y a pas la place pour deux minimums, chacune a la moitié.
-fn first_size(room: f32, share: f32, minimum: f32) -> f32 {
-    let minimum = minimum.min(room / 2.0);
-    (room * share).clamp(minimum, room - minimum).round()
+/// La taille de la première zone. S'il n'y a pas la place pour les deux minimums, ils se la partagent.
+fn first_size(room: f32, share: f32, [first, second]: [f32; 2]) -> f32 {
+    let scale = (room / (first + second)).min(1.0);
+    // Pas `clamp` : il refuse des bornes qu'un arrondi aurait inversées.
+    let size = (room * share).max(first * scale);
+    size.min(room - second * scale).round()
 }

@@ -22,6 +22,8 @@ impl TextField {
             // Sinon, egui impose 64 points et passe par-dessus les messages (RG-138).
             .min_scrolled_height(0.0)
             .show(ui, |ui| {
+                // Sinon, egui impose la hauteur d'un bouton, et un champ d'une ligne défile (RG-166).
+                ui.spacing_mut().interact_size.y = 0.0;
                 let visible = ui.clip_rect();
                 self.prepare_menu(ui, options.id);
                 let gutter = self.gutter(ui, options);

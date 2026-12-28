@@ -1,10 +1,14 @@
 //! Une ligne de la page Réglages, et le titre d'un groupe de lignes (F-10).
 
-use eframe::egui::{Align, Button, Frame, Layout, Margin, RichText, Ui};
+use eframe::egui::{
+    Align, Button, ComboBox, Frame, Layout, Margin, RichText, TextStyle, Ui, WidgetInfo,
+    accesskit::Role, vec2,
+};
 
 use crate::ui::style;
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
+const LINE_GAP: f32 = 2.0;
 
 /// Le titre d'un groupe de réglages.
 pub fn section(ui: &mut Ui, title: &str) {
@@ -20,13 +24,16 @@ pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
         .corner_radius(style::CARD_RADIUS)
         .inner_margin(ROW_PADDING)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
+            let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
+            let size = vec2(ui.available_width(), lines);
+            // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
+            ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
+                content(ui);
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = LINE_GAP;
                     ui.label(name);
                     ui.weak(help);
                 });
-                ui.with_layout(Layout::right_to_left(Align::Center), content);
             });
         });
 }
@@ -48,6 +55,31 @@ pub fn choices<'a, T: Copy + PartialEq>(
                 clicked = Some(value);
             }
         }
+    });
+    clicked
+}
+
+/// ADR 0014 : au-delà de cinq choix, une liste déroulante. `current` : la valeur et son texte, même
+/// si elle n'est pas dans la liste. Rend le choix cliqué.
+pub fn list<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &str,
+    help: &str,
+    current: (T, &str),
+    choices: &[(T, String)],
+) -> Option<T> {
+    let mut clicked = None;
+    row(ui, name, help, |ui| {
+        let list = ComboBox::from_id_salt(name).selected_text(current.1);
+        let response = list.show_ui(ui, |ui| {
+            for (value, label) in choices {
+                if ui.selectable_label(*value == current.0, label).clicked() {
+                    clicked = Some(*value);
+                }
+            }
+        });
+        let response = response.response;
+        response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, name));
     });
     clicked
 }

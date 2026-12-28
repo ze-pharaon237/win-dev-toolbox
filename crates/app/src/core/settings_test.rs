@@ -10,6 +10,7 @@ fn chosen() -> Settings {
         log_days: NonZeroU16::new(30).expect("not zero"),
         auto_update: true,
         last_update_check: NaiveDate::from_ymd_opt(2026, 12, 28),
+        tools: toml::Table::new(),
     }
 }
 
@@ -127,10 +128,29 @@ fn a_failed_save_keeps_the_previous_file() {
     let test = TestFolder::new();
     write(&test, "log_days = 7");
     let (mut store, _) = SettingsStore::load(&test.app_folder());
-    // Un fichier à la place du dossier cache/ : l'écriture échoue.
+    // Un fichier à la place du dossier `.cache/` : l'écriture échoue.
     fs::write(test.path().join(CACHE), "").expect("fake file written");
     store.values = chosen();
     assert!(store.save().is_err());
     let kept = fs::read_to_string(test.path().join(SETTINGS_FILE)).expect("file still there");
     assert_eq!(kept, "log_days = 7");
+}
+
+// ADR 0014 : la section d'un outil suit les autres réglages, et leur survit si elle est illisible.
+#[test]
+fn a_tool_section_is_kept_and_can_be_set_aside() {
+    let test = TestFolder::new();
+    write(&test, "log_days = 7\n[tools.jwt]\nhistory = false\n");
+    let (mut store, problem) = SettingsStore::load(&test.app_folder());
+    assert_eq!(problem, None);
+    let section = store.values.tools["jwt"].as_table().expect("a section");
+    assert_eq!(section["history"].as_bool(), Some(false));
+    store.save().expect("settings saved");
+    let (saved, _) = SettingsStore::load(&test.app_folder());
+    assert_eq!(saved.values, store.values);
+
+    assert_eq!(store.set_aside(), LoadProblem::SetAside);
+    assert!(test.names().contains(&"settings.invalid.toml".to_owned()));
+    assert_eq!(store.values.log_days.get(), 7);
+    store.save().expect("settings saved");
 }

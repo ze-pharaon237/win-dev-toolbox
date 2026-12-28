@@ -129,3 +129,59 @@ fn dropping_the_worker_ends_its_thread() {
     }
     panic!("the thread is still running");
 }
+
+// RG-142 : les tâches passent dans l'ordre, avant le calcul qui attend, et aucune n'est remplacée.
+#[test]
+fn tasks_run_in_order_and_are_never_replaced() {
+    let (sender, receiver) = mpsc::channel();
+    let computed = Mutex::new(sender.clone());
+    let mut worker = Worker::new(move |input: u32, _: &Cancel| {
+        let computed = computed.lock().expect("one computation at a time");
+        computed.send(input).expect("test is waiting");
+        Ok(input)
+    });
+    // La première occupe le thread le temps de tout demander.
+    let first = sender.clone();
+    worker.queue(move || {
+        thread::sleep(Duration::from_millis(30));
+        first.send(1).expect("test is waiting");
+    });
+    worker.submit(99, || {});
+    worker.queue(|| panic!("crash on purpose"));
+    for number in 2..=3 {
+        let sender = sender.clone();
+        worker.queue(move || sender.send(number).expect("test is waiting"));
+    }
+    assert_eq!(wait(&mut worker), Outcome::Done(99));
+    let order: Vec<u32> = receiver.try_iter().collect();
+    assert_eq!(order, [1, 2, 3, 99]);
+}
+
+// RG-142 : « finish » attend les tâches, même demandées pendant un calcul, et abandonne ce calcul.
+#[test]
+fn finishing_waits_for_the_tasks_and_drops_the_computation() {
+    let (started, has_started) = mpsc::channel();
+    let mut worker = Worker::new(move |(): (), cancel: &Cancel| -> Result<(), Cancelled> {
+        started.send(()).expect("test is waiting");
+        loop {
+            cancel.check()?;
+            thread::sleep(Duration::from_millis(1));
+        }
+    });
+    worker.submit((), || panic!("the window must not be woken"));
+    has_started.recv().expect("computation started");
+    let done = Arc::new(AtomicUsize::new(0));
+    for _ in 0..3 {
+        let done = Arc::clone(&done);
+        worker.queue(move || {
+            thread::sleep(Duration::from_millis(5));
+            done.fetch_add(1, Ordering::SeqCst);
+        });
+    }
+    worker.finish();
+    assert_eq!(done.load(Ordering::SeqCst), 3);
+    assert!(worker.poll().is_none());
+    // Rien à attendre : le retour est immédiat, thread créé ou non.
+    worker.finish();
+    Worker::<(), ()>::new(|(), _| Ok(())).finish();
+}

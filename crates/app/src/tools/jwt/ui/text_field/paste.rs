@@ -51,6 +51,8 @@ impl TextField {
         let is_too_long = size > options.limit;
         if !is_too_long {
             self.was_replaced = was_replaced;
+            let is_wanted = options.keeps_previous && was_replaced && !self.is_blank();
+            self.previous = is_wanted.then(|| self.text.clone());
         }
         // Un texte qui devient gros passe en lecture seule sans avoir été mis en page.
         let stays_editable = size <= EDIT_LIMIT || self.is_locked == Some(false);

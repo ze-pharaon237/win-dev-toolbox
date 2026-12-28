@@ -1,6 +1,6 @@
 # JWT
 
-**État :** fiche validée, livraisons 1 et 2 faites.
+**État :** fiche validée, livraisons 1 à 3 faites.
 
 Les numéros suivent ceux des fondations et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées. RG-92, RG-97 et RG-99, écrites dans un premier brouillon, ont été supprimées et ne sont pas réutilisées. RG-102 et RG-103 sont dans l'[ADR 0015](../adr/0015-question-a-la-fermeture.md).
 
@@ -26,11 +26,11 @@ L'outil sert avec des données de test. Ce qui est gardé, ou non, est le choix 
 | **F-30** | Générer un token à partir d'un JSON collé ou saisi | Première | Fait |
 | **F-31** | Tokens sans signature (`alg: none`), lus et produits | Première | Fait |
 | **F-32** | Mise en forme du JSON, automatique au collage, puis par bouton ou raccourci | Première | Fait |
-| **F-33** | Historique : une page par token, nommée, dupliquée ou épinglée, avec les tokens collés avant | Première | Prévu |
-| **F-34** | Reprise du travail à l'ouverture suivante | Première | Prévu |
-| **F-35** | Réglages de l'outil | Première | Prévu |
+| **F-33** | Historique : une page par token, nommée, dupliquée ou épinglée, avec les tokens collés avant | Première | Fait |
+| **F-34** | Reprise du travail à l'ouverture suivante | Première | Fait |
+| **F-35** | Réglages de l'outil | Première | Fait |
 | **F-36** | Raccourcis de test : dates en un clic, copie avec `Bearer ` | Première | Fait |
-| **F-37** | Panneau des pages masquable et blocs redimensionnables | Première | En cours |
+| **F-37** | Panneau des pages masquable et blocs redimensionnables | Première | Fait |
 | **F-27** | Clés au format JWK, et choix de la bonne clé dans un ensemble JWKS | Plus tard | Prévu |
 | **F-28** | Déchiffrer et chiffrer un token (JWE) | Plus tard | Prévu |
 | **F-29** | Clé lue dans un certificat, ou clé privée protégée par un mot de passe | Plus tard | Prévu |
@@ -352,28 +352,28 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 - [ ] Secret masqué, clé remplacée par son résumé (RG-86).
 - [ ] Secret court et clé RSA de 1024 bits : avertissement. Clé de plus de 8192 bits : refus (RG-87, RG-88). Clé publique seule : message (RG-96).
 - [x] Mise en forme au collage, au bouton et au raccourci, jamais pendant la frappe (RG-113, RG-114).
-- [ ] Créer, renommer, dupliquer et supprimer une page. La copie est indépendante. Double-clic pour épingler (RG-115 à RG-117).
-- [ ] Coller un token par-dessus un autre : même page, ancien dans l'historique, retour et suppression possibles, 21e retiré. Heure affichée à 5 minutes, puis à 25 heures (RG-118, RG-130).
-- [ ] Page épinglée : gardée avec chacun des trois choix, et jamais dans la question (RG-119).
-- [ ] Afficher la liste n'ouvre aucun fichier de page. Changer de page ou d'outil libère la précédente, et tout est retrouvé au retour (RG-132, RG-141).
-- [ ] Page dans `.cache/jwt/`, puis dans `session/jwt/` une fois épinglée ou gardée. `.cache/` supprimé : les pages gardées s'ouvrent toujours (RG-131, RG-136).
+- [x] Créer, renommer, dupliquer et supprimer une page. La copie est indépendante. Double-clic pour épingler (RG-115 à RG-117).
+- [x] Coller un token par-dessus un autre : même page, ancien dans l'historique, retour et suppression possibles, 21e retiré. Heure affichée à 5 minutes, puis à 25 heures (RG-118, RG-130).
+- [x] Page épinglée : gardée avec chacun des trois choix, et jamais dans la question (RG-119).
+- [x] Afficher la liste n'ouvre aucun fichier de page. Changer de page ou d'outil libère la précédente, et tout est retrouvé au retour (RG-132, RG-141).
+- [x] Page dans `.cache/jwt/`, puis dans `session/jwt/` une fois épinglée ou gardée. `.cache/` supprimé : les pages gardées s'ouvrent toujours (RG-131, RG-136).
 - [x] Calcul ralenti exprès : l'interface répond, « Annuler » apparaît après une seconde, et le résultat annulé n'est jamais affiché (RG-144, RG-146).
-- [ ] Changer d'outil et de page 20 fois pendant un gros calcul. Le test échoue si deux calculs tournent ensemble, si plus d'une demande attend, ou si la mémoire ne redescend pas (RG-144, RG-145, RG-147).
+- [x] Changer d'outil et de page 20 fois pendant un gros calcul. Le test échoue si deux calculs tournent ensemble, si plus d'une demande attend, ou si la mémoire ne redescend pas (RG-144, RG-145, RG-147).
 - [x] Plantage provoqué dans un calcul : message, appli ouverte, calcul suivant réussi (RG-148).
-- [ ] Fermer pendant un enregistrement, puis pendant un calcul : le fichier est complet, et aucune question n'est posée pour le calcul (RG-142).
-- [ ] Réglage des clés sur « Non » : prévenu à la fermeture si une page gardée a une clé, et seulement dans ce cas (RG-140).
-- [ ] Arrêt brutal deux secondes après une saisie : session retrouvée, avec chacun des trois choix (RG-133, RG-134).
-- [ ] Disque plein simulé : message, page toujours en mémoire (RG-135). Index supprimé, puis abîmé : liste refaite (RG-136).
-- [ ] Désactiver l'historique avec plusieurs pages demande confirmation (RG-120).
-- [ ] Les trois choix à la fermeture, « Annuler » et « Ne plus demander ». Aucune question si tout est vide ou épinglé (RG-102, RG-103, RG-121).
-- [ ] Fermer puis rouvrir : pages, ordre et page affichée identiques (RG-122).
-- [ ] Après une fermeture avec « Ne pas garder », un texte repère n'est plus dans `session/` ni dans `.cache/`. Avec « Non » pour les clés, une clé repère n'y est jamais. Rien n'est jamais dans `logs/` (RG-123, RG-134, RG-43).
-- [ ] Fichier d'une page abîmé : mis de côté et signalé (RG-124).
-- [ ] « Effacer la page » vide tout, et `Ctrl` + `Z` ne ramène rien (RG-98).
-- [ ] Chaque limite de taille, juste en dessous et juste au-dessus. « Sans limite » accepte 20 Mo. JSON de plus de 250 Ko : avertissement, lecture seule, puis modifiable après mon choix, retenu avec la page. Token de plus de 250 Ko : jamais modifiable, mais remplaçable (RG-100, RG-125, RG-143).
+- [x] Fermer pendant un enregistrement, puis pendant un calcul : le fichier est complet, et aucune question n'est posée pour le calcul (RG-142).
+- [x] Réglage des clés sur « Non » : prévenu à la fermeture si une page gardée a une clé, et seulement dans ce cas (RG-140).
+- [x] Arrêt brutal deux secondes après une saisie : session retrouvée, avec chacun des trois choix (RG-133, RG-134).
+- [x] Disque plein simulé : message, page toujours en mémoire (RG-135). Index supprimé, puis abîmé : liste refaite (RG-136).
+- [x] Désactiver l'historique avec plusieurs pages demande confirmation (RG-120).
+- [x] Les trois choix à la fermeture, « Annuler » et « Ne plus demander ». Aucune question si tout est vide ou épinglé (RG-102, RG-103, RG-121).
+- [x] Fermer puis rouvrir : pages, ordre et page affichée identiques (RG-122).
+- [x] Après une fermeture avec « Ne pas garder », un texte repère n'est plus dans `session/` ni dans `.cache/`. Avec « Non » pour les clés, une clé repère n'y est jamais. Rien n'est jamais dans `logs/` (RG-123, RG-134, RG-43).
+- [x] Fichier d'une page abîmé : mis de côté et signalé (RG-124).
+- [x] « Effacer la page » vide tout, et `Ctrl` + `Z` ne ramène rien (RG-98).
+- [x] Chaque limite de taille, juste en dessous et juste au-dessus. « Sans limite » accepte 20 Mo. JSON de plus de 250 Ko : avertissement, lecture seule, puis modifiable après mon choix, retenu avec la page. Token de plus de 250 Ko : jamais modifiable, mais remplaçable (RG-100, RG-125, RG-143).
 - [x] Exemple de la RFC 7516 : reconnu comme chiffré (RG-101).
 - [x] Choix de dates, et copie avec `Bearer ` (RG-126, RG-127).
-- [ ] Panneau masqué et tailles retrouvés après redémarrage. Tailles extrêmes à 900 × 600 : tout reste visible (RG-137, RG-138).
+- [x] Panneau masqué et tailles retrouvés après redémarrage. Tailles extrêmes à 900 × 600 : tout reste visible (RG-137, RG-138).
 - [x] Boutons d'un bloc : cachés, puis visibles au survol et au clavier, sans déplacement. Celui de la signature copie le secret (RG-139).
 - [x] La logique se teste sans egui (RG-19).
 
@@ -394,7 +394,7 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 |---|---|---|---|
 | **1** | Onglet JWT, lecture, bulles de dates, mise en forme, copie au survol, blocs redimensionnables, erreurs, grands textes, thread de calcul avec « Annuler » (F-23, F-26, F-32, F-37, F-03, F-04) | Coller un token et le lire. Coller 1 Mo et continuer à utiliser l'appli | Fait |
 | **2** | `HS…` et `none`, éléments liés avec délai, token d'origine, génération depuis un JSON, raccourcis de test (F-24, F-25, F-30, F-31, F-36) | Usages 1 et 2 : générer un token et le décliner | Fait |
-| **3** | Panneau des pages, fichiers, épingles, anciens tokens, question à la fermeture, reprise, réglages de l'outil, dossier `.cache/` (F-33, F-34, F-35, F-37, F-13) | Usage 4 : fermer, rouvrir, continuer. Tuer l'appli et retrouver la session. Passer de la 0.6.0 à cette version | Prévu |
+| **3** | Panneau des pages, fichiers, épingles, anciens tokens, question à la fermeture, reprise, réglages de l'outil, dossier `.cache/` (F-33, F-34, F-35, F-37, F-13) | Usage 4 : fermer, rouvrir, continuer. Tuer l'appli et retrouver la session. Passer de la 0.6.0 à cette version | Fait |
 | **4** | Clés PEM et algorithmes `RS…`, `PS…`, `ES…` et `EdDSA` (F-24) | Usage 3 : contrôler la clé d'une API | Prévu |
 
 Jusqu'à la livraison 3, rien n'est gardé à la fermeture, et les réglages ont leur valeur par défaut. Les notifications (F-12), que l'[ADR 0010](../adr/0010-sans-outil-exemple.md) rattache au premier outil qui en a besoin, attendent un outil suivant : ici, un calcul s'arrête quand on quitte la page.

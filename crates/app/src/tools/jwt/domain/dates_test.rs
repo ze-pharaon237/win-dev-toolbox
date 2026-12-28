@@ -1,5 +1,9 @@
 use super::*;
 
+fn validity(marks: &[DateMark], now: i64) -> Option<Validity> {
+    period(marks).map(|period| period.validity(now))
+}
+
 /// 28/12/2026 12:48 à Paris, l'exemple de la fiche.
 const EXPIRY: i64 = 1_798_458_480;
 
@@ -113,4 +117,16 @@ fn a_lifetime_writes_both_dates() {
         let replaced = format!("{{\"exp\":{expires},\"nbf\":5,\"iat\":{issued}}}");
         assert_eq!(write("{\"exp\":1,\"nbf\":5,\"iat\":2}"), Ok(replaced));
     }
+}
+
+// RG-75, RG-117 : la liste des pages se redessine au prochain changement d'état, et pas avant.
+#[test]
+fn the_next_change_of_a_period_is_known() {
+    let period = Period {
+        expires: Some(200),
+        not_before: Some(100),
+    };
+    assert_eq!(period.changes_in(40), Some(60));
+    assert_eq!(period.changes_in(100), Some(100));
+    assert_eq!(period.changes_in(200), None);
 }

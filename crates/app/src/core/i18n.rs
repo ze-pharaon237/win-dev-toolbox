@@ -56,6 +56,7 @@ pub struct Texts {
     pub home: HomeTexts,
     pub settings: SettingsTexts,
     pub notices: NoticeTexts,
+    pub closing: ClosingTexts,
     pub update_failures: UpdateFailureTexts,
     pub startup: StartupTexts,
 }
@@ -135,9 +136,25 @@ pub struct NoticeTexts {
     pub settings_stuck: String,
     pub settings_not_saved: String,
     pub folder_not_opened: String,
+    pub content_not_saved: String,
     /// `{version}` est remplacé par le numéro.
     pub update_available: String,
     pub update_not_installed: String,
+}
+
+/// RG-102 : la question posée avant de fermer.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClosingTexts {
+    pub keep_title: String,
+    /// `{tools}` est remplacé par les noms des outils.
+    pub tools: String,
+    pub remember: String,
+    pub keep: String,
+    pub discard: String,
+    pub close_title: String,
+    pub close: String,
+    pub cancel: String,
 }
 
 /// RG-54 : pourquoi une recherche ou un téléchargement n'a pas abouti.

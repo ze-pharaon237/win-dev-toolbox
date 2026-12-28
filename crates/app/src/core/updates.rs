@@ -18,7 +18,7 @@ use update_protocol::{
     CHECK, DOWNLOAD, Digest, Failure, INSTALL, Reply, UPDATE_FOLDER, UPDATER_EXE, Version,
 };
 
-use crate::system::folder::{AppFolder, CACHE};
+use crate::system::folder::{AppFolder, CACHE, OLD_CACHE};
 
 #[cfg(test)]
 #[path = "updates_test.rs"]
@@ -135,6 +135,13 @@ impl Updates {
         Some(reply)
     }
 
+    /// RG-53 : l'appli reste finalement ouverte. La version peut être redemandée.
+    pub fn postpone(&mut self) {
+        if let State::Downloading(version) = self.state {
+            self.state = State::Available(version);
+        }
+    }
+
     /// Rend vrai si l'appli doit maintenant se fermer.
     pub fn install(&mut self, digest: Digest) -> bool {
         let started = self.program.install(digest);
@@ -233,14 +240,18 @@ impl UpdateProgram for Updater {
 
 /// Supprime ce qui reste d'une mise à jour. Juste après une installation, l'ancien `updater.exe`
 /// finit de se fermer : il faut parfois plusieurs essais.
+/// ADR 0016 : jusqu'à la 0.8.0, ce dossier était dans `cache/`, qui ne sert plus.
 pub fn clean(root: &Path) {
-    let folder = root.join(CACHE).join(UPDATE_FOLDER);
+    let folders = [root.join(CACHE).join(UPDATE_FOLDER), root.join(OLD_CACHE)];
     for _ in 0..5 {
-        match fs::remove_dir_all(&folder) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                thread::sleep(Duration::from_secs(1));
-            }
-            _ => return,
+        let is_left = |folder: &PathBuf| match fs::remove_dir_all(folder) {
+            Ok(()) => false,
+            Err(error) => error.kind() != io::ErrorKind::NotFound,
+        };
+        // Les deux sont essayés, même si le premier résiste.
+        if folders.iter().filter(|folder| is_left(folder)).count() == 0 {
+            return;
         }
+        thread::sleep(Duration::from_secs(1));
     }
 }

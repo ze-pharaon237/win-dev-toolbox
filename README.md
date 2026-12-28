@@ -6,7 +6,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 
 ## Outils
 
-- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS256`, `HS384`, `HS512` et `none`. Rien n'est encore gardé à la fermeture.
+- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS256`, `HS384`, `HS512` et `none`. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 
 ## Installer
 
@@ -39,7 +39,8 @@ L'appli n'écrit que dans son propre dossier, celui de l'exe.
 |---|---|
 | `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
 | `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
-| `cache/` | Fichiers temporaires et mise à jour téléchargée, à supprimer sans risque |
+| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets et les clés en font partie, sauf si on le refuse dans les réglages |
+| `.cache/` | Fichiers temporaires, mise à jour téléchargée, et contenu du travail en cours, en clair lui aussi. À supprimer quand l'appli est fermée : seul un contenu pas encore gardé est perdu |
 
 ## Développer
 
@@ -75,6 +76,9 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar.rs`, `title_bar_button.rs`, `window_buttons.rs` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
 | Page Réglages, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/components/setting_row.rs` |
+| Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
+| Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
+| JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
 | Éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
@@ -86,7 +90,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 ### Ajouter un outil
 
 1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : ses règles dans `domain/`, sans egui, son affichage dans `ui/` et ses textes dans les deux langues.
-2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Un calcul qui peut durer passe par `core/worker.rs`, un message d'erreur par `ui/components/message.rs`.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Ses réglages et ce qu'il garde à la fermeture sont facultatifs, dans le même trait. Un calcul qui peut durer passe par `core/worker.rs`, un message d'erreur par `ui/components/message.rs`.
 3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
 
 L'accueil et la barre de titre l'affichent alors sans autre changement.

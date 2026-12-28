@@ -1,6 +1,7 @@
 # 0020 : trois dispositions des blocs du JWT
 
 **Date :** 2026-12-28
+**Remplacé par :** l'[ADR 0023](0023-etats-au-dessus-des-blocs.md).
 **Complète :** la fiche [02-jwt](../cadrage/02-jwt.md) (F-35, F-37, RG-138, section « Écran »).
 
 ## Pourquoi

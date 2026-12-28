@@ -1,8 +1,7 @@
 //! Les réglages, lus et enregistrés dans `settings.toml` (RG-36, RG-37). Sans affichage.
 
 use std::{
-    fs::{self, File},
-    io::{self, Write as _},
+    fs, io,
     num::NonZeroU16,
     path::{Path, PathBuf},
 };
@@ -12,7 +11,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     core::i18n::Language,
-    system::folder::{AppFolder, CACHE, SETTINGS_FILE},
+    system::{
+        folder::{AppFolder, CACHE, SETTINGS_FILE},
+        safe_file,
+    },
 };
 
 #[cfg(test)]
@@ -40,7 +42,7 @@ pub enum LogLevel {
 }
 
 /// Un réglage absent du fichier prend sa valeur par défaut. Un réglage inconnu est ignoré (ADR 0008).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// RG-38 : vide tant que je n'ai pas choisi, c'est alors celui de Windows.
@@ -55,6 +57,10 @@ pub struct Settings {
     pub auto_update: bool,
     /// RG-49 : une recherche automatique par jour au plus.
     pub last_update_check: Option<NaiveDate>,
+    /// ADR 0014 : une section par outil, `[tools.jwt]`. Seul l'outil sait la lire. En dernier : le
+    /// format TOML veut les sections après les valeurs simples.
+    #[serde(skip_serializing_if = "toml::Table::is_empty")]
+    pub tools: toml::Table,
 }
 
 impl Default for Settings {
@@ -67,6 +73,7 @@ impl Default for Settings {
             log_days: DEFAULT_LOG_DAYS,
             auto_update: false,
             last_update_check: None,
+            tools: toml::Table::new(),
         }
     }
 }
@@ -105,26 +112,18 @@ impl SettingsStore {
         let (values, problem) = match folder.root().map(read) {
             None | Some(Ok(None)) => (Settings::default(), None),
             Some(Ok(Some(values))) => (values, None),
-            Some(Err(Unreadable)) => {
-                let moved = folder.writable_root().is_some_and(|root| {
-                    let from = root.join(SETTINGS_FILE);
-                    fs::rename(from, free_name(root)).is_ok()
-                });
-                let problem = if moved {
-                    LoadProblem::SetAside
-                } else {
-                    if target != Target::Nowhere {
-                        target = Target::Blocked;
-                    }
-                    LoadProblem::Stuck
-                };
-                (Settings::default(), Some(problem))
-            }
+            Some(Err(Unreadable)) => (Settings::default(), Some(set_aside(&mut target))),
         };
         (Self { values, target }, problem)
     }
 
-    /// Écrit d'abord dans `cache/`, puis remplace : une coupure ne laisse pas un fichier à moitié écrit.
+    /// RG-37 : la section d'un outil est illisible. Le fichier est mis de côté, et les autres
+    /// réglages restent.
+    pub fn set_aside(&mut self) -> LoadProblem {
+        set_aside(&mut self.target)
+    }
+
+    /// Une coupure ne laisse pas un fichier à moitié écrit.
     pub fn save(&self) -> io::Result<()> {
         let root = match &self.target {
             Target::Folder(root) => root,
@@ -132,16 +131,21 @@ impl SettingsStore {
             Target::Blocked => return Err(io::ErrorKind::PermissionDenied.into()),
         };
         let text = toml::to_string(&self.values).map_err(io::Error::other)?;
-        let cache = root.join(CACHE);
-        fs::create_dir_all(&cache)?;
-        let temporary = cache.join(SETTINGS_FILE);
-        let mut file = File::create(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        // Windows refuse parfois de renommer un fichier encore ouvert.
-        drop(file);
-        fs::rename(&temporary, root.join(SETTINGS_FILE))
+        let temporary = root.join(CACHE).join(SETTINGS_FILE);
+        safe_file::replace(&temporary, &root.join(SETTINGS_FILE), text.as_bytes())
     }
+}
+
+/// Renomme le fichier. S'il résiste, plus rien ne sera enregistré : il ne faut pas l'écraser.
+fn set_aside(target: &mut Target) -> LoadProblem {
+    let Target::Folder(root) = target else {
+        return LoadProblem::Stuck;
+    };
+    if fs::rename(root.join(SETTINGS_FILE), free_name(root)).is_ok() {
+        return LoadProblem::SetAside;
+    }
+    *target = Target::Blocked;
+    LoadProblem::Stuck
 }
 
 /// L'erreur d'origine n'est pas gardée : elle peut citer le contenu du fichier (RG-15).

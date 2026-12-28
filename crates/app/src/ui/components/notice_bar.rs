@@ -21,6 +21,8 @@ pub enum Notice {
     SettingsStuck,
     SettingsNotSaved,
     FolderNotOpened,
+    /// RG-161
+    ContentNotSaved,
     UpdateAvailable(Version),
     UpdateSearchFailed(Failure),
     UpdateNotInstalled,
@@ -35,6 +37,7 @@ impl Notice {
             Self::SettingsStuck => &texts.settings_stuck,
             Self::SettingsNotSaved => &texts.settings_not_saved,
             Self::FolderNotOpened => &texts.folder_not_opened,
+            Self::ContentNotSaved => &texts.content_not_saved,
             Self::UpdateAvailable(version) => {
                 return with_version(&texts.update_available, version).into();
             }

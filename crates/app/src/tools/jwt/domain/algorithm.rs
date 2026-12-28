@@ -45,7 +45,7 @@ impl Algorithm {
     }
 
     /// La norme distingue les majuscules, sauf pour `none` (RG-77).
-    fn named(name: &str) -> Option<Self> {
+    pub fn named(name: &str) -> Option<Self> {
         if name.eq_ignore_ascii_case(Self::None.name()) {
             return Some(Self::None);
         }

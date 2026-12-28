@@ -21,7 +21,11 @@ use egui_kittest::{
 };
 use egui_phosphor::regular as icons;
 
-use super::{domain::token::token_test::fake, *};
+use super::{
+    domain::{analysis::Request, token::token_test::fake},
+    texts::MEGABYTE,
+    *,
+};
 use crate::{
     core::{
         settings::Settings,
@@ -33,6 +37,8 @@ use crate::{
 
 #[path = "jwt_linked_test.rs"]
 mod linked;
+#[path = "jwt_pages_test.rs"]
+mod pages;
 
 const HS256: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
 const LOCKED: &str = "Lecture seule. Cliquer pour modifier.";
@@ -58,7 +64,7 @@ impl Bench {
         let clock = Rc::clone(&now);
         let clock = Box::new(move || DateTime::from_timestamp(clock.get(), 0).expect("valid date"));
         let logger = Arc::new(Logger::new(folder, &Settings::default()));
-        let tool = JwtTool::with(logger, worker, clock);
+        let tool = JwtTool::with(logger, folder.writable_root(), worker, clock);
         let shown = Rc::clone(&is_shown);
         let mut harness = Harness::builder()
             .with_size(vec2(852.0, 508.0))
@@ -83,6 +89,20 @@ impl Bench {
             now,
             is_shown,
         }
+    }
+
+    /// Panneau des pages masqué : les blocs ont presque toute la place.
+    fn without_panel() -> Self {
+        let mut bench = Self::new();
+        bench.harness.state_mut().settings.is_panel_open = false;
+        bench.harness.run();
+        bench
+    }
+
+    /// Comme l'appli quand une autre page remplace l'outil.
+    fn leave(&mut self) {
+        let ctx = self.harness.ctx.clone();
+        self.harness.state_mut().hidden(&ctx);
     }
 
     fn tool(&self) -> &JwtTool {
@@ -127,6 +147,20 @@ impl Bench {
             })
             .expect("field of the block")
             .rect()
+    }
+
+    /// Ce qui se voit d'un champ, sans ses marges ni ce qui a défilé.
+    fn visible_height(&self, name: &str) -> f32 {
+        let area = self.area(name);
+        let shapes = &self.harness.output().shapes;
+        let frames = shapes.iter().filter_map(|clipped| match &clipped.shape {
+            Shape::Rect(frame) if (frame.rect.left() - area.left()).abs() < 12.0 => {
+                let place = frame.rect.intersect(clipped.clip_rect);
+                (place.top() <= area.top() && place.bottom() > area.top()).then_some(place.height())
+            }
+            _ => None,
+        });
+        frames.fold(f32::INFINITY, f32::min)
     }
 
     fn focus(&mut self, name: &str) {
@@ -239,7 +273,7 @@ fn a_pasted_token_is_read_without_a_button() {
 // RG-73, RG-128 : la bulle suit les modifications, et n'est ni dans le texte ni dans la copie.
 #[test]
 fn a_date_bubble_is_never_part_of_the_text() {
-    let mut bench = Bench::new();
+    let mut bench = Bench::without_panel();
     let token = token_with(&format!("{{\"exp\":{EXPIRY}}}"));
     bench.paste("Token", &token);
     assert_eq!(bench.copy("Copier : Token"), Some(token));
@@ -306,7 +340,7 @@ fn the_red_icon_is_in_front_of_its_line() {
 // RG-73 : sans la place au bout de la ligne, la bulle s'affiche au survol.
 #[test]
 fn a_bubble_without_room_shows_on_hover() {
-    let mut bench = Bench::new();
+    let mut bench = Bench::without_panel();
     let content = format!("{{\"{}\":1,\"exp\":{EXPIRY}}}", "x".repeat(22));
     bench.focus("Contenu");
     // Tapé sur une seule ligne : rien n'est mis en forme.
@@ -527,11 +561,11 @@ fn a_content_that_is_not_json_can_only_be_replaced() {
 fn a_text_over_the_limit_is_refused() {
     let mut bench = Bench::new();
     bench.paste("Token", "a.b");
-    bench.paste_over("Token", &"a".repeat(PASTE_LIMIT + 1));
+    bench.paste_over("Token", &"a".repeat(MEGABYTE + 1));
     assert_eq!(bench.tool().token.text(), "a.b");
     assert!(bench.shows("La limite est de 1 Mo."));
-    bench.paste_over("Token", &"a".repeat(PASTE_LIMIT));
-    assert_eq!(bench.tool().token.text().len(), PASTE_LIMIT);
+    bench.paste_over("Token", &"a".repeat(MEGABYTE));
+    assert_eq!(bench.tool().token.text().len(), MEGABYTE);
     assert!(!bench.shows("La limite est de 1 Mo."));
 }
 
@@ -564,6 +598,9 @@ fn a_large_text_is_read_only_until_i_unlock_it() {
         bench.click(&format!("{LOCKED} : {name}"));
         assert_eq!(type_a_letter(&mut bench, name), 1, "{name}");
         bench.settle();
+        // RG-138 : un message de plus laisse toujours une ligne au champ.
+        let height = bench.visible_height(name);
+        assert!(height >= 14.0, "{name} {height}");
     }
 
     // Un morceau collé dans le token n'est pas un autre token : mon choix reste.
@@ -657,14 +694,14 @@ fn blocks_never_overlap() {
         let [token, header, content] = ["Token", "En-tête", "Contenu"].map(|name| bench.area(name));
         let signature = bench.area("Signature");
         assert!(token.bottom() + 16.0 < signature.top(), "{token:?}");
-        assert!(signature.height() > 20.0, "{signature:?}");
+        assert!(signature.height() >= 14.0, "{signature:?}");
         for right in [header, content] {
             // Avec la marge intérieure des deux champs.
             assert!(token.right() + 16.0 < right.left(), "{token:?} {right:?}");
         }
         let clear = bench.harness.get_by_label("Effacer la page").rect();
-        assert!(clear.right() <= token.right() + 10.0, "{clear:?} {token:?}");
-        assert!(clear.bottom() < token.top(), "{clear:?} {token:?}");
+        // RG-165 : au-dessus des deux colonnes.
+        assert!(clear.bottom() < token.top().min(header.top()), "{clear:?}");
     };
     let mut bench = Bench::new();
     check(&bench);
@@ -841,7 +878,7 @@ fn blocks_can_be_resized_but_never_hidden() {
         bench.harness.run();
         for name in names {
             let area = bench.area(name);
-            assert!(area.width() > 200.0 && area.height() > 50.0, "{name}");
+            assert!(area.width() > 200.0 && area.height() >= 14.0, "{name}");
             assert!(window.contains_rect(area), "{name}: {area:?}");
         }
         assert_ne!(bench.area("Token"), before[0]);
@@ -932,7 +969,7 @@ fn leaving_the_tool_drops_the_computation_until_i_return() {
     bench.harness.run();
     for _ in 0..20 {
         assert!(bench.tool().worker.waiting_for().is_some());
-        bench.harness.state_mut().hidden();
+        bench.leave();
         bench.is_shown.set(false);
         bench.harness.run();
         assert!(bench.tool().worker.waiting_for().is_none());
@@ -988,10 +1025,8 @@ fn the_logic_does_not_use_egui() {
 // F-20 : l'outil existe dans les deux langues.
 #[test]
 fn the_tool_is_translated() {
-    let tool = JwtTool::new(Arc::new(Logger::new(
-        &AppFolder::new(None),
-        &Settings::default(),
-    )));
+    let logger = Logger::new(&AppFolder::new(None), &Settings::default());
+    let tool = JwtTool::new(Arc::new(logger), None);
     assert_eq!(tool.name(Language::French), "JWT");
     let [french, english] = Language::ALL.map(|language| tool.description(language));
     assert_ne!(french, english);

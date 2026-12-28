@@ -120,7 +120,13 @@ pub fn open_with_tools(
         .with_step_dt(0.05)
         .with_theme(ctx.theme())
         .with_context_setup(move |ctx| install_look(ctx, &values))
-        .build_ui_state(|ui, app: &mut App| app.show(ui), app);
+        .build_ui_state(
+            |ui, app: &mut App| {
+                app.follow_window(ui.ctx());
+                app.show(ui);
+            },
+            app,
+        );
     harness.run();
     harness
 }
@@ -346,7 +352,7 @@ impl Tool for WatchedTool {
         "Description"
     }
     fn ui(&mut self, _ui: &mut egui::Ui, _language: Language) {}
-    fn hidden(&mut self) {
+    fn hidden(&mut self, _ctx: &egui::Context) {
         self.0.set(self.0.get() + 1);
     }
 }
@@ -506,12 +512,13 @@ fn every_update_state_fits_at_minimum_size() {
     }
 }
 
-const ALL_NOTICES: [Notice; 6] = [
+const ALL_NOTICES: [Notice; 7] = [
     Notice::FolderReadOnly,
     Notice::SettingsSetAside,
     Notice::SettingsStuck,
     Notice::SettingsNotSaved,
     Notice::FolderNotOpened,
+    Notice::ContentNotSaved,
     Notice::UpdateNotInstalled,
 ];
 

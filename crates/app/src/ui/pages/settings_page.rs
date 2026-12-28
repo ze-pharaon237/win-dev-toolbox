@@ -11,6 +11,7 @@ use crate::{
         updates::State,
     },
     system::folder::AppFolder,
+    tools::Tool,
     ui::components::setting_row::{choices, row, section},
 };
 
@@ -33,6 +34,7 @@ pub fn show(
     language: Language,
     folder: &AppFolder,
     updates: State,
+    tools: &mut [Box<dyn Tool>],
 ) -> Option<Request> {
     let texts = &language.texts().settings;
     ui.set_max_width(MAX_WIDTH);
@@ -126,6 +128,14 @@ pub fn show(
             request = Some(wanted);
         }
     });
+
+    // ADR 0014 : un groupe par outil. RG-18 : cette page n'en connaît aucun en particulier.
+    for tool in tools {
+        if tool.settings_name().is_some() {
+            section(ui, tool.name(language));
+            tool.show_settings(ui, language);
+        }
+    }
 
     section(ui, &texts.about);
     row(ui, &texts.version, env!("CARGO_PKG_VERSION"), |_ui| {});

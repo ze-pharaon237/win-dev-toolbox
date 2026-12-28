@@ -1,9 +1,10 @@
-//! La ligne du haut : les états du token, et « Effacer la page » (RG-76, RG-78, RG-98).
+//! La ligne au-dessus des blocs : le bouton qui rouvre le panneau, les états du token, la liste des
+//! anciens tokens et « Effacer la page » (RG-76, RG-78, RG-98, RG-130, RG-137, RG-165, RG-168).
 
 use eframe::egui::{Align, Layout, Ui};
 use egui_phosphor::regular as icons;
 
-use super::{actions::Action, content_block, header_block, signature_block, token_block};
+use super::{actions::Action, old_tokens_list, pages_panel::PageAction};
 use crate::{
     tools::jwt::{
         JwtTool,
@@ -27,19 +28,31 @@ impl JwtTool {
         ui: &mut Ui,
         texts: &Texts,
         now: i64,
+        is_ready: bool,
         actions: &mut Vec<Action>,
+        page_actions: &mut Vec<PageAction>,
     ) {
         ui.horizontal(|ui| {
-            // Le bouton d'abord : les états ont la place qui reste.
+            // RG-137 : à gauche des états, là où le panneau reviendra.
+            if self.settings.has_history
+                && !self.settings.is_panel_open
+                && icon_button::discreet(ui, icons::CARET_DOUBLE_RIGHT, &texts.show_pages)
+            {
+                page_actions.push(PageAction::TogglePanel);
+            }
+            if !is_ready {
+                ui.weak(&texts.opening);
+                return;
+            }
+            // Les boutons d'abord : les états ont la place qui reste.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let has_text = !self.is_empty() || !self.secret.text().is_empty();
+                let has_text = self.summary().has_text;
                 if icon_button::show(ui, icons::ERASER, &texts.clear, None, has_text) {
-                    let ctx = ui.ctx();
-                    self.token.erase(ctx, token_block::id());
-                    self.header.erase(ctx, header_block::id());
-                    self.content.erase(ctx, content_block::id());
-                    self.secret.erase(ctx, signature_block::id());
                     actions.push(Action::Clear);
+                }
+                // RG-120 : sans historique, il n'y a pas d'anciens tokens.
+                if self.settings.has_history {
+                    actions.extend(old_tokens_list::show(ui, texts, &self.old_tokens, now));
                 }
                 ui.with_layout(Layout::top_down(Align::Min), |ui| {
                     self.show_states(ui, texts, now);

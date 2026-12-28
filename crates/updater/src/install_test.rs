@@ -18,7 +18,7 @@ fn installed() -> TestFolder {
     }
     test.write("settings.toml", "kept");
     let content = String::from_utf8_lossy(SETUP_CONTENT);
-    test.write("cache/update/setup.exe", &content);
+    test.write(".cache/update/setup.exe", &content);
     test
 }
 
@@ -31,7 +31,7 @@ fn programs(test: &TestFolder) -> [String; 4] {
 fn a_successful_setup_replaces_the_programs() {
     let test = installed();
     let result = install(test.path(), digest(), SHORT, |setup, root| {
-        assert_eq!(setup, test.path().join("cache/update/setup.exe"));
+        assert_eq!(setup, test.path().join(".cache/update/setup.exe"));
         assert_eq!(root, test.path());
         // La place de updater.exe est libre : Windows refuserait de l'écraser.
         assert_eq!(test.read(UPDATER_EXE), "absent");
@@ -81,7 +81,7 @@ fn a_zip_copy_is_restored_without_an_uninstaller() {
 #[test]
 fn a_changed_setup_is_never_run() {
     let test = installed();
-    test.write("cache/update/setup.exe", "changed");
+    test.write(".cache/update/setup.exe", "changed");
     let result = install(test.path(), digest(), SHORT, |_, _| panic!("must not run"));
     assert_eq!(result, Err(Failed));
     assert_eq!(programs(&test), ["old"; 4]);

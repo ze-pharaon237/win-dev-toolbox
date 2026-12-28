@@ -1,32 +1,42 @@
 //! L'outil JWT (docs/cadrage/02-jwt.md) : lire, modifier, signer et vérifier un token.
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use chrono::{DateTime, Utc};
-use eframe::egui::{Id, Key, Modifiers, Ui};
+use eframe::egui::{Context, Id, Key, Modifiers, Ui};
 
 use self::{
     domain::{
         algorithm::{Algorithm, Named},
-        analysis::{self, ContentKind, Edited, Report, Request, Text},
-        dates::{self, DateValue, Lifetime, Validity},
-        secret::{Encoding, Secret},
+        analysis::{self, ContentKind, Report},
+        dates::{self, DateValue, Lifetime, Period, Validity},
+        old_tokens::OldTokens,
+        page_list::PageId,
+        secret::Encoding,
+        session::{Calculator, News, Session},
+        settings::{JwtSettings, OnClose},
     },
-    texts::{MEGABYTE, Texts},
+    texts::Texts,
     ui::{
         actions::{Action, Copy, Need},
+        confirmation::Confirmation,
+        displayed_page::Fingerprint,
+        page::Splitters,
+        page_row::Renaming,
         text_field::TextField,
     },
 };
-use super::Tool;
-use crate::{
-    core::{
-        i18n::Language,
-        logger::{Event, Logger, TaskEnd},
-        worker::{Outcome, Worker},
-    },
-    ui::components::splitter::{Direction, Splitter},
+use super::{Answer, Closing, InvalidSettings, Tool};
+use crate::core::{
+    i18n::Language,
+    logger::{Event, Logger},
+    worker::Worker,
 };
 
 mod domain;
@@ -37,12 +47,10 @@ mod ui;
 #[path = "jwt_test.rs"]
 mod jwt_test;
 
-/// RG-100 : la valeur par défaut. Elle se choisira dans les réglages à la livraison 3.
-const PASTE_LIMIT: usize = MEGABYTE;
+/// Son nom dans le journal et dans `settings.toml`.
+const NAME: &str = "jwt";
 /// RG-146 : avant ce délai, un calcul ne se voit pas. RG-43 : ni ne se note au journal.
 const SLOW: Duration = Duration::from_secs(1);
-/// RG-129 : la valeur par défaut, en secondes. Elle se choisira dans les réglages à la livraison 3.
-const DELAY: f64 = 0.3;
 /// La fenêtre se réveille juste après la seconde, jamais juste avant.
 const MARGIN: Duration = Duration::from_millis(20);
 
@@ -62,8 +70,9 @@ enum Interruption {
     Crashed,
 }
 
+/// Les champs de la page affichée, puis ce qui vaut pour tout l'outil.
 pub struct JwtTool {
-    worker: Worker<Request, Report>,
+    worker: Calculator,
     logger: Arc<Logger>,
     clock: Clock,
     token: TextField,
@@ -94,15 +103,36 @@ pub struct JwtTool {
     /// Le champ qui avait le clavier à l'image précédente.
     focused: Option<Id>,
     interruption: Option<Interruption>,
-    /// RG-147 : un calcul a été abandonné en quittant l'outil.
-    resumes: bool,
-    columns: Splitter,
-    left_rows: Splitter,
-    right_rows: Splitter,
+    /// RG-118, RG-130 : les anciens tokens de la page, et le nombre de fois où la liste a changé.
+    old_tokens: OldTokens,
+    old_revision: u64,
+    /// RG-132 : la page qui est en mémoire. `None` quand l'outil n'est pas affiché.
+    opened: Option<PageId>,
+    /// La page telle qu'elle est enregistrée. `None` si elle ne l'est pas encore.
+    saved: Option<Fingerprint>,
+    /// RG-133 : l'heure du prochain enregistrement.
+    save_at: Option<Instant>,
+    /// La page vient d'être rouverte : son calcul la remplit, sans rien changer à enregistrer.
+    is_reloading: bool,
+    /// RG-147 : ce que le calcul abandonné devait encore faire, par page.
+    stash: HashMap<PageId, Wishes>,
+    session: Session,
+    /// Ce que le journal sait déjà de la session.
+    logged: News,
+    /// RG-162 : l'outil a été affiché depuis le lancement.
+    was_shown: bool,
+    renaming: Option<Renaming>,
+    confirmation: Option<Confirmation>,
+    settings: JwtSettings,
+    /// Les réglages tels que l'appli les connaît.
+    known_settings: JwtSettings,
+    splitters: Splitters,
+    /// RG-166 : ce qu'il faut au bloc « Signature » avec un secret sur une ligne.
+    signature_height: Option<f32>,
 }
 
 /// Ce que le prochain calcul doit faire en plus de suivre le texte.
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Wishes {
     /// RG-113, RG-114
     format_header: bool,
@@ -118,11 +148,14 @@ struct Wishes {
 }
 
 impl JwtTool {
-    pub fn new(logger: Arc<Logger>) -> Self {
-        Self::with(logger, Worker::new(analysis::run), Box::new(Utc::now))
+    /// `root` est le dossier de l'appli, s'il est modifiable (RG-41).
+    pub fn new(logger: Arc<Logger>, root: Option<&Path>) -> Self {
+        let worker = Worker::new(analysis::run);
+        Self::with(logger, root, worker, Box::new(Utc::now))
     }
 
-    fn with(logger: Arc<Logger>, worker: Worker<Request, Report>, clock: Clock) -> Self {
+    fn with(logger: Arc<Logger>, root: Option<&Path>, worker: Calculator, clock: Clock) -> Self {
+        let settings = JwtSettings::default();
         Self {
             worker,
             logger,
@@ -145,10 +178,22 @@ impl JwtTool {
             copy: None,
             focused: None,
             interruption: None,
-            resumes: false,
-            columns: Splitter::new(Direction::Columns, 0.45),
-            left_rows: Splitter::new(Direction::Rows, 0.55),
-            right_rows: Splitter::new(Direction::Rows, 0.32),
+            old_tokens: OldTokens::default(),
+            old_revision: 0,
+            opened: None,
+            saved: None,
+            save_at: None,
+            is_reloading: false,
+            stash: HashMap::new(),
+            session: Session::new(root),
+            logged: News::default(),
+            was_shown: false,
+            renaming: None,
+            confirmation: None,
+            signature_height: None,
+            splitters: Splitters::new(&settings.sizes),
+            known_settings: settings.clone(),
+            settings,
         }
     }
 
@@ -157,155 +202,34 @@ impl JwtTool {
         self.token.is_blank() && self.header.is_blank() && self.content.is_blank()
     }
 
-    /// RG-79 : ce qui est affiché ne correspond pas encore à la dernière saisie.
-    fn is_waiting(&self) -> bool {
-        self.due.is_some() || self.worker.waiting_for().is_some()
-    }
-
-    fn is_slow(&self) -> bool {
-        self.worker.waiting_for().is_some_and(|time| time >= SLOW)
-    }
-
     /// Faux tant que les états affichés ne correspondent pas à ce qui est à l'écran.
     fn is_known(&self) -> bool {
         self.interruption.is_none() && !self.is_slow()
     }
 
     fn validity(&self, now: i64) -> Option<Validity> {
+        self.period().map(|period| period.validity(now))
+    }
+
+    fn period(&self) -> Option<Period> {
         let content = &self.report.content;
         let has_claims =
             self.kind == ContentKind::Json && content.error.is_none() && !self.content.is_blank();
         (has_claims && self.is_known())
-            .then(|| dates::validity(&content.dates, now))
+            .then(|| dates::period(&content.dates))
             .flatten()
     }
 
-    fn follow_worker(&mut self, ui: &Ui) {
-        let Some((outcome, elapsed)) = self.worker.poll() else {
-            return;
-        };
-        match outcome {
-            Outcome::Done(report) => {
-                if elapsed >= SLOW {
-                    self.log(TaskEnd::Done, elapsed);
-                }
-                self.apply(report);
-                if let Some(copy) = self.copy.take() {
-                    self.copy_now(ui, copy);
-                }
-            }
-            Outcome::Crashed => {
-                self.log(TaskEnd::Failed, elapsed);
-                self.interrupt(Interruption::Crashed);
-            }
+    /// RG-43 : les échecs du disque, sans nom ni texte.
+    fn log_news(&mut self) {
+        let news = self.session.news;
+        if news.is_failing && !self.logged.is_failing {
+            self.logger.write(Event::ContentNotSaved { tool: NAME });
         }
-    }
-
-    fn apply(&mut self, mut report: Report) {
-        if let Some(text) = report.token.take() {
-            self.token.set(text);
+        if news.set_aside > self.logged.set_aside {
+            self.logger.write(Event::ContentSetAside { tool: NAME });
         }
-        if let Some(text) = report.header.text.take() {
-            self.header.set(text);
-        }
-        if let Some(text) = report.content.text.take() {
-            self.content.set(text);
-        }
-        if report.is_content_created {
-            self.content.mark_as_placeholder();
-        }
-        if self.source == Source::Token {
-            self.kind = report.kind;
-        }
-        if let Some(algorithm) = report.algorithm {
-            self.algorithm = algorithm;
-        }
-        // RG-105 : un token signé ici devient le nouveau point de départ. Un token généré n'en a
-        // pas : sans secret, il redevient « À signer » (RG-111).
-        if report.is_signed && !self.base.is_empty() {
-            self.token.text().clone_into(&mut self.base);
-            self.is_base_signed_here = true;
-        }
-        // Dans une page vide, l'algorithme choisi attend le JSON.
-        let algorithm = self.wishes.algorithm.filter(|_| self.is_empty());
-        self.wishes = Wishes {
-            algorithm,
-            ..Wishes::default()
-        };
-        self.interruption = None;
-        self.report = report;
-    }
-
-    fn interrupt(&mut self, interruption: Interruption) {
-        self.interruption = Some(interruption);
-        self.copy = None;
-    }
-
-    /// RG-43 : l'outil, la durée et la fin, jamais de texte.
-    fn log(&self, end: TaskEnd, elapsed: Duration) {
-        self.logger.write(Event::Task {
-            tool: "jwt",
-            end,
-            elapsed,
-        });
-    }
-
-    /// Lance le calcul tout de suite, avec ce qui est à l'écran.
-    fn submit(&mut self, ui: &Ui) {
-        self.due = None;
-        let edited = (self.source == Source::Json).then(|| Edited {
-            base: self.base.clone(),
-            is_base_signed_here: self.is_base_signed_here,
-            header: Text {
-                text: self.header.text().to_owned(),
-                format: self.wishes.format_header,
-            },
-            content: (self.kind == ContentKind::Json).then(|| Text {
-                text: self.content.text().to_owned(),
-                format: self.wishes.format_content,
-            }),
-            algorithm: self.wishes.algorithm,
-            lifetime: self.wishes.lifetime,
-            signs: self.wishes.signs,
-            creates_content: self.wishes.creates_content,
-        });
-        let request = Request {
-            token: self.token.text().to_owned(),
-            secret: Secret {
-                text: self.secret.text().to_owned(),
-                encoding: self.encoding,
-            },
-            listed: self.algorithm,
-            edited,
-        };
-        self.interruption = None;
-        let ctx = ui.ctx().clone();
-        self.worker.submit(request, move || ctx.request_repaint());
-    }
-
-    /// RG-129 : après une saisie, le calcul attend une pause. Changer de champ le lance aussitôt.
-    fn follow_typing(&mut self, ui: &Ui, need: Need) {
-        let now = ui.input(|input| input.time);
-        match need {
-            Need::Nothing => {}
-            Need::Later => {
-                // Le résultat en cours ne correspond plus au texte.
-                self.worker.cancel();
-                self.copy = None;
-                self.due = Some(now + DELAY);
-            }
-            Need::Now => self.submit(ui),
-        }
-        let focused = ui.memory(|memory| memory.focused());
-        let has_moved = std::mem::replace(&mut self.focused, focused) != focused;
-        if let Some(due) = self.due {
-            if has_moved || now >= due {
-                self.submit(ui);
-            } else {
-                let delay = Duration::from_secs_f64(due - now);
-                ui.ctx().request_repaint_after(delay + MARGIN);
-            }
-        }
+        self.logged = news;
     }
 
     /// RG-75, RG-146 : la prochaine image utile. Rien n'est demandé si rien ne change.
@@ -325,7 +249,13 @@ impl JwtTool {
             };
             u64::try_from(dates::gap(seconds, at).changes_in).ok()
         });
-        if let Some(next) = changes.min() {
+        // RG-117 : l'état des autres pages change aussi avec le temps.
+        let entries = self.session.list.iter().filter_map(|entry| {
+            let period = entry.summary.period?;
+            u64::try_from(period.changes_in(seconds)?).ok()
+        });
+        let entries = entries.filter(|_| self.settings.has_history && self.settings.is_panel_open);
+        if let Some(next) = changes.chain(entries).min() {
             let since_second = Duration::from_nanos(now.timestamp_subsec_nanos().into());
             let delay = Duration::from_secs(next).saturating_sub(since_second);
             ui.ctx().request_repaint_after(delay + MARGIN);
@@ -347,6 +277,14 @@ impl Tool for JwtTool {
     }
 
     fn ui(&mut self, ui: &mut Ui, language: Language) {
+        let texts = Texts::of(language);
+        self.was_shown = true;
+        if self.opened.is_none() {
+            let ctx = ui.ctx().clone();
+            self.session.wake_with(move || ctx.request_repaint());
+        }
+        self.session.poll();
+        let is_ready = self.prepare_page(ui, texts);
         self.follow_worker(ui);
         let now = (self.clock)();
         let mut actions = Vec::new();
@@ -355,26 +293,144 @@ impl Tool for JwtTool {
         if ui.input_mut(|input| input.consume_key(shortcut, Key::F)) {
             actions.push(Action::Format);
         }
-        self.show(ui, Texts::of(language), now.timestamp(), &mut actions);
-
-        let mut need = Need::Nothing;
-        if std::mem::take(&mut self.resumes) {
-            need = Need::Now;
+        let seconds = now.timestamp();
+        let mut page_actions = Vec::new();
+        self.show(
+            ui,
+            texts,
+            seconds,
+            is_ready,
+            &mut actions,
+            &mut page_actions,
+        );
+        self.show_confirmation(ui, texts);
+        if is_ready && self.opened.is_some() {
+            let mut need = Need::Nothing;
+            for action in actions {
+                need = need.max(self.act(ui, action, seconds));
+            }
+            self.follow_typing(ui, need);
+            let summary = self.summary();
+            if let Some(entry) = self.opened.and_then(|id| self.session.list.get_mut(id)) {
+                entry.summary = summary;
+            }
         }
-        for action in actions {
-            need = need.max(self.act(ui, action, now.timestamp()));
+        for action in page_actions {
+            self.act_on_pages(ui.ctx(), action, texts);
         }
-        self.follow_typing(ui, need);
+        self.keep_sizes(ui);
+        self.save_in_time(ui.ctx());
+        self.log_news();
         self.plan_next_image(ui, now);
     }
 
-    /// RG-147 : le calcul est abandonné, puis relancé au retour. Une saisie en attente aussi.
-    fn hidden(&mut self) {
-        if self.is_waiting() {
-            self.worker.cancel();
-            self.due = None;
-            self.copy = None;
-            self.resumes = true;
+    /// RG-133 : l'enregistrement a lieu à temps, même fenêtre réduite.
+    fn tick(&mut self, ctx: &Context) {
+        self.save_in_time(ctx);
+    }
+
+    /// RG-132, RG-147 : la page est enregistrée puis retirée de la mémoire, et son calcul abandonné.
+    fn hidden(&mut self, ctx: &Context) {
+        self.close_page(ctx);
+        self.renaming = None;
+        self.confirmation = None;
+    }
+
+    fn settings_name(&self) -> Option<&'static str> {
+        Some(NAME)
+    }
+
+    fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
+        let settings: JwtSettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
+        self.known_settings = settings.clone();
+        self.settings = settings;
+        self.splitters = Splitters::new(&self.settings.sizes);
+        Ok(())
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
+        self.session.poll();
+        self.show_settings_group(ui, Texts::of(language));
+        self.log_news();
+    }
+
+    fn changed_settings(&mut self) -> Option<toml::Value> {
+        if self.settings == self.known_settings {
+            return None;
         }
+        self.known_settings = self.settings.clone();
+        toml::Value::try_from(&self.settings).ok()
+    }
+
+    /// RG-121, RG-140
+    fn closing(&mut self, language: Language) -> Closing {
+        // RG-162. RG-41 : sans dossier modifiable, rien ne peut être gardé.
+        if !self.was_shown || !self.session.has_files() {
+            return Closing::default();
+        }
+        if let Some(id) = self.opened {
+            let summary = self.summary();
+            if let Some(entry) = self.session.list.get_mut(id) {
+                entry.summary = summary;
+            }
+        }
+        let list = &self.session.list;
+        let asks = self.settings.on_close == OnClose::Ask
+            && list
+                .iter()
+                .any(|entry| !entry.is_pinned && entry.summary.has_text);
+        let has_secret = |id| {
+            if self.opened == Some(id) {
+                !self.secret.text().is_empty()
+            } else {
+                self.session.has_unsaved_secret(id)
+            }
+        };
+        let loses_secrets = !self.settings.keep_secrets
+            && list
+                .iter()
+                .any(|entry| (entry.is_pinned || asks || self.keeps_all()) && has_secret(entry.id));
+        Closing {
+            asks,
+            warning: loses_secrets.then(|| Texts::of(language).secrets_lost.clone()),
+        }
+    }
+
+    fn close(&mut self, ctx: &Context, answer: Option<Answer>) -> bool {
+        let mut keeps_others = match answer {
+            Some(answer) => {
+                // RG-103
+                if answer.is_remembered {
+                    self.settings.on_close = if answer.keeps {
+                        OnClose::Keep
+                    } else {
+                        OnClose::Discard
+                    };
+                }
+                answer.keeps
+            }
+            // « Demander » sans question : il n'y a que des pages vides.
+            None => self.keeps_all(),
+        };
+        if !self.was_shown {
+            // RG-162 : seul « Ne pas garder » agit sans que l'outil ait été affiché.
+            let discards = self.settings.on_close == OnClose::Discard;
+            // Les réglages ont pu ouvrir la session : elle est à refermer proprement.
+            if !discards && !self.session.is_open() {
+                return true;
+            }
+            self.session.open_now(&mut self.worker, false);
+            keeps_others = !discards;
+        }
+        self.close_page(ctx);
+        let keeps_secrets = self.settings.keep_secrets;
+        // La liste a pu être demandée sans être encore arrivée.
+        self.worker.finish();
+        self.session.poll();
+        let is_closed = self
+            .session
+            .close(&mut self.worker, keeps_secrets, keeps_others);
+        self.log_news();
+        is_closed
     }
 }

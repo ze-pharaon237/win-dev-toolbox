@@ -10,7 +10,7 @@ use std::{
 
 use chrono::Local;
 use eframe::egui::{self, CentralPanel, Frame, Margin, ScrollArea, ViewportCommand};
-use update_protocol::{Failure, Reply};
+use update_protocol::{Digest, Failure, Reply, Version};
 
 use crate::{
     core::{
@@ -23,9 +23,10 @@ use crate::{
         folder::{self, AppFolder, LOGS},
         window,
     },
-    tools::Tool,
+    tools::{Answer, Tool},
     ui::{
         components::{
+            close_dialog::{self, Decision, Question},
             notice_bar::{self, Notice},
             title_bar,
         },
@@ -37,6 +38,9 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+#[path = "app_closing_test.rs"]
+mod app_closing_test;
 #[cfg(test)]
 #[path = "app_test.rs"]
 mod app_test;
@@ -80,10 +84,16 @@ pub struct App {
     notices: Vec<Notice>,
     started: Arc<AtomicBool>,
     updates: Updates,
+    /// RG-102 : la question affichée avant de fermer.
+    question: Option<Question>,
+    /// RG-53 : la mise à jour à installer une fois tout enregistré.
+    install: Option<(Version, Digest)>,
+    /// Tout est enregistré : plus rien ne retient la fenêtre.
+    may_close: bool,
 }
 
 impl App {
-    pub fn new(ctx: &egui::Context, tools: Vec<Box<dyn Tool>>, setup: Setup) -> Self {
+    pub fn new(ctx: &egui::Context, mut tools: Vec<Box<dyn Tool>>, mut setup: Setup) -> Self {
         install_look(ctx, &setup.store.values);
 
         let mut notices = Vec::new();
@@ -93,12 +103,20 @@ impl App {
         }
         // RG-37 : un fichier de réglages illisible est signalé.
         if let Some(problem) = setup.problem {
-            let (notice, event) = match problem {
-                LoadProblem::SetAside => (Notice::SettingsSetAside, Event::SettingsSetAside),
-                LoadProblem::Stuck => (Notice::SettingsStuck, Event::SettingsStuck),
-            };
-            notices.push(notice);
-            setup.logger.write(event);
+            announce(problem, &mut notices, &setup.logger);
+        }
+        // ADR 0014 : chaque outil lit sa section. RG-37 : illisible, le fichier est mis de côté.
+        // Tous sont lus, même après un échec.
+        let mut is_readable = true;
+        for tool in &mut tools {
+            let section = tool
+                .settings_name()
+                .and_then(|name| setup.store.values.tools.get(name));
+            is_readable &= section.is_none_or(|section| tool.load_settings(section).is_ok());
+        }
+        if !is_readable {
+            let problem = setup.store.set_aside();
+            announce(problem, &mut notices, &setup.logger);
         }
         if setup.update_failed {
             notices.push(Notice::UpdateNotInstalled);
@@ -115,6 +133,9 @@ impl App {
             notices,
             started: setup.started,
             updates: Updates::new(setup.update_program),
+            question: None,
+            install: None,
+            may_close: false,
         }
     }
 
@@ -149,8 +170,10 @@ impl App {
             && before != self.view
             && let Some(tool) = self.tools.get_mut(index)
         {
-            tool.hidden();
+            tool.hidden(ui.ctx());
         }
+        self.save_tool_settings();
+        self.show_question(ui.ctx());
         window::resize_from_edges(ui, whole_window);
     }
 
@@ -162,7 +185,9 @@ impl App {
                 let before = self.store.values.clone();
                 let values = &mut self.store.values;
                 let updates = self.updates.state();
-                let request = settings_page::show(ui, values, language, &self.folder, updates);
+                let tools = &mut self.tools;
+                let request =
+                    settings_page::show(ui, values, language, &self.folder, updates, tools);
                 if self.store.values != before {
                     self.apply_settings(ui.ctx(), &before);
                 }
@@ -262,13 +287,10 @@ impl App {
                 Some(Notice::UpdateSearchFailed(failure))
             }
             Reply::Ready(version, digest) => {
-                // L'installation attend la fermeture de l'appli, puis la rouvre (RG-52).
-                if self.updates.install(digest) {
-                    self.logger.write(Event::InstallingUpdate(version));
-                    ctx.send_viewport_cmd(ViewportCommand::Close);
-                } else {
-                    let event = Event::UpdateSearchFailed(Failure::Unavailable);
-                    self.logger.write(event);
+                // RG-53 : la même question que pour fermer. L'installation vient ensuite.
+                self.install = Some((version, digest));
+                if self.ask_before_closing(ctx) {
+                    self.close(ctx, None);
                 }
                 None
             }
@@ -276,6 +298,119 @@ impl App {
         // Une recherche demandée affiche son résultat dans les réglages, là où je viens de cliquer.
         if let Some(notice) = notice.filter(|_| self.updates.is_automatic()) {
             notice_bar::add(&mut self.notices, notice);
+        }
+    }
+
+    /// ADR 0014 : un réglage d'outil suit le même chemin que les autres.
+    fn save_tool_settings(&mut self) {
+        let mut has_changed = false;
+        for tool in &mut self.tools {
+            if let (Some(name), Some(section)) = (tool.settings_name(), tool.changed_settings()) {
+                self.store.values.tools.insert(name.to_owned(), section);
+                has_changed = true;
+            }
+        }
+        if has_changed {
+            self.save_settings();
+        }
+    }
+
+    /// Avant chaque image, et aussi quand la fenêtre est réduite : elle peut alors se fermer depuis
+    /// la barre des tâches.
+    fn follow_window(&mut self, ctx: &egui::Context) {
+        if let View::Tool(index) = self.view
+            && let Some(tool) = self.tools.get_mut(index)
+        {
+            tool.tick(ctx);
+        }
+        let is_closing = ctx.input(|input| input.viewport().close_requested());
+        if !is_closing || self.may_close {
+            return;
+        }
+        // RG-06 : sans rien à demander ni à perdre, l'appli se ferme sans question.
+        if self.question.is_some() || !self.ask_before_closing(ctx) || !self.close_tools(ctx, None)
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        }
+    }
+
+    /// RG-102 : rend vrai s'il n'y a rien à demander. Sinon, la question s'affiche.
+    fn ask_before_closing(&mut self, ctx: &egui::Context) -> bool {
+        let language = self.language();
+        let mut tools = Vec::new();
+        let mut warnings = Vec::new();
+        for tool in &mut self.tools {
+            let closing = tool.closing(language);
+            if closing.asks {
+                tools.push(tool.name(language).to_owned());
+            }
+            warnings.extend(closing.warning);
+        }
+        let question = Question::new(tools, warnings);
+        if !question.is_needed() {
+            return true;
+        }
+        self.question = Some(question);
+        // Une fenêtre réduite ne montrerait pas la question.
+        window::bring_to_front(ctx);
+        false
+    }
+
+    fn show_question(&mut self, ctx: &egui::Context) {
+        let language = self.language();
+        let Some(question) = &mut self.question else {
+            return;
+        };
+        let Some(decision) = close_dialog::show(ctx, question, language) else {
+            return;
+        };
+        self.question = None;
+        match decision {
+            Decision::Stay => self.stay_open(),
+            Decision::Close(answer) => self.close(ctx, answer),
+        }
+    }
+
+    /// Range tout, puis ferme la fenêtre ou lance l'installation.
+    fn close(&mut self, ctx: &egui::Context, answer: Option<Answer>) {
+        if !self.close_tools(ctx, answer) {
+            return;
+        }
+        if let Some((version, digest)) = self.install.take() {
+            // L'installation attend la fermeture de l'appli, puis la rouvre (RG-52).
+            if !self.updates.install(digest) {
+                let event = Event::UpdateSearchFailed(Failure::Unavailable);
+                self.logger.write(event);
+                self.may_close = false;
+                return;
+            }
+            self.logger.write(Event::InstallingUpdate(version));
+        }
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+
+    /// RG-161 : si un contenu à garder n'est pas en sûreté, l'appli reste ouverte et le dit.
+    fn close_tools(&mut self, ctx: &egui::Context, answer: Option<Answer>) -> bool {
+        self.notices
+            .retain(|&notice| notice != Notice::ContentNotSaved);
+        let failures = self.tools.iter_mut().filter_map(|tool| {
+            let is_closed = tool.close(ctx, answer);
+            (!is_closed).then_some(())
+        });
+        self.may_close = failures.count() == 0;
+        // RG-103 : la réponse retenue.
+        self.save_tool_settings();
+        if !self.may_close {
+            notice_bar::add(&mut self.notices, Notice::ContentNotSaved);
+            self.stay_open();
+        }
+        self.may_close
+    }
+
+    /// La mise à jour attendra un autre clic sur « Installer ».
+    fn stay_open(&mut self) {
+        if self.install.take().is_some() {
+            self.updates.postpone();
         }
     }
 
@@ -296,6 +431,16 @@ impl App {
     }
 }
 
+/// RG-37 : à l'écran et dans le journal.
+fn announce(problem: LoadProblem, notices: &mut Vec<Notice>, logger: &Logger) {
+    let (notice, event) = match problem {
+        LoadProblem::SetAside => (Notice::SettingsSetAside, Event::SettingsSetAside),
+        LoadProblem::Stuck => (Notice::SettingsStuck, Event::SettingsStuck),
+    };
+    notice_bar::add(notices, notice);
+    logger.write(event);
+}
+
 /// Redessine la fenêtre quand la réponse arrive. Sans cela, egui attendrait la souris.
 fn wake(ctx: &egui::Context) -> impl FnOnce() + Send + 'static {
     let ctx = ctx.clone();
@@ -310,6 +455,10 @@ fn install_look(ctx: &egui::Context, settings: &Settings) {
 }
 
 impl eframe::App for App {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.follow_window(ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let opening = !self.started.swap(true, Ordering::Relaxed);
         self.show(ui);

@@ -1,6 +1,8 @@
 //! Ce que fait le thread de calcul : lire un token, contrôler et mettre en forme son JSON.
 //! Un JSON modifié passe par `linked.rs`, qui refait le token. Sans egui (RG-19).
 
+use serde::{Deserialize, Serialize};
+
 use super::{
     algorithm::{self, Algorithm, Announced, Named},
     dates::{CLAIMS, DateMark, Lifetime},
@@ -73,7 +75,8 @@ pub enum Problem {
     HeaderNotText,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ContentKind {
     #[default]
     Json,

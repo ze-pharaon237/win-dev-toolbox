@@ -2,7 +2,7 @@
 //! Ses parties ont chacune leur fichier dans `text_field/`.
 
 use eframe::egui::{
-    Context, Frame, Id, Margin, StrokeKind, TextEdit, Ui, text::CCursorRange,
+    Context, Frame, Id, Margin, StrokeKind, TextEdit, TextStyle, Ui, text::CCursorRange,
     text_edit::TextEditState,
 };
 
@@ -50,6 +50,8 @@ pub struct TextField {
     is_locked: Option<bool>,
     /// Le dernier collage a remplacé tout le texte.
     pub was_replaced: bool,
+    /// RG-118 : le texte que ce collage a remplacé, si l'outil le demande.
+    previous: Option<String>,
     /// RG-100 : le dernier collage a été refusé.
     pub too_long: bool,
     /// RG-149 : la sélection à garder tant que le bouton droit est enfoncé ou le menu ouvert.
@@ -81,6 +83,13 @@ pub struct Options<'a> {
     pub is_masked: bool,
     pub dates: &'a [DateMark],
     pub describe_date: &'a dyn Fn(DateValue) -> String,
+    /// RG-118 : retient le texte remplacé par un collage.
+    pub keeps_previous: bool,
+}
+
+/// La hauteur d'un champ qui montre une seule ligne.
+pub fn line_height(ui: &Ui) -> f32 {
+    ui.text_style_height(&TextStyle::Monospace) + PADDING.sum().y
 }
 
 impl TextField {
@@ -105,14 +114,31 @@ impl TextField {
         self.is_locked = Some(!self.is_locked());
     }
 
-    /// RG-143 : le choix est redemandé.
-    pub fn forget_lock(&mut self) {
-        self.is_locked = None;
+    /// RG-143 : mon choix, retenu avec la page.
+    pub fn lock(&self) -> Option<bool> {
+        self.is_locked
+    }
+
+    /// RG-143 : sans choix, il est redemandé.
+    pub fn set_lock(&mut self, lock: Option<bool>) {
+        self.is_locked = lock;
+    }
+
+    /// Change à chaque modification du texte.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn take_previous(&mut self) -> Option<String> {
+        self.previous.take()
     }
 
     /// RG-98 : vide le champ, historique d'annulation compris.
     pub fn erase(&mut self, ctx: &Context, id: Id) {
-        *self = Self::default();
+        *self = Self {
+            revision: self.revision + 1,
+            ..Self::default()
+        };
         TextEdit::store_state(ctx, id, TextEditState::default());
     }
 
@@ -121,6 +147,10 @@ impl TextField {
             self.text = text;
             self.touch();
         }
+    }
+
+    pub fn is_placeholder(&self) -> bool {
+        self.is_placeholder
     }
 
     pub fn mark_as_placeholder(&mut self) {

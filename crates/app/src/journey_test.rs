@@ -19,6 +19,8 @@ use crate::{
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
 const MARKER: &str = "faux-texte-repere";
+/// RG-123 : une clé, avec le réglage « Non ». Elle n'est jamais écrite, même pendant le travail.
+const SECRET: &str = "fausse-cle-repere";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
@@ -28,13 +30,13 @@ fn all_contents(folder: &Path) -> String {
         text += &if path.is_dir() {
             all_contents(&path)
         } else {
-            fs::read_to_string(&path).expect("readable file")
+            String::from_utf8_lossy(&fs::read(&path).expect("readable file")).into_owned()
         };
     }
     text
 }
 
-/// JWT : un token valide, un JSON incorrect, puis un secret. Le texte repère est dans les trois.
+/// JWT : un token valide, un JSON incorrect, puis un secret.
 fn read_a_token(harness: &mut Harness<'_, App>) {
     let shows_marker = |harness: &Harness<'_, App>| {
         harness
@@ -48,11 +50,11 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
     fields.next().expect("token field").focus();
     drop(fields);
-    harness.run();
+    harness.run_steps(8);
     harness.event(egui::Event::Paste(format!("{header}.{content}.ZmF1eA")));
     // La lecture se fait dans son thread.
     for _ in 0..2000 {
-        harness.run();
+        harness.run_steps(8);
         if shows_marker(harness) {
             break;
         }
@@ -60,19 +62,20 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     }
     assert!(shows_marker(harness));
     harness.event(egui::Event::Paste(format!("{{{MARKER}")));
-    harness.run();
+    harness.run_steps(8);
     // Le secret, masqué, est le seul champ de ce type.
     harness.get_by_role(Role::PasswordInput).focus();
-    harness.run();
-    harness.event(egui::Event::Paste(MARKER.to_owned()));
-    harness.run();
-    let length = MARKER.chars().count();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(SECRET.to_owned()));
+    harness.run_steps(8);
+    let length = SECRET.chars().count();
     let secret = harness.get_by_role(Role::PasswordInput).value();
     assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
 }
 
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
-// sur le disque. Lancé à part : le relevé des plantages vaut pour tout le programme de test.
+// dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
+// part : le relevé des plantages vaut pour tout le programme de test.
 #[test]
 #[ignore = "started by scripts/check-privacy.sh, under strace"]
 fn the_full_journey_keeps_the_text_private() {
@@ -83,7 +86,7 @@ fn the_full_journey_keeps_the_text_private() {
     // Premier lancement : tous les écrans, et un texte saisi dans un outil.
     let with_real_tools = |logger: &Arc<Logger>| {
         let mut tools = fake_tools(2);
-        tools.extend(tools::all(logger));
+        tools.extend(tools::all(logger, &folder()));
         tools
     };
     let mut harness = open_with_tools(folder(), with_real_tools, 900.0, Arc::default());
@@ -97,15 +100,17 @@ fn the_full_journey_keeps_the_text_private() {
     harness.run();
     let typed = harness.get_by_role(Role::TextInput).value();
     assert_eq!(typed.as_deref(), Some(MARKER));
+    click(&mut harness, "Réglages");
+    click(&mut harness, "Non");
     read_a_token(&mut harness);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
     // Une erreur : l'enregistrement est impossible, puis il remarche.
-    let blocker = root.join(CACHE);
-    fs::write(&blocker, "").expect("fake file written");
+    let blocker = root.join(CACHE).join(SETTINGS_FILE);
+    fs::create_dir(&blocker).expect("fake folder created");
     click(&mut harness, "Débogage");
-    fs::remove_file(&blocker).expect("fake file removed");
+    fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for label in [
         "Au démarrage",
@@ -121,6 +126,15 @@ fn the_full_journey_keeps_the_text_private() {
     // Un plantage dont le message cite le texte.
     let crash = panic::catch_unwind(|| panic!("cannot read {MARKER}"));
     assert!(crash.is_err());
+    // ADR 0014 : pendant le travail, la page est dans `.cache/`, sans sa clé.
+    let contents = all_contents(root);
+    assert!(contents.contains(MARKER) && !contents.contains(SECRET));
+    let ctx = harness.ctx.clone();
+    let discard = Answer {
+        keeps: false,
+        is_remembered: false,
+    };
+    assert!(harness.state_mut().close_tools(&ctx, Some(discard)));
     log.write(Event::Stopped);
     drop(harness);
 
@@ -142,5 +156,7 @@ fn the_full_journey_keeps_the_text_private() {
     ] {
         assert!(contents.contains(expected), "{expected}\n{contents}");
     }
-    assert!(!contents.contains(MARKER), "{contents}");
+    for text in [MARKER, SECRET] {
+        assert!(!contents.contains(text), "{contents}");
+    }
 }

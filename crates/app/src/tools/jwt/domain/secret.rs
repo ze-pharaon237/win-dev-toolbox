@@ -9,6 +9,8 @@ use base64::{
     },
 };
 
+use serde::{Deserialize, Serialize};
+
 use super::algorithm::Algorithm;
 
 #[cfg(test)]
@@ -27,7 +29,8 @@ const BASE64: GeneralPurpose = GeneralPurpose::new(
 const PEM: &str = "-----BEGIN ";
 
 /// RG-83
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Encoding {
     #[default]
     Text,
@@ -35,7 +38,9 @@ pub enum Encoding {
 }
 
 /// Le secret tel qu'il est saisi. Sans `Debug` : il ne doit s'afficher nulle part par erreur.
-#[derive(Clone, Default)]
+/// RG-28 : le JWT déclare ce champ, gardé selon son réglage (RG-123).
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Secret {
     pub text: String,
     pub encoding: Encoding,

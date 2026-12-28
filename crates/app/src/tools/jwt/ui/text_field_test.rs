@@ -12,6 +12,6 @@ fn the_lock_follows_the_size_until_i_choose() {
     field.set("a".to_owned());
     field.toggle_lock();
     assert!(field.is_locked());
-    field.forget_lock();
+    field.set_lock(None);
     assert!(!field.is_locked());
 }

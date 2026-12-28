@@ -108,6 +108,8 @@ Function CheckFolder
       ${AndIf} $1 != "settings.toml"
       ${AndIf} $2 != "settings.invalid"
       ${AndIf} $1 != "session"
+      ${AndIf} $1 != ".cache"
+      ; Son nom jusqu'à la version 0.8.0 (ADR 0016).
       ${AndIf} $1 != "cache"
       ${AndIf} $1 != "logs"
         FindClose $0
@@ -254,6 +256,7 @@ Section /o "un.$(DATA)"
   Delete "$INSTDIR\settings.toml"
   Delete "$INSTDIR\settings.invalid*.toml"
   RMDir /r "$INSTDIR\session"
+  RMDir /r "$INSTDIR\.cache"
   RMDir /r "$INSTDIR\cache"
   RMDir /r "$INSTDIR\logs"
 SectionEnd

@@ -5,7 +5,10 @@ use std::sync::LazyLock;
 use chrono::{DateTime, Local};
 use serde::Deserialize;
 
-use super::domain::dates::{DateValue, Gap, Unit, Validity, gap};
+use super::domain::{
+    dates::{DateValue, Gap, Unit, Validity, gap},
+    page::Summary,
+};
 use crate::core::i18n::Language;
 
 #[cfg(test)]
@@ -17,6 +20,9 @@ const ENGLISH_SOURCE: &str = include_str!("locales/en.toml");
 
 static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
+
+/// RG-130 : au-delà, un ancien token montre sa date plutôt que son âge.
+const DAY: i64 = 86_400;
 
 pub const KILOBYTE: usize = 1024;
 pub const MEGABYTE: usize = 1024 * KILOBYTE;
@@ -34,7 +40,6 @@ pub struct Texts {
     pub copy: String,
     pub copy_bearer: String,
     pub original: String,
-    pub original_help: String,
     pub dates: String,
     pub one_hour: String,
     pub one_day: String,
@@ -111,6 +116,55 @@ pub struct Texts {
     pub kilobytes: String,
     pub megabytes: String,
     pub decimal_mark: String,
+    pub old_tokens: String,
+    pub old_tokens_help: String,
+    pub delete: String,
+    pub new_page: String,
+    pub hide_pages: String,
+    pub show_pages: String,
+    pub page_name: String,
+    pub page_copy: String,
+    pub rename: String,
+    pub duplicate_page: String,
+    pub pin: String,
+    pub unpin: String,
+    pub blank_page: String,
+    pub short_current: String,
+    pub short_expired: String,
+    pub short_not_yet: String,
+    pub short_no_expiry: String,
+    pub opening: String,
+    pub dismiss: String,
+    pub restored: String,
+    pub set_aside: String,
+    pub not_saved: String,
+    pub secrets_lost: String,
+    pub delete_pinned_title: String,
+    pub delete_pinned: String,
+    pub disable_history_title: String,
+    pub disable_history: String,
+    pub disable_and_delete: String,
+    pub history: String,
+    pub history_help: String,
+    pub enabled: String,
+    pub disabled: String,
+    pub on_close: String,
+    pub on_close_help: String,
+    pub ask: String,
+    pub keep: String,
+    pub discard: String,
+    pub keep_secrets: String,
+    pub keep_secrets_help: String,
+    pub yes: String,
+    pub no: String,
+    pub update_delay: String,
+    pub update_delay_help: String,
+    pub no_delay: String,
+    pub millisecond: String,
+    pub max_text: String,
+    pub max_text_help: String,
+    pub no_limit: String,
+    pub old_date_format: String,
 }
 
 impl Texts {
@@ -146,12 +200,56 @@ impl Texts {
         text.replace("{gap}", &self.gap(gap(now, at)))
     }
 
+    /// RG-117 : sous le nom d'une page, son algorithme et son état dans le temps.
+    pub fn page_details(&self, summary: &Summary, now: i64) -> String {
+        if !summary.has_text {
+            return self.blank_page.clone();
+        }
+        let algorithm = summary.algorithm.as_ref().unwrap_or(&self.other_algorithm);
+        let state = match summary.validity(now) {
+            Some(Validity::Current { .. }) => &self.short_current,
+            Some(Validity::Expired { .. }) => &self.short_expired,
+            Some(Validity::NotYet { .. }) => &self.short_not_yet,
+            Some(Validity::NoExpiry) => &self.short_no_expiry,
+            None => return algorithm.clone(),
+        };
+        format!("{algorithm} · {state}")
+    }
+
+    /// RG-116 : le numéro d'un nom donné par l'outil, dans cette langue.
+    pub fn page_number(&self, name: &str) -> Option<u32> {
+        let (start, end) = self.page_name.split_once("{number}")?;
+        name.strip_prefix(start)?.strip_suffix(end)?.parse().ok()
+    }
+
+    /// RG-130 : l'âge d'un ancien token, ou sa date au bout d'un jour.
+    pub fn replaced_at(&self, at: i64, now: i64) -> String {
+        // L'horloge a pu reculer : jamais « dans 5 min ».
+        let at = at.min(now);
+        if now - at < DAY {
+            return self.gap(gap(now, at));
+        }
+        self.local_time(at, &self.old_date_format)
+    }
+
+    /// RG-129
+    pub fn delay(&self, milliseconds: u32) -> String {
+        match milliseconds {
+            0 => self.no_delay.clone(),
+            _ if milliseconds.is_multiple_of(1000) => {
+                format!("{} {}", milliseconds / 1000, self.second)
+            }
+            _ => format!("{milliseconds} {}", self.millisecond),
+        }
+    }
+
     fn local_date(&self, at: i64) -> String {
+        self.local_time(at, &self.date_format)
+    }
+
+    fn local_time(&self, at: i64, format: &str) -> String {
         match DateTime::from_timestamp(at, 0) {
-            Some(date) => date
-                .with_timezone(&Local)
-                .format(&self.date_format)
-                .to_string(),
+            Some(date) => date.with_timezone(&Local).format(format).to_string(),
             None => self.invalid_date.clone(),
         }
     }

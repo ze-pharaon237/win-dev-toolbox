@@ -20,6 +20,7 @@ fn options<'a>(dates: &'a [DateMark], describe: &'a dyn Fn(DateValue) -> String)
         has_numbers: true,
         has_icons: true,
         is_masked: false,
+        keeps_previous: false,
         dates,
         describe_date: describe,
     }

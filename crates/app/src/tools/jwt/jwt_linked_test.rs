@@ -31,7 +31,7 @@ impl Bench {
     }
 
     /// La couleur d'un texte dessiné.
-    fn color_of(&self, part: &str) -> egui::Color32 {
+    pub(super) fn color_of(&self, part: &str) -> egui::Color32 {
         let shapes = &self.harness.output().shapes;
         let found = shapes.iter().find_map(|clipped| match &clipped.shape {
             Shape::Text(text) if text.galley.text().contains(part) => {
@@ -176,7 +176,7 @@ fn copying_while_typing_gives_the_new_token() {
     assert_eq!(bench.token(), signed_token("{\"a\":2}"));
 
     bench.type_over("Contenu", "{\"a\":3}");
-    bench.harness.state_mut().hidden();
+    bench.leave();
     assert!(!bench.tool().is_waiting());
     bench.settle();
     assert_eq!(bench.token(), signed_token("{\"a\":3}"));
@@ -201,7 +201,7 @@ fn copying_an_invalid_json_gives_nothing() {
     assert!(bench.shows("Token pas à jour"));
 }
 
-// RG-89, RG-104, RG-157 : chaque élément suit les autres, et l'original revient à l'octet près.
+// RG-89, RG-104, RG-168 : chaque élément suit les autres, et l'original revient à l'octet près.
 #[test]
 fn elements_follow_each_other_and_the_original_comes_back() {
     let mut bench = Bench::new();
@@ -226,7 +226,7 @@ fn elements_follow_each_other_and_the_original_comes_back() {
     assert_eq!(bench.tool().content.text(), "{\n  \"b\": 3\n}");
 
     assert_eq!(bench.tool().original.as_deref(), Some(pasted.as_str()));
-    bench.click(&format!("{} Original", icons::ARROW_COUNTER_CLOCKWISE));
+    bench.click("Original : reprendre le token collé, sans mes modifications");
     assert_eq!(bench.token(), pasted);
     assert_eq!(bench.tool().content.text(), "{\n  \"a\": 1\n}");
     assert!(bench.shows("Signature non vérifiée"));
@@ -496,7 +496,7 @@ fn a_long_message_leaves_room_for_the_secret() {
     bench.paste("Signature", "-----BEGIN PUBLIC KEY-----");
     let field = bench.area("Signature");
     let choice = bench.harness.get_by_label("Base64").rect();
-    assert!(field.height() >= 20.0, "{field:?}");
+    assert!(field.height() >= 14.0, "{field:?}");
     assert!(field.bottom() <= choice.top(), "{field:?} {choice:?}");
     assert!(choice.bottom() < 508.0, "{choice:?}");
 
@@ -504,7 +504,7 @@ fn a_long_message_leaves_room_for_the_secret() {
     bench.paste_over("Signature", " court");
     let field = bench.area("Signature");
     let choice = bench.harness.get_by_label("Base64").rect();
-    assert!(field.height() >= 20.0, "{field:?}");
+    assert!(field.height() >= 14.0, "{field:?}");
     assert!(field.bottom() <= choice.top(), "{field:?} {choice:?}");
     bench.click("Signer avec cette clé");
     assert_eq!(bench.signature(), Some(Signature::Valid));
