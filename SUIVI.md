@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 4 du JWT (clés PEM, `RS…`, `PS…`, `ES…` et `EdDSA`).
+- **Dernière tâche réalisée :** cadrage du module Ansible Vault.
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** cadrage du module Ansible Vault.
+- **Tâche suivante :** livraison 1 d'Ansible Vault (lire un vault).
