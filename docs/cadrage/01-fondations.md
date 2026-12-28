@@ -16,8 +16,8 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 |---|---|---|---|
 | **F-01** | Fenêtre redimensionnable, avec un menu réductible aux icônes et l'outil choisi à droite | Première | Fait |
 | **F-02** | Outil d'exemple, retiré quand le JWT est prêt | Première | Supprimée |
-| **F-03** | Traitement long en arrière-plan, avec état affiché et annulation | Première | Prévu |
-| **F-04** | Messages d'erreur communs à tous les outils | Première | Prévu |
+| **F-03** | Traitement long en arrière-plan, avec état affiché et annulation | Première | Fait |
+| **F-04** | Messages d'erreur communs à tous les outils | Première | Fait |
 | **F-05** | Style de base commun : espacements, boutons, champs | Première | Fait |
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
 | **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
@@ -290,7 +290,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [x] Une bibliothèque réseau ajoutée exprès fait échouer `make check` (RG-22, RG-23).
 - [x] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
 - [x] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
-- [ ] La logique des outils compile et se teste sans egui (RG-19).
+- [x] La logique des outils compile et se teste sans egui (RG-19).
 - [x] `make build` échoue si un exe demande une DLL non fournie par Windows (RG-21).
 - [x] Après un build, aucun fichier du projet n'appartient à root (RG-25).
 

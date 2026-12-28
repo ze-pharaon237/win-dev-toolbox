@@ -1,0 +1,74 @@
+# Textes de l'outil JWT en anglais. Les mêmes clés existent dans fr.toml (RG-60).
+name = "JWT"
+description = "Read a token: header, payload, dates and expiry"
+
+# Titres des blocs
+token = "Token"
+header = "Header"
+content = "Payload"
+
+# Boutons
+copy = "Copy"
+cut = "Cut"
+paste = "Paste"
+select_all = "Select all"
+format = "Format (Ctrl + Shift + F)"
+cancel = "Cancel"
+update = "Update"
+replace = "Paste over the text"
+clear = "Clear the page"
+locked = "Read only. Click to edit."
+unlocked = "Editable. Click to make read only."
+
+# États
+empty_page = "Paste a token to read it."
+signature_not_verified = "Signature not verified"
+unsigned = "Unsigned"
+out_of_date = "Token out of date: it no longer matches the JSON shown."
+current = "Active, expires {gap}"
+expired = "Expired {gap}"
+not_yet = "Not valid yet, will be {gap}"
+no_expiry = "No expiry"
+
+# Dates
+date_format = "%Y-%m-%d %H:%M"
+date = "{date}, {gap}"
+milliseconds = "In milliseconds: {date}"
+invalid_date = "Not a valid date"
+now = "now"
+future = "in {count} {unit}"
+past = "{count} {unit} ago"
+second = "s"
+minute = "min"
+hour = "h"
+day = "d"
+year = "year"
+years = "years"
+
+# Calcul
+computing = "Computing…"
+cancelled = "Computation cancelled: the token is out of date. Your texts are still here."
+crashed = "An unexpected error stopped the computation. Your texts are still here."
+
+# Token illisible
+part_count = "A token has three parts separated by dots. Here: {count}."
+header_not_base64 = "The token header is not Base64URL. Check that it was copied in full."
+content_not_base64 = "The token payload is not Base64URL. Check that it was copied in full."
+signature_not_base64 = "The token signature is not Base64URL. Check that it was copied in full."
+header_not_text = "The token header is not readable text."
+
+# JSON
+json_error = "Invalid JSON, line {line}, column {column}."
+not_an_object = "A JSON object is needed, between braces."
+duplicate = "A field appears twice at the same level, lines {first} and {second}. Which value counts depends on the program reading the token."
+not_json = "This payload is not JSON."
+binary = "This payload is not JSON and cannot be read as text. Size: {size}."
+encrypted = "Encrypted payload, not supported."
+
+# Tailles
+too_long = "Text too long, nothing was pasted. The limit is {limit}."
+large = "This text is {size}. Making it editable, with the padlock, may slow the app down and needs about {memory} of RAM."
+bytes = "bytes"
+kilobytes = "KB"
+megabytes = "MB"
+decimal_mark = "."

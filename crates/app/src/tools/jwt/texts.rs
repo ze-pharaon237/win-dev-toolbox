@@ -1,0 +1,175 @@
+//! Les textes de l'outil, dans les deux langues (RG-60), et ceux qui se calculent : dates et tailles.
+
+use std::sync::LazyLock;
+
+use chrono::{DateTime, Local};
+use serde::Deserialize;
+
+use super::dates::{DateValue, Gap, Unit, Validity, gap};
+use crate::i18n::Language;
+
+#[cfg(test)]
+#[path = "texts_test.rs"]
+mod texts_test;
+
+const FRENCH_SOURCE: &str = include_str!("locales/fr.toml");
+const ENGLISH_SOURCE: &str = include_str!("locales/en.toml");
+
+static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
+static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
+
+pub const KILOBYTE: usize = 1024;
+pub const MEGABYTE: usize = 1024 * KILOBYTE;
+
+/// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Texts {
+    pub name: String,
+    pub description: String,
+    pub token: String,
+    pub header: String,
+    pub content: String,
+    pub copy: String,
+    pub cut: String,
+    pub paste: String,
+    pub select_all: String,
+    pub format: String,
+    pub cancel: String,
+    pub update: String,
+    pub replace: String,
+    pub clear: String,
+    pub locked: String,
+    pub unlocked: String,
+    pub empty_page: String,
+    pub signature_not_verified: String,
+    pub unsigned: String,
+    pub out_of_date: String,
+    pub current: String,
+    pub expired: String,
+    pub not_yet: String,
+    pub no_expiry: String,
+    pub date_format: String,
+    pub date: String,
+    pub milliseconds: String,
+    pub invalid_date: String,
+    pub now: String,
+    pub future: String,
+    pub past: String,
+    pub second: String,
+    pub minute: String,
+    pub hour: String,
+    pub day: String,
+    pub year: String,
+    pub years: String,
+    pub computing: String,
+    pub cancelled: String,
+    pub crashed: String,
+    pub part_count: String,
+    pub header_not_base64: String,
+    pub content_not_base64: String,
+    pub signature_not_base64: String,
+    pub header_not_text: String,
+    pub json_error: String,
+    pub not_an_object: String,
+    pub duplicate: String,
+    pub not_json: String,
+    pub binary: String,
+    pub encrypted: String,
+    pub too_long: String,
+    pub large: String,
+    pub bytes: String,
+    pub kilobytes: String,
+    pub megabytes: String,
+    pub decimal_mark: String,
+}
+
+impl Texts {
+    pub fn of(language: Language) -> &'static Self {
+        match language {
+            Language::French => &FRENCH,
+            Language::English => &ENGLISH,
+        }
+    }
+
+    /// RG-73, RG-128 : le texte d'une bulle.
+    pub fn date_value(&self, value: DateValue, now: i64) -> String {
+        match value {
+            DateValue::At(at) => {
+                let text = self.date.replace("{date}", &self.local_date(at));
+                text.replace("{gap}", &self.gap(gap(now, at)))
+            }
+            DateValue::Milliseconds(at) => {
+                self.milliseconds.replace("{date}", &self.local_date(at))
+            }
+            DateValue::Invalid => self.invalid_date.clone(),
+        }
+    }
+
+    /// RG-74
+    pub fn validity(&self, validity: Validity, now: i64) -> String {
+        let (text, at) = match validity {
+            Validity::Current { until } => (&self.current, until),
+            Validity::Expired { since } => (&self.expired, since),
+            Validity::NotYet { from } => (&self.not_yet, from),
+            Validity::NoExpiry => return self.no_expiry.clone(),
+        };
+        text.replace("{gap}", &self.gap(gap(now, at)))
+    }
+
+    fn local_date(&self, at: i64) -> String {
+        match DateTime::from_timestamp(at, 0) {
+            Some(date) => date
+                .with_timezone(&Local)
+                .format(&self.date_format)
+                .to_string(),
+            None => self.invalid_date.clone(),
+        }
+    }
+
+    fn gap(&self, gap: Gap) -> String {
+        if gap.count == 0 {
+            return self.now.clone();
+        }
+        let unit = match gap.unit {
+            Unit::Second => &self.second,
+            Unit::Minute => &self.minute,
+            Unit::Hour => &self.hour,
+            Unit::Day => &self.day,
+            Unit::Year if gap.count == 1 => &self.year,
+            Unit::Year => &self.years,
+        };
+        let text = if gap.is_future {
+            &self.future
+        } else {
+            &self.past
+        };
+        text.replace("{count}", &gap.count.to_string())
+            .replace("{unit}", unit)
+    }
+
+    /// Une décimale au plus, et seulement pour les Mo.
+    pub fn size(&self, bytes: usize) -> String {
+        if bytes < KILOBYTE {
+            return format!("{bytes} {}", self.bytes);
+        }
+        if bytes < MEGABYTE {
+            return format!("{} {}", bytes / KILOBYTE, self.kilobytes);
+        }
+        let tenths = bytes / (MEGABYTE / 10);
+        let mut number = (tenths / 10).to_string();
+        if !tenths.is_multiple_of(10) {
+            number += &format!("{}{}", self.decimal_mark, tenths % 10);
+        }
+        format!("{number} {}", self.megabytes)
+    }
+}
+
+fn parse(source: &str) -> Result<Texts, toml::de::Error> {
+    toml::from_str(source)
+}
+
+/// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.
+fn built_in(source: &str) -> Texts {
+    parse(source).expect("built-in locale file is valid")
+}

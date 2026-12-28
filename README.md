@@ -2,7 +2,11 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour. Aucun outil n'est encore disponible.
+**État :** premier outil en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+
+## Outils
+
+- **JWT** : lire un token, avec ses dates lisibles et son expiration. La signature n'est pas encore vérifiée, et rien n'est gardé à la fermeture.
 
 ## Installer
 
@@ -65,7 +69,7 @@ Ceux de l'installeur sont dans `installer/texts.nsh`. S'il en manque un, c'est `
 ### Ajouter un outil
 
 1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : sa logique dans un fichier sans egui, son affichage et ses textes dans les deux langues.
-2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Un calcul qui peut durer passe par `worker.rs`, un message d'erreur par `messages.rs`.
 3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
 
 L'accueil et la barre de titre l'affichent alors sans autre changement.
@@ -73,7 +77,8 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 ## Documentation
 
 - [Projet](docs/projet.md) : but, contraintes, architecture et feuille de route.
-- [Fondations](docs/cadrage/01-fondations.md) : règles et critères de l'étape en cours.
+- [Fondations](docs/cadrage/01-fondations.md) : règles et critères de la base commune.
+- [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'étape en cours.
 
 ## Licence
 

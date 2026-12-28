@@ -29,6 +29,7 @@ mod folder;
 mod home;
 mod i18n;
 mod logger;
+mod messages;
 mod notices;
 mod settings;
 mod settings_page;
@@ -40,6 +41,7 @@ mod title_bar;
 mod tools;
 mod updates;
 mod window;
+mod worker;
 
 #[cfg(test)]
 mod main_test;
@@ -88,6 +90,7 @@ fn main() -> ExitCode {
     let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
     let language = store.values.language.unwrap_or(system_language);
     let started = Arc::new(AtomicBool::new(false));
+    let tools = tools::all(&logger);
     let setup = Setup {
         update_program: Arc::new(Updater::new(&folder)),
         // RG-52 : écrit par updater.exe quand il rouvre l'ancienne version.
@@ -118,7 +121,7 @@ fn main() -> ExitCode {
                         window::bring_to_front(&ctx);
                     });
                 }
-                Ok(Box::new(App::new(&cc.egui_ctx, tools::all(), setup)))
+                Ok(Box::new(App::new(&cc.egui_ctx, tools, setup)))
             }),
         )
     });

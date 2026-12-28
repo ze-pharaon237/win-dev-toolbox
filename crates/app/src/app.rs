@@ -116,6 +116,7 @@ impl App {
         // Relevée avant les panneaux, qui réduisent la zone libre.
         let whole_window = ui.max_rect();
         let language = self.language();
+        let before = self.view;
         title_bar::show(ui, &mut self.view, &self.tools, language);
         notices::show(ui, &mut self.notices, language);
         let frame = Frame::new()
@@ -132,6 +133,13 @@ impl App {
                 .auto_shrink(false)
                 .show(ui, |ui| self.page(ui));
         });
+        // RG-147 : un outil qu'on quitte abandonne son calcul.
+        if let View::Tool(index) = before
+            && before != self.view
+            && let Some(tool) = self.tools.get_mut(index)
+        {
+            tool.hidden();
+        }
         window::resize_from_edges(ui, whole_window);
     }
 

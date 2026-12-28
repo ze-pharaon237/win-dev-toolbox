@@ -1,6 +1,6 @@
 # JWT
 
-**État :** fiche validée, aucune livraison commencée.
+**État :** fiche validée, livraison 1 faite.
 
 Les numéros suivent ceux des fondations et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées. RG-92, RG-97 et RG-99, écrites dans un premier brouillon, ont été supprimées et ne sont pas réutilisées. RG-102 et RG-103 sont dans l'[ADR 0015](../adr/0015-question-a-la-fermeture.md).
 
@@ -19,18 +19,18 @@ L'outil sert avec des données de test. Ce qui est gardé, ou non, est le choix 
 
 | N° | Fonctionnalité | Version | Statut |
 |---|---|---|---|
-| **F-23** | Lire un token : en-tête, contenu, dates lisibles, expiration | Première | Prévu |
+| **F-23** | Lire un token : en-tête, contenu, dates lisibles, expiration | Première | Fait |
 | **F-24** | Vérifier la signature avec un secret ou une clé | Première | Prévu |
 | **F-25** | Modifier n'importe quel élément : les autres suivent, le token d'origine est gardé | Première | Prévu |
-| **F-26** | Copier l'en-tête, le contenu ou le token | Première | Prévu |
+| **F-26** | Copier l'en-tête, le contenu ou le token | Première | Fait |
 | **F-30** | Générer un token à partir d'un JSON collé ou saisi | Première | Prévu |
 | **F-31** | Tokens sans signature (`alg: none`), lus et produits | Première | Prévu |
-| **F-32** | Mise en forme du JSON, automatique au collage, puis par bouton ou raccourci | Première | Prévu |
+| **F-32** | Mise en forme du JSON, automatique au collage, puis par bouton ou raccourci | Première | Fait |
 | **F-33** | Historique : une page par token, nommée, dupliquée ou épinglée, avec les tokens collés avant | Première | Prévu |
 | **F-34** | Reprise du travail à l'ouverture suivante | Première | Prévu |
 | **F-35** | Réglages de l'outil | Première | Prévu |
 | **F-36** | Raccourcis de test : dates en un clic, copie avec `Bearer ` | Première | Prévu |
-| **F-37** | Panneau des pages masquable et blocs redimensionnables | Première | Prévu |
+| **F-37** | Panneau des pages masquable et blocs redimensionnables | Première | En cours |
 | **F-27** | Clés au format JWK, et choix de la bonne clé dans un ensemble JWKS | Plus tard | Prévu |
 | **F-28** | Déchiffrer et chiffrer un token (JWE) | Plus tard | Prévu |
 | **F-29** | Clé lue dans un certificat, ou clé privée protégée par un mot de passe | Plus tard | Prévu |
@@ -326,19 +326,19 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 
 **Automatiques, dans `make check`**
 
-- [ ] Lecture sans bouton, avec espaces, retours à la ligne et `Bearer ` (RG-68, RG-69).
-- [ ] Ordre, grands nombres et doublons gardés à l'affichage, doublon signalé (RG-70, RG-71).
-- [ ] Contenu en texte, puis en octets quelconques (RG-72).
-- [ ] Dates : une seconde avant `exp`, à `exp`, avant `nbf`, sans `exp`. L'horloge est remplacée (RG-74).
-- [ ] Bulle correcte pour chaque date connue, après une modification, avec une valeur absurde et en millisecondes. Elle est absente du texte copié et du token (RG-73, RG-128).
+- [x] Lecture sans bouton, avec espaces, retours à la ligne et `Bearer ` (RG-68, RG-69).
+- [x] Ordre, grands nombres et doublons gardés à l'affichage, doublon signalé (RG-70, RG-71).
+- [x] Contenu en texte, puis en octets quelconques (RG-72).
+- [x] Dates : une seconde avant `exp`, à `exp`, avant `nbf`, sans `exp`. L'horloge est remplacée (RG-74).
+- [x] Bulle correcte pour chaque date connue, après une modification, avec une valeur absurde et en millisecondes. Elle est absente du texte copié et du token (RG-73, RG-128).
 - [ ] Cent caractères saisis d'affilée ne lancent qu'une mise à jour. « Copier » pendant le délai donne le token à jour (RG-129).
-- [ ] L'état passe à « Expiré » sans action, et aucune image n'est demandée quand l'outil est caché (RG-75).
+- [x] L'état passe à « Expiré » sans action, et aucune image n'est demandée quand l'outil est caché (RG-75).
 - [ ] Modifier le contenu, l'en-tête, l'algorithme puis le token : les autres éléments suivent, et le token d'origine reste identique à l'octet près (RG-89, RG-104).
 - [ ] Token modifié avec, puis sans clé : signé de nouveau, puis « Signature périmée » (RG-105, RG-106).
 - [ ] Saisir une clé ne change pas un token collé. « Signer avec cette clé » le change (RG-107).
 - [ ] Une signature abîmée à la main reste abîmée (RG-108).
 - [ ] Ajouter des espaces au JSON ne change pas le token (RG-109).
-- [ ] JSON incorrect : ligne et colonne, token « pas à jour », copie désactivée (RG-93).
+- [x] JSON incorrect : ligne et colonne, token « pas à jour », copie désactivée (RG-93).
 - [ ] Contenu relu identique, hors mise en forme, et dates inchangées (RG-94, RG-95).
 - [ ] Contenu seul, puis en-tête seul, dans une page vide (RG-110). Sans secret, puis avec (RG-111).
 - [ ] Pour chaque algorithme, un token signé par l'outil est « valide » dans l'outil. Les exemples des RFC 7515 et 8037 le sont aussi, et « invalides » avec un octet changé (RG-76, RG-79, RG-80).
@@ -351,15 +351,15 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 - [ ] Chaque format PEM accepté, et chaque format refusé avec son message (RG-84, RG-85).
 - [ ] Secret masqué, clé remplacée par son résumé (RG-86).
 - [ ] Secret court et clé RSA de 1024 bits : avertissement. Clé de plus de 8192 bits : refus (RG-87, RG-88). Clé publique seule : message (RG-96).
-- [ ] Mise en forme au collage, au bouton et au raccourci, jamais pendant la frappe (RG-113, RG-114).
+- [x] Mise en forme au collage, au bouton et au raccourci, jamais pendant la frappe (RG-113, RG-114).
 - [ ] Créer, renommer, dupliquer et supprimer une page. La copie est indépendante. Double-clic pour épingler (RG-115 à RG-117).
 - [ ] Coller un token par-dessus un autre : même page, ancien dans l'historique, retour et suppression possibles, 21e retiré. Heure affichée à 5 minutes, puis à 25 heures (RG-118, RG-130).
 - [ ] Page épinglée : gardée avec chacun des trois choix, et jamais dans la question (RG-119).
 - [ ] Afficher la liste n'ouvre aucun fichier de page. Changer de page ou d'outil libère la précédente, et tout est retrouvé au retour (RG-132, RG-141).
 - [ ] Page dans `.cache/jwt/`, puis dans `session/jwt/` une fois épinglée ou gardée. `.cache/` supprimé : les pages gardées s'ouvrent toujours (RG-131, RG-136).
-- [ ] Calcul ralenti exprès : l'interface répond, « Annuler » apparaît après une seconde, et le résultat annulé n'est jamais affiché (RG-144, RG-146).
+- [x] Calcul ralenti exprès : l'interface répond, « Annuler » apparaît après une seconde, et le résultat annulé n'est jamais affiché (RG-144, RG-146).
 - [ ] Changer d'outil et de page 20 fois pendant un gros calcul. Le test échoue si deux calculs tournent ensemble, si plus d'une demande attend, ou si la mémoire ne redescend pas (RG-144, RG-145, RG-147).
-- [ ] Plantage provoqué dans un calcul : message, appli ouverte, calcul suivant réussi (RG-148).
+- [x] Plantage provoqué dans un calcul : message, appli ouverte, calcul suivant réussi (RG-148).
 - [ ] Fermer pendant un enregistrement, puis pendant un calcul : le fichier est complet, et aucune question n'est posée pour le calcul (RG-142).
 - [ ] Réglage des clés sur « Non » : prévenu à la fermeture si une page gardée a une clé, et seulement dans ce cas (RG-140).
 - [ ] Arrêt brutal deux secondes après une saisie : session retrouvée, avec chacun des trois choix (RG-133, RG-134).
@@ -371,11 +371,11 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 - [ ] Fichier d'une page abîmé : mis de côté et signalé (RG-124).
 - [ ] « Effacer la page » vide tout, et `Ctrl` + `Z` ne ramène rien (RG-98).
 - [ ] Chaque limite de taille, juste en dessous et juste au-dessus. « Sans limite » accepte 20 Mo. JSON de plus de 250 Ko : avertissement, lecture seule, puis modifiable après mon choix, retenu avec la page. Token de plus de 250 Ko : jamais modifiable, mais remplaçable (RG-100, RG-125, RG-143).
-- [ ] Exemple de la RFC 7516 : reconnu comme chiffré (RG-101).
+- [x] Exemple de la RFC 7516 : reconnu comme chiffré (RG-101).
 - [ ] Choix de dates, et copie avec `Bearer ` (RG-126, RG-127).
 - [ ] Panneau masqué et tailles retrouvés après redémarrage. Tailles extrêmes à 900 × 600 : tout reste visible (RG-137, RG-138).
 - [ ] Boutons d'un bloc : cachés, puis visibles au survol et au clavier, sans déplacement. Celui de la signature copie le secret (RG-139).
-- [ ] La logique se teste sans egui (RG-19).
+- [x] La logique se teste sans egui (RG-19).
 
 **À la main, sous Windows**
 
@@ -392,7 +392,7 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 
 | Livraison | Contenu | Je peux vérifier | Statut |
 |---|---|---|---|
-| **1** | Onglet JWT, lecture, bulles de dates, mise en forme, copie au survol, blocs redimensionnables, erreurs, grands textes, thread de calcul avec « Annuler » (F-23, F-26, F-32, F-37, F-03, F-04) | Coller un token et le lire. Coller 1 Mo et continuer à utiliser l'appli | Prévu |
+| **1** | Onglet JWT, lecture, bulles de dates, mise en forme, copie au survol, blocs redimensionnables, erreurs, grands textes, thread de calcul avec « Annuler » (F-23, F-26, F-32, F-37, F-03, F-04) | Coller un token et le lire. Coller 1 Mo et continuer à utiliser l'appli | Fait |
 | **2** | `HS…` et `none`, éléments liés avec délai, token d'origine, génération depuis un JSON, raccourcis de test (F-24, F-25, F-30, F-31, F-36) | Usages 1 et 2 : générer un token et le décliner | Prévu |
 | **3** | Panneau des pages, fichiers, épingles, anciens tokens, question à la fermeture, reprise, réglages de l'outil, dossier `.cache/` (F-33, F-34, F-35, F-37, F-13) | Usage 4 : fermer, rouvrir, continuer. Tuer l'appli et retrouver la session. Passer de la 0.6.0 à cette version | Prévu |
 | **4** | Clés PEM et algorithmes `RS…`, `PS…`, `ES…` et `EdDSA` (F-24) | Usage 3 : contrôler la clé d'une API | Prévu |

@@ -11,6 +11,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU16, Ordering},
     },
+    time::Duration,
 };
 
 use chrono::{Datelike as _, Local, NaiveDate, NaiveDateTime};
@@ -47,6 +48,20 @@ pub enum Event<'a> {
     InstallingUpdate(Version),
     /// RG-52 : l'ancienne version a été remise en place.
     UpdateRolledBack,
+    /// RG-43 : le nom de l'outil est écrit dans le code, jamais saisi.
+    Task {
+        tool: &'static str,
+        end: TaskEnd,
+        elapsed: Duration,
+    },
+}
+
+/// RG-11 : les trois façons de finir, pour un traitement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskEnd {
+    Done,
+    Cancelled,
+    Failed,
 }
 
 impl Event<'_> {
@@ -58,11 +73,17 @@ impl Event<'_> {
             | Self::SettingsStuck
             | Self::SettingsNotSaved(_)
             | Self::FolderNotOpened(_)
-            | Self::UpdateRolledBack => LogLevel::Error,
+            | Self::UpdateRolledBack
+            | Self::Task {
+                end: TaskEnd::Failed,
+                ..
+            } => LogLevel::Error,
             Self::SettingsSetAside | Self::UpdateSearchFailed(_) => LogLevel::Warning,
-            Self::Started | Self::Stopped | Self::UpdateFound(_) | Self::InstallingUpdate(_) => {
-                LogLevel::Info
-            }
+            Self::Started
+            | Self::Stopped
+            | Self::UpdateFound(_)
+            | Self::InstallingUpdate(_)
+            | Self::Task { .. } => LogLevel::Info,
             Self::SettingsSaved
             | Self::OldLogsDeleted(_)
             | Self::CalledBySecondLaunch
@@ -90,6 +111,14 @@ impl fmt::Display for Event<'_> {
             Self::UpdateSearchFailed(failure) => write!(f, "update failed: {failure}"),
             Self::InstallingUpdate(version) => write!(f, "installing version {version}"),
             Self::UpdateRolledBack => write!(f, "update not installed, previous version restored"),
+            Self::Task { tool, end, elapsed } => {
+                let end = match end {
+                    TaskEnd::Done => "done",
+                    TaskEnd::Cancelled => "cancelled",
+                    TaskEnd::Failed => "failed",
+                };
+                write!(f, "task {end} tool={tool} ms={}", elapsed.as_millis())
+            }
         }
     }
 }

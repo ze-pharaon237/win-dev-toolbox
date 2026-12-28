@@ -59,6 +59,26 @@ fn events_are_written_one_per_line() {
     assert_eq!(read(&test, "2026-12-27.log"), expected);
 }
 
+// RG-11, RG-43 : un traitement note l'outil, sa durée et sa fin. Un échec est une erreur.
+#[test]
+fn a_task_is_written_with_its_end_and_duration() {
+    let test = TestFolder::new();
+    let (logger, _) = logger_at(&test, "2026-12-27 09:05:07");
+    for end in [TaskEnd::Done, TaskEnd::Cancelled, TaskEnd::Failed] {
+        logger.write(Event::Task {
+            tool: "jwt",
+            end,
+            elapsed: Duration::from_millis(1234),
+        });
+    }
+    assert_eq!(
+        read(&test, "2026-12-27.log"),
+        "09:05:07 INFO  task done tool=jwt ms=1234\n\
+         09:05:07 INFO  task cancelled tool=jwt ms=1234\n\
+         09:05:07 ERROR task failed tool=jwt ms=1234\n"
+    );
+}
+
 // RG-42 : à minuit, un nouveau fichier, et l'ancien devenu trop vieux est supprimé.
 #[test]
 fn the_file_changes_at_midnight() {

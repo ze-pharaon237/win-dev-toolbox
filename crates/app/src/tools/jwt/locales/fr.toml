@@ -1,0 +1,74 @@
+# Textes de l'outil JWT en français. Les mêmes clés existent dans en.toml (RG-60).
+name = "JWT"
+description = "Lire un token : en-tête, contenu, dates et expiration"
+
+# Titres des blocs
+token = "Token"
+header = "En-tête"
+content = "Contenu"
+
+# Boutons
+copy = "Copier"
+cut = "Couper"
+paste = "Coller"
+select_all = "Tout sélectionner"
+format = "Mettre en forme (Ctrl + Maj + F)"
+cancel = "Annuler"
+update = "Mettre à jour"
+replace = "Coller à la place du texte"
+clear = "Effacer la page"
+locked = "Lecture seule. Cliquer pour modifier."
+unlocked = "Modifiable. Cliquer pour passer en lecture seule."
+
+# États
+empty_page = "Colle un token pour le lire."
+signature_not_verified = "Signature non vérifiée"
+unsigned = "Non signé"
+out_of_date = "Token pas à jour : il ne correspond plus au JSON affiché."
+current = "En cours, expire {gap}"
+expired = "Expiré, {gap}"
+not_yet = "Pas encore valable, le sera {gap}"
+no_expiry = "Sans expiration"
+
+# Dates
+date_format = "%d/%m/%Y %H:%M"
+date = "{date}, {gap}"
+milliseconds = "En millisecondes : {date}"
+invalid_date = "Pas une date valable"
+now = "maintenant"
+future = "dans {count} {unit}"
+past = "il y a {count} {unit}"
+second = "s"
+minute = "min"
+hour = "h"
+day = "j"
+year = "an"
+years = "ans"
+
+# Calcul
+computing = "Calcul en cours…"
+cancelled = "Calcul annulé : le token n'est pas à jour. Tes textes sont toujours là."
+crashed = "Une erreur imprévue a arrêté le calcul. Tes textes sont toujours là."
+
+# Token illisible
+part_count = "Un token a trois parties séparées par des points. Ici : {count}."
+header_not_base64 = "L'en-tête du token n'est pas du Base64URL. Vérifie qu'il est copié en entier."
+content_not_base64 = "Le contenu du token n'est pas du Base64URL. Vérifie qu'il est copié en entier."
+signature_not_base64 = "La signature du token n'est pas du Base64URL. Vérifie qu'elle est copiée en entier."
+header_not_text = "L'en-tête du token n'est pas un texte lisible."
+
+# JSON
+json_error = "JSON incorrect, ligne {line}, colonne {column}."
+not_an_object = "Il faut un objet JSON, entre accolades."
+duplicate = "Un champ apparaît deux fois au même niveau, lignes {first} et {second}. Selon le programme qui lit le token, c'est l'une ou l'autre valeur qui compte."
+not_json = "Ce contenu n'est pas du JSON."
+binary = "Ce contenu n'est pas du JSON et ne se lit pas comme du texte. Taille : {size}."
+encrypted = "Contenu chiffré, non pris en charge."
+
+# Tailles
+too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}."
+large = "Ce texte fait {size}. Le rendre modifiable, avec le cadenas, peut ralentir l'appli et demande environ {memory} de RAM."
+bytes = "octets"
+kilobytes = "Ko"
+megabytes = "Mo"
+decimal_mark = ","

@@ -1,9 +1,13 @@
 //! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all`.
 //! RG-19 : sa logique va dans un fichier à part, sans egui. RG-20 : il n'utilise aucun autre outil.
 
+use std::sync::Arc;
+
 use eframe::egui;
 
-use crate::i18n::Language;
+use crate::{i18n::Language, logger::Logger};
+
+pub mod jwt;
 
 /// Ce que l'appli demande à un outil. Ses textes sont dans son dossier, dans les deux langues.
 pub trait Tool {
@@ -13,9 +17,11 @@ pub trait Tool {
     /// Une phrase courte, affichée sur l'accueil.
     fn description(&self, language: Language) -> &str;
     fn ui(&mut self, ui: &mut egui::Ui, language: Language);
+    /// Appelé quand une autre page remplace l'outil à l'écran.
+    fn hidden(&mut self) {}
 }
 
-/// Les outils, dans l'ordre des onglets. Vide jusqu'au premier outil (ADR 0010).
-pub fn all() -> Vec<Box<dyn Tool>> {
-    Vec::new()
+/// Les outils, dans l'ordre des onglets.
+pub fn all(logger: &Arc<Logger>) -> Vec<Box<dyn Tool>> {
+    vec![Box::new(jwt::JwtTool::new(Arc::clone(logger)))]
 }

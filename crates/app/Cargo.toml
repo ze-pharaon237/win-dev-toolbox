@@ -14,8 +14,9 @@ workspace = true
 
 [dependencies]
 # F-01 : fenêtre et interface. Version figée (RG-24). Les options par défaut sont coupées pour rester léger.
+# "clipboard" : copier et coller avec les autres applis (ADR 0018).
 # "x11" ne sert qu'à compiler et tester sous Linux.
-eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow", "x11"] }
+eframe = { version = "=0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "x11"] }
 # ADR 0005 : icônes Phosphor, toutes du même style, intégrées à l'exe.
 egui-phosphor = "=0.15.0"
 # RG-39, RG-60 : lire les fichiers de thème et de langue intégrés à l'exe, puis lire et écrire settings.toml (RG-36).
@@ -28,6 +29,10 @@ update-protocol = { path = "../update-protocol" }
 # RG-42 : heure locale et calcul des jours, que la bibliothèque standard ne sait pas faire (ADR 0008).
 # RG-49 : « serde » écrit le jour de la dernière recherche dans settings.toml.
 chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std", "serde"] }
+# F-23 : lire les parties d'un token.
+base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
+# RG-70, RG-93 : contrôler le JSON, avec la ligne et la colonne d'une erreur. Ne le réécrit jamais.
+serde_json = "=1.0.157"
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.

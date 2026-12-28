@@ -1,18 +1,19 @@
 //! Tests de confidentialité (F-17, niveau 3) : un parcours complet, observé de l'extérieur par
 //! `strace`. C'est `scripts/check-privacy.sh` qui juge les fichiers et le réseau (RG-12, RG-13).
 
-use std::{env, fs, panic, path::Path};
+use std::{env, fs, panic, path::Path, time::Duration};
 
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::{Harness, kittest::Queryable};
 
 use super::{
-    app_test::{click, click_tab, open},
+    app_test::{click, click_tab, fake_tools, open, open_with_tools},
     *,
 };
 use crate::{
     folder::{CACHE, SETTINGS_FILE},
-    logger,
+    logger, tools,
 };
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
@@ -32,6 +33,35 @@ fn all_contents(folder: &Path) -> String {
     text
 }
 
+/// JWT : un token valide, puis un JSON incorrect. Le texte repère est dans les deux.
+fn read_a_token(harness: &mut Harness<'_, App>) {
+    let shows_marker = |harness: &Harness<'_, App>| {
+        harness
+            .get_all_by_role(Role::MultilineTextInput)
+            .any(|field| field.value().is_some_and(|text| text.contains(MARKER)))
+    };
+    let encode = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let header = encode(r#"{"alg":"HS256"}"#);
+    let content = encode(&format!("{{\"sub\":\"{MARKER}\"}}"));
+    click_tab(harness, "JWT");
+    let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
+    fields.next().expect("token field").focus();
+    drop(fields);
+    harness.run();
+    harness.event(egui::Event::Paste(format!("{header}.{content}.ZmF1eA")));
+    // La lecture se fait dans son thread.
+    for _ in 0..2000 {
+        harness.run();
+        if shows_marker(harness) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(shows_marker(harness));
+    harness.event(egui::Event::Paste(format!("{{{MARKER}")));
+    harness.run();
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
 // sur le disque. Lancé à part : le relevé des plantages vaut pour tout le programme de test.
 #[test]
@@ -42,7 +72,12 @@ fn the_full_journey_keeps_the_text_private() {
     let folder = || AppFolder::new(Some(root.to_owned()));
 
     // Premier lancement : tous les écrans, et un texte saisi dans un outil.
-    let mut harness = open(folder(), 2, 900.0);
+    let with_real_tools = |logger: &Arc<Logger>| {
+        let mut tools = fake_tools(2);
+        tools.extend(tools::all(logger));
+        tools
+    };
+    let mut harness = open_with_tools(folder(), with_real_tools, 900.0, Arc::default());
     let log = Arc::clone(&harness.state().logger);
     logger::log_crashes(&log);
     log.write(Event::Started);
@@ -53,6 +88,7 @@ fn the_full_journey_keeps_the_text_private() {
     harness.run();
     let typed = harness.get_by_role(Role::TextInput).value();
     assert_eq!(typed.as_deref(), Some(MARKER));
+    read_a_token(&mut harness);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
