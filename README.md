@@ -2,7 +2,40 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** fondations en cours. L'appli s'ouvre sur une fenêtre vide, aucun outil n'est encore disponible.
+**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour. Aucun outil n'est encore disponible.
+
+## Installer
+
+Les fichiers sont dans les [versions publiées](https://github.com/ze-pharaon237/win-dev-toolbox/releases). Aucun droit administrateur n'est nécessaire. Deux formes, avec la même appli :
+
+- **Installeur**, `NgBlays-DevToolBox-<version>-setup.exe` : il propose le dossier `%LOCALAPPDATA%\Programs\ngblays-dev-toolbox`, des raccourcis dans le menu Démarrer et sur le bureau, puis de lancer l'appli. Elle se désinstalle depuis les Paramètres de Windows. Les réglages et les journaux restent, sauf si on coche leur suppression.
+- **`.zip`**, `NgBlays-DevToolBox-<version>.zip` : à extraire où on veut, puis lancer `NgBlays-DevToolBox.exe`. Pour le retirer, supprimer le dossier.
+
+Aucun fichier n'est signé : Windows affiche un avertissement SmartScreen au premier lancement.
+
+### Vérifier l'origine d'un fichier
+
+Chaque fichier publié est construit par GitHub Actions, avec une attestation qui prouve de quel commit il vient. Avec [GitHub CLI](https://cli.github.com) :
+
+```sh
+gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon237/win-dev-toolbox
+```
+
+### Mettre à jour
+
+Dans les réglages, « Chercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
+
+L'appli elle-même n'utilise jamais le réseau. C'est `updater.exe`, à côté d'elle, qui contacte GitHub, et seulement GitHub. Il n'envoie rien d'autre que sa demande.
+
+## Fichiers de l'appli
+
+L'appli n'écrit que dans son propre dossier, celui de l'exe.
+
+| Fichier ou dossier | Contenu |
+|---|---|
+| `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
+| `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
+| `cache/` | Fichiers temporaires et mise à jour téléchargée, à supprimer sans risque |
 
 ## Développer
 
@@ -10,8 +43,9 @@ Il faut `make` et Docker, rien d'autre.
 
 | Commande | Effet |
 |---|---|
-| `make check` | Vérifie le formatage, le lint, les tests et les dépendances |
-| `make build` | Produit `dist/NgBlays-DevToolBox.exe` |
+| `make check` | Vérifie le formatage, le lint, les tests, la confidentialité et les dépendances |
+| `make check-ci` | La même chose sans les tests d'interface et de confidentialité, pour la CI |
+| `make build` | Produit dans `dist/` les deux exe, l'installeur et le `.zip` |
 | `make fmt` | Remet le code en forme |
 | `make lock` | Met `Cargo.lock` à jour après un changement de version |
 | `make clean` | Supprime `target/` et `dist/` |
@@ -19,6 +53,22 @@ Il faut `make` et Docker, rien d'autre.
 Le premier lancement est long : il prépare l'image Docker et compile les bibliothèques.
 
 La version est écrite à un seul endroit, dans le `Cargo.toml` de la racine. Une PR doit l'augmenter, ou porter le label `sans-release`.
+
+**Fusionner une PR sans ce label publie la version**, définitivement : une version publiée ne peut plus être modifiée. Le réglage « immutable releases » du dépôt doit être activé.
+
+### Changer un texte
+
+Les textes de l'appli sont dans `crates/app/locales/`, un fichier par langue. `make check` échoue si un texte manque dans l'une des deux.
+
+Ceux de l'installeur sont dans `installer/texts.nsh`. S'il en manque un, c'est `make build` qui échoue.
+
+### Ajouter un outil
+
+1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : sa logique dans un fichier sans egui, son affichage et ses textes dans les deux langues.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage.
+3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
+
+L'accueil et la barre de titre l'affichent alors sans autre changement.
 
 ## Documentation
 

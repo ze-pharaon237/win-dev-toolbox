@@ -1,0 +1,80 @@
+# Textes de l'interface en français. Les mêmes clés existent dans en.toml (RG-60).
+language_name = "Français"
+
+[bar]
+home = "Accueil"
+settings = "Réglages"
+minimize = "Réduire"
+maximize = "Agrandir"
+restore = "Restaurer"
+close = "Fermer"
+
+[home]
+title = "Choisis un outil"
+no_tools = "Aucun outil disponible."
+
+[settings]
+title = "Réglages"
+appearance = "Apparence"
+theme = "Thème"
+theme_help = "Au premier lancement, celui de Windows"
+light = "Clair"
+dark = "Sombre"
+language = "Langue"
+language_help = "Au premier lancement, celle de Windows"
+log = "Journal"
+log_enabled = "Tenir un journal"
+log_enabled_help = "Désactivé, rien n'est noté, même un plantage"
+enabled = "Activé"
+disabled = "Désactivé"
+log_level = "Niveau"
+log_level_help = "Chaque niveau comprend les plus graves"
+level_error = "Erreurs"
+level_warning = "Avertissements"
+level_info = "Infos"
+level_debug = "Débogage"
+log_days = "Durée de conservation"
+log_days_help = "Les fichiers plus anciens sont supprimés"
+days = "jours"
+log_folder = "Dossier du journal"
+log_folder_help = "Un fichier par jour, sans jamais le texte saisi"
+open_folder = "Ouvrir le dossier"
+updates = "Mises à jour"
+auto_update = "Recherche automatique"
+auto_update_help = "Annonce une nouvelle version, sans la télécharger"
+never = "Jamais"
+at_startup = "Au démarrage"
+check_update = "Nouvelle version"
+check_update_help = "Cherche sur GitHub"
+check_now = "Chercher maintenant"
+checking = "Recherche en cours…"
+up_to_date = "Aucune version plus récente"
+available = "La version {version} est disponible"
+install = "Installer"
+downloading = "Téléchargement de la version {version}…"
+about = "À propos"
+version = "Version"
+app_folder = "Dossier de l'appli"
+
+[notices]
+dismiss = "Masquer ce message"
+folder_read_only = "Le dossier de l'appli n'est pas modifiable. Réglages, contenu et journal ne seront pas enregistrés."
+settings_set_aside = "Le fichier de réglages était illisible. Il est mis de côté dans le dossier de l'appli, et les réglages par défaut sont utilisés."
+settings_stuck = "Le fichier de réglages est illisible et n'a pas pu être mis de côté. Corrige ou supprime settings.toml, puis relance l'appli. D'ici là, les réglages ne seront pas enregistrés."
+settings_not_saved = "Les réglages n'ont pas pu être enregistrés. Vérifie l'espace libre et le fichier settings.toml."
+folder_not_opened = "Le dossier du journal n'a pas pu être ouvert."
+update_available = "La version {version} est disponible. Elle s'installe depuis les réglages."
+update_not_installed = "La mise à jour n'a pas pu être installée. La version précédente a été remise en place."
+
+[update_failures]
+network = "GitHub est injoignable. Vérifie la connexion, puis réessaie."
+refused = "GitHub a refusé la demande. Réessaie plus tard."
+invalid = "Le fichier ou la réponse reçus sont inattendus. Rien n'est installé."
+disk = "Le fichier n'a pas pu être enregistré. Vérifie l'espace libre."
+unavailable = "updater.exe est absent ou bloqué. Réinstalle l'appli."
+
+[startup]
+display_error = """
+L'affichage n'a pas pu démarrer. OpenGL est sans doute absent ou trop ancien sur ce PC.
+
+Mets à jour le pilote de la carte graphique, puis relance l'appli."""

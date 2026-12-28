@@ -1,0 +1,78 @@
+//! Le dossier de l'appli, celui de l'exe. RG-13 : tout ce qu'elle écrit est dedans.
+
+use std::{
+    env,
+    fs::{self, File},
+    io,
+    path::{Path, PathBuf},
+};
+
+#[cfg(test)]
+#[path = "folder_test.rs"]
+pub mod folder_test;
+
+pub const SETTINGS_FILE: &str = "settings.toml";
+pub const LOGS: &str = "logs";
+/// Fichiers temporaires : peut être supprimé à tout moment.
+pub const CACHE: &str = "cache";
+
+const WRITE_TEST_FILE: &str = ".write-test";
+
+pub struct AppFolder {
+    /// Vide si Windows ne dit pas où est l'exe : rien n'est alors ni lu ni écrit.
+    root: Option<PathBuf>,
+    writable: bool,
+}
+
+impl AppFolder {
+    pub fn locate() -> Self {
+        let exe = env::current_exe().ok();
+        Self::new(exe.and_then(|exe| Some(exe.parent()?.to_owned())))
+    }
+
+    pub fn new(root: Option<PathBuf>) -> Self {
+        let writable = root.as_deref().is_some_and(is_writable);
+        Self { root, writable }
+    }
+
+    pub fn root(&self) -> Option<&Path> {
+        self.root.as_deref()
+    }
+
+    /// RG-41 : vide si le dossier n'est pas modifiable. Tout ce qui écrit passe par ici.
+    pub fn writable_root(&self) -> Option<&Path> {
+        self.root().filter(|_| self.writable)
+    }
+}
+
+/// Seul un essai le dit : les droits de Windows sont trop nombreux pour être devinés.
+fn is_writable(root: &Path) -> bool {
+    let file = root.join(WRITE_TEST_FILE);
+    let created = File::create(&file).is_ok();
+    // Sans gravité si la suppression échoue : le fichier est vide et resservira.
+    let _ = fs::remove_file(&file);
+    created
+}
+
+/// Ouvre un dossier de l'appli dans l'Explorateur, créé au besoin.
+pub fn open(folder: &Path) -> io::Result<()> {
+    fs::create_dir_all(folder)?;
+    show_in_explorer(folder)
+}
+
+#[cfg(windows)]
+fn show_in_explorer(folder: &Path) -> io::Result<()> {
+    // Chemin complet : un « explorer.exe » déposé ailleurs ne peut pas être lancé à sa place.
+    let windows = env::var_os("SystemRoot").ok_or(io::ErrorKind::NotFound)?;
+    let explorer = PathBuf::from(windows).join("explorer.exe");
+    std::process::Command::new(explorer)
+        .arg(folder)
+        .spawn()
+        .map(drop)
+}
+
+/// Linux ne sert qu'aux tests : rien ne s'ouvre.
+#[cfg(not(windows))]
+fn show_in_explorer(_folder: &Path) -> io::Result<()> {
+    Ok(())
+}

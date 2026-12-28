@@ -1,36 +1,132 @@
 // Pas de console noire derrière la fenêtre, sauf en débogage.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::{
+    env,
+    panic::{self, AssertUnwindSafe},
+    process::ExitCode,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
 use eframe::egui;
+use update_protocol::UPDATE_FAILED;
+
+use crate::{
+    app::{App, Setup},
+    folder::AppFolder,
+    i18n::Language,
+    logger::{Event, Logger},
+    settings::SettingsStore,
+    single_instance::Lock,
+    updates::Updater,
+};
+
+mod app;
+mod folder;
+mod home;
+mod i18n;
+mod logger;
+mod notices;
+mod settings;
+mod settings_page;
+mod single_instance;
+mod startup_error;
+mod style;
+mod theme;
+mod title_bar;
+mod tools;
+mod updates;
+mod window;
 
 #[cfg(test)]
 mod main_test;
+#[cfg(test)]
+mod source_rules_test;
 
-const APP_NAME: &str = "NgBlays - Dev ToolBox";
+pub const APP_NAME: &str = "NgBlays - Dev ToolBox";
 // RG-04 : taille à l'ouverture et taille minimale.
 const INITIAL_SIZE: [f32; 2] = [1100.0, 720.0];
 const MIN_SIZE: [f32; 2] = [900.0, 600.0];
 
-/// F-01 : la fenêtre de l'appli. Vide pour l'instant, l'accueil (F-11) arrive à la livraison 2.
-struct App;
-
-impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::CentralPanel::default().show(ui, |_ui| {});
-    }
-}
-
-/// RG-04 : taille de la fenêtre, redimensionnable par défaut.
+/// RG-04 : taille de la fenêtre, redimensionnable par défaut. RG-64 : l'appli dessine sa barre.
 fn viewport() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default()
         .with_inner_size(INITIAL_SIZE)
         .with_min_inner_size(MIN_SIZE)
+        .with_decorations(false)
 }
 
-fn main() -> eframe::Result {
+/// Lance `run` et dit si l'affichage a échoué au démarrage (RG-17). Sans OpenGL, egui renvoie
+/// une erreur ou panique, selon le cas. Une panique plus tard n'est pas une erreur de démarrage :
+/// elle continue son chemin.
+fn failed_to_start(started: &AtomicBool, run: impl FnOnce() -> eframe::Result) -> bool {
+    match panic::catch_unwind(AssertUnwindSafe(run)) {
+        Ok(result) => result.is_err(),
+        Err(_) if !started.load(Ordering::Relaxed) => true,
+        Err(payload) => panic::resume_unwind(payload),
+    }
+}
+
+fn main() -> ExitCode {
+    let folder = AppFolder::locate();
+    // RG-05 : si une fenêtre est déjà ouverte depuis ce dossier, elle passe devant et tout s'arrête ici.
+    let lock = match folder.root().map(Lock::acquire) {
+        Some(None) => return ExitCode::SUCCESS,
+        Some(lock) => lock,
+        None => None,
+    };
+
+    let (store, problem) = SettingsStore::load(&folder);
+    let logger = Arc::new(Logger::new(&folder, &store.values));
+    logger::log_crashes(&logger);
+    logger.write(Event::Started);
+
+    // RG-59 : tant que je n'ai pas choisi, la langue est celle de Windows.
+    let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
+    let language = store.values.language.unwrap_or(system_language);
+    let started = Arc::new(AtomicBool::new(false));
+    let setup = Setup {
+        update_program: Arc::new(Updater::new(&folder)),
+        // RG-52 : écrit par updater.exe quand il rouvre l'ancienne version.
+        update_failed: env::args_os().any(|arg| arg == UPDATE_FAILED),
+        folder,
+        store,
+        problem,
+        logger: Arc::clone(&logger),
+        system_language,
+        started: Arc::clone(&started),
+    };
     let options = eframe::NativeOptions {
         viewport: viewport(),
         ..Default::default()
     };
-    eframe::run_native(APP_NAME, options, Box::new(|_cc| Ok(Box::new(App))))
+
+    let failed = failed_to_start(&started, || {
+        eframe::run_native(
+            APP_NAME,
+            options,
+            Box::new(|cc| {
+                window::add_shadow(cc);
+                if let Some(lock) = &lock {
+                    let ctx = cc.egui_ctx.clone();
+                    let logger = Arc::clone(&logger);
+                    lock.on_second_launch(move || {
+                        logger.write(Event::CalledBySecondLaunch);
+                        window::bring_to_front(&ctx);
+                    });
+                }
+                Ok(Box::new(App::new(&cc.egui_ctx, tools::all(), setup)))
+            }),
+        )
+    });
+    if failed {
+        logger.write(Event::DisplayFailed);
+        startup_error::show(APP_NAME, &language.texts().startup.display_error);
+        return ExitCode::FAILURE;
+    }
+    logger.write(Event::Stopped);
+    ExitCode::SUCCESS
 }

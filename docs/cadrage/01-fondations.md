@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraison 1 en cours.
+**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013) ; F-19 reste en cours jusqu'à la première version publiée.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -14,24 +14,24 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 
 | N° | Fonctionnalité | Version | Statut |
 |---|---|---|---|
-| **F-01** | Fenêtre redimensionnable, avec un menu réductible aux icônes et l'outil choisi à droite | Première | Prévu |
-| **F-02** | Outil d'exemple, retiré quand le JWT est prêt | Première | Prévu |
+| **F-01** | Fenêtre redimensionnable, avec un menu réductible aux icônes et l'outil choisi à droite | Première | Fait |
+| **F-02** | Outil d'exemple, retiré quand le JWT est prêt | Première | Supprimée |
 | **F-03** | Traitement long en arrière-plan, avec état affiché et annulation | Première | Prévu |
 | **F-04** | Messages d'erreur communs à tous les outils | Première | Prévu |
-| **F-05** | Style de base commun : espacements, boutons, champs | Première | Prévu |
+| **F-05** | Style de base commun : espacements, boutons, champs | Première | Fait |
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
-| **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | En cours |
-| **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Prévu |
-| **F-10** | Page Réglages | Première | Prévu |
-| **F-11** | Écran d'accueil, avec la liste des outils | Première | Prévu |
+| **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
+| **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Fait |
+| **F-10** | Page Réglages | Première | En cours |
+| **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
-| **F-14** | Journal quotidien dans `./logs` | Première | Prévu |
-| **F-15** | Installeur sans droits administrateur | Première | Prévu |
-| **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Prévu |
-| **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Prévu |
-| **F-20** | Interface en français et en anglais | Première | Prévu |
-| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Prévu |
+| **F-14** | Journal quotidien dans `./logs` | Première | En cours |
+| **F-15** | Installeur sans droits administrateur | Première | Fait |
+| **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |
+| **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
+| **F-20** | Interface en français et en anglais | Première | Fait |
+| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | En cours |
 | **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
@@ -275,29 +275,29 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 **Automatiques, dans `make check` ou `make build`**
 
-- [ ] Accueil, menu réduit et retour par le logo (RG-01, RG-02, RG-26, RG-27).
+- [x] Accueil, menu réduit et retour par le logo (RG-01, RG-02, RG-26, RG-27).
 - [ ] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
 - [ ] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
 - [ ] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
 - [ ] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
-- [ ] Réglages absents, abîmés et relus (RG-36, RG-37).
-- [ ] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
-- [ ] Mêmes textes présents dans les deux langues, et bon choix de langue pour un Windows en français, en anglais et en allemand (RG-59, RG-60).
-- [ ] Dossier non modifiable : l'appli démarre, avertit et n'enregistre rien (RG-41).
-- [ ] Changement de fichier à minuit et suppression après 14 jours (RG-42).
-- [ ] Un texte repère, saisi puis suivi d'une erreur et d'un plantage provoqué, n'apparaît nulle part dans `logs/`. Le journal est en anglais, quelle que soit l'interface (RG-15, RG-43, RG-44, RG-61).
-- [ ] Aucune connexion et aucune écriture hors du dossier pendant le parcours complet. Le test échoue bien si on ajoute exprès l'une ou l'autre (RG-12, RG-13).
+- [x] Réglages absents, abîmés et relus (RG-36, RG-37).
+- [x] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
+- [x] Mêmes textes présents dans les deux langues, et bon choix de langue pour un Windows en français, en anglais et en allemand (RG-59, RG-60).
+- [x] Dossier non modifiable : l'appli démarre, avertit et n'enregistre rien (RG-41).
+- [x] Changement de fichier à minuit et suppression après 14 jours (RG-42).
+- [x] Un texte repère, saisi puis suivi d'une erreur et d'un plantage provoqué, n'apparaît nulle part dans `logs/`. Le journal est en anglais, quelle que soit l'interface (RG-15, RG-43, RG-44, RG-61).
+- [x] Aucune connexion et aucune écriture hors du dossier pendant le parcours complet. Le test échoue bien si on ajoute exprès l'une ou l'autre (RG-12, RG-13).
 - [x] Une bibliothèque réseau ajoutée exprès fait échouer `make check` (RG-22, RG-23).
-- [ ] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
-- [ ] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
+- [x] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
+- [x] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
 - [ ] La logique des outils compile et se teste sans egui (RG-19).
 - [x] `make build` échoue si un exe demande une DLL non fournie par Windows (RG-21).
 - [x] Après un build, aucun fichier du projet n'appartient à root (RG-25).
 
 **Automatiques, sur Windows dans GitHub Actions**
 
-- [ ] L'exe démarre, n'ouvre aucune connexion, n'écrit que dans son dossier et ne laisse aucun processus (RG-06, RG-12, RG-13).
-- [ ] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
+- [x] L'exe démarre, n'ouvre aucune connexion, n'écrit que dans son dossier et ne laisse aucun processus (RG-06, RG-12, RG-13).
+- [x] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
 - [ ] Le contenu gardé est relu au démarrage suivant (RG-03).
 - [ ] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
 
@@ -308,12 +308,12 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 **À la main, sous Windows**
 
-- [ ] Aspect des deux thèmes, taille minimale dans les deux langues, redimensionnement et clavier (RG-04, RG-38).
+- [x] Aspect des deux thèmes, taille minimale dans les deux langues, redimensionnement et clavier (RG-04, RG-38).
 - [ ] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
 - [ ] L'icône clignote dans la barre des tâches (RG-34).
-- [ ] Sans OpenGL, un message s'affiche (RG-17).
+- [x] Sans OpenGL, un message s'affiche (RG-17).
 - [ ] Installation puis mise à jour sur un PC restreint, sans droits administrateur.
-- [ ] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici.
+- [ ] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010).
 
 **À la relecture du code**
 
@@ -324,13 +324,13 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 | Livraison | Contenu | Je peux vérifier | Statut |
 |---|---|---|---|
-| **1** | Dépôt public, `README.md`, `LICENSE`, Docker, `make check`, `make build`, CI, fenêtre vide | L'exe s'ouvre sous Windows | En cours |
-| **2** | Accueil, menu, structure des outils, thèmes et langues | La navigation, l'aspect et les deux langues | Prévu |
-| **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Prévu |
-| **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Prévu |
-| **5** | Contenu gardé, tests de confidentialité, mesures | Les contrôles passent, le budget est tenu | Prévu |
-| **6** | Installeur et `.zip` | L'installation sans droits administrateur | Prévu |
-| **7** | Publication par GitHub Actions avec attestation, programme de mise à jour | L'origine d'un fichier publié, le passage d'une version à la suivante | Prévu |
+| **1** | Dépôt public, `README.md`, `LICENSE`, Docker, `make check`, `make build`, CI, fenêtre vide | L'exe s'ouvre sous Windows | Fait |
+| **2** | Accueil, menu, structure des outils, thèmes et langues | La navigation, l'aspect et les deux langues | Fait |
+| **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Fait |
+| **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Reportée |
+| **5** | Contenu gardé, tests de confidentialité, mesures | Les contrôles passent, le budget est tenu | Fait |
+| **6** | Installeur et `.zip` | L'installation sans droits administrateur | Fait |
+| **7** | Publication par GitHub Actions avec attestation, programme de mise à jour | L'origine d'un fichier publié, le passage d'une version à la suivante | Fait |
 
 Les tests d'une règle arrivent dans la même livraison que la règle.
 

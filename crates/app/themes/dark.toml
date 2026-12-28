@@ -1,0 +1,18 @@
+# Thème sombre. Une couleur par rôle (RG-39), contraste vérifié par les tests (RG-40).
+schema = 1
+name = "Dark"
+base = "dark"
+
+[colors]
+background = "#16181d"
+surface = "#1f2229"
+surface_hover = "#2b2f38"
+text = "#e6e8ec"
+text_muted = "#a3a9b5"
+border = "#3a3f4a"
+accent = "#4c8dff"
+text_on_accent = "#0b1220"
+success = "#5fcf8a"
+warning = "#e8b454"
+error = "#ff8080"
+info = "#6fb3ff"

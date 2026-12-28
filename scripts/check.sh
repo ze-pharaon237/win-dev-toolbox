@@ -1,5 +1,6 @@
 #!/bin/sh
 # Contrôles de « make check » (RG-22). S'arrête au premier échec.
+# Avec « ci » : sans les tests d'interface et de confidentialité (ADR 0001).
 set -eu
 
 echo "== Formatage"
@@ -11,7 +12,13 @@ cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
 
 echo "== Tests"
-cargo test --locked --workspace
+if [ "${1:-}" = ci ]; then
+    cargo test --locked --workspace -- --skip app::app_test:: --skip app::app_updates_test::
+else
+    cargo test --locked --workspace
+    echo "== Confidentialité"
+    sh scripts/check-privacy.sh
+fi
 
 echo "== Dépendances"
 sh scripts/check-network.sh

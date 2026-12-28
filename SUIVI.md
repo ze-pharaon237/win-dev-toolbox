@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** fiche de cadrage des fondations validée.
-- **Tâche en cours :** livraison 1 des fondations : exe validé sous Windows, reste une première CI verte.
-- **Tâche suivante :** livraison 2 des fondations (accueil, menu, structure des outils, thèmes et langues).
+- **Dernière tâche réalisée :** livraison 7 des fondations (publication et programme de mise à jour).
+- **Tâche en cours :** aucune.
+- **Tâche suivante :** cadrage du JWT.
