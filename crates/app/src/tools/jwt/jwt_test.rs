@@ -31,6 +31,9 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "jwt_linked_test.rs"]
+mod linked;
+
 const HS256: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
 const LOCKED: &str = "Lecture seule. Cliquer pour modifier.";
 const UNLOCKED: &str = "Modifiable. Cliquer pour passer en lecture seule.";
@@ -60,6 +63,8 @@ impl Bench {
         let mut harness = Harness::builder()
             .with_size(vec2(852.0, 508.0))
             .with_step_dt(0.05)
+            // Un champ qui défile vers le curseur prend quelques images de plus.
+            .with_max_steps(20)
             .with_context_setup(|ctx| {
                 style::install(ctx);
                 theme::install(ctx);
@@ -88,7 +93,7 @@ impl Bench {
     fn settle(&mut self) {
         for _ in 0..5000 {
             self.harness.run();
-            if self.tool().worker.waiting_for().is_none() {
+            if !self.tool().is_waiting() {
                 return;
             }
             thread::sleep(Duration::from_millis(1));
@@ -115,7 +120,10 @@ impl Bench {
         fields
             .rfind(|node| {
                 let role = node.accesskit_node().role();
-                matches!(role, Role::MultilineTextInput | Role::Document)
+                matches!(
+                    role,
+                    Role::MultilineTextInput | Role::PasswordInput | Role::Document
+                )
             })
             .expect("field of the block")
             .rect()
@@ -213,7 +221,7 @@ fn big_json(size: usize) -> String {
 #[test]
 fn a_pasted_token_is_read_without_a_button() {
     let mut bench = Bench::new();
-    assert!(bench.shows("Colle un token pour le lire."));
+    assert!(bench.shows("Colle un token, ou un JSON dans Contenu."));
     let token = token_with(r#"{"sub":"test"}"#);
     let (start, end) = token.split_at(20);
     let pasted = format!("Bearer {start}\r\n  {end}\n");
@@ -647,6 +655,9 @@ fn numbers_follow_the_scrolling() {
 fn blocks_never_overlap() {
     let check = |bench: &Bench| {
         let [token, header, content] = ["Token", "En-tête", "Contenu"].map(|name| bench.area(name));
+        let signature = bench.area("Signature");
+        assert!(token.bottom() + 16.0 < signature.top(), "{token:?}");
+        assert!(signature.height() > 20.0, "{signature:?}");
         for right in [header, content] {
             // Avec la marge intérieure des deux champs.
             assert!(token.right() + 16.0 < right.left(), "{token:?} {right:?}");
@@ -657,9 +668,9 @@ fn blocks_never_overlap() {
     };
     let mut bench = Bench::new();
     check(&bench);
-    bench.paste("Token", &token_with(&format!("{{\"exp\":{EXPIRY}}}")));
+    bench.paste_over("Token", &token_with(&format!("{{\"exp\":{EXPIRY}}}")));
     check(&bench);
-    bench.paste("Token", &token_with(&big_json(300 * 1024)));
+    bench.paste_over("Token", &token_with(&big_json(300 * 1024)));
     check(&bench);
 }
 
@@ -716,7 +727,7 @@ fn clearing_the_page_leaves_nothing() {
     bench.paste("En-tête", "{\"alg\":\"none\"}");
     bench.click("Effacer la page");
     assert!(bench.tool().is_empty());
-    assert!(bench.shows("Colle un token pour le lire."));
+    assert!(bench.shows("Colle un token, ou un JSON dans Contenu."));
     assert!(!bench.shows("Signature non vérifiée"));
     assert!(!bench.shows("Token pas à jour"));
     for name in ["Token", "En-tête", "Contenu"] {
@@ -811,7 +822,7 @@ fn block_buttons_show_on_hover_or_with_the_keyboard() {
 #[test]
 fn blocks_can_be_resized_but_never_hidden() {
     let mut bench = Bench::new();
-    let names = ["Token", "En-tête", "Contenu"];
+    let names = ["Token", "Signature", "En-tête", "Contenu"];
     let before = names.map(|name| bench.area(name));
     let window = Rect::from_min_size(Pos2::ZERO, vec2(870.0, 530.0));
     let between_columns = |bench: &Bench| {

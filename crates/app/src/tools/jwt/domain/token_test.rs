@@ -41,12 +41,13 @@ fn only_base64url_is_decoded() {
     }
 }
 
-// Le décodage se fait par morceaux : la jonction ne doit rien changer.
+// Décoder et encoder se font par morceaux : la jonction ne doit rien changer.
 #[test]
-fn a_long_part_is_decoded_like_a_short_one() {
-    for size in [CHUNK - 1, CHUNK, CHUNK + 1, 3 * CHUNK + 2] {
+fn a_long_part_is_handled_like_a_short_one() {
+    for size in [ENCODE_CHUNK + 1, CHUNK - 1, CHUNK, CHUNK + 1, 3 * CHUNK + 2] {
         let bytes: Vec<u8> = (0..size).map(|index| (index % 251) as u8).collect();
         let part = URL_SAFE_NO_PAD.encode(&bytes);
+        assert_eq!(encode(&bytes, &Cancel::default()), Ok(part.clone()));
         assert_eq!(decoded(&part), Some(bytes), "{size}");
     }
 }

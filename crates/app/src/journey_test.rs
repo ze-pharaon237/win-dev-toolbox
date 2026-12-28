@@ -34,7 +34,7 @@ fn all_contents(folder: &Path) -> String {
     text
 }
 
-/// JWT : un token valide, puis un JSON incorrect. Le texte repère est dans les deux.
+/// JWT : un token valide, un JSON incorrect, puis un secret. Le texte repère est dans les trois.
 fn read_a_token(harness: &mut Harness<'_, App>) {
     let shows_marker = |harness: &Harness<'_, App>| {
         harness
@@ -61,6 +61,14 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     assert!(shows_marker(harness));
     harness.event(egui::Event::Paste(format!("{{{MARKER}")));
     harness.run();
+    // Le secret, masqué, est le seul champ de ce type.
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run();
+    harness.event(egui::Event::Paste(MARKER.to_owned()));
+    harness.run();
+    let length = MARKER.chars().count();
+    let secret = harness.get_by_role(Role::PasswordInput).value();
+    assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
 }
 
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais

@@ -4,13 +4,15 @@ use eframe::egui::{Id, Rect, Ui};
 use egui_phosphor::regular as icons;
 
 use super::{
+    actions::{Action, Copy},
     block_buttons::{Clicks, lock_button},
+    dates_menu,
     field_messages::{JSON_MEMORY_PER_BYTE, json_messages, large_warning},
     text_field::Options,
 };
 use crate::{
     tools::jwt::{
-        Action, JwtTool, PASTE_LIMIT,
+        JwtTool, PASTE_LIMIT,
         domain::{analysis::ContentKind, dates::DateValue},
         texts::Texts,
     },
@@ -33,11 +35,13 @@ impl JwtTool {
         let mut clicks = Clicks::default();
         let mut toggles = false;
         let mut formats = false;
+        let mut lifetime = None;
         let can_copy = !self.content.is_blank();
         let kind = self.kind;
         // RG-72 : ce qui n'est pas du JSON ne se modifie pas.
         let is_json = kind == ContentKind::Json;
         let is_locked = !is_json || self.content.is_locked();
+        let can_date = is_json && self.report.content.error.is_none();
         let field = &mut self.content;
         let report = &self.report.content;
         block::show(
@@ -48,6 +52,7 @@ impl JwtTool {
             |ui| {
                 clicks.copy_and_paste(ui, texts, &texts.content, can_copy);
                 formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
+                lifetime = dates_menu::show(ui, texts, can_date);
             },
             |ui, title| {
                 json_messages(ui, field, report, texts);
@@ -70,18 +75,20 @@ impl JwtTool {
                     limit: PASTE_LIMIT,
                     has_numbers: true,
                     has_icons: true,
+                    is_masked: false,
                     dates: &report.dates,
                     describe_date: &describe,
                 };
                 actions.extend(field.show(ui, &options).map(Action::Content));
             },
         );
+        actions.extend(lifetime.map(Action::Lifetime));
         if formats {
             actions.push(Action::Format);
         }
         if toggles {
             self.content.toggle_lock();
         }
-        clicks.apply(ui, &mut self.content, id());
+        clicks.apply(ui, &mut self.content, id(), Copy::Content, actions);
     }
 }

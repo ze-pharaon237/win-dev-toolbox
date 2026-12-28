@@ -1,9 +1,13 @@
 //! Ce que fait le thread de calcul : lire un token, contrôler et mettre en forme son JSON.
-//! Sans egui (RG-19).
+//! Un JSON modifié passe par `linked.rs`, qui refait le token. Sans egui (RG-19).
 
 use super::{
-    dates::{CLAIMS, DateMark},
+    algorithm::{self, Algorithm, Announced, Named},
+    dates::{CLAIMS, DateMark, Lifetime},
     json::{self, Checked, Position},
+    linked,
+    secret::{Secret, SecretNotes},
+    signature::{self, Origin, Signature},
     token,
 };
 use crate::core::worker::{Cancel, Cancelled};
@@ -12,7 +16,6 @@ use crate::core::worker::{Cancel, Cancelled};
 #[path = "analysis_test.rs"]
 mod analysis_test;
 
-const ALGORITHM: &str = "alg";
 /// Un token signé, et un token chiffré (RG-101).
 const SIGNED_PARTS: usize = 3;
 const ENCRYPTED_PARTS: usize = 5;
@@ -20,17 +23,34 @@ const ENCRYPTED_PARTS: usize = 5;
 /// Une copie de ce qui est à l'écran.
 pub struct Request {
     pub token: String,
+    pub secret: Secret,
+    /// L'algorithme affiché, quand l'en-tête n'en dit rien.
+    pub listed: Named,
     /// `None` : l'en-tête et le contenu sont à lire dans le token.
     pub edited: Option<Edited>,
 }
 
-/// Un JSON modifié à la main, à contrôler et à comparer au token.
+/// Un JSON modifié à la main : le token doit le suivre (RG-89).
+#[derive(Default)]
 pub struct Edited {
+    /// Le token dont vient ce JSON, avant toute modification. Vide pour un token généré.
+    pub base: String,
+    /// `base` a été signé par l'outil : il le sera de nouveau si le secret change (RG-105).
+    pub is_base_signed_here: bool,
     pub header: Text,
     /// `None` si le contenu n'est pas du JSON : il n'est pas modifiable (RG-72).
     pub content: Option<Text>,
+    /// RG-90 : choisi dans la liste, à écrire dans l'en-tête.
+    pub algorithm: Option<Algorithm>,
+    /// RG-126 : choisi dans « Dates », et l'heure de ce choix.
+    pub lifetime: Option<(Lifetime, i64)>,
+    /// RG-107 : « Signer avec cette clé ».
+    pub signs: bool,
+    /// RG-110 : je viens de modifier l'en-tête. Sans contenu, il en reçoit un vide.
+    pub creates_content: bool,
 }
 
+#[derive(Default)]
 pub struct Text {
     pub text: String,
     /// RG-113, RG-114 : vient d'être collé, ou le bouton a été cliqué.
@@ -51,14 +71,6 @@ pub enum Problem {
     NotBase64(Part),
     /// Des octets qui ne forment pas un texte.
     HeaderNotText,
-}
-
-/// L'état de la signature. Les autres états arrivent avec la vérification (livraison 2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Signature {
-    NotVerified,
-    /// RG-77 : `alg: none`, ou signature vide.
-    Unsigned,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,8 +105,17 @@ pub struct Field {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Report {
+    /// Le token à afficher, s'il change.
+    pub token: Option<String>,
+    /// L'outil vient de signer ce token.
+    pub is_signed: bool,
     pub problem: Option<Problem>,
     pub signature: Option<Signature>,
+    /// Ce qu'annonce l'en-tête, s'il est lisible (RG-90).
+    pub algorithm: Option<Named>,
+    pub secret: SecretNotes,
+    /// RG-110 : le contenu vide vient d'être créé.
+    pub is_content_created: bool,
     /// RG-93 : le token correspond à l'en-tête et au contenu affichés.
     pub up_to_date: bool,
     pub header: Field,
@@ -103,38 +124,84 @@ pub struct Report {
 }
 
 pub fn run(request: Request, cancel: &Cancel) -> Result<Report, Cancelled> {
-    let Request { token, edited } = request;
-    let opened = open(&token::clean(&token), cancel)?;
-    match edited {
-        None => read(opened, cancel),
-        Some(edited) => compare(&opened, edited, cancel),
-    }
+    let Request {
+        token,
+        secret,
+        listed,
+        edited,
+    } = request;
+    let token = token::clean(&token);
+    let mut report = match edited {
+        None => read(&token, &secret, cancel)?,
+        Some(edited) => linked::follow(&token, edited, &secret, cancel)?,
+    };
+    // RG-87 : la taille demandée dépend de l'algorithme.
+    let algorithm = match report.algorithm.unwrap_or(listed) {
+        Named::Known(algorithm) => algorithm,
+        Named::Unsupported | Named::Missing => Algorithm::None,
+    };
+    report.secret = secret.notes(algorithm);
+    Ok(report)
 }
 
 /// Un token décodé. Une partie illisible est vide.
 #[derive(Default)]
-struct Opened {
-    is_empty: bool,
-    problem: Option<Problem>,
-    signature: Option<Signature>,
-    header: Option<String>,
-    content: Option<Vec<u8>>,
-    is_encrypted: bool,
+pub struct Opened<'a> {
+    pub count: usize,
+    /// Les parties telles qu'elles sont écrites.
+    pub parts: [&'a str; SIGNED_PARTS],
+    pub problem: Option<Problem>,
+    pub header: Option<String>,
+    pub content: Option<Vec<u8>>,
 }
 
-fn open(token: &str, cancel: &Cancel) -> Result<Opened, Cancelled> {
+impl Opened<'_> {
+    pub fn is_encrypted(&self) -> bool {
+        self.count == ENCRYPTED_PARTS
+    }
+
+    /// Vide si le token n'a pas trois parties.
+    pub fn signature(&self) -> &str {
+        if self.count == SIGNED_PARTS {
+            self.parts[2]
+        } else {
+            ""
+        }
+    }
+
+    pub fn announced(&self, cancel: &Cancel) -> Result<Announced, Cancelled> {
+        algorithm::announced(self.header.as_deref().unwrap_or_default(), cancel)
+    }
+
+    /// RG-76 : l'état de la signature, si le token en a une.
+    pub fn assess(
+        &self,
+        secret: &Secret,
+        origin: Origin,
+        cancel: &Cancel,
+    ) -> Result<Option<Signature>, Cancelled> {
+        if self.count != SIGNED_PARTS {
+            return Ok(None);
+        }
+        let [header, content, signature] = self.parts;
+        let input = format!("{header}.{content}");
+        let announced = self.announced(cancel)?;
+        signature::assess(&input, signature, announced, secret, origin, cancel).map(Some)
+    }
+}
+
+/// `token` est déjà nettoyé (RG-69).
+pub fn open<'a>(token: &'a str, cancel: &Cancel) -> Result<Opened<'a>, Cancelled> {
     if token.is_empty() {
-        return Ok(Opened {
-            is_empty: true,
-            ..Opened::default()
-        });
+        return Ok(Opened::default());
     }
     let count = token.bytes().filter(|byte| *byte == b'.').count() + 1;
     let mut parts = token.splitn(SIGNED_PARTS, '.');
-    let mut next = || parts.next().unwrap_or_default();
-    let (header, content, signature) = (next(), next(), next());
+    let parts = [(); SIGNED_PARTS].map(|()| parts.next().unwrap_or_default());
+    let [header, content, signature] = parts;
     let mut opened = Opened {
-        is_encrypted: count == ENCRYPTED_PARTS,
+        count,
+        parts,
         ..Opened::default()
     };
 
@@ -147,7 +214,7 @@ fn open(token: &str, cancel: &Cancel) -> Result<Opened, Cancelled> {
             None
         }
     };
-    if !opened.is_encrypted {
+    if !opened.is_encrypted() {
         opened.content = token::decode(content, cancel)?;
         if opened.content.is_none() {
             problem = problem.or(Some(Problem::NotBase64(Part::Content)));
@@ -157,13 +224,7 @@ fn open(token: &str, cancel: &Cancel) -> Result<Opened, Cancelled> {
         if token::decode(signature, cancel)?.is_none() {
             problem = problem.or(Some(Problem::NotBase64(Part::Signature)));
         }
-        let unsigned = signature.is_empty() || has_no_algorithm(opened.header.as_deref(), cancel)?;
-        opened.signature = Some(if unsigned {
-            Signature::Unsigned
-        } else {
-            Signature::NotVerified
-        });
-    } else if !opened.is_encrypted {
+    } else if !opened.is_encrypted() {
         // Le nombre de parties explique tout le reste. Seul un vrai JSON est encore affiché.
         problem = Some(Problem::PartCount(count));
         let header = opened.header.take();
@@ -182,33 +243,27 @@ fn keep_json(text: Option<String>, cancel: &Cancel) -> Result<Option<String>, Ca
     Ok(is_object.then_some(text))
 }
 
-/// RG-77 : `none`, quelles que soient les majuscules.
-fn has_no_algorithm(header: Option<&str>, cancel: &Cancel) -> Result<bool, Cancelled> {
-    let Some(header) = header else {
-        return Ok(false);
-    };
-    if json::check(header, cancel)? != Checked::Object {
-        return Ok(false);
-    }
-    let findings = json::inspect(header, &[ALGORITHM], cancel)?;
-    let algorithm = findings.members.last();
-    Ok(algorithm.is_some_and(|alg| json::unescape(&alg.value).eq_ignore_ascii_case("none")))
-}
-
 /// L'en-tête et le contenu viennent du token.
-fn read(opened: Opened, cancel: &Cancel) -> Result<Report, Cancelled> {
+fn read(token: &str, secret: &Secret, cancel: &Cancel) -> Result<Report, Cancelled> {
+    let opened = open(token, cancel)?;
+    let algorithm = match &opened.header {
+        Some(_) => Some(opened.announced(cancel)?.algorithm),
+        None => None,
+    };
     let mut report = Report {
         problem: opened.problem,
-        signature: opened.signature,
+        signature: opened.assess(secret, Origin::Mine, cancel)?,
+        algorithm,
         up_to_date: true,
         ..Report::default()
     };
+    let is_encrypted = opened.is_encrypted();
     report.header = match opened.header {
         Some(text) => describe(text, true, &[], cancel)?,
         None => blank(),
     };
     report.content = blank();
-    if opened.is_encrypted {
+    if is_encrypted {
         report.kind = ContentKind::Encrypted;
     } else if let Some(bytes) = opened.content {
         let size = bytes.len();
@@ -240,60 +295,8 @@ fn blank() -> Field {
     }
 }
 
-/// L'en-tête ou le contenu a été modifié : le token ne change pas (F-25, livraison 2).
-fn compare(opened: &Opened, edited: Edited, cancel: &Cancel) -> Result<Report, Cancelled> {
-    let same_header = opened.header.is_some()
-        && is_same(
-            opened.header.as_deref().unwrap_or_default(),
-            &edited.header.text,
-            cancel,
-        )?;
-    let same_content = match (&edited.content, &opened.content) {
-        (None, _) => true,
-        (Some(_), None) => false,
-        (Some(edited), Some(bytes)) => match std::str::from_utf8(bytes) {
-            Ok(text) => is_same(text, &edited.text, cancel)?,
-            Err(_) => false,
-        },
-    };
-    // Dans une page sans token, un champ vide n'est pas une erreur.
-    let field = |edited: Text, wanted: &[&'static str]| {
-        if opened.is_empty && edited.text.trim().is_empty() {
-            return Ok(Field::default());
-        }
-        describe(edited.text, edited.format, wanted, cancel)
-    };
-    let header = field(edited.header, &[])?;
-    let content = match edited.content {
-        Some(content) => field(content, &CLAIMS)?,
-        None => Field::default(),
-    };
-    Ok(Report {
-        problem: opened.problem,
-        signature: opened.signature,
-        up_to_date: opened.is_empty || (same_header && same_content),
-        header,
-        content,
-        // La page garde le sien : seul un token le change.
-        kind: ContentKind::default(),
-    })
-}
-
-/// RG-109 : la mise en forme ne compte pas.
-fn is_same(original: &str, edited: &str, cancel: &Cancel) -> Result<bool, Cancelled> {
-    if original == edited {
-        return Ok(true);
-    }
-    for text in [original, edited] {
-        if matches!(json::check(text, cancel)?, Checked::Invalid(_)) {
-            return Ok(false);
-        }
-    }
-    Ok(json::compact(original, cancel)? == json::compact(edited, cancel)?)
-}
-
 /// Contrôle un JSON, le met en forme si demandé, puis relève ses dates et ses doublons.
-fn describe(
+pub fn describe(
     text: String,
     format: bool,
     wanted: &[&'static str],

@@ -1,4 +1,5 @@
-//! Le texte d'un token : le nettoyer, le couper et décoder ses parties (F-23). Sans egui (RG-19).
+//! Le texte d'un token : le nettoyer, décoder et encoder ses parties (F-23, F-30).
+//! Sans egui (RG-19).
 
 use base64::{
     Engine as _, alphabet,
@@ -18,6 +19,8 @@ const CONFIG: GeneralPurposeConfig = NO_PAD.with_decode_allow_trailing_bits(true
 
 /// Un multiple de 4 : chaque morceau se décode seul.
 const CHUNK: usize = 64 * 1024;
+/// Un multiple de 3 : chaque morceau s'encode seul.
+const ENCODE_CHUNK: usize = 48 * 1024;
 
 const SCHEME: &str = "bearer";
 
@@ -45,4 +48,13 @@ pub fn decode(part: &str, cancel: &Cancel) -> Result<Option<Vec<u8>>, Cancelled>
         }
     }
     Ok(Some(bytes))
+}
+
+pub fn encode(bytes: &[u8], cancel: &Cancel) -> Result<String, Cancelled> {
+    let mut part = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(ENCODE_CHUNK) {
+        cancel.check()?;
+        BASE64URL.encode_string(chunk, &mut part);
+    }
+    Ok(part)
 }

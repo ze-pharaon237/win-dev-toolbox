@@ -1,11 +1,12 @@
 # Textes de l'outil JWT en français. Les mêmes clés existent dans en.toml (RG-60).
 name = "JWT"
-description = "Lire un token : en-tête, contenu, dates et expiration"
+description = "Lire, générer, modifier et signer un token"
 
 # Titres des blocs
 token = "Token"
 header = "En-tête"
 content = "Contenu"
+signature = "Signature"
 
 # Boutons
 copy = "Copier"
@@ -19,10 +20,32 @@ replace = "Coller à la place du texte"
 clear = "Effacer la page"
 locked = "Lecture seule. Cliquer pour modifier."
 unlocked = "Modifiable. Cliquer pour passer en lecture seule."
+copy_bearer = "Copier avec « Bearer » devant"
+original = "Original"
+original_help = "Reprendre le token collé, sans mes modifications"
+dates = "Dates : écrire iat et exp"
+one_hour = "Expire dans 1 h"
+one_day = "Expire dans 24 h"
+already_expired = "Déjà expiré"
+
+# Signature
+algorithm = "Algorithme"
+other_algorithm = "Autre"
+show_secret = "Afficher le secret"
+hide_secret = "Masquer le secret"
+secret_in = "Secret en :"
+secret_text = "Texte"
+secret_base64 = "Base64"
+sign = "Signer avec cette clé"
 
 # États
-empty_page = "Colle un token pour le lire."
+empty_page = "Colle un token, ou un JSON dans Contenu."
 signature_not_verified = "Signature non vérifiée"
+signature_valid = "Signature valide"
+signature_invalid = "Signature invalide"
+signature_stale = "Signature périmée"
+to_sign = "À signer : secret manquant"
+impossible = "Vérification impossible"
 unsigned = "Non signé"
 out_of_date = "Token pas à jour : il ne correspond plus au JSON affiché."
 current = "En cours, expire {gap}"
@@ -56,6 +79,16 @@ header_not_base64 = "L'en-tête du token n'est pas du Base64URL. Vérifie qu'il 
 content_not_base64 = "Le contenu du token n'est pas du Base64URL. Vérifie qu'il est copié en entier."
 signature_not_base64 = "La signature du token n'est pas du Base64URL. Vérifie qu'elle est copiée en entier."
 header_not_text = "L'en-tête du token n'est pas un texte lisible."
+
+# Signature impossible à vérifier, et secret
+unsupported_algorithm = "Algorithme non pris en charge. Choisis-en un dans la liste pour signer le token."
+missing_algorithm = "L'en-tête n'indique pas d'algorithme. Ajoute « alg », ou choisis-en un dans la liste."
+critical = "L'en-tête contient « crit » : il impose des extensions que l'outil ne connaît pas."
+no_secret_needed = "Un token en « none » n'a pas de signature : aucun secret n'est demandé."
+secret_not_base64 = "Ce secret n'est pas du Base64. S'il n'est pas encodé, choisis « Texte »."
+secret_is_key = "C'est une clé ou un certificat, pas un secret. Un algorithme HS… demande un secret partagé."
+secret_too_short = "Secret court : {size}. La norme demande {minimum}."
+secret_outer_space = "L'espace au début ou à la fin est gardé."
 
 # JSON
 json_error = "JSON incorrect, ligne {line}, colonne {column}."

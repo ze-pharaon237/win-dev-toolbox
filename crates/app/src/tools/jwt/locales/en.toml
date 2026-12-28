@@ -1,11 +1,12 @@
 # Textes de l'outil JWT en anglais. Les mêmes clés existent dans fr.toml (RG-60).
 name = "JWT"
-description = "Read a token: header, payload, dates and expiry"
+description = "Read, generate, edit and sign a token"
 
 # Titres des blocs
 token = "Token"
 header = "Header"
 content = "Payload"
+signature = "Signature"
 
 # Boutons
 copy = "Copy"
@@ -19,10 +20,32 @@ replace = "Paste over the text"
 clear = "Clear the page"
 locked = "Read only. Click to edit."
 unlocked = "Editable. Click to make read only."
+copy_bearer = "Copy with “Bearer” in front"
+original = "Original"
+original_help = "Go back to the pasted token, without my changes"
+dates = "Dates: write iat and exp"
+one_hour = "Expires in 1 h"
+one_day = "Expires in 24 h"
+already_expired = "Already expired"
+
+# Signature
+algorithm = "Algorithm"
+other_algorithm = "Other"
+show_secret = "Show the secret"
+hide_secret = "Hide the secret"
+secret_in = "Secret as:"
+secret_text = "Text"
+secret_base64 = "Base64"
+sign = "Sign with this key"
 
 # États
-empty_page = "Paste a token to read it."
+empty_page = "Paste a token, or a JSON into Payload."
 signature_not_verified = "Signature not verified"
+signature_valid = "Signature valid"
+signature_invalid = "Signature invalid"
+signature_stale = "Signature outdated"
+to_sign = "To sign: secret missing"
+impossible = "Cannot verify"
 unsigned = "Unsigned"
 out_of_date = "Token out of date: it no longer matches the JSON shown."
 current = "Active, expires {gap}"
@@ -56,6 +79,16 @@ header_not_base64 = "The token header is not Base64URL. Check that it was copied
 content_not_base64 = "The token payload is not Base64URL. Check that it was copied in full."
 signature_not_base64 = "The token signature is not Base64URL. Check that it was copied in full."
 header_not_text = "The token header is not readable text."
+
+# Signature impossible à vérifier, et secret
+unsupported_algorithm = "Algorithm not supported. Pick one from the list to sign the token."
+missing_algorithm = "The header does not name an algorithm. Add “alg”, or pick one from the list."
+critical = "The header contains “crit”: it requires extensions this tool does not know."
+no_secret_needed = "A token using “none” has no signature: no secret is needed."
+secret_not_base64 = "This secret is not Base64. If it is not encoded, choose “Text”."
+secret_is_key = "This is a key or a certificate, not a secret. An HS… algorithm needs a shared secret."
+secret_too_short = "Short secret: {size}. The standard asks for {minimum}."
+secret_outer_space = "The space at the start or end is kept."
 
 # JSON
 json_error = "Invalid JSON, line {line}, column {column}."

@@ -97,3 +97,20 @@ fn a_gap_tells_exactly_when_it_changes() {
         }
     }
 }
+
+// RG-126, RG-159 : les trois choix. Seules ces deux dates changent.
+#[test]
+fn a_lifetime_writes_both_dates() {
+    let now = 1_000_000;
+    for (lifetime, issued, expires) in [
+        (Lifetime::OneHour, now, now + 3600),
+        (Lifetime::OneDay, now, now + 86_400),
+        (Lifetime::AlreadyExpired, now - 7200, now - 3600),
+    ] {
+        let write = |content| lifetime.write(content, now, &Cancel::default());
+        let added = format!("{{\"nbf\":5,\"iat\":{issued},\"exp\":{expires}}}");
+        assert_eq!(write("{\"nbf\":5}"), Ok(added));
+        let replaced = format!("{{\"exp\":{expires},\"nbf\":5,\"iat\":{issued}}}");
+        assert_eq!(write("{\"exp\":1,\"nbf\":5,\"iat\":2}"), Ok(replaced));
+    }
+}

@@ -58,8 +58,6 @@ struct Colors {
     accent: Color32,
     #[serde(deserialize_with = "hex_color")]
     text_on_accent: Color32,
-    // Servira aux états d'un traitement et aux notifications (ADR 0010).
-    #[allow(dead_code)]
     #[serde(deserialize_with = "hex_color")]
     success: Color32,
     #[serde(deserialize_with = "hex_color")]
@@ -107,6 +105,12 @@ pub fn select(ctx: &egui::Context, choice: Option<ThemeChoice>) {
         Some(ThemeChoice::Light) => egui::ThemePreference::Light,
         Some(ThemeChoice::Dark) => egui::ThemePreference::Dark,
     });
+}
+
+/// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
+pub fn success(visuals: &Visuals) -> Color32 {
+    let theme = if visuals.dark_mode { &*DARK } else { &*LIGHT };
+    theme.colors.success
 }
 
 /// Traduit les rôles du thème dans le vocabulaire d'egui.

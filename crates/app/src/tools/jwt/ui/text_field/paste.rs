@@ -39,8 +39,9 @@ impl TextField {
         let Some(pasted) = pasted.filter(|text| !text.is_empty()) else {
             return Paste::None;
         };
-        // En lecture seule, le texte collé remplace tout.
-        let replaced = if is_read_only {
+        // En lecture seule, le texte collé remplace tout. RG-158 : un contenu créé seul aussi.
+        let replaces_all = is_read_only || self.is_placeholder;
+        let replaced = if replaces_all {
             0..self.text.len()
         } else {
             self.selection(ui, options.id)
@@ -53,7 +54,7 @@ impl TextField {
         }
         // Un texte qui devient gros passe en lecture seule sans avoir été mis en page.
         let stays_editable = size <= EDIT_LIMIT || self.is_locked == Some(false);
-        if !is_too_long && !is_read_only && stays_editable {
+        if !is_too_long && !replaces_all && stays_editable {
             return Paste::LeftToEditor;
         }
         ui.input_mut(|input| {

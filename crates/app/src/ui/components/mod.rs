@@ -6,6 +6,7 @@ pub mod message;
 pub mod notice_bar;
 pub mod setting_row;
 pub mod splitter;
+pub mod state_badge;
 pub mod title_bar;
 pub mod title_bar_button;
 pub mod tool_card;

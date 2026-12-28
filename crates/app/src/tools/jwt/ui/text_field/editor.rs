@@ -19,6 +19,8 @@ impl TextField {
         ScrollArea::vertical()
             .id_salt("editor")
             .auto_shrink(false)
+            // Sinon, egui impose 64 points et passe par-dessus les messages (RG-138).
+            .min_scrolled_height(0.0)
             .show(ui, |ui| {
                 let visible = ui.clip_rect();
                 self.prepare_menu(ui, options.id);
@@ -26,6 +28,9 @@ impl TextField {
                 let output = TextEdit::multiline(&mut self.text)
                     .id(options.id)
                     .font(TextStyle::Monospace)
+                    .password(options.is_masked)
+                    // Quatre par défaut : un petit champ défilerait pour rien.
+                    .desired_rows(1)
                     .frame(Frame::NONE.inner_margin(gutter))
                     .desired_width(f32::INFINITY)
                     .min_size(ui.available_size())

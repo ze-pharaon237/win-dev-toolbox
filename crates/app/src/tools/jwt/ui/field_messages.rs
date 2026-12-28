@@ -1,6 +1,6 @@
 //! Les messages autour d'un champ : JSON incorrect, texte trop long ou très gros.
 
-use eframe::egui::{Frame, Margin, Panel, Ui};
+use eframe::egui::{Frame, Margin, Panel, ScrollArea, Ui};
 
 use super::text_field::TextField;
 use crate::{
@@ -14,6 +14,10 @@ use crate::{
 
 /// RG-125 : RAM prise par un JSON modifiable, mesurée au cadrage.
 pub const JSON_MEMORY_PER_BYTE: usize = 260;
+
+/// RG-138 : ce que les messages laissent toujours au champ, au moins une ligne. Ils défilent si la
+/// place manque.
+const MIN_FIELD: f32 = 48.0;
 
 /// RG-71, RG-93 : ce qui ne va pas dans un JSON, sans jamais le citer (RG-15).
 pub fn json_messages(ui: &mut Ui, field: &TextField, report: &Field, texts: &Texts) {
@@ -61,12 +65,21 @@ pub fn large_warning(ui: &mut Ui, field: &TextField, memory_per_byte: usize, tex
 /// Sous le champ, qui prend la place restante au-dessus.
 pub fn bottom_messages(ui: &mut Ui, has_messages: bool, add: impl FnOnce(&mut Ui)) {
     if has_messages {
+        let room = (ui.available_height() - MIN_FIELD).max(0.0);
         Panel::bottom("messages")
             .frame(Frame::NONE.inner_margin(Margin {
                 top: 6,
                 ..Margin::ZERO
             }))
             .show_separator_line(false)
-            .show(ui, add);
+            .show(ui, |ui| {
+                ScrollArea::vertical()
+                    .id_salt("messages")
+                    .auto_shrink([false, true])
+                    // Sans cela, le panneau garderait la hauteur de l'image précédente.
+                    .min_scrolled_height(room)
+                    .max_height(room)
+                    .show(ui, add);
+            });
     }
 }

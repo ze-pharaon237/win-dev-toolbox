@@ -1,7 +1,8 @@
 //! Les dates d'un token et sa validité dans le temps (RG-73 à RG-75, RG-128). Sans egui (RG-19).
 //! Tout est compté en secondes entières depuis 1970.
 
-use super::json::Member;
+use super::json::{self, Member};
+use crate::core::worker::{Cancel, Cancelled};
 
 #[cfg(test)]
 #[path = "dates_test.rs"]
@@ -9,9 +10,11 @@ mod dates_test;
 
 const EXPIRES: &str = "exp";
 const NOT_BEFORE: &str = "nbf";
+const ISSUED: &str = "iat";
+const HOUR: i64 = 3600;
 
 /// RG-73 : les dates connues.
-pub const CLAIMS: [&str; 5] = [EXPIRES, NOT_BEFORE, "iat", "auth_time", "updated_at"];
+pub const CLAIMS: [&str; 5] = [EXPIRES, NOT_BEFORE, ISSUED, "auth_time", "updated_at"];
 
 /// De l'an 1 à l'an 9999 : au-delà, ce n'est pas une date.
 const SECONDS: std::ops::RangeInclusive<i64> = -62_135_596_800..=253_402_300_799;
@@ -133,5 +136,33 @@ pub fn gap(now: i64, at: i64) -> Gap {
         count,
         unit,
         changes_in,
+    }
+}
+
+/// RG-126 : les choix du bouton « Dates ».
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lifetime {
+    OneHour,
+    OneDay,
+    AlreadyExpired,
+}
+
+impl Lifetime {
+    pub const ALL: [Self; 3] = [Self::OneHour, Self::OneDay, Self::AlreadyExpired];
+
+    /// RG-159 : les valeurs de `iat` et de `exp`.
+    fn dates(self, now: i64) -> (i64, i64) {
+        match self {
+            Self::OneHour => (now, now + HOUR),
+            Self::OneDay => (now, now + 24 * HOUR),
+            Self::AlreadyExpired => (now - 2 * HOUR, now - HOUR),
+        }
+    }
+
+    /// Écrit les deux dates dans un contenu déjà contrôlé.
+    pub fn write(self, content: &str, now: i64, cancel: &Cancel) -> Result<String, Cancelled> {
+        let (issued, expires) = self.dates(now);
+        let content = json::set_member(content, ISSUED, &issued.to_string(), cancel)?;
+        json::set_member(&content, EXPIRES, &expires.to_string(), cancel)
     }
 }

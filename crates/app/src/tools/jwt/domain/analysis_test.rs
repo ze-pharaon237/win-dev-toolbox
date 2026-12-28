@@ -12,26 +12,16 @@ const RFC_UNSIGNED: &str = "eyJhbGciOiJub25lIn0.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEz
 const RFC_ENCRYPTED: &str = "eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZHQ00ifQ.OKOawDo13gRp2ojaHV7LFpZcgV7T6DVZ.48V1_ALb6US04U3b.5eym8TW_c8SuK0ltJ3rpYIzOeDQz7TALvtu6UG9oMo4vpzs9tX_EFShS8iB7j6jiSdiwkIr3ajwQzaBtQD_A.XFBoMYUZodetZdvTiFvSkQ";
 
 fn read_token(token: &str) -> Report {
-    let request = Request {
-        token: token.to_owned(),
-        edited: None,
-    };
-    run(request, &Cancel::default()).expect("not cancelled")
+    run(request(token), &Cancel::default()).expect("not cancelled")
 }
 
-fn edit(token: &str, header: &str, content: Option<&str>, format: bool) -> Report {
-    let text = |text: &str| Text {
-        text: text.to_owned(),
-        format,
-    };
-    let request = Request {
+fn request(token: &str) -> Request {
+    Request {
         token: token.to_owned(),
-        edited: Some(Edited {
-            header: text(header),
-            content: content.map(text),
-        }),
-    };
-    run(request, &Cancel::default()).expect("not cancelled")
+        secret: Secret::default(),
+        listed: Named::Known(Algorithm::Hs256),
+        edited: None,
+    }
 }
 
 // F-23, RG-70 : l'exemple officiel est lu et mis en forme.
@@ -165,50 +155,42 @@ fn an_empty_token_is_not_an_error() {
         assert_eq!(report.header.text.as_deref(), Some(""));
         assert_eq!(report.header.error, None);
     }
-    assert_eq!(edit("", "", Some(""), false).header.error, None);
 }
 
-// RG-93, RG-109 : seule la mise en forme peut changer sans rendre le token « pas à jour ».
+// RG-90 : la liste suit l'en-tête. Un en-tête illisible n'en dit rien.
 #[test]
-fn an_edited_json_is_compared_to_the_token() {
-    let token = fake(HS256, "{\"a\":1,\"b\":2}");
-    let content = "{ \"a\" : 1,\n\n \"b\": 2 }";
-    let same = edit(&token, HS256, Some(content), false);
-    assert!(same.up_to_date);
-    // Pendant la frappe, le texte n'est pas touché (RG-113).
-    assert_eq!(same.content.text, None);
+fn the_algorithm_of_the_header_is_reported() {
+    let algorithm = |token: &str| read_token(token).algorithm;
+    let known = |algorithm| Some(Named::Known(algorithm));
+    assert_eq!(algorithm(RFC_SIGNED), known(Algorithm::Hs256));
+    assert_eq!(algorithm(RFC_UNSIGNED), known(Algorithm::None));
+    let unknown = fake("{\"alg\":\"RS256\"}", "{}");
+    assert_eq!(algorithm(&unknown), Some(Named::Unsupported));
+    assert_eq!(algorithm(&fake("{}", "{}")), Some(Named::Missing));
+    assert_eq!(algorithm("?.e30.YQ"), None);
+}
 
-    for changed in ["{\"a\":1,\"b\":3}", "{\"b\":2,\"a\":1}", "{\"a\":1,"] {
-        let report = edit(&token, HS256, Some(changed), false);
-        assert!(!report.up_to_date, "{changed}");
+// RG-87 : sans en-tête, la taille demandée est celle de l'algorithme affiché.
+#[test]
+fn secret_notes_follow_the_listed_algorithm() {
+    for (listed, minimum) in [
+        (Named::Known(Algorithm::Hs256), Some(32)),
+        (Named::Known(Algorithm::Hs512), Some(64)),
+        (Named::Unsupported, None),
+    ] {
+        let mut request = request("");
+        request.listed = listed;
+        request.secret.text = "court".to_owned();
+        let notes = run(request, &Cancel::default())
+            .expect("not cancelled")
+            .secret;
+        assert_eq!(notes.too_short, minimum.map(|minimum| (5, minimum)));
     }
-    assert!(!edit(&token, "{}", Some(content), false).up_to_date);
-    // RG-72 : le contenu n'est pas du JSON, donc pas modifiable. Seul l'en-tête est comparé.
-    let text = fake(HS256, "bonjour");
-    assert!(edit(&text, HS256, None, false).up_to_date);
-
-    let wrong = edit(&token, HS256, Some("{\n  \"a\": x\n}"), false);
-    let position = Position { line: 2, column: 8 };
-    assert_eq!(wrong.content.error, Some(JsonError::At(position)));
-}
-
-// RG-114 : un JSON incorrect n'est pas touché, l'autre est quand même mis en forme.
-#[test]
-fn formatting_leaves_an_invalid_json_alone() {
-    let report = edit("", "{\"a\":1}", Some("{\"a\":  x}"), true);
-    assert_eq!(report.header.text.as_deref(), Some("{\n  \"a\": 1\n}"));
-    assert_eq!(report.content.text.as_deref(), Some("{\"a\":  x}"));
 }
 
 // RG-145
 #[test]
 fn a_cancelled_reading_stops() {
-    let request = Request {
-        token: RFC_SIGNED.to_owned(),
-        edited: None,
-    };
-    assert_eq!(
-        run(request, &crate::core::worker::cancelled()),
-        Err(Cancelled)
-    );
+    let cancel = crate::core::worker::cancelled();
+    assert_eq!(run(request(RFC_SIGNED), &cancel), Err(Cancelled));
 }

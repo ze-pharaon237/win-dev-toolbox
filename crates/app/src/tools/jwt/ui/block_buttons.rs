@@ -3,7 +3,10 @@
 use eframe::egui::{Id, Ui};
 use egui_phosphor::regular as icons;
 
-use super::text_field::TextField;
+use super::{
+    actions::{Action, Copy},
+    text_field::TextField,
+};
 use crate::{tools::jwt::texts::Texts, ui::components::icon_button};
 
 /// « Copier » et « Coller » d'un bloc, cliqués ou non pendant cette image.
@@ -20,10 +23,16 @@ impl Clicks {
             icon_button::show(ui, icons::CLIPBOARD_TEXT, &texts.replace, Some(block), true);
     }
 
-    pub fn apply(&self, ui: &Ui, field: &mut TextField, id: Id) {
+    pub fn apply(
+        &self,
+        ui: &Ui,
+        field: &mut TextField,
+        id: Id,
+        copy: Copy,
+        actions: &mut Vec<Action>,
+    ) {
         if self.copy {
-            // RG-153 : exactement ce qui est affiché.
-            ui.copy_text(field.text().to_owned());
+            actions.push(Action::Copy(copy));
         }
         if self.paste {
             field.ask_replacement(ui, id);

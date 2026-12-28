@@ -218,7 +218,7 @@ fn new_line(out: &mut String, depth: usize) {
     }
 }
 
-/// Le même JSON sans mise en forme, pour comparer deux textes (RG-109).
+/// Le même JSON sans mise en forme, pour comparer deux textes (RG-109) et pour signer (RG-94).
 pub fn compact(text: &str, cancel: &Cancel) -> Result<String, Cancelled> {
     let mut out = String::with_capacity(text.len());
     for (count, token) in Tokens::new(text).enumerate() {
@@ -299,6 +299,72 @@ pub fn inspect(
         }
     }
     Ok(findings)
+}
+
+/// RG-90, RG-126 : change la valeur d'un champ du premier niveau d'un objet déjà contrôlé, ou
+/// l'ajoute à la fin. Tout le reste est recopié tel quel. En double, c'est le dernier qui change :
+/// c'est lui qui compte pour la plupart des bibliothèques (RG-71).
+pub fn set_member(
+    text: &str,
+    name: &str,
+    value: &str,
+    cancel: &Cancel,
+) -> Result<String, Cancelled> {
+    let mut tokens = Tokens::new(text);
+    let mut depth = 0_usize;
+    let mut expects_name = false;
+    let mut is_empty = true;
+    // Le dernier nom lu est celui qui est cherché : sa valeur suit.
+    let mut is_wanted = false;
+    let mut value_start = 0;
+    let mut found = None;
+    let mut end = text.len();
+    let mut count = 0_usize;
+    while let Some(token) = tokens.next() {
+        count += 1;
+        if count.is_multiple_of(STEP) {
+            cancel.check()?;
+        }
+        let place = tokens.at - token.text.len()..tokens.at;
+        match token.kind {
+            Kind::Open => {
+                if depth == 1 {
+                    value_start = place.start;
+                }
+                depth += 1;
+                expects_name = depth == 1;
+            }
+            Kind::Close => {
+                depth = depth.saturating_sub(1);
+                if depth == 1 && std::mem::take(&mut is_wanted) {
+                    found = Some(value_start..place.end);
+                } else if depth == 0 {
+                    end = place.start;
+                }
+            }
+            Kind::Comma => expects_name = depth == 1,
+            Kind::Text if expects_name => {
+                expects_name = false;
+                is_empty = false;
+                is_wanted = unescape(token.text) == name;
+            }
+            Kind::Text | Kind::Word => {
+                if depth == 1 && std::mem::take(&mut is_wanted) {
+                    found = Some(place);
+                }
+            }
+            Kind::Colon => {}
+        }
+    }
+    let mut out = text.to_owned();
+    match found {
+        Some(place) => out.replace_range(place, value),
+        None => {
+            let comma = if is_empty { "" } else { "," };
+            out.insert_str(end, &format!("{comma}\"{name}\":{value}"));
+        }
+    }
+    Ok(out)
 }
 
 fn member(name: &'static str, value: Option<&Token<'_>>) -> Member {

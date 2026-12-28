@@ -6,7 +6,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 
 ## Outils
 
-- **JWT** : lire un token, avec ses dates lisibles et son expiration. La signature n'est pas encore vérifiée, et rien n'est gardé à la fermeture.
+- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS256`, `HS384`, `HS512` et `none`. Rien n'est encore gardé à la fermeture.
 
 ## Installer
 
@@ -75,7 +75,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar.rs`, `title_bar_button.rs`, `window_buttons.rs` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
 | Page Réglages, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/components/setting_row.rs` |
-| Éléments communs : bloc, séparation à tirer, bouton icône, message, bandeau | `ui/components/` |
+| Éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |

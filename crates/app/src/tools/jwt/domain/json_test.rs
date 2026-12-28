@@ -111,3 +111,32 @@ fn cancelled_steps_stop() {
     assert_eq!(compact(&long, &cancel), Err(Cancelled));
     assert_eq!(inspect(&long, &[], &cancel), Err(Cancelled));
 }
+
+fn set(text: &str, name: &str, value: &str) -> String {
+    set_member(text, name, value, &Cancel::default()).expect("not cancelled")
+}
+
+// RG-90, RG-126 : seule la valeur change. Le reste est identique, espaces compris.
+#[test]
+fn setting_a_member_leaves_the_rest_alone() {
+    for (before, after) in [
+        ("{}", "{\"exp\":7}"),
+        ("{ }", "{ \"exp\":7}"),
+        ("{\"a\":1}", "{\"a\":1,\"exp\":7}"),
+        ("{ \"exp\" : 1e400 , \"b\":2 }", "{ \"exp\" : 7 , \"b\":2 }"),
+        ("{\"exp\":{\"exp\":[1,{}]},\"b\":2}", "{\"exp\":7,\"b\":2}"),
+        ("{\"exp\":[],\"b\":\"é\"}", "{\"exp\":7,\"b\":\"é\"}"),
+        // Un champ du même nom, plus profond, ou une valeur qui porte ce nom.
+        ("{\"o\":{\"exp\":1}}", "{\"o\":{\"exp\":1},\"exp\":7}"),
+        (
+            "{\"a\":\"exp\",\"b\":1}",
+            "{\"a\":\"exp\",\"b\":1,\"exp\":7}",
+        ),
+        ("{\"l\":[\"exp\",1]}", "{\"l\":[\"exp\",1],\"exp\":7}"),
+        // RG-71 : en double, le dernier compte.
+        ("{\"exp\":1,\"exp\":2}", "{\"exp\":1,\"exp\":7}"),
+        ("{\"e\\u0078p\":1}", "{\"e\\u0078p\":7}"),
+    ] {
+        assert_eq!(set(before, "exp", "7"), after, "{before}");
+    }
+}

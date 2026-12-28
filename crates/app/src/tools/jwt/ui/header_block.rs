@@ -3,12 +3,13 @@
 use eframe::egui::{Id, Rect, Ui};
 
 use super::{
+    actions::{Action, Copy},
     block_buttons::{Clicks, lock_button},
     field_messages::{JSON_MEMORY_PER_BYTE, json_messages, large_warning},
     text_field::Options,
 };
 use crate::{
-    tools::jwt::{Action, JwtTool, PASTE_LIMIT, texts::Texts},
+    tools::jwt::{JwtTool, PASTE_LIMIT, texts::Texts},
     ui::components::block,
 };
 
@@ -48,6 +49,7 @@ impl JwtTool {
                     limit: PASTE_LIMIT,
                     has_numbers: true,
                     has_icons: false,
+                    is_masked: false,
                     dates: &[],
                     describe_date: &|_| String::new(),
                 };
@@ -57,6 +59,6 @@ impl JwtTool {
         if toggles {
             self.header.toggle_lock();
         }
-        clicks.apply(ui, &mut self.header, id());
+        clicks.apply(ui, &mut self.header, id(), Copy::Header, actions);
     }
 }

@@ -56,7 +56,8 @@ impl TextField {
         let texts = options.texts;
         let selection = selected(ui, options.id);
         let has_selection = selection.is_some();
-        if menu_item(ui, &texts.cut, has_selection) {
+        // Masqué, egui effacerait le texte sans le copier.
+        if menu_item(ui, &texts.cut, has_selection && !options.is_masked) {
             self.cuts = true;
             self.takes_focus = true;
         }

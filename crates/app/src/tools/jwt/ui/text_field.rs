@@ -57,6 +57,8 @@ pub struct TextField {
     is_menu_open: bool,
     /// RG-149 : le clavier revient au champ à l'image qui suit un choix dans le menu.
     takes_focus: bool,
+    /// RG-158 : créé par l'outil. Un texte collé le remplace.
+    is_placeholder: bool,
     /// RG-149 : « Couper » choisi dans le menu, fait à l'image suivante.
     cuts: bool,
 }
@@ -75,6 +77,8 @@ pub struct Options<'a> {
     pub has_numbers: bool,
     /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
     pub has_icons: bool,
+    /// RG-86 : des points à la place des lettres.
+    pub is_masked: bool,
     pub dates: &'a [DateMark],
     pub describe_date: &'a dyn Fn(DateValue) -> String,
 }
@@ -119,7 +123,12 @@ impl TextField {
         }
     }
 
+    pub fn mark_as_placeholder(&mut self) {
+        self.is_placeholder = true;
+    }
+
     fn touch(&mut self) {
+        self.is_placeholder = false;
         self.revision += 1;
         self.line_breaks = count_breaks(&self.text);
         // La mémoire d'un gros texte remplacé est rendue tout de suite.

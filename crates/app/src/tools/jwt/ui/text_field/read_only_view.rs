@@ -16,6 +16,9 @@ use super::{
 #[path = "read_only_view_test.rs"]
 mod read_only_view_test;
 
+/// RG-86 : le même point que celui du champ modifiable d'egui.
+const MASK: &str = "•";
+
 /// Les lignes de la lecture seule, coupées à la largeur du champ.
 pub struct Rows {
     revision: u64,
@@ -66,6 +69,7 @@ impl TextField {
         ScrollArea::vertical()
             .id_salt("rows")
             .auto_shrink(false)
+            .min_scrolled_height(0.0)
             .show_rows(ui, height, starts.len(), |ui, visible| {
                 let mut number = 1 + count_breaks(&self.text[..starts[visible.start]]);
                 for row in visible {
@@ -73,7 +77,12 @@ impl TextField {
                     let starts_line = start == 0 || self.text[..start].ends_with('\n');
                     let end = starts.get(row + 1).copied().unwrap_or(self.text.len());
                     let line = self.text[start..end].trim_end_matches(['\r', '\n']);
-                    let label = Label::new(RichText::new(line).monospace());
+                    let text = if options.is_masked {
+                        MASK.repeat(line.chars().count())
+                    } else {
+                        line.to_owned()
+                    };
+                    let label = Label::new(RichText::new(text).monospace());
                     let frame = Frame::NONE.inner_margin(gutter);
                     let place = frame
                         .show(ui, |ui| ui.add(label.selectable(false).extend()).rect)

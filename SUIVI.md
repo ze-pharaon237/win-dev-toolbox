@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** inter-étape, code rangé en dossiers avec un fichier par élément affiché.
+- **Dernière tâche réalisée :** livraison 2 du JWT (`HS…`, `none` et éléments liés).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 2 du JWT (`HS…`, `none` et éléments liés).
+- **Tâche suivante :** livraison 3 du JWT (pages, historique, fichiers et réglages).

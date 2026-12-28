@@ -19,6 +19,7 @@ fn options<'a>(dates: &'a [DateMark], describe: &'a dyn Fn(DateValue) -> String)
         limit: KILOBYTE,
         has_numbers: true,
         has_icons: true,
+        is_masked: false,
         dates,
         describe_date: describe,
     }
