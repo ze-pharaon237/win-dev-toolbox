@@ -2,7 +2,7 @@
 
 use eframe::egui::Ui;
 
-use super::text_field::Change;
+use super::{signature_block, text_field::Change};
 use crate::{
     core::logger::TaskEnd,
     tools::jwt::{
@@ -11,6 +11,7 @@ use crate::{
             algorithm::{Algorithm, Named},
             analysis::ContentKind,
             dates::Lifetime,
+            key::KeyNotes,
             secret::Encoding,
             token,
         },
@@ -26,6 +27,10 @@ pub enum Action {
     Header(Change),
     Content(Change),
     Secret(Change),
+    /// RG-84 : la clé PEM vient de changer.
+    Key(Change),
+    /// RG-86 : retirer la clé, sans attendre.
+    RemoveKey,
     Encoding(Encoding),
     Algorithm(Algorithm),
     Lifetime(Lifetime),
@@ -43,7 +48,7 @@ pub enum Action {
     Clear,
 }
 
-/// Ce qui peut être copié. RG-139 : pour la signature, c'est le secret.
+/// Ce qui peut être copié. RG-139 : pour la signature, c'est le secret ou la clé.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Copy {
     Token,
@@ -109,6 +114,16 @@ impl JwtTool {
                 change.into()
             }
             Action::Secret(change) => change.into(),
+            Action::Key(change) => {
+                // Le résumé affiché était celui de l'ancienne clé.
+                self.report.key = KeyNotes::default();
+                change.into()
+            }
+            Action::RemoveKey => {
+                self.key.erase(ui.ctx(), signature_block::key_id());
+                self.report.key = KeyNotes::default();
+                Need::Now
+            }
             Action::Encoding(encoding) => {
                 self.encoding = encoding;
                 Need::Now
@@ -236,7 +251,7 @@ impl JwtTool {
             Copy::Bearer => format!("{BEARER}{}", token::clean(self.token.text())),
             Copy::Header => self.header.text().to_owned(),
             Copy::Content => self.content.text().to_owned(),
-            Copy::Secret => self.secret.text().to_owned(),
+            Copy::Secret => self.credential_field().text().to_owned(),
         };
         if !text.trim().is_empty() {
             ui.copy_text(text);

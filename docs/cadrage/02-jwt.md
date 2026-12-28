@@ -1,6 +1,6 @@
 # JWT
 
-**État :** fiche validée, livraisons 1 à 3 faites.
+**État :** fiche validée, livraisons 1 à 4 faites.
 
 Les numéros suivent ceux des fondations et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées. RG-92, RG-97 et RG-99, écrites dans un premier brouillon, ont été supprimées et ne sont pas réutilisées. RG-102 et RG-103 sont dans l'[ADR 0015](../adr/0015-question-a-la-fermeture.md).
 
@@ -20,7 +20,7 @@ L'outil sert avec des données de test. Ce qui est gardé, ou non, est le choix 
 | N° | Fonctionnalité | Version | Statut |
 |---|---|---|---|
 | **F-23** | Lire un token : en-tête, contenu, dates lisibles, expiration | Première | Fait |
-| **F-24** | Vérifier la signature avec un secret ou une clé | Première | En cours |
+| **F-24** | Vérifier la signature avec un secret ou une clé | Première | Fait |
 | **F-25** | Modifier n'importe quel élément : les autres suivent, le token d'origine est gardé | Première | Fait |
 | **F-26** | Copier l'en-tête, le contenu ou le token | Première | Fait |
 | **F-30** | Générer un token à partir d'un JSON collé ou saisi | Première | Fait |
@@ -341,16 +341,16 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 - [x] JSON incorrect : ligne et colonne, token « pas à jour », copie désactivée (RG-93).
 - [x] Contenu relu identique, hors mise en forme, et dates inchangées (RG-94, RG-95).
 - [x] Contenu seul, puis en-tête seul, dans une page vide (RG-110). Sans secret, puis avec (RG-111).
-- [ ] Pour chaque algorithme, un token signé par l'outil est « valide » dans l'outil. Les exemples des RFC 7515 et 8037 le sont aussi, et « invalides » avec un octet changé (RG-76, RG-79, RG-80).
+- [x] Pour chaque algorithme, un token signé par l'outil est « valide » dans l'outil. Les exemples des RFC 7515 et 8037 le sont aussi, et « invalides » avec un octet changé (RG-76, RG-79, RG-80).
 - [x] La liste et `alg` restent d'accord dans les deux sens (RG-90).
 - [x] `none` : l'exemple A.5 de la RFC 7515 est lu, et un token produit se termine par un point (RG-91). `None`, `NONE` et une signature vide sont « Non signé », même avec une clé (RG-77).
-- [ ] Aller-retour `HS256`, `RS256`, `none` : secret et clé toujours là (RG-112).
+- [x] Aller-retour `HS256`, `RS256`, `none` : secret et clé toujours là (RG-112).
 - [x] Un token expiré et bien signé affiche les deux états (RG-78).
 - [x] Token `HS256` fabriqué avec une clé publique comme secret (RG-81). En-tête avec `crit` (RG-82).
 - [x] Secret en texte et en Base64, avec retour à la ligne et avec espace final (RG-83).
-- [ ] Chaque format PEM accepté, et chaque format refusé avec son message (RG-84, RG-85).
-- [ ] Secret masqué, clé remplacée par son résumé (RG-86).
-- [ ] Secret court et clé RSA de 1024 bits : avertissement. Clé de plus de 8192 bits : refus (RG-87, RG-88). Clé publique seule : message (RG-96).
+- [x] Chaque format PEM accepté, et chaque format refusé avec son message (RG-84, RG-85).
+- [x] Secret masqué, clé remplacée par son résumé (RG-86).
+- [x] Secret court et clé RSA de 1024 bits : avertissement. Clé de plus de 8192 bits : refus (RG-87, RG-88). Clé publique seule : message (RG-96).
 - [x] Mise en forme au collage, au bouton et au raccourci, jamais pendant la frappe (RG-113, RG-114).
 - [x] Créer, renommer, dupliquer et supprimer une page. La copie est indépendante. Double-clic pour épingler (RG-115 à RG-117).
 - [x] Coller un token par-dessus un autre : même page, ancien dans l'historique, retour et suppression possibles, 21e retiré. Heure affichée à 5 minutes, puis à 25 heures (RG-118, RG-130).
@@ -395,7 +395,7 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 | **1** | Onglet JWT, lecture, bulles de dates, mise en forme, copie au survol, blocs redimensionnables, erreurs, grands textes, thread de calcul avec « Annuler » (F-23, F-26, F-32, F-37, F-03, F-04) | Coller un token et le lire. Coller 1 Mo et continuer à utiliser l'appli | Fait |
 | **2** | `HS…` et `none`, éléments liés avec délai, token d'origine, génération depuis un JSON, raccourcis de test (F-24, F-25, F-30, F-31, F-36) | Usages 1 et 2 : générer un token et le décliner | Fait |
 | **3** | Panneau des pages, fichiers, épingles, anciens tokens, question à la fermeture, reprise, réglages de l'outil, dossier `.cache/` (F-33, F-34, F-35, F-37, F-13) | Usage 4 : fermer, rouvrir, continuer. Tuer l'appli et retrouver la session. Passer de la 0.6.0 à cette version | Fait |
-| **4** | Clés PEM et algorithmes `RS…`, `PS…`, `ES…` et `EdDSA` (F-24) | Usage 3 : contrôler la clé d'une API | Prévu |
+| **4** | Clés PEM et algorithmes `RS…`, `PS…`, `ES…` et `EdDSA` (F-24) | Usage 3 : contrôler la clé d'une API | Fait |
 
 Jusqu'à la livraison 3, rien n'est gardé à la fermeture, et les réglages ont leur valeur par défaut. Les notifications (F-12), que l'[ADR 0010](../adr/0010-sans-outil-exemple.md) rattache au premier outil qui en a besoin, attendent un outil suivant : ici, un calcul s'arrête quand on quitte la page.
 

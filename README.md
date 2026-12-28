@@ -6,7 +6,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 
 ## Outils
 
-- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS256`, `HS384`, `HS512` et `none`. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
+- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 
 ## Installer
 

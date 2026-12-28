@@ -51,6 +51,7 @@ impl JwtTool {
                     has_numbers: true,
                     has_icons: false,
                     is_masked: false,
+                    summary: None,
                     dates: &[],
                     describe_date: &|_| String::new(),
                     keeps_previous: false,

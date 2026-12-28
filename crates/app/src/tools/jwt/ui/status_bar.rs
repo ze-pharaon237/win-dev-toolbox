@@ -8,7 +8,7 @@ use super::{actions::Action, old_tokens_list, pages_panel::PageAction};
 use crate::{
     tools::jwt::{
         JwtTool,
-        domain::{dates::Validity, signature::Signature},
+        domain::{algorithm::Needs, dates::Validity, signature::Signature},
         texts::Texts,
     },
     ui::components::{
@@ -80,7 +80,13 @@ impl JwtTool {
                     Signature::Valid => (icons::SEAL_CHECK, &texts.signature_valid),
                     Signature::Invalid => (icons::SEAL_WARNING, &texts.signature_invalid),
                     Signature::Stale => (icons::SEAL_WARNING, &texts.signature_stale),
-                    Signature::ToSign => (icons::SEAL_QUESTION, &texts.to_sign),
+                    Signature::ToSign => {
+                        let text = match self.needs() {
+                            Needs::Key(_) => &texts.to_sign_with_key,
+                            Needs::Secret | Needs::Nothing => &texts.to_sign,
+                        };
+                        (icons::SEAL_QUESTION, text)
+                    }
                     Signature::Unsigned => (icons::SEAL, &texts.unsigned),
                     // La raison est dans le bloc « Signature ».
                     Signature::Impossible(_) => (icons::PROHIBIT, &texts.impossible),

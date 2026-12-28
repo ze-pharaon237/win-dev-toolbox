@@ -164,7 +164,7 @@ fn the_algorithm_of_the_header_is_reported() {
     let known = |algorithm| Some(Named::Known(algorithm));
     assert_eq!(algorithm(RFC_SIGNED), known(Algorithm::Hs256));
     assert_eq!(algorithm(RFC_UNSIGNED), known(Algorithm::None));
-    let unknown = fake("{\"alg\":\"RS256\"}", "{}");
+    let unknown = fake("{\"alg\":\"ES256K\"}", "{}");
     assert_eq!(algorithm(&unknown), Some(Named::Unsupported));
     assert_eq!(algorithm(&fake("{}", "{}")), Some(Named::Missing));
     assert_eq!(algorithm("?.e30.YQ"), None);

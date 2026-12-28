@@ -12,10 +12,7 @@ use crate::{
     },
     tools::jwt::{
         Interruption, JwtTool, MARGIN, NAME, SLOW, Source, Wishes,
-        domain::{
-            analysis::{ContentKind, Edited, Report, Request, Text},
-            secret::Secret,
-        },
+        domain::analysis::{ContentKind, Edited, Report, Request, Text},
     },
 };
 
@@ -130,10 +127,7 @@ impl JwtTool {
         });
         let request = Request {
             token: self.token.text().to_owned(),
-            secret: Secret {
-                text: self.secret.text().to_owned(),
-                encoding: self.encoding,
-            },
+            secret: self.typed_secret(),
             listed: self.algorithm,
             edited,
         };

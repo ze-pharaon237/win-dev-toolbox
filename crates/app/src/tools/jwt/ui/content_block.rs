@@ -77,6 +77,7 @@ impl JwtTool {
                     has_numbers: true,
                     has_icons: true,
                     is_masked: false,
+                    summary: None,
                     dates: &report.dates,
                     describe_date: &describe,
                     keeps_previous: false,

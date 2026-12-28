@@ -28,7 +28,7 @@ fn token(number: usize) -> String {
 }
 
 impl Bench {
-    fn in_folder(folder: &TestFolder) -> Self {
+    pub(super) fn in_folder(folder: &TestFolder) -> Self {
         Self::with(Worker::new(analysis::run), &folder.app_folder())
     }
 
@@ -113,12 +113,12 @@ impl Bench {
     }
 
     /// Ferme l'outil comme l'appli.
-    fn close(&mut self, answer: Option<Answer>) -> bool {
+    pub(super) fn close(&mut self, answer: Option<Answer>) -> bool {
         let ctx = self.harness.ctx.clone();
         self.harness.state_mut().close(&ctx, answer)
     }
 
-    fn closing(&mut self) -> Closing {
+    pub(super) fn closing(&mut self) -> Closing {
         self.harness.state_mut().closing(Language::French)
     }
 
@@ -163,7 +163,7 @@ fn files(folder: &TestFolder) -> Vec<PathBuf> {
     paths
 }
 
-fn is_on_disk(folder: &TestFolder, text: &str) -> bool {
+pub(super) fn is_on_disk(folder: &TestFolder, text: &str) -> bool {
     files(folder).into_iter().any(|path| {
         let bytes = fs::read(path).unwrap_or_default();
         bytes

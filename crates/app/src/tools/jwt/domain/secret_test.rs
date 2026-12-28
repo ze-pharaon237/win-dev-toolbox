@@ -9,6 +9,7 @@ fn secret(text: &str, encoding: Encoding) -> Secret {
     Secret {
         text: text.to_owned(),
         encoding,
+        ..Secret::default()
     }
 }
 

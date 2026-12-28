@@ -1,4 +1,5 @@
-//! Le secret d'un algorithme `HS…` : le lire et le contrôler (RG-81, RG-83, RG-87).
+//! Le secret d'un algorithme `HS…` : le lire et le contrôler (RG-81, RG-83, RG-87). La clé PEM, gardée
+//! à côté, est lue par `key.rs`.
 //! Sans egui (RG-19).
 
 use base64::{
@@ -37,13 +38,16 @@ pub enum Encoding {
     Base64,
 }
 
-/// Le secret tel qu'il est saisi. Sans `Debug` : il ne doit s'afficher nulle part par erreur.
-/// RG-28 : le JWT déclare ce champ, gardé selon son réglage (RG-123).
+/// Le secret et la clé PEM tels qu'ils sont saisis. RG-112 : chacun a sa place. Sans `Debug` : ils ne
+/// doivent s'afficher nulle part par erreur.
+/// RG-28 : le JWT déclare ces champs, gardés selon leur réglage (RG-123).
 #[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Secret {
     pub text: String,
     pub encoding: Encoding,
+    /// RG-84
+    pub key: String,
 }
 
 /// Pourquoi un secret ne peut pas servir.
@@ -65,6 +69,11 @@ pub struct SecretNotes {
 }
 
 impl Secret {
+    /// Faux s'il n'y a ni secret, ni clé à perdre (RG-140).
+    pub fn is_blank(&self) -> bool {
+        self.text.is_empty() && self.key.is_empty()
+    }
+
     /// RG-83 : les retours à la ligne au début et à la fin ne comptent pas.
     fn trimmed(&self) -> &str {
         self.text.trim_matches(['\r', '\n'])

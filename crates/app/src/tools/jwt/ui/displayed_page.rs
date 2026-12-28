@@ -29,7 +29,7 @@ const PATIENCE: Duration = Duration::from_millis(40);
 /// Ce qui change quand la page change. Le comparer dit s'il faut enregistrer, sans relire les textes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Fingerprint {
-    revisions: [u64; 5],
+    revisions: [u64; 6],
     locks: Locks,
     encoding: Encoding,
     algorithm: Named,
@@ -40,10 +40,16 @@ pub struct Fingerprint {
 
 impl JwtTool {
     fn fingerprint(&self) -> Fingerprint {
-        let [token, header, content, secret] =
-            [&self.token, &self.header, &self.content, &self.secret].map(TextField::revision);
+        let [token, header, content, secret, key] = [
+            &self.token,
+            &self.header,
+            &self.content,
+            &self.secret,
+            &self.key,
+        ]
+        .map(TextField::revision);
         Fingerprint {
-            revisions: [token, header, content, secret, self.old_revision],
+            revisions: [token, header, content, secret, key, self.old_revision],
             locks: self.locks(),
             encoding: self.encoding,
             algorithm: self.algorithm,
@@ -124,7 +130,11 @@ impl JwtTool {
             page.draft.survive_without_secret();
         }
         let is_blank = page.draft.is_blank();
-        let Secret { text, encoding } = page.secret.unwrap_or_default();
+        let Secret {
+            text,
+            encoding,
+            key,
+        } = page.secret.unwrap_or_default();
         self.opened = Some(id);
         self.show_draft(page.draft);
         self.token.set_lock(page.locks.token);
@@ -134,6 +144,7 @@ impl JwtTool {
             self.content.mark_as_placeholder();
         }
         self.secret.set(text);
+        self.key.set(key);
         self.encoding = encoding;
         self.old_tokens = page.old_tokens;
         let algorithm = page.algorithm.as_deref().and_then(Algorithm::named);
@@ -144,7 +155,7 @@ impl JwtTool {
             self.wishes.algorithm = algorithm.filter(|chosen| *chosen != Algorithm::default());
         }
         self.mark_as_saved();
-        if !is_blank || !self.secret.text().is_empty() {
+        if !is_blank || self.has_secret() {
             self.is_reloading = true;
             self.follow_typing(ui, Need::Now);
         }
@@ -200,10 +211,24 @@ impl JwtTool {
         }
     }
 
+    /// Le secret et la clé, tels qu'ils sont saisis (RG-112).
+    pub(super) fn typed_secret(&self) -> Secret {
+        Secret {
+            text: self.secret.text().to_owned(),
+            encoding: self.encoding,
+            key: self.key.text().to_owned(),
+        }
+    }
+
+    /// Même s'il ne sert pas à l'algorithme affiché, il serait perdu (RG-140).
+    pub(in crate::tools::jwt) fn has_secret(&self) -> bool {
+        !self.secret.text().is_empty() || !self.key.text().is_empty()
+    }
+
     /// RG-117
     pub(in crate::tools::jwt) fn summary(&self) -> Summary {
         let has_old_tokens = !self.old_tokens.is_empty();
-        let has_text = !self.is_empty() || !self.secret.text().is_empty() || has_old_tokens;
+        let has_text = !self.is_empty() || self.has_secret() || has_old_tokens;
         let (algorithm, period) = if self.is_waiting() || self.interruption.is_some() {
             // Le calcul n'a pas encore parlé : le dernier état connu reste.
             let known = self.opened.and_then(|id| self.session.list.get(id));
@@ -240,10 +265,7 @@ impl JwtTool {
             algorithm: self.algorithm_name(),
             locks: self.locks(),
             has_placeholder: self.content.is_placeholder(),
-            secret: Some(Secret {
-                text: self.secret.text().to_owned(),
-                encoding: self.encoding,
-            }),
+            secret: Some(self.typed_secret()),
             old_tokens: self.old_tokens.clone(),
             ..Page::default()
         };
@@ -291,7 +313,8 @@ impl JwtTool {
         self.token.erase(ctx, token_block::id());
         self.header.erase(ctx, header_block::id());
         self.content.erase(ctx, content_block::id());
-        self.secret.erase(ctx, signature_block::id());
+        self.secret.erase(ctx, signature_block::secret_id());
+        self.key.erase(ctx, signature_block::key_id());
         self.encoding = Encoding::default();
         self.is_secret_shown = false;
         self.kind = ContentKind::default();

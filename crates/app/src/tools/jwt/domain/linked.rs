@@ -1,13 +1,13 @@
-//! Refaire le token quand l'en-tête, le contenu, l'algorithme ou le secret change (F-25, F-30).
+//! Refaire le token quand l'en-tête, le contenu, l'algorithme, le secret ou la clé change (F-25, F-30).
 //! Sans egui (RG-19).
 
 use super::{
     algorithm::{self, Algorithm, Announced, Named},
     analysis::{Edited, Field, Opened, Report, Text, describe, open},
+    credentials::Credentials,
     dates::CLAIMS,
     json::{self, Checked},
-    secret::Secret,
-    signature::{self, Origin},
+    signature::Origin,
     token,
 };
 use crate::core::worker::{Cancel, Cancelled};
@@ -23,7 +23,7 @@ const EMPTY_CONTENT: &str = "{}";
 pub fn follow(
     shown: &str,
     mut edited: Edited,
-    secret: &Secret,
+    credentials: &Credentials,
     cancel: &Cancel,
 ) -> Result<Report, Cancelled> {
     let is_content_created = complete(&mut edited, shown.is_empty(), cancel)?;
@@ -35,7 +35,7 @@ pub fn follow(
     let new = if is_incomplete {
         None
     } else {
-        rebuild(&base, &edited, announced, secret, cancel)?
+        rebuild(shown, &base, &edited, announced, credentials, cancel)?
     };
     let header = field(edited.header, is_incomplete, &[], cancel)?;
     let content = match edited.content {
@@ -65,7 +65,7 @@ pub fn follow(
         };
         return Ok(Report {
             problem: opened.problem,
-            signature: opened.assess(secret, origin, cancel)?,
+            signature: opened.assess(credentials, origin, cancel)?,
             up_to_date: is_incomplete,
             ..report
         });
@@ -76,7 +76,7 @@ pub fn follow(
     let opened = open(&cleaned, cancel)?;
     Ok(Report {
         problem: opened.problem,
-        signature: opened.assess(secret, new.origin, cancel)?,
+        signature: opened.assess(credentials, new.origin, cancel)?,
         is_signed: new.is_signed,
         up_to_date: true,
         token: Some(token),
@@ -152,10 +152,11 @@ struct New {
 
 /// `None` si le JSON n'est pas correct, ou si le token est chiffré (RG-101).
 fn rebuild(
+    shown: &str,
     base: &Opened<'_>,
     edited: &Edited,
     announced: Announced,
-    secret: &Secret,
+    credentials: &Credentials,
     cancel: &Cancel,
 ) -> Result<Option<New>, Cancelled> {
     let original = base.header.as_deref();
@@ -183,16 +184,11 @@ fn rebuild(
     // RG-107 : un token collé et non modifié n'est signé que si je le demande.
     let signs = !is_same || edited.is_base_signed_here || edited.signs;
     if signs {
-        let signature = match (announced.algorithm, secret.read()) {
+        let signature = match announced.algorithm {
             // RG-91 : trois parties, la dernière vide, sans demander de clé.
-            (Named::Known(Algorithm::None), _) => Some(String::new()),
-            (Named::Known(algorithm), Ok(Some(secret))) => {
-                match signature::sign(algorithm, &secret, &input, cancel)? {
-                    Some(bytes) => Some(token::encode(&bytes, cancel)?),
-                    None => None,
-                }
-            }
-            _ => None,
+            Named::Known(Algorithm::None) => Some(String::new()),
+            Named::Known(algorithm) => sign(shown, &input, algorithm, credentials, cancel)?,
+            Named::Unsupported | Named::Missing => None,
         };
         if let Some(signature) = signature {
             return Ok(Some(New {
@@ -224,6 +220,31 @@ fn rebuild(
         },
         is_signed: false,
     }))
+}
+
+/// La signature du nouveau token, ou `None` sans clé qui permette de signer (RG-106, RG-111).
+fn sign(
+    shown: &str,
+    input: &str,
+    algorithm: Algorithm,
+    credentials: &Credentials,
+    cancel: &Cancel,
+) -> Result<Option<String>, Cancelled> {
+    let Ok(Some(credential)) = credentials.for_algorithm(algorithm) else {
+        return Ok(None);
+    };
+    // RG-171 : le token affiché est déjà le bon, il garde sa signature. Une signature `PS…` contient
+    // une part de hasard, et changerait sinon à chaque calcul.
+    if let Some((same, signature)) = shown.rsplit_once('.')
+        && same == input
+        && credential.verifies(algorithm, input, signature, cancel)?
+    {
+        return Ok(Some(signature.to_owned()));
+    }
+    match credential.sign(algorithm, input, cancel)? {
+        Some(bytes) => token::encode(&bytes, cancel).map(Some),
+        None => Ok(None),
+    }
 }
 
 /// Une partie du nouveau token.

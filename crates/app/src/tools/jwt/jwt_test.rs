@@ -35,6 +35,8 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "jwt_key_test.rs"]
+mod key;
 #[path = "jwt_linked_test.rs"]
 mod linked;
 #[path = "jwt_pages_test.rs"]

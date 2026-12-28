@@ -79,6 +79,8 @@ pub struct JwtTool {
     header: TextField,
     content: TextField,
     secret: TextField,
+    /// RG-84, RG-112 : la clé PEM, à part du secret.
+    key: TextField,
     encoding: Encoding,
     /// RG-86 : masqué tant que je ne demande pas à le voir.
     is_secret_shown: bool,
@@ -164,6 +166,7 @@ impl JwtTool {
             header: TextField::default(),
             content: TextField::default(),
             secret: TextField::default(),
+            key: TextField::default(),
             encoding: Encoding::default(),
             is_secret_shown: false,
             kind: ContentKind::default(),
@@ -381,7 +384,7 @@ impl Tool for JwtTool {
                 .any(|entry| !entry.is_pinned && entry.summary.has_text);
         let has_secret = |id| {
             if self.opened == Some(id) {
-                !self.secret.text().is_empty()
+                self.has_secret()
             } else {
                 self.session.has_unsaved_secret(id)
             }

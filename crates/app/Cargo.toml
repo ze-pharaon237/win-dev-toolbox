@@ -36,6 +36,14 @@ serde_json = "=1.0.157"
 # F-24 : signatures HS256, HS384 et HS512. Même famille (RustCrypto), entièrement en Rust, sans réseau.
 hmac = "=0.13.0"
 sha2 = { version = "=0.11.3", default-features = false }
+# F-24 : signatures RS…, PS…, ES… et EdDSA, et lecture des clés PEM. Même famille.
+# RUSTSEC-2023-0071 : jamais « rsa » avant la 0.10.0.
+# « getrandom » : une signature PS… contient une part de hasard, demandée à Windows.
+rsa = { version = "=0.10.0", default-features = false, features = ["encoding", "getrandom", "pkcs1v15", "std"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pem", "std"] }
+p384 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pem", "std"] }
+p521 = { version = "=0.14.1", default-features = false, features = ["ecdsa", "pem", "std"] }
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["alloc", "fast", "pem"] }
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.

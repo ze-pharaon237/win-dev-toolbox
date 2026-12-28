@@ -290,8 +290,7 @@ fn the_list_and_the_header_agree() {
 
     bench.paste_over("En-tête", "{\"alg\":\"HS384\"}");
     assert_eq!(bench.tool().algorithm, Named::Known(Algorithm::Hs384));
-    // Livraison 4 : pas encore pris en charge.
-    bench.paste_over("En-tête", "{\"alg\":\"RS256\"}");
+    bench.paste_over("En-tête", "{\"alg\":\"ES256K\"}");
     assert_eq!(bench.tool().algorithm, Named::Unsupported);
     assert!(bench.shows("Algorithme non pris en charge"));
     bench.paste_over("En-tête", "{}");

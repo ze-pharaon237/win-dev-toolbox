@@ -5,8 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     algorithm::{self, Algorithm, Announced, Named},
+    credentials::Credentials,
     dates::{CLAIMS, DateMark, Lifetime},
     json::{self, Checked, Position},
+    key::KeyNotes,
     linked,
     secret::{Secret, SecretNotes},
     signature::{self, Origin, Signature},
@@ -117,6 +119,8 @@ pub struct Report {
     /// Ce qu'annonce l'en-tête, s'il est lisible (RG-90).
     pub algorithm: Option<Named>,
     pub secret: SecretNotes,
+    /// RG-85 à RG-88
+    pub key: KeyNotes,
     /// RG-110 : le contenu vide vient d'être créé.
     pub is_content_created: bool,
     /// RG-93 : le token correspond à l'en-tête et au contenu affichés.
@@ -134,16 +138,17 @@ pub fn run(request: Request, cancel: &Cancel) -> Result<Report, Cancelled> {
         edited,
     } = request;
     let token = token::clean(&token);
+    let credentials = Credentials::from(secret);
     let mut report = match edited {
-        None => read(&token, &secret, cancel)?,
-        Some(edited) => linked::follow(&token, edited, &secret, cancel)?,
+        None => read(&token, &credentials, cancel)?,
+        Some(edited) => linked::follow(&token, edited, &credentials, cancel)?,
     };
-    // RG-87 : la taille demandée dépend de l'algorithme.
+    // RG-87 : ce qui est demandé dépend de l'algorithme.
     let algorithm = match report.algorithm.unwrap_or(listed) {
         Named::Known(algorithm) => algorithm,
         Named::Unsupported | Named::Missing => Algorithm::None,
     };
-    report.secret = secret.notes(algorithm);
+    (report.secret, report.key) = credentials.notes(algorithm);
     Ok(report)
 }
 
@@ -179,7 +184,7 @@ impl Opened<'_> {
     /// RG-76 : l'état de la signature, si le token en a une.
     pub fn assess(
         &self,
-        secret: &Secret,
+        credentials: &Credentials,
         origin: Origin,
         cancel: &Cancel,
     ) -> Result<Option<Signature>, Cancelled> {
@@ -189,7 +194,7 @@ impl Opened<'_> {
         let [header, content, signature] = self.parts;
         let input = format!("{header}.{content}");
         let announced = self.announced(cancel)?;
-        signature::assess(&input, signature, announced, secret, origin, cancel).map(Some)
+        signature::assess(&input, signature, announced, credentials, origin, cancel).map(Some)
     }
 }
 
@@ -247,7 +252,7 @@ fn keep_json(text: Option<String>, cancel: &Cancel) -> Result<Option<String>, Ca
 }
 
 /// L'en-tête et le contenu viennent du token.
-fn read(token: &str, secret: &Secret, cancel: &Cancel) -> Result<Report, Cancelled> {
+fn read(token: &str, credentials: &Credentials, cancel: &Cancel) -> Result<Report, Cancelled> {
     let opened = open(token, cancel)?;
     let algorithm = match &opened.header {
         Some(_) => Some(opened.announced(cancel)?.algorithm),
@@ -255,7 +260,7 @@ fn read(token: &str, secret: &Secret, cancel: &Cancel) -> Result<Report, Cancell
     };
     let mut report = Report {
         problem: opened.problem,
-        signature: opened.assess(secret, Origin::Mine, cancel)?,
+        signature: opened.assess(credentials, Origin::Mine, cancel)?,
         algorithm,
         up_to_date: true,
         ..Report::default()

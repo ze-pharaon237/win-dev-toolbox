@@ -1,6 +1,6 @@
-//! La liste des algorithmes (RG-80, RG-90).
+//! La liste des algorithmes (RG-80, RG-90, RG-170).
 
-use eframe::egui::{ComboBox, Ui, WidgetInfo, accesskit::Role};
+use eframe::egui::{ComboBox, Grid, Ui, WidgetInfo, accesskit::Role};
 
 use crate::tools::jwt::{
     domain::algorithm::{Algorithm, Named},
@@ -9,6 +9,8 @@ use crate::tools::jwt::{
 
 /// La place du plus long nom, pour que rien ne bouge.
 const WIDTH: f32 = 84.0;
+/// RG-170 : une famille par ligne. Les quatorze choix se voient sans défiler, même à la taille minimale.
+const COLUMNS: usize = 3;
 
 /// Rend l'algorithme choisi, s'il change.
 pub fn show(ui: &mut Ui, texts: &Texts, current: Named, is_enabled: bool) -> Option<Algorithm> {
@@ -22,12 +24,19 @@ pub fn show(ui: &mut Ui, texts: &Texts, current: Named, is_enabled: bool) -> Opt
             .selected_text(text)
             .width(WIDTH);
         let response = list.show_ui(ui, |ui| {
-            for algorithm in Algorithm::ALL {
-                let is_current = current == Named::Known(algorithm);
-                if ui.selectable_label(is_current, algorithm.name()).clicked() && !is_current {
-                    chosen = Some(algorithm);
+            Grid::new("algorithms").show(ui, |ui| {
+                for family in Algorithm::ALL.chunks(COLUMNS) {
+                    for algorithm in family {
+                        let is_current = current == Named::Known(*algorithm);
+                        let choice = ui.selectable_label(is_current, algorithm.name());
+                        if choice.clicked() && !is_current {
+                            chosen = Some(*algorithm);
+                            ui.close();
+                        }
+                    }
+                    ui.end_row();
                 }
-            }
+            });
         });
         let response = response.response;
         response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, is_enabled, &texts.algorithm));

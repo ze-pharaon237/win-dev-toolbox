@@ -531,7 +531,7 @@ impl Session {
     pub fn has_unsaved_secret(&self, id: PageId) -> bool {
         self.secrets
             .get(&id)
-            .is_some_and(|secret| !secret.text.is_empty())
+            .is_some_and(|secret| !secret.is_blank())
     }
 
     /// RG-134 : garde les pages épinglées, et les autres si `keeps_others`. Supprime le reste, seulement

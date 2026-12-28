@@ -1,5 +1,10 @@
 use super::{
-    super::{algorithm::announced, secret::Encoding, token::token_test::fake},
+    super::{
+        algorithm::announced,
+        credentials::Credential,
+        secret::{Encoding, Secret},
+        token::{self, token_test::fake},
+    },
     *,
 };
 
@@ -12,6 +17,7 @@ fn text(secret: &str) -> Secret {
     Secret {
         text: secret.to_owned(),
         encoding: Encoding::Text,
+        ..Secret::default()
     }
 }
 
@@ -22,7 +28,17 @@ fn state(token: &str, secret: &Secret, origin: Origin) -> Signature {
     let header = token::decode(header, &cancel).expect("not cancelled");
     let header = String::from_utf8(header.expect("base64")).expect("text");
     let announced = announced(&header, &cancel).expect("not cancelled");
-    assess(input, signature, announced, secret, origin, &cancel).expect("not cancelled")
+    let credentials = Credentials::from(secret.clone());
+    assess(input, signature, announced, &credentials, origin, &cancel).expect("not cancelled")
+}
+
+fn sign(
+    algorithm: Algorithm,
+    secret: &[u8],
+    input: &str,
+    cancel: &Cancel,
+) -> Result<Option<Vec<u8>>, Cancelled> {
+    Credential::Secret(secret.to_vec()).sign(algorithm, input, cancel)
 }
 
 fn signed(header: &str, algorithm: Algorithm, secret: &[u8]) -> String {
@@ -67,6 +83,7 @@ fn the_rfc_token_is_valid_until_a_letter_changes() {
     let secret = Secret {
         text: RFC_SECRET.to_owned(),
         encoding: Encoding::Base64,
+        ..Secret::default()
     };
     assert_eq!(state(RFC_TOKEN, &secret, Origin::Mine), Signature::Valid);
     let start = RFC_TOKEN.rfind('.').expect("a signature") + 1;
@@ -132,7 +149,7 @@ fn what_cannot_be_verified_says_why() {
     let critical = "{\"alg\":\"HS256\",\"crit\":[\"b64\"]}";
     for (header, obstacle) in [
         (critical, Obstacle::Critical),
-        ("{\"alg\":\"RS256\"}", Obstacle::UnsupportedAlgorithm),
+        ("{\"alg\":\"ES256K\"}", Obstacle::UnsupportedAlgorithm),
         ("{}", Obstacle::MissingAlgorithm),
     ] {
         let token = signed(header, Algorithm::Hs256, b"secret");
@@ -145,6 +162,7 @@ fn what_cannot_be_verified_says_why() {
     let not_base64 = Secret {
         text: "é".to_owned(),
         encoding: Encoding::Base64,
+        ..Secret::default()
     };
     let expected = Signature::Impossible(Obstacle::Secret(SecretProblem::NotBase64));
     assert_eq!(state(&token, &not_base64, Origin::Mine), expected);

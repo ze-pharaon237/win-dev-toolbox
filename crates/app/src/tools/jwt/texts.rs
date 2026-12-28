@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use super::domain::{
     dates::{DateValue, Gap, Unit, Validity, gap},
+    key::KeySummary,
     page::Summary,
 };
 use crate::core::i18n::Language;
@@ -58,6 +59,12 @@ pub struct Texts {
     pub other_algorithm: String,
     pub show_secret: String,
     pub hide_secret: String,
+    pub show_key: String,
+    pub hide_key: String,
+    pub remove_key: String,
+    pub private_key: String,
+    pub public_key: String,
+    pub key_size: String,
     pub secret_in: String,
     pub secret_text: String,
     pub secret_base64: String,
@@ -68,6 +75,7 @@ pub struct Texts {
     pub signature_invalid: String,
     pub signature_stale: String,
     pub to_sign: String,
+    pub to_sign_with_key: String,
     pub unsigned: String,
     pub impossible: String,
     pub out_of_date: String,
@@ -104,6 +112,17 @@ pub struct Texts {
     pub secret_is_key: String,
     pub secret_too_short: String,
     pub secret_outer_space: String,
+    pub key_expected: String,
+    pub key_unreadable: String,
+    pub key_is_certificate: String,
+    pub key_is_jwk: String,
+    pub key_is_encrypted: String,
+    pub key_of_other_type: String,
+    pub key_of_wrong_type: String,
+    pub key_too_large: String,
+    pub key_too_small: String,
+    pub key_weak: String,
+    pub key_is_public: String,
     pub json_error: String,
     pub not_an_object: String,
     pub duplicate: String,
@@ -198,6 +217,23 @@ impl Texts {
             Validity::NoExpiry => return self.no_expiry.clone(),
         };
         text.replace("{gap}", &self.gap(gap(now, at)))
+    }
+
+    /// RG-86 : « Clé privée RSA, 2048 bits ».
+    pub fn key_summary(&self, summary: KeySummary) -> String {
+        let text = if summary.is_private {
+            &self.private_key
+        } else {
+            &self.public_key
+        };
+        let key = text.replace("{type}", summary.key_type.name());
+        match summary.bits {
+            Some(bits) => {
+                let text = self.key_size.replace("{key}", &key);
+                text.replace("{bits}", &bits.to_string())
+            }
+            None => key,
+        }
     }
 
     /// RG-117 : sous le nom d'une page, son algorithme et son état dans le temps.

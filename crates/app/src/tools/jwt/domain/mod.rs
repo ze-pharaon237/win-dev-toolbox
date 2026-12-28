@@ -2,8 +2,11 @@
 
 pub mod algorithm;
 pub mod analysis;
+pub mod credentials;
 pub mod dates;
 pub mod json;
+pub mod key;
+mod key_signature;
 mod linked;
 pub mod old_tokens;
 pub mod page;

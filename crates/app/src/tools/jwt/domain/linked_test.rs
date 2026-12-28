@@ -3,8 +3,9 @@ use super::{
         analysis::{JsonError, Request, run},
         dates::Lifetime,
         json::Position,
-        secret::Encoding,
-        signature::Signature,
+        key::{KeyProblem, KeyType, key_test as keys},
+        secret::Secret,
+        signature::{Obstacle, Signature},
         token::token_test::fake,
     },
     *,
@@ -31,12 +32,26 @@ fn edited(base: &str, header: &str, content: &str) -> Edited {
 
 /// Calcule la page quand `shown` est affiché.
 fn compute(shown: &str, secret: &str, edited: Option<Edited>) -> Report {
+    let secret = Secret {
+        text: secret.to_owned(),
+        ..Secret::default()
+    };
+    compute_with(shown, secret, edited)
+}
+
+/// La même chose, avec une clé PEM.
+fn compute_with_key(shown: &str, key: &str, edited: Option<Edited>) -> Report {
+    let secret = Secret {
+        key: key.to_owned(),
+        ..Secret::default()
+    };
+    compute_with(shown, secret, edited)
+}
+
+fn compute_with(shown: &str, secret: Secret, edited: Option<Edited>) -> Report {
     let request = Request {
         token: shown.to_owned(),
-        secret: Secret {
-            text: secret.to_owned(),
-            encoding: Encoding::Text,
-        },
+        secret,
         listed: Named::Known(Algorithm::Hs256),
         edited,
     };
@@ -285,4 +300,69 @@ fn dates_are_written_in_the_content() {
         assert_eq!(report.signature, Some(Signature::ToSign));
     }
     assert_eq!(with_dates("{\"a\":").content.text, None);
+}
+
+const PS256: &str = r#"{"alg":"PS256","typ":"JWT"}"#;
+
+// RG-105, RG-109, RG-171 : une signature `PS…` contient une part de hasard. Elle ne change que si le
+// token ou la clé change, même quand le calcul est refait.
+#[test]
+fn a_random_signature_stays_until_something_changes() {
+    let pasted = fake(PS256, "{\"a\":0}");
+    // Un token généré, puis un token collé et modifié.
+    for base in ["", &pasted] {
+        let page = |content: &str| Some(edited(base, PS256, content));
+        let first = compute_with_key("", keys::RSA, page("{\"a\":1}"));
+        assert_eq!(first.signature, Some(Signature::Valid));
+        let token = new_token(&first);
+        for content in ["{\"a\":1}", "{ \"a\" : 1 }"] {
+            let again = compute_with_key(token, keys::RSA, page(content));
+            assert_eq!(new_token(&again), token);
+            assert_eq!(again.signature, Some(Signature::Valid));
+        }
+        let changed = compute_with_key(token, keys::RSA, page("{\"a\":2}"));
+        assert_ne!(parts(new_token(&changed))[2], parts(token)[2]);
+        assert_eq!(changed.signature, Some(Signature::Valid));
+        // Une autre clé signe de nouveau.
+        let other = compute_with_key(token, keys::RSA_1024, page("{\"a\":1}"));
+        assert_ne!(new_token(&other), token);
+        assert_eq!(other.signature, Some(Signature::Valid));
+    }
+}
+
+// RG-96, RG-106, RG-111 : une clé publique vérifie, mais ne signe jamais.
+#[test]
+fn a_public_key_never_signs() {
+    let header = r#"{"alg":"ES256","typ":"JWT"}"#;
+    let page = |base: &str, content: &str| Some(edited(base, header, content));
+    let signed = compute_with_key("", keys::P256, page("", "{\"a\":1}"));
+    let token = new_token(&signed);
+    let read = compute_with_key(token, keys::P256_PUBLIC, None);
+    assert_eq!(read.signature, Some(Signature::Valid));
+
+    let stale = compute_with_key(token, keys::P256_PUBLIC, page(token, "{\"a\":2}"));
+    assert_eq!(stale.signature, Some(Signature::Stale));
+    assert!(!stale.is_signed);
+    assert_eq!(parts(new_token(&stale))[2], parts(token)[2]);
+
+    let to_sign = compute_with_key("", keys::P256_PUBLIC, page("", "{\"a\":1}"));
+    assert_eq!(to_sign.signature, Some(Signature::ToSign));
+    assert!(new_token(&to_sign).ends_with('.'));
+}
+
+// RG-76, RG-79 : une clé d'un autre type ne signe rien et ne vérifie rien. La raison est donnée.
+#[test]
+fn a_key_of_the_wrong_type_is_explained() {
+    let problem = KeyProblem::WrongType {
+        expected: KeyType::Rsa,
+        found: KeyType::Ed25519,
+    };
+    let token = fake(PS256, "{\"a\":1}");
+    let read = compute_with_key(&token, keys::ED25519, None);
+    let impossible = Signature::Impossible(Obstacle::Key(problem));
+    assert_eq!(read.signature, Some(impossible));
+    assert_eq!(read.key.problem, Some(problem));
+    let changed = Some(edited(&token, PS256, "{\"a\":2}"));
+    let changed = compute_with_key(&token, keys::ED25519, changed);
+    assert_eq!(changed.signature, Some(Signature::Stale));
 }

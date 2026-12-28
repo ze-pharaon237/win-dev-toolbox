@@ -18,7 +18,9 @@ fn an_algorithm_is_found_by_its_name() {
     }
     for header in [
         r#"{"alg":"hs256"}"#,
-        r#"{"alg":"RS256"}"#,
+        r#"{"alg":"rs256"}"#,
+        r#"{"alg":"ES256K"}"#,
+        r#"{"alg":"EDDSA"}"#,
         r#"{"alg":["HS256"]}"#,
         r#"{"alg":null}"#,
         r#"{"alg":""}"#,

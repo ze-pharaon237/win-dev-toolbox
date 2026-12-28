@@ -81,6 +81,8 @@ pub struct Options<'a> {
     pub has_icons: bool,
     /// RG-86 : des points à la place des lettres.
     pub is_masked: bool,
+    /// RG-86 : affiché à la place du texte, qui se copie et se remplace toujours.
+    pub summary: Option<&'a str>,
     pub dates: &'a [DateMark],
     pub describe_date: &'a dyn Fn(DateValue) -> String,
     /// RG-118 : retient le texte remplacé par un collage.
@@ -182,7 +184,8 @@ impl TextField {
 
     /// Affiche le champ dans toute la place restante.
     pub fn show(&mut self, ui: &mut Ui, options: &Options<'_>) -> Option<Change> {
-        let is_read_only = |field: &Self| options.read_only || field.is_locked();
+        let is_read_only =
+            |field: &Self| options.read_only || options.summary.is_some() || field.is_locked();
         // Pas pendant le clic lui-même : egui retire le clavier au champ quand on clique ailleurs.
         if self.takes_focus && !ui.input(|input| input.pointer.any_click()) {
             self.takes_focus = false;

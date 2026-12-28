@@ -1,21 +1,16 @@
-//! Signer un token, vérifier sa signature et nommer son état (RG-76 à RG-82). Sans egui (RG-19).
-
-use hmac::{Hmac, KeyInit, Mac};
-use sha2::{Sha256, Sha384, Sha512};
+//! L'état de la signature d'un token (RG-76 à RG-82). Sans egui (RG-19).
 
 use super::{
     algorithm::{Algorithm, Announced, Named},
-    secret::{Secret, SecretProblem},
-    token,
+    credentials::Credentials,
+    key::KeyProblem,
+    secret::SecretProblem,
 };
 use crate::core::worker::{Cancel, Cancelled};
 
 #[cfg(test)]
 #[path = "signature_test.rs"]
 mod signature_test;
-
-/// Entre deux contrôles d'annulation.
-const CHUNK: usize = 64 * 1024;
 
 /// RG-76 : l'état de la signature.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,7 +20,7 @@ pub enum Signature {
     Invalid,
     /// RG-106 : le token a changé, pas sa signature.
     Stale,
-    /// RG-111 : généré, mais sans secret.
+    /// RG-111 : généré, mais sans secret ni clé privée.
     ToSign,
     /// RG-77 : `alg: none`, ou signature vide.
     Unsigned,
@@ -40,6 +35,7 @@ pub enum Obstacle {
     /// RG-82
     Critical,
     Secret(SecretProblem),
+    Key(KeyProblem),
 }
 
 /// D'où vient le token à juger.
@@ -53,40 +49,12 @@ pub enum Origin {
     MadeWithOldSignature,
 }
 
-/// La signature d'un texte, ou `None` pour `none`.
-pub fn sign(
-    algorithm: Algorithm,
-    secret: &[u8],
-    input: &str,
-    cancel: &Cancel,
-) -> Result<Option<Vec<u8>>, Cancelled> {
-    Ok(match algorithm {
-        Algorithm::Hs256 => Some(hmac::<Hmac<Sha256>>(secret, input, cancel)?),
-        Algorithm::Hs384 => Some(hmac::<Hmac<Sha384>>(secret, input, cancel)?),
-        Algorithm::Hs512 => Some(hmac::<Hmac<Sha512>>(secret, input, cancel)?),
-        Algorithm::None => None,
-    })
-}
-
-fn hmac<M: Mac + KeyInit>(
-    secret: &[u8],
-    input: &str,
-    cancel: &Cancel,
-) -> Result<Vec<u8>, Cancelled> {
-    let mut mac = <M as KeyInit>::new_from_slice(secret).expect("HMAC accepts any key size");
-    for chunk in input.as_bytes().chunks(CHUNK) {
-        cancel.check()?;
-        mac.update(chunk);
-    }
-    Ok(mac.finalize().into_bytes().to_vec())
-}
-
 /// L'état de la signature d'un token en trois parties. `input` est le token sans sa signature.
 pub fn assess(
     input: &str,
     signature: &str,
     announced: Announced,
-    secret: &Secret,
+    credentials: &Credentials,
     origin: Origin,
     cancel: &Cancel,
 ) -> Result<Signature, Cancelled> {
@@ -109,23 +77,21 @@ pub fn assess(
     if announced.is_critical && origin == Origin::Mine {
         return impossible(Obstacle::Critical);
     }
-    let secret = match secret.read() {
-        Ok(secret) => secret,
-        Err(problem) => return impossible(Obstacle::Secret(problem)),
+    let credential = match credentials.for_algorithm(algorithm) {
+        Ok(credential) => credential,
+        Err(obstacle) => return impossible(obstacle),
     };
     if signature.is_empty() {
         return Ok(Signature::ToSign);
     }
-    let Some(secret) = secret else {
+    let Some(credential) = credential else {
         return Ok(Signature::NotVerified);
     };
-    // Comparées telles qu'elles sont écrites : une dernière lettre changée à la main se voit
-    // toujours, même quand elle ne change aucun octet. Le temps de comparaison n'apprend rien à
-    // personne : le secret est déjà à l'écran.
-    let expected = sign(algorithm, &secret, input, cancel)?.unwrap_or_default();
-    Ok(if token::encode(&expected, cancel)? == signature {
-        Signature::Valid
-    } else {
-        Signature::Invalid
-    })
+    Ok(
+        if credential.verifies(algorithm, input, signature, cancel)? {
+            Signature::Valid
+        } else {
+            Signature::Invalid
+        },
+    )
 }

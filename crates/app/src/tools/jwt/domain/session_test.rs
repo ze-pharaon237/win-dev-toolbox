@@ -106,6 +106,7 @@ fn page(name: &str) -> Page {
     page.secret = Some(Secret {
         text: format!("{KEY}-{name}"),
         encoding: Encoding::default(),
+        ..Secret::default()
     });
     page
 }

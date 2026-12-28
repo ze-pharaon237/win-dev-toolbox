@@ -36,6 +36,10 @@ impl TextField {
         }
         response.widget_info(|| WidgetInfo::labeled(Role::Document, true, options.title_text));
         response.context_menu(|ui| self.read_only_menu(ui, options));
+        if let Some(summary) = options.summary {
+            ui.add(Label::new(summary).selectable(false).truncate());
+            return;
+        }
 
         let font = FontSelection::from(TextStyle::Monospace).resolve(ui.style());
         let letter = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')).max(1.0);
