@@ -23,8 +23,11 @@ serde = { version = "=1.0.230", features = ["derive"] }
 toml = { version = "=1.2.3", default-features = false, features = ["std", "serde", "parse", "display"] }
 # RG-59 : langue de Windows, sans écrire de code « unsafe » ici.
 sys-locale = "=0.3.2"
+# F-16 : ce que l'appli et updater.exe se disent. Sans réseau.
+update-protocol = { path = "../update-protocol" }
 # RG-42 : heure locale et calcul des jours, que la bibliothèque standard ne sait pas faire (ADR 0008).
-chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std"] }
+# RG-49 : « serde » écrit le jour de la dernière recherche dans settings.toml.
+chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std", "serde"] }
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.

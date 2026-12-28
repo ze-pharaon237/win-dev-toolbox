@@ -1,21 +1,16 @@
 #!/bin/sh
-# F-15, RG-48 : fabrique l'installeur et le .zip à partir de l'exe de dist/ (ADR 0012).
+# F-15, RG-48 : fabrique l'installeur et le .zip à partir des exe de dist/ (ADR 0012).
 set -eu
 
-exe=NgBlays-DevToolBox.exe
 folder=ngblays-dev-toolbox
-version=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version *= *"\([0-9.]*\)"/\1/p' Cargo.toml)
-if [ -z "$version" ]; then
-    echo "Version illisible dans Cargo.toml." >&2
-    exit 1
-fi
+version=$(sh scripts/read-version.sh Cargo.toml)
 name="NgBlays-DevToolBox-$version"
 
 # Dossier à part : dist/ peut contenir les réglages et les journaux d'un essai.
 work=target/package
 rm -rf "$work"
 mkdir -p "$work/$folder"
-cp "dist/$exe" "$work/$folder/$exe"
+cp dist/NgBlays-DevToolBox.exe dist/updater.exe "$work/$folder/"
 cp LICENSE "$work/$folder/LICENSE.txt"
 
 # Les versions précédentes ne doivent pas être confondues avec celle-ci.

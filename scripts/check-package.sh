@@ -7,7 +7,6 @@ fail() {
     exit 1
 }
 
-exe=NgBlays-DevToolBox.exe
 folder=ngblays-dev-toolbox
 setup=$(ls dist/NgBlays-DevToolBox-*-setup.exe)
 zip=$(ls dist/NgBlays-DevToolBox-*.zip)
@@ -19,17 +18,20 @@ sh scripts/check-dlls.sh "$setup"
 x86_64-w64-mingw32-strings "$setup" | grep -q 'requestedExecutionLevel level="asInvoker"' ||
     fail "L'installeur demande des droits administrateur (RG-46)."
 
-# RG-48 : le .zip contient l'exe et la licence, rien d'autre.
+# RG-48 : le .zip contient les deux exe et la licence, rien d'autre.
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 unzip -q "$zip" -d "$work"
 found=$(cd "$work" && find . -type f | sort)
-expected=$(printf '%s\n' "./$folder/LICENSE.txt" "./$folder/$exe")
+expected=$(printf '%s\n' "./$folder/LICENSE.txt" \
+    "./$folder/NgBlays-DevToolBox.exe" "./$folder/updater.exe" | sort)
 [ "$found" = "$expected" ] || fail "Contenu inattendu dans le .zip (RG-48) : $found"
-cmp "$work/$folder/$exe" "dist/$exe"
+for exe in NgBlays-DevToolBox.exe updater.exe; do
+    cmp "$work/$folder/$exe" "dist/$exe"
+done
 
 # RG-25 : les fichiers produits appartiennent à mon compte, pas à root.
 [ -z "$(find . -path ./.git -prune -o -user 0 -print | head -n 1)" ] ||
     fail "Des fichiers du projet appartiennent à root (RG-25)."
 
-ls -l "dist/$exe" "$setup" "$zip"
+ls -l dist/NgBlays-DevToolBox.exe dist/updater.exe "$setup" "$zip"

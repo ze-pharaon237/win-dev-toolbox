@@ -9,10 +9,12 @@ SetCompressor /SOLID lzma
 
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 !include "x64.nsh"
 
 !define APP_NAME "NgBlays - Dev ToolBox"
 !define EXE "NgBlays-DevToolBox.exe"
+!define UPDATER "updater.exe"
 !define LICENSE_FILE "LICENSE.txt"
 !define UNINSTALLER "uninstall.exe"
 !define START_MENU_SHORTCUT "$SMPROGRAMS\${APP_NAME}.lnk"
@@ -73,10 +75,20 @@ VIAddVersionKey /LANG=0 "LegalCopyright" "MIT License"
 
 ; ---------- Vérifications ----------
 
+; Vaut 1 quand updater.exe lance cet installeur avec /UPDATE (ADR 0013).
+Var IsUpdate
+
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "$(NEEDS_64_BITS)" /SD IDOK
     Abort
+  ${EndIf}
+  StrCpy $IsUpdate 0
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $IsUpdate 1
   ${EndIf}
 FunctionEnd
 
@@ -90,6 +102,7 @@ Function CheckFolder
       StrCpy $2 $1 16
       ${If} $1 != "."
       ${AndIf} $1 != ".."
+      ${AndIf} $1 != "${UPDATER}"
       ${AndIf} $1 != "${LICENSE_FILE}"
       ${AndIf} $1 != "${UNINSTALLER}"
       ${AndIf} $1 != "settings.toml"
@@ -161,12 +174,29 @@ Section "${APP_NAME}" APP_SECTION
   Call CheckFolder
   Call WaitForClose
 
+  ; Sans fenêtre, un fichier qui résiste est ignoré : seule cette erreur le signale (RG-52).
+  ClearErrors
   SetOutPath "$INSTDIR"
   File "${SOURCE}/${EXE}"
+  File "${SOURCE}/${UPDATER}"
   File "${SOURCE}/${LICENSE_FILE}"
+  ; RG-48 : une copie .zip mise à jour reste sans désinstalleur ni entrée dans Windows.
+  ${If} $IsUpdate == 0
+  ${OrIf} ${FileExists} "$INSTDIR\${UNINSTALLER}"
+    WriteUninstaller "$INSTDIR\${UNINSTALLER}"
+  ${EndIf}
+  ${If} ${Errors}
+    Abort "$(INCOMPLETE)"
+  ${EndIf}
 
+  ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
+  ${If} $IsUpdate == 1
+  ${AndIf} $0 != $INSTDIR
+    Return
+  ${EndIf}
+
+  ; À la première installation, la lecture ci-dessus échoue : c'est normal.
   ClearErrors
-  WriteUninstaller "$INSTDIR\${UNINSTALLER}"
   ; RG-46 : hors du dossier, seulement cette entrée de désinstallation et les raccourcis choisis.
   SectionGetSize ${APP_SECTION} $0
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP_NAME}"
@@ -185,11 +215,16 @@ Section "${APP_NAME}" APP_SECTION
 SectionEnd
 
 Section "$(START_MENU)"
-  CreateShortcut "${START_MENU_SHORTCUT}" "$INSTDIR\${EXE}"
+  ; Une mise à jour ne recrée pas un raccourci que j'ai supprimé.
+  ${If} $IsUpdate == 0
+    CreateShortcut "${START_MENU_SHORTCUT}" "$INSTDIR\${EXE}"
+  ${EndIf}
 SectionEnd
 
 Section "$(DESKTOP_ICON)"
-  CreateShortcut "${DESKTOP_SHORTCUT}" "$INSTDIR\${EXE}"
+  ${If} $IsUpdate == 0
+    CreateShortcut "${DESKTOP_SHORTCUT}" "$INSTDIR\${EXE}"
+  ${EndIf}
 SectionEnd
 
 ; ---------- Désinstallation ----------
@@ -197,7 +232,9 @@ SectionEnd
 Section "un.${APP_NAME}"
   SectionIn RO
   Delete "$INSTDIR\${EXE}"
+  Delete "$INSTDIR\${UPDATER}"
   ${If} ${FileExists} "$INSTDIR\${EXE}"
+  ${OrIf} ${FileExists} "$INSTDIR\${UPDATER}"
     Abort "$(INCOMPLETE)"
   ${EndIf}
   Delete "$INSTDIR\${LICENSE_FILE}"

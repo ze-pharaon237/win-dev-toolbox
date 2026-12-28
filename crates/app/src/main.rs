@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
+    env,
     panic::{self, AssertUnwindSafe},
     process::ExitCode,
     sync::{
@@ -11,6 +12,7 @@ use std::{
 };
 
 use eframe::egui;
+use update_protocol::UPDATE_FAILED;
 
 use crate::{
     app::{App, Setup},
@@ -19,6 +21,7 @@ use crate::{
     logger::{Event, Logger},
     settings::SettingsStore,
     single_instance::Lock,
+    updates::Updater,
 };
 
 mod app;
@@ -35,6 +38,7 @@ mod style;
 mod theme;
 mod title_bar;
 mod tools;
+mod updates;
 mod window;
 
 #[cfg(test)]
@@ -85,6 +89,9 @@ fn main() -> ExitCode {
     let language = store.values.language.unwrap_or(system_language);
     let started = Arc::new(AtomicBool::new(false));
     let setup = Setup {
+        update_program: Arc::new(Updater::new(&folder)),
+        // RG-52 : écrit par updater.exe quand il rouvre l'ancienne version.
+        update_failed: env::args_os().any(|arg| arg == UPDATE_FAILED),
         folder,
         store,
         problem,

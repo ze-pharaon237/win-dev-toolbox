@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012).
+**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013) ; F-19 reste en cours jusqu'à la première version publiée.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -28,10 +28,10 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
 | **F-14** | Journal quotidien dans `./logs` | Première | En cours |
 | **F-15** | Installeur sans droits administrateur | Première | Fait |
-| **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Prévu |
+| **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
-| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Prévu |
+| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | En cours |
 | **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
@@ -288,8 +288,8 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [x] Un texte repère, saisi puis suivi d'une erreur et d'un plantage provoqué, n'apparaît nulle part dans `logs/`. Le journal est en anglais, quelle que soit l'interface (RG-15, RG-43, RG-44, RG-61).
 - [x] Aucune connexion et aucune écriture hors du dossier pendant le parcours complet. Le test échoue bien si on ajoute exprès l'une ou l'autre (RG-12, RG-13).
 - [x] Une bibliothèque réseau ajoutée exprès fait échouer `make check` (RG-22, RG-23).
-- [ ] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
-- [ ] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
+- [x] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
+- [x] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
 - [ ] La logique des outils compile et se teste sans egui (RG-19).
 - [x] `make build` échoue si un exe demande une DLL non fournie par Windows (RG-21).
 - [x] Après un build, aucun fichier du projet n'appartient à root (RG-25).
@@ -330,7 +330,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 | **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Reportée |
 | **5** | Contenu gardé, tests de confidentialité, mesures | Les contrôles passent, le budget est tenu | Fait |
 | **6** | Installeur et `.zip` | L'installation sans droits administrateur | Fait |
-| **7** | Publication par GitHub Actions avec attestation, programme de mise à jour | L'origine d'un fichier publié, le passage d'une version à la suivante | Prévu |
+| **7** | Publication par GitHub Actions avec attestation, programme de mise à jour | L'origine d'un fichier publié, le passage d'une version à la suivante | Fait |
 
 Les tests d'une règle arrivent dans la même livraison que la règle.
 

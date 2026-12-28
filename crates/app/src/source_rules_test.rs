@@ -56,12 +56,22 @@ fn shows_a_literal(line: &str) -> bool {
     .any(|call| line.contains(call))
 }
 
+/// Les composants réseau de Windows. `std::net` est refusé par clippy.toml.
+fn uses_the_network(line: &str) -> bool {
+    ["Networking", "WinHttp", "WinInet", "WinSock"]
+        .iter()
+        .any(|word| line.contains(word))
+}
+
 // Les contrôles eux-mêmes sont vérifiés : une faute de frappe laisserait tout passer.
 #[test]
 fn the_checks_detect_a_violation() {
     assert!(uses_a_color("let red = Color32::from_rgb(255, 0, 0);"));
     assert!(shows_a_literal("ui.label(\"Bonjour\");"));
     assert!(!shows_a_literal("ui.label(&texts.title);"));
+    assert!(uses_the_network(
+        "use windows_sys::Win32::Networking::WinHttp;"
+    ));
 }
 
 // RG-39 : aucune couleur hors de theme.rs.
@@ -75,5 +85,12 @@ fn colors_only_come_from_themes() {
 #[test]
 fn displayed_texts_only_come_from_locales() {
     let found = violations(|_place, line| shows_a_literal(line));
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+// RG-12, RG-23 : seul updater.exe se connecte.
+#[test]
+fn the_app_never_uses_the_network() {
+    let found = violations(|_place, line| uses_the_network(line));
     assert!(found.is_empty(), "{found:#?}");
 }

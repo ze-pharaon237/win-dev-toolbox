@@ -6,9 +6,10 @@ use eframe::egui::{Align, Button, Frame, Layout, Margin, RichText, Theme, Ui};
 
 use crate::{
     folder::AppFolder,
-    i18n::Language,
+    i18n::{Language, with_version},
     settings::{LogLevel, Settings, ThemeChoice},
     style,
+    updates::State,
 };
 
 const MAX_WIDTH: f32 = 720.0;
@@ -17,8 +18,21 @@ const ROW_PADDING: Margin = Margin::symmetric(16, 12);
 /// ADR 0008 : durées proposées. `settings.toml` en accepte d'autres.
 const LOG_DAYS: [u16; 4] = [7, 14, 30, 90];
 
-/// Rend vrai si je demande à ouvrir le dossier du journal.
-pub fn show(ui: &mut Ui, settings: &mut Settings, language: Language, folder: &AppFolder) -> bool {
+/// Ce que je demande en cliquant, en plus des réglages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request {
+    OpenLogs,
+    CheckUpdate,
+    InstallUpdate,
+}
+
+pub fn show(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    language: Language,
+    folder: &AppFolder,
+    updates: State,
+) -> Option<Request> {
     let texts = &language.texts().settings;
     ui.set_max_width(MAX_WIDTH);
     ui.heading(&texts.title);
@@ -68,26 +82,48 @@ pub fn show(ui: &mut Ui, settings: &mut Settings, language: Language, folder: &A
     if let Some(days) = clicked.and_then(NonZeroU16::new) {
         settings.log_days = days;
     }
-    let mut open_logs = false;
+    let mut request = None;
     row(ui, &texts.log_folder, &texts.log_folder_help, |ui| {
         // RG-41 : sans dossier modifiable, il n'y a pas de journal.
         let enabled = folder.writable_root().is_some();
-        open_logs = ui
-            .add_enabled(enabled, Button::new(&texts.open_folder))
-            .clicked();
+        let button = Button::new(&texts.open_folder);
+        if ui.add_enabled(enabled, button).clicked() {
+            request = Some(Request::OpenLogs);
+        }
     });
 
-    // ADR 0008 : visible mais inactif jusqu'à la livraison 7.
+    // RG-49, RG-50 : chercher ne fait qu'annoncer, installer demande un second clic.
     section(ui, &texts.updates);
-    ui.weak(&texts.coming_later);
-    ui.add_enabled_ui(false, |ui| {
-        let when = [(false, &*texts.never), (true, &*texts.at_startup)];
-        let (name, help) = (&texts.auto_update, &texts.auto_update_help);
-        choices(ui, name, help, false, when);
-        row(ui, &texts.check_update, &texts.check_update_help, |ui| {
-            // Grisé : il n'y a pas encore de clic à traiter.
-            let _ = ui.button(&texts.check_now);
-        });
+    let when = [(false, &*texts.never), (true, &*texts.at_startup)];
+    let (name, help) = (&texts.auto_update, &texts.auto_update_help);
+    if let Some(auto_update) = choices(ui, name, help, settings.auto_update, when) {
+        settings.auto_update = auto_update;
+    }
+    let status = match updates {
+        State::Idle => texts.check_update_help.clone(),
+        State::Checking => texts.checking.clone(),
+        State::UpToDate => texts.up_to_date.clone(),
+        State::Available(version) => with_version(&texts.available, version),
+        State::Downloading(version) => with_version(&texts.downloading, version),
+        State::Failed(failure) => language.texts().update_failures.of(failure).to_owned(),
+    };
+    row(ui, &texts.check_update, &status, |ui| {
+        let (label, enabled, wanted) = match updates {
+            // RG-41 : sans dossier modifiable, rien ne peut être installé.
+            State::Available(_) | State::Downloading(_) => (
+                &texts.install,
+                matches!(updates, State::Available(_)) && folder.writable_root().is_some(),
+                Request::InstallUpdate,
+            ),
+            _ => (
+                &texts.check_now,
+                updates != State::Checking,
+                Request::CheckUpdate,
+            ),
+        };
+        if ui.add_enabled(enabled, Button::new(label)).clicked() {
+            request = Some(wanted);
+        }
     });
 
     section(ui, &texts.about);
@@ -96,7 +132,7 @@ pub fn show(ui: &mut Ui, settings: &mut Settings, language: Language, folder: &A
         let path = root.display().to_string();
         row(ui, &texts.app_folder, &path, |_ui| {});
     }
-    open_logs
+    request
 }
 
 fn section(ui: &mut Ui, title: &str) {

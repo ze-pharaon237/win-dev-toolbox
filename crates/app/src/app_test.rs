@@ -9,8 +9,13 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
 };
 
+use update_protocol::Version;
+
 use super::*;
-use crate::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder};
+use crate::{
+    folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
+    updates::{State, updates_test::FakeUpdater},
+};
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.
 struct FakeTool {
@@ -72,6 +77,16 @@ fn harness_with_width(tool_count: usize, width: f32) -> Harness<'static, App> {
 
 /// Ouvre l'appli comme `main`, avec les réglages de ce dossier.
 pub fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static, App> {
+    open_with(folder, tool_count, width, Arc::default())
+}
+
+/// Avec un faux `updater.exe`, dont les réponses sont choisies par le test.
+pub fn open_with(
+    folder: AppFolder,
+    tool_count: usize,
+    width: f32,
+    update_program: Arc<FakeUpdater>,
+) -> Harness<'static, App> {
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
     let setup = Setup {
@@ -81,6 +96,8 @@ pub fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static
         logger,
         system_language: Language::French,
         started: Arc::default(),
+        update_program,
+        update_failed: false,
     };
     let values = setup.store.values.clone();
     // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
@@ -97,7 +114,10 @@ pub fn open(folder: AppFolder, tool_count: usize, width: f32) -> Harness<'static
     harness
 }
 
+/// Défile d'abord : le bas des réglages est hors de la fenêtre.
 pub fn click(harness: &mut Harness<'_, App>, label: &str) {
+    harness.get_by_label(label).scroll_to_me();
+    harness.run();
     harness.get_by_label(label).click();
     harness.run();
 }
@@ -112,7 +132,7 @@ pub fn click_tab(harness: &mut Harness<'_, App>, label: &str) {
     harness.run();
 }
 
-fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
+pub fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
     let node = harness
         .get_all_by_label(label)
         .next()
@@ -352,21 +372,25 @@ fn nothing_is_cut_or_overlaps_at_minimum_size() {
     for language in Language::ALL {
         for view in [View::Home, View::Settings, View::Tool(0)] {
             for notices in [&[][..], &ALL_NOTICES] {
-                check_layout(language, view, notices);
+                check_layout(language, view, notices, State::Idle);
             }
         }
     }
 }
 
-fn check_layout(language: Language, view: View, notices: &[Notice]) {
+fn check_layout(language: Language, view: View, notices: &[Notice], updates: State) {
     let mut window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 600.0));
     let mut harness = harness(6);
     let app = harness.state_mut();
     app.store.values.language = Some(language);
     app.view = view;
     app.notices = notices.to_vec();
+    app.updates.show_in_tests(updates);
     harness.run();
-    let place = format!("{language:?} {view:?}, {} messages", notices.len());
+    let place = format!(
+        "{language:?} {view:?} {updates:?}, {} messages",
+        notices.len()
+    );
 
     // Le bas des Réglages, et de l'accueil sous une pile de messages, s'atteint en défilant.
     if view == View::Settings || !notices.is_empty() {
@@ -397,15 +421,49 @@ fn check_layout(language: Language, view: View, notices: &[Notice]) {
     assert!(window.width() - used >= 100.0, "{place}");
 }
 
-const ALL_NOTICES: [Notice; 5] = [
+/// Le numéro le plus long qui reste vraisemblable.
+fn long_version() -> Version {
+    "100.100.100".parse().expect("valid version")
+}
+
+// RG-04, RG-54 : de même pour chaque état d'une mise à jour.
+#[test]
+fn every_update_state_fits_at_minimum_size() {
+    let failures = [
+        Failure::Network,
+        Failure::Refused,
+        Failure::Invalid,
+        Failure::Disk,
+        Failure::Unavailable,
+    ];
+    let mut states = vec![
+        State::Checking,
+        State::UpToDate,
+        State::Available(long_version()),
+        State::Downloading(long_version()),
+    ];
+    states.extend(failures.map(State::Failed));
+    for language in Language::ALL {
+        for state in &states {
+            check_layout(language, View::Settings, &[], *state);
+        }
+        let version = [Notice::UpdateAvailable(long_version())];
+        check_layout(language, View::Home, &version, State::Idle);
+        let failures = failures.map(Notice::UpdateSearchFailed);
+        check_layout(language, View::Home, &failures, State::Idle);
+    }
+}
+
+const ALL_NOTICES: [Notice; 6] = [
     Notice::FolderReadOnly,
     Notice::SettingsSetAside,
     Notice::SettingsStuck,
     Notice::SettingsNotSaved,
     Notice::FolderNotOpened,
+    Notice::UpdateNotInstalled,
 ];
 
-fn log(test: &TestFolder) -> String {
+pub fn log(test: &TestFolder) -> String {
     let mut text = String::new();
     for file in fs::read_dir(test.path().join(LOGS)).expect("logs folder") {
         let path = file.expect("readable entry").path();
@@ -533,16 +591,4 @@ fn a_failed_save_is_announced_until_it_works() {
     click(&mut harness, "Sombre");
     assert!(harness.state().notices.is_empty());
     assert!(test.names().contains(&SETTINGS_FILE.to_owned()));
-}
-
-// ADR 0008 : les mises à jour sont visibles mais inactives jusqu'à la livraison 7.
-#[test]
-fn updates_are_shown_but_disabled() {
-    let mut harness = harness(0);
-    click(&mut harness, "Réglages");
-    harness.get_by_label("Disponible dans une prochaine version");
-    for label in ["Jamais", "Au démarrage", "Chercher maintenant"] {
-        let button = harness.get_by_label(label);
-        assert!(button.accesskit_node().is_disabled(), "{label}");
-    }
 }

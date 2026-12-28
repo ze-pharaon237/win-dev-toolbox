@@ -3,6 +3,7 @@
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
+use update_protocol::{Failure, Version};
 
 #[cfg(test)]
 #[path = "i18n_test.rs"]
@@ -55,6 +56,7 @@ pub struct Texts {
     pub home: HomeTexts,
     pub settings: SettingsTexts,
     pub notices: NoticeTexts,
+    pub update_failures: UpdateFailureTexts,
     pub startup: StartupTexts,
 }
 
@@ -105,7 +107,6 @@ pub struct SettingsTexts {
     pub log_folder_help: String,
     pub open_folder: String,
     pub updates: String,
-    pub coming_later: String,
     pub auto_update: String,
     pub auto_update_help: String,
     pub never: String,
@@ -113,6 +114,13 @@ pub struct SettingsTexts {
     pub check_update: String,
     pub check_update_help: String,
     pub check_now: String,
+    pub checking: String,
+    pub up_to_date: String,
+    /// `{version}` est remplacé par le numéro.
+    pub available: String,
+    pub install: String,
+    /// De même.
+    pub downloading: String,
     pub about: String,
     pub version: String,
     pub app_folder: String,
@@ -127,6 +135,37 @@ pub struct NoticeTexts {
     pub settings_stuck: String,
     pub settings_not_saved: String,
     pub folder_not_opened: String,
+    /// `{version}` est remplacé par le numéro.
+    pub update_available: String,
+    pub update_not_installed: String,
+}
+
+/// RG-54 : pourquoi une recherche ou un téléchargement n'a pas abouti.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateFailureTexts {
+    pub network: String,
+    pub refused: String,
+    pub invalid: String,
+    pub disk: String,
+    pub unavailable: String,
+}
+
+impl UpdateFailureTexts {
+    pub fn of(&self, failure: Failure) -> &str {
+        match failure {
+            Failure::Network => &self.network,
+            Failure::Refused => &self.refused,
+            Failure::Invalid => &self.invalid,
+            Failure::Disk => &self.disk,
+            Failure::Unavailable => &self.unavailable,
+        }
+    }
+}
+
+/// Place le numéro de version dans un texte.
+pub fn with_version(text: &str, version: Version) -> String {
+    text.replace("{version}", &version.to_string())
 }
 
 #[derive(Deserialize)]

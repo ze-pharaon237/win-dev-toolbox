@@ -13,7 +13,7 @@ cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -
 
 echo "== Tests"
 if [ "${1:-}" = ci ]; then
-    cargo test --locked --workspace -- --skip app::app_test::
+    cargo test --locked --workspace -- --skip app::app_test:: --skip app::app_updates_test::
 else
     cargo test --locked --workspace
     echo "== Confidentialité"

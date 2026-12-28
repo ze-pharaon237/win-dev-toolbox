@@ -14,6 +14,7 @@ use std::{
 };
 
 use chrono::{Datelike as _, Local, NaiveDate, NaiveDateTime};
+use update_protocol::{Failure, Version};
 
 use crate::{
     folder::{AppFolder, LOGS},
@@ -40,6 +41,12 @@ pub enum Event<'a> {
     SettingsSaved,
     OldLogsDeleted(usize),
     CalledBySecondLaunch,
+    UpToDate,
+    UpdateFound(Version),
+    UpdateSearchFailed(Failure),
+    InstallingUpdate(Version),
+    /// RG-52 : l'ancienne version a été remise en place.
+    UpdateRolledBack,
 }
 
 impl Event<'_> {
@@ -50,12 +57,16 @@ impl Event<'_> {
             | Self::Crashed(_)
             | Self::SettingsStuck
             | Self::SettingsNotSaved(_)
-            | Self::FolderNotOpened(_) => LogLevel::Error,
-            Self::SettingsSetAside => LogLevel::Warning,
-            Self::Started | Self::Stopped => LogLevel::Info,
-            Self::SettingsSaved | Self::OldLogsDeleted(_) | Self::CalledBySecondLaunch => {
-                LogLevel::Debug
+            | Self::FolderNotOpened(_)
+            | Self::UpdateRolledBack => LogLevel::Error,
+            Self::SettingsSetAside | Self::UpdateSearchFailed(_) => LogLevel::Warning,
+            Self::Started | Self::Stopped | Self::UpdateFound(_) | Self::InstallingUpdate(_) => {
+                LogLevel::Info
             }
+            Self::SettingsSaved
+            | Self::OldLogsDeleted(_)
+            | Self::CalledBySecondLaunch
+            | Self::UpToDate => LogLevel::Debug,
         }
     }
 }
@@ -74,6 +85,11 @@ impl fmt::Display for Event<'_> {
             Self::SettingsSaved => write!(f, "settings saved"),
             Self::OldLogsDeleted(count) => write!(f, "old logs deleted: {count}"),
             Self::CalledBySecondLaunch => write!(f, "window called by a second launch"),
+            Self::UpToDate => write!(f, "no newer version"),
+            Self::UpdateFound(version) => write!(f, "newer version found: {version}"),
+            Self::UpdateSearchFailed(failure) => write!(f, "update failed: {failure}"),
+            Self::InstallingUpdate(version) => write!(f, "installing version {version}"),
+            Self::UpdateRolledBack => write!(f, "update not installed, previous version restored"),
         }
     }
 }

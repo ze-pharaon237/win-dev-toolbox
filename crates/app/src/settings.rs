@@ -7,6 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -50,6 +51,10 @@ pub struct Settings {
     pub log_enabled: bool,
     pub log_level: LogLevel,
     pub log_days: NonZeroU16,
+    /// RG-49 : recherche une mise à jour au démarrage.
+    pub auto_update: bool,
+    /// RG-49 : une recherche automatique par jour au plus.
+    pub last_update_check: Option<NaiveDate>,
 }
 
 impl Default for Settings {
@@ -60,6 +65,8 @@ impl Default for Settings {
             log_enabled: true,
             log_level: LogLevel::Info,
             log_days: DEFAULT_LOG_DAYS,
+            auto_update: false,
+            last_update_check: None,
         }
     }
 }

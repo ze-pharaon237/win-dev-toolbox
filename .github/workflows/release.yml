@@ -1,0 +1,92 @@
+name: Release
+
+# F-19 : chaque fusion dans main qui apporte un nouveau numéro de version le publie (ADR 0013).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Deux fusions proches sont publiées l'une après l'autre. Une publication n'est jamais interrompue.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Un tag déjà présent : la version n'a pas changé (PR « sans-release »), il n'y a rien à faire.
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(sh scripts/read-version.sh Cargo.toml)
+          tag="v$version"
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+            echo "$tag est déjà publiée."
+            new=false
+          else
+            new=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+  # Ce job compile du code : il n'a aucun droit d'écriture sur le dépôt.
+  build:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make check-ci
+      - run: make build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/NgBlays-DevToolBox-*-setup.exe
+            dist/NgBlays-DevToolBox-*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # RG-55 à RG-57 : atteste puis publie les fichiers construits, sans exécuter le code du dépôt.
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: files
+      # RG-56 : la preuve existe avant que le fichier soit public.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+      # gh envoie les fichiers sur un brouillon, puis le publie : une version n'est jamais incomplète.
+      # Le tag est créé à ce moment-là, sur le commit construit (RG-55).
+      - run: gh release create "$TAG" files/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+      - name: RG-57, version verrouillée
+        run: |
+          if [ "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .immutable)" != "true" ]; then
+            echo "::error::$TAG est publiée mais pas verrouillée. Activer « immutable releases » dans les réglages du dépôt."
+            exit 1
+          fi

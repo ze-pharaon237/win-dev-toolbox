@@ -8,6 +8,8 @@ fn chosen() -> Settings {
         log_enabled: false,
         log_level: LogLevel::Debug,
         log_days: NonZeroU16::new(30).expect("not zero"),
+        auto_update: true,
+        last_update_check: NaiveDate::from_ymd_opt(2026, 12, 28),
     }
 }
 
@@ -44,7 +46,8 @@ fn saved_settings_are_read_back() {
 #[test]
 fn the_file_format_is_stable() {
     let text = "theme = \"light\"\nlanguage = \"fr\"\nlog_enabled = false\n\
-                log_level = \"debug\"\nlog_days = 30\n";
+                log_level = \"debug\"\nlog_days = 30\nauto_update = true\n\
+                last_update_check = \"2026-12-28\"\n";
     assert_eq!(toml::to_string(&chosen()).expect("valid settings"), text);
 }
 

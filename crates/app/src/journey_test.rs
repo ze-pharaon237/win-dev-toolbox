@@ -61,9 +61,17 @@ fn the_full_journey_keeps_the_text_private() {
     fs::write(&blocker, "").expect("fake file written");
     click(&mut harness, "Débogage");
     fs::remove_file(&blocker).expect("fake file removed");
-    for label in ["Clair", "7 jours", "Ouvrir le dossier", "English"] {
+    // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
+    for label in [
+        "Au démarrage",
+        "Chercher maintenant",
+        "Clair",
+        "7 jours",
+        "Ouvrir le dossier",
+    ] {
         click(&mut harness, label);
     }
+    click(&mut harness, "English");
 
     // Un plantage dont le message cite le texte.
     let crash = panic::catch_unwind(|| panic!("cannot read {MARKER}"));
