@@ -77,7 +77,7 @@ fn the_checks_detect_a_violation() {
 // RG-39 : aucune couleur hors de theme.rs.
 #[test]
 fn colors_only_come_from_themes() {
-    let found = violations(|place, line| !place.contains("src/theme.rs:") && uses_a_color(line));
+    let found = violations(|place, line| !place.contains("src/ui/theme.rs:") && uses_a_color(line));
     assert!(found.is_empty(), "{found:#?}");
 }
 

@@ -1,0 +1,85 @@
+//! Une ligne de la page Réglages, et le titre d'un groupe de lignes (F-10).
+
+use eframe::egui::{
+    Align, Button, ComboBox, Frame, Layout, Margin, RichText, TextStyle, Ui, WidgetInfo,
+    accesskit::Role, vec2,
+};
+
+use crate::ui::style;
+
+const ROW_PADDING: Margin = Margin::symmetric(16, 12);
+const LINE_GAP: f32 = 2.0;
+
+/// Le titre d'un groupe de réglages.
+pub fn section(ui: &mut Ui, title: &str) {
+    ui.add_space(style::SECTION_SPACING);
+    ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
+}
+
+/// Une ligne : le nom et l'aide à gauche, `content` à droite.
+pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
+    Frame::new()
+        .fill(ui.visuals().window_fill)
+        .stroke(ui.visuals().window_stroke)
+        .corner_radius(style::CARD_RADIUS)
+        .inner_margin(ROW_PADDING)
+        .show(ui, |ui| {
+            let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
+            let size = vec2(ui.available_width(), lines);
+            // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
+            ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
+                content(ui);
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = LINE_GAP;
+                    ui.label(name);
+                    ui.weak(help);
+                });
+            });
+        });
+}
+
+/// Une ligne avec plusieurs choix. Rend celui qui est cliqué.
+pub fn choices<'a, T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &str,
+    help: &str,
+    current: T,
+    choices: impl IntoIterator<Item = (T, &'a str), IntoIter: DoubleEndedIterator>,
+) -> Option<T> {
+    let mut clicked = None;
+    row(ui, name, help, |ui| {
+        // De droite à gauche : la liste est donc parcourue à l'envers.
+        for (value, label) in choices.into_iter().rev() {
+            let button = Button::selectable(value == current, label);
+            if ui.add(button.frame_when_inactive(true)).clicked() {
+                clicked = Some(value);
+            }
+        }
+    });
+    clicked
+}
+
+/// ADR 0014 : au-delà de cinq choix, une liste déroulante. `current` : la valeur et son texte, même
+/// si elle n'est pas dans la liste. Rend le choix cliqué.
+pub fn list<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &str,
+    help: &str,
+    current: (T, &str),
+    choices: &[(T, String)],
+) -> Option<T> {
+    let mut clicked = None;
+    row(ui, name, help, |ui| {
+        let list = ComboBox::from_id_salt(name).selected_text(current.1);
+        let response = list.show_ui(ui, |ui| {
+            for (value, label) in choices {
+                if ui.selectable_label(*value == current.0, label).clicked() {
+                    clicked = Some(*value);
+                }
+            }
+        });
+        let response = response.response;
+        response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, name));
+    });
+    clicked
+}

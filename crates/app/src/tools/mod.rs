@@ -1,9 +1,16 @@
 //! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all`.
-//! RG-19 : sa logique va dans un fichier à part, sans egui. RG-20 : il n'utilise aucun autre outil.
+//! RG-19 : sa logique va dans son dossier `domain/`, sans egui, et son affichage dans `ui/`. RG-20 : il n'utilise aucun autre outil.
+
+use std::sync::Arc;
 
 use eframe::egui;
 
-use crate::i18n::Language;
+use crate::{
+    core::{i18n::Language, logger::Logger},
+    system::folder::AppFolder,
+};
+
+pub mod jwt;
 
 /// Ce que l'appli demande à un outil. Ses textes sont dans son dossier, dans les deux langues.
 pub trait Tool {
@@ -13,9 +20,59 @@ pub trait Tool {
     /// Une phrase courte, affichée sur l'accueil.
     fn description(&self, language: Language) -> &str;
     fn ui(&mut self, ui: &mut egui::Ui, language: Language);
+    /// Appelé avant chaque image de l'outil affiché, et aussi quand la fenêtre est réduite.
+    fn tick(&mut self, _ctx: &egui::Context) {}
+    /// Appelé quand une autre page remplace l'outil à l'écran.
+    fn hidden(&mut self, _ctx: &egui::Context) {}
+
+    /// ADR 0014 : le nom de sa section dans `settings.toml`. `None` : l'outil n'a pas de réglage.
+    fn settings_name(&self) -> Option<&'static str> {
+        None
+    }
+    /// Une valeur absente prend sa valeur par défaut.
+    fn load_settings(&mut self, _values: &toml::Value) -> Result<(), InvalidSettings> {
+        Ok(())
+    }
+    /// Les lignes de son groupe, dans la page Réglages.
+    fn show_settings(&mut self, _ui: &mut egui::Ui, _language: Language) {}
+    /// Sa section, si elle a changé depuis le dernier appel.
+    fn changed_settings(&mut self) -> Option<toml::Value> {
+        None
+    }
+
+    /// ADR 0015 : ce qu'il faut me demander avant de fermer l'appli.
+    fn closing(&mut self, _language: Language) -> Closing {
+        Closing::default()
+    }
+    /// Enregistre et range avant la fermeture. `answer` est vide si rien n'a été demandé.
+    /// RG-161 : rend faux si un contenu à garder n'est pas en sûreté.
+    fn close(&mut self, _ctx: &egui::Context, _answer: Option<Answer>) -> bool {
+        true
+    }
 }
 
-/// Les outils, dans l'ordre des onglets. Vide jusqu'au premier outil (ADR 0010).
-pub fn all() -> Vec<Box<dyn Tool>> {
-    Vec::new()
+/// Une section de `settings.toml` que l'outil ne sait pas lire (RG-37).
+#[derive(Debug, PartialEq, Eq)]
+pub struct InvalidSettings;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Closing {
+    /// RG-102 : du contenu à garder ou non.
+    pub asks: bool,
+    /// RG-06 : ce qui sera perdu dans tous les cas.
+    pub warning: Option<String>,
+}
+
+/// Ma réponse à la question de RG-102.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Answer {
+    pub keeps: bool,
+    /// RG-103 : « Ne plus demander ».
+    pub is_remembered: bool,
+}
+
+/// Les outils, dans l'ordre des onglets.
+pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {
+    let root = folder.writable_root();
+    vec![Box::new(jwt::JwtTool::new(Arc::clone(logger), root))]
 }

@@ -1,0 +1,151 @@
+//! Thèmes clair et sombre (F-08). RG-39 : seul endroit du code qui manipule des couleurs.
+
+use std::sync::LazyLock;
+
+use eframe::egui::{self, Color32, Stroke, Visuals};
+use serde::{Deserialize, Deserializer, de::Error as _};
+
+use crate::core::settings::ThemeChoice;
+
+#[cfg(test)]
+#[path = "theme_test.rs"]
+mod theme_test;
+
+const LIGHT_SOURCE: &str = include_str!("../../themes/light.toml");
+const DARK_SOURCE: &str = include_str!("../../themes/dark.toml");
+
+static LIGHT: LazyLock<Theme> = LazyLock::new(|| built_in(LIGHT_SOURCE));
+static DARK: LazyLock<Theme> = LazyLock::new(|| built_in(DARK_SOURCE));
+
+/// Version du schéma des fichiers de thème.
+const SCHEMA: u32 = 1;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Base {
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Theme {
+    schema: u32,
+    // Affiché quand on pourra ajouter des thèmes (F-18).
+    #[allow(dead_code)]
+    name: String,
+    base: Base,
+    colors: Colors,
+}
+
+/// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Colors {
+    #[serde(deserialize_with = "hex_color")]
+    background: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    surface: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    surface_hover: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    text: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    text_muted: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    border: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    accent: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    text_on_accent: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    success: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    warning: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    error: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    info: Color32,
+}
+
+/// Lit une couleur écrite « #rrggbb ».
+fn hex_color<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Color32, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    Color32::from_hex(&text).map_err(|_| D::Error::custom("expected a color like #rrggbb"))
+}
+
+fn parse(source: &str) -> Result<Theme, toml::de::Error> {
+    let theme: Theme = toml::from_str(source)?;
+    if theme.schema != SCHEMA {
+        return Err(toml::de::Error::custom("unknown theme schema"));
+    }
+    Ok(theme)
+}
+
+/// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.
+fn built_in(source: &str) -> Theme {
+    parse(source).expect("built-in theme file is valid")
+}
+
+/// Donne les deux thèmes à egui.
+pub fn install(ctx: &egui::Context) {
+    for theme in [&*LIGHT, &*DARK] {
+        let base = match theme.base {
+            Base::Light => egui::Theme::Light,
+            Base::Dark => egui::Theme::Dark,
+        };
+        ctx.set_visuals_of(base, visuals(theme));
+    }
+}
+
+/// RG-38 : sans choix de ma part, le thème est celui de Windows.
+pub fn select(ctx: &egui::Context, choice: Option<ThemeChoice>) {
+    ctx.set_theme(match choice {
+        None => egui::ThemePreference::System,
+        Some(ThemeChoice::Light) => egui::ThemePreference::Light,
+        Some(ThemeChoice::Dark) => egui::ThemePreference::Dark,
+    });
+}
+
+/// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
+pub fn success(visuals: &Visuals) -> Color32 {
+    let theme = if visuals.dark_mode { &*DARK } else { &*LIGHT };
+    theme.colors.success
+}
+
+/// Traduit les rôles du thème dans le vocabulaire d'egui.
+fn visuals(theme: &Theme) -> Visuals {
+    let colors = &theme.colors;
+    let mut visuals = match theme.base {
+        Base::Light => Visuals::light(),
+        Base::Dark => Visuals::dark(),
+    };
+
+    visuals.panel_fill = colors.background;
+    visuals.window_fill = colors.surface;
+    visuals.window_stroke = Stroke::new(1.0, colors.border);
+    visuals.extreme_bg_color = colors.surface;
+    visuals.faint_bg_color = colors.surface_hover;
+    visuals.weak_text_color = Some(colors.text_muted);
+    visuals.hyperlink_color = colors.info;
+    visuals.warn_fg_color = colors.warning;
+    visuals.error_fg_color = colors.error;
+    visuals.text_cursor.stroke.color = colors.accent;
+    visuals.selection.bg_fill = colors.accent;
+    visuals.selection.stroke = Stroke::new(1.0, colors.text_on_accent);
+
+    let widgets = &mut visuals.widgets;
+    for (widget, fill, outline) in [
+        (&mut widgets.noninteractive, colors.surface, colors.border),
+        (&mut widgets.inactive, colors.surface, colors.border),
+        (&mut widgets.hovered, colors.surface_hover, colors.accent),
+        (&mut widgets.active, colors.surface_hover, colors.accent),
+        (&mut widgets.open, colors.surface_hover, colors.border),
+    ] {
+        widget.bg_fill = fill;
+        widget.weak_bg_fill = fill;
+        widget.bg_stroke = Stroke::new(1.0, outline);
+        widget.fg_stroke.color = colors.text;
+    }
+    visuals
+}

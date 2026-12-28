@@ -2,7 +2,11 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** fondations en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour. Aucun outil n'est encore disponible.
+**État :** premier outil en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+
+## Outils
+
+- **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 
 ## Installer
 
@@ -35,7 +39,8 @@ L'appli n'écrit que dans son propre dossier, celui de l'exe.
 |---|---|
 | `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
 | `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
-| `cache/` | Fichiers temporaires et mise à jour téléchargée, à supprimer sans risque |
+| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets et les clés en font partie, sauf si on le refuse dans les réglages |
+| `.cache/` | Fichiers temporaires, mise à jour téléchargée, et contenu du travail en cours, en clair lui aussi. À supprimer quand l'appli est fermée : seul un contenu pas encore gardé est perdu |
 
 ## Développer
 
@@ -62,10 +67,30 @@ Les textes de l'appli sont dans `crates/app/locales/`, un fichier par langue. `m
 
 Ceux de l'installeur sont dans `installer/texts.nsh`. S'il en manque un, c'est `make build` qui échoue.
 
+### Trouver un élément de l'interface
+
+Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crates/app/src/`.
+
+| Je cherche | Où |
+|---|---|
+| Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar.rs`, `title_bar_button.rs`, `window_buttons.rs` |
+| Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
+| Page Réglages, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/components/setting_row.rs` |
+| Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
+| Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
+| JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
+| Éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
+| Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
+| Police, tailles et espacements | `ui/style.rs` |
+| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |
+| Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
+| Réglages, langues, journal, calculs, mises à jour | `core/` |
+| Fenêtre Windows, dossier de l'appli, instance unique | `system/` |
+
 ### Ajouter un outil
 
-1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : sa logique dans un fichier sans egui, son affichage et ses textes dans les deux langues.
-2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage.
+1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : ses règles dans `domain/`, sans egui, son affichage dans `ui/` et ses textes dans les deux langues.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Ses réglages et ce qu'il garde à la fermeture sont facultatifs, dans le même trait. Un calcul qui peut durer passe par `core/worker.rs`, un message d'erreur par `ui/components/message.rs`.
 3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
 
 L'accueil et la barre de titre l'affichent alors sans autre changement.
@@ -73,7 +98,8 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 ## Documentation
 
 - [Projet](docs/projet.md) : but, contraintes, architecture et feuille de route.
-- [Fondations](docs/cadrage/01-fondations.md) : règles et critères de l'étape en cours.
+- [Fondations](docs/cadrage/01-fondations.md) : règles et critères de la base commune.
+- [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'étape en cours.
 
 ## Licence
 

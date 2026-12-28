@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013) ; F-19 reste en cours jusqu'à la première version publiée.
+**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013), première version publiée : 0.6.0.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -16,8 +16,8 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 |---|---|---|---|
 | **F-01** | Fenêtre redimensionnable, avec un menu réductible aux icônes et l'outil choisi à droite | Première | Fait |
 | **F-02** | Outil d'exemple, retiré quand le JWT est prêt | Première | Supprimée |
-| **F-03** | Traitement long en arrière-plan, avec état affiché et annulation | Première | Prévu |
-| **F-04** | Messages d'erreur communs à tous les outils | Première | Prévu |
+| **F-03** | Traitement long en arrière-plan, avec état affiché et annulation | Première | Fait |
+| **F-04** | Messages d'erreur communs à tous les outils | Première | Fait |
 | **F-05** | Style de base commun : espacements, boutons, champs | Première | Fait |
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
 | **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
@@ -25,13 +25,13 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-10** | Page Réglages | Première | En cours |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
-| **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
+| **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |
 | **F-14** | Journal quotidien dans `./logs` | Première | En cours |
 | **F-15** | Installeur sans droits administrateur | Première | Fait |
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
-| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | En cours |
+| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Fait |
 | **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
@@ -290,7 +290,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [x] Une bibliothèque réseau ajoutée exprès fait échouer `make check` (RG-22, RG-23).
 - [x] Mise à jour refusée si le fichier est modifié ou vient d'une autre adresse (RG-45, RG-51).
 - [x] La recherche automatique se fait une fois par jour au plus et ne télécharge rien. Sans réseau, un message le dit (RG-49, RG-50, RG-54).
-- [ ] La logique des outils compile et se teste sans egui (RG-19).
+- [x] La logique des outils compile et se teste sans egui (RG-19).
 - [x] `make build` échoue si un exe demande une DLL non fournie par Windows (RG-21).
 - [x] Après un build, aucun fichier du projet n'appartient à root (RG-25).
 
@@ -303,7 +303,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 **À la première version publiée**
 
-- [ ] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
+- [x] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
 - [ ] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
 
 **À la main, sous Windows**

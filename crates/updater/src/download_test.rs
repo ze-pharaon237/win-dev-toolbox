@@ -60,8 +60,8 @@ fn a_bad_download_is_deleted() {
 #[test]
 fn a_full_or_blocked_disk_is_reported() {
     let test = TestFolder::new();
-    test.write("cache", "a file where the folder should be");
-    let folder = test.path().join("cache/update");
+    test.write(".cache", "a file where the folder should be");
+    let folder = test.path().join(".cache/update");
     let network = FakeGitHub::publishing_0_7_0();
     assert_eq!(download(&network, &release(), &folder), Err(Failure::Disk));
     assert!(network.asked.borrow().is_empty());

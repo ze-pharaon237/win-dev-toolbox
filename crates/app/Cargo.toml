@@ -14,8 +14,9 @@ workspace = true
 
 [dependencies]
 # F-01 : fenêtre et interface. Version figée (RG-24). Les options par défaut sont coupées pour rester léger.
+# "clipboard" : copier et coller avec les autres applis (ADR 0018).
 # "x11" ne sert qu'à compiler et tester sous Linux.
-eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow", "x11"] }
+eframe = { version = "=0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "x11"] }
 # ADR 0005 : icônes Phosphor, toutes du même style, intégrées à l'exe.
 egui-phosphor = "=0.15.0"
 # RG-39, RG-60 : lire les fichiers de thème et de langue intégrés à l'exe, puis lire et écrire settings.toml (RG-36).
@@ -28,6 +29,21 @@ update-protocol = { path = "../update-protocol" }
 # RG-42 : heure locale et calcul des jours, que la bibliothèque standard ne sait pas faire (ADR 0008).
 # RG-49 : « serde » écrit le jour de la dernière recherche dans settings.toml.
 chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std", "serde"] }
+# F-23 : lire les parties d'un token.
+base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
+# RG-70, RG-93 : contrôler le JSON, avec la ligne et la colonne d'une erreur. Ne le réécrit jamais.
+serde_json = "=1.0.157"
+# F-24 : signatures HS256, HS384 et HS512. Même famille (RustCrypto), entièrement en Rust, sans réseau.
+hmac = "=0.13.0"
+sha2 = { version = "=0.11.3", default-features = false }
+# F-24 : signatures RS…, PS…, ES… et EdDSA, et lecture des clés PEM. Même famille.
+# RUSTSEC-2023-0071 : jamais « rsa » avant la 0.10.0.
+# « getrandom » : une signature PS… contient une part de hasard, demandée à Windows.
+rsa = { version = "=0.10.0", default-features = false, features = ["encoding", "getrandom", "pkcs1v15", "std"] }
+p256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pem", "std"] }
+p384 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "pem", "std"] }
+p521 = { version = "=0.14.1", default-features = false, features = ["ecdsa", "pem", "std"] }
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["alloc", "fast", "pem"] }
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.

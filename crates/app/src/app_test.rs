@@ -1,4 +1,4 @@
-use std::fs;
+use std::{cell::Cell, fs, rc::Rc};
 
 use eframe::egui::{
     Key, ResizeDirection, ViewportCommand, ViewportId, accesskit::Role, accesskit::Toggled, pos2,
@@ -13,8 +13,8 @@ use update_protocol::Version;
 
 use super::*;
 use crate::{
-    folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
-    updates::{State, updates_test::FakeUpdater},
+    core::updates::{State, updates_test::FakeUpdater},
+    system::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
 };
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.
@@ -43,7 +43,7 @@ impl Tool for FakeTool {
     }
 }
 
-fn fake_tools(count: usize) -> Vec<Box<dyn Tool>> {
+pub fn fake_tools(count: usize) -> Vec<Box<dyn Tool>> {
     const NAMES: [[&str; 2]; 6] = [
         ["Exemple", "Sample"],
         ["Autre", "Other"],
@@ -87,8 +87,19 @@ pub fn open_with(
     width: f32,
     update_program: Arc<FakeUpdater>,
 ) -> Harness<'static, App> {
+    open_with_tools(folder, |_| fake_tools(tool_count), width, update_program)
+}
+
+/// Avec les outils choisis par le test.
+pub fn open_with_tools(
+    folder: AppFolder,
+    tools: impl FnOnce(&Arc<Logger>) -> Vec<Box<dyn Tool>>,
+    width: f32,
+    update_program: Arc<FakeUpdater>,
+) -> Harness<'static, App> {
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
+    let tools = tools(&logger);
     let setup = Setup {
         folder,
         store,
@@ -102,14 +113,20 @@ pub fn open_with(
     let values = setup.store.values.clone();
     // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
     let ctx = egui::Context::default();
-    let app = App::new(&ctx, fake_tools(tool_count), setup);
+    let app = App::new(&ctx, tools, setup);
     let mut harness = Harness::builder()
         .with_size(vec2(width, 600.0))
         // Images assez rapprochées pour un double-clic.
         .with_step_dt(0.05)
         .with_theme(ctx.theme())
         .with_context_setup(move |ctx| install_look(ctx, &values))
-        .build_ui_state(|ui, app: &mut App| app.show(ui), app);
+        .build_ui_state(
+            |ui, app: &mut App| {
+                app.follow_window(ui.ctx());
+                app.show(ui);
+            },
+            app,
+        );
     harness.run();
     harness
 }
@@ -321,6 +338,47 @@ fn home_button_goes_home_without_losing_text() {
     );
 }
 
+/// Compte les fois où l'appli lui dit qu'il n'est plus affiché.
+struct WatchedTool(Rc<Cell<usize>>);
+
+impl Tool for WatchedTool {
+    fn icon(&self) -> &'static str {
+        egui_phosphor::regular::KEY
+    }
+    fn name(&self, _language: Language) -> &str {
+        "Suivi"
+    }
+    fn description(&self, _language: Language) -> &str {
+        "Description"
+    }
+    fn ui(&mut self, _ui: &mut egui::Ui, _language: Language) {}
+    fn hidden(&mut self, _ctx: &egui::Context) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+// RG-147 : l'outil est prévenu quand on le quitte, une fois, et seulement lui.
+#[test]
+fn a_tool_is_told_when_it_is_left() {
+    let left = Rc::new(Cell::new(0));
+    let counter = Rc::clone(&left);
+    let tools = move |_: &Arc<Logger>| {
+        let mut tools = fake_tools(1);
+        tools.push(Box::new(WatchedTool(counter)));
+        tools
+    };
+    let mut harness = open_with_tools(AppFolder::new(None), tools, 900.0, Arc::default());
+    click_tab(&mut harness, "Exemple");
+    click_tab(&mut harness, "Suivi");
+    click_tab(&mut harness, "Suivi");
+    assert_eq!(left.get(), 0);
+    for (count, page) in ["Exemple", "Accueil", "Réglages"].into_iter().enumerate() {
+        click_tab(&mut harness, page);
+        assert_eq!(left.get(), count + 1, "{page}");
+        click_tab(&mut harness, "Suivi");
+    }
+}
+
 // F-10, F-20, RG-36 : la langue change tout de suite, outils compris.
 #[test]
 fn language_applies_immediately() {
@@ -454,12 +512,13 @@ fn every_update_state_fits_at_minimum_size() {
     }
 }
 
-const ALL_NOTICES: [Notice; 6] = [
+const ALL_NOTICES: [Notice; 7] = [
     Notice::FolderReadOnly,
     Notice::SettingsSetAside,
     Notice::SettingsStuck,
     Notice::SettingsNotSaved,
     Notice::FolderNotOpened,
+    Notice::ContentNotSaved,
     Notice::UpdateNotInstalled,
 ];
 

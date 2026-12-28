@@ -1,22 +1,26 @@
 //! Tests de confidentialité (F-17, niveau 3) : un parcours complet, observé de l'extérieur par
 //! `strace`. C'est `scripts/check-privacy.sh` qui juge les fichiers et le réseau (RG-12, RG-13).
 
-use std::{env, fs, panic, path::Path};
+use std::{env, fs, panic, path::Path, time::Duration};
 
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::accesskit::Role;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::{Harness, kittest::Queryable};
 
 use super::{
-    app_test::{click, click_tab, open},
+    app_test::{click, click_tab, fake_tools, open, open_with_tools},
     *,
 };
 use crate::{
-    folder::{CACHE, SETTINGS_FILE},
-    logger,
+    core::logger,
+    system::folder::{CACHE, SETTINGS_FILE},
+    tools,
 };
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
 const MARKER: &str = "faux-texte-repere";
+/// RG-123 : une clé, avec le réglage « Non ». Elle n'est jamais écrite, même pendant le travail.
+const SECRET: &str = "fausse-cle-repere";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
@@ -26,14 +30,52 @@ fn all_contents(folder: &Path) -> String {
         text += &if path.is_dir() {
             all_contents(&path)
         } else {
-            fs::read_to_string(&path).expect("readable file")
+            String::from_utf8_lossy(&fs::read(&path).expect("readable file")).into_owned()
         };
     }
     text
 }
 
+/// JWT : un token valide, un JSON incorrect, puis un secret.
+fn read_a_token(harness: &mut Harness<'_, App>) {
+    let shows_marker = |harness: &Harness<'_, App>| {
+        harness
+            .get_all_by_role(Role::MultilineTextInput)
+            .any(|field| field.value().is_some_and(|text| text.contains(MARKER)))
+    };
+    let encode = |text: &str| URL_SAFE_NO_PAD.encode(text);
+    let header = encode(r#"{"alg":"HS256"}"#);
+    let content = encode(&format!("{{\"sub\":\"{MARKER}\"}}"));
+    click_tab(harness, "JWT");
+    let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
+    fields.next().expect("token field").focus();
+    drop(fields);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(format!("{header}.{content}.ZmF1eA")));
+    // La lecture se fait dans son thread.
+    for _ in 0..2000 {
+        harness.run_steps(8);
+        if shows_marker(harness) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(shows_marker(harness));
+    harness.event(egui::Event::Paste(format!("{{{MARKER}")));
+    harness.run_steps(8);
+    // Le secret, masqué, est le seul champ de ce type.
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(SECRET.to_owned()));
+    harness.run_steps(8);
+    let length = SECRET.chars().count();
+    let secret = harness.get_by_role(Role::PasswordInput).value();
+    assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
-// sur le disque. Lancé à part : le relevé des plantages vaut pour tout le programme de test.
+// dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
+// part : le relevé des plantages vaut pour tout le programme de test.
 #[test]
 #[ignore = "started by scripts/check-privacy.sh, under strace"]
 fn the_full_journey_keeps_the_text_private() {
@@ -42,7 +84,12 @@ fn the_full_journey_keeps_the_text_private() {
     let folder = || AppFolder::new(Some(root.to_owned()));
 
     // Premier lancement : tous les écrans, et un texte saisi dans un outil.
-    let mut harness = open(folder(), 2, 900.0);
+    let with_real_tools = |logger: &Arc<Logger>| {
+        let mut tools = fake_tools(2);
+        tools.extend(tools::all(logger, &folder()));
+        tools
+    };
+    let mut harness = open_with_tools(folder(), with_real_tools, 900.0, Arc::default());
     let log = Arc::clone(&harness.state().logger);
     logger::log_crashes(&log);
     log.write(Event::Started);
@@ -53,14 +100,17 @@ fn the_full_journey_keeps_the_text_private() {
     harness.run();
     let typed = harness.get_by_role(Role::TextInput).value();
     assert_eq!(typed.as_deref(), Some(MARKER));
+    click(&mut harness, "Réglages");
+    click(&mut harness, "Non");
+    read_a_token(&mut harness);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
     // Une erreur : l'enregistrement est impossible, puis il remarche.
-    let blocker = root.join(CACHE);
-    fs::write(&blocker, "").expect("fake file written");
+    let blocker = root.join(CACHE).join(SETTINGS_FILE);
+    fs::create_dir(&blocker).expect("fake folder created");
     click(&mut harness, "Débogage");
-    fs::remove_file(&blocker).expect("fake file removed");
+    fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for label in [
         "Au démarrage",
@@ -76,6 +126,15 @@ fn the_full_journey_keeps_the_text_private() {
     // Un plantage dont le message cite le texte.
     let crash = panic::catch_unwind(|| panic!("cannot read {MARKER}"));
     assert!(crash.is_err());
+    // ADR 0014 : pendant le travail, la page est dans `.cache/`, sans sa clé.
+    let contents = all_contents(root);
+    assert!(contents.contains(MARKER) && !contents.contains(SECRET));
+    let ctx = harness.ctx.clone();
+    let discard = Answer {
+        keeps: false,
+        is_remembered: false,
+    };
+    assert!(harness.state_mut().close_tools(&ctx, Some(discard)));
     log.write(Event::Stopped);
     drop(harness);
 
@@ -97,5 +156,7 @@ fn the_full_journey_keeps_the_text_private() {
     ] {
         assert!(contents.contains(expected), "{expected}\n{contents}");
     }
-    assert!(!contents.contains(MARKER), "{contents}");
+    for text in [MARKER, SECRET] {
+        assert!(!contents.contains(text), "{contents}");
+    }
 }

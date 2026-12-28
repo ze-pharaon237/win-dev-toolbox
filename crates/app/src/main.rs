@@ -16,30 +16,20 @@ use update_protocol::UPDATE_FAILED;
 
 use crate::{
     app::{App, Setup},
-    folder::AppFolder,
-    i18n::Language,
-    logger::{Event, Logger},
-    settings::SettingsStore,
-    single_instance::Lock,
-    updates::Updater,
+    core::{
+        i18n::Language,
+        logger::{self, Event, Logger},
+        settings::SettingsStore,
+        updates::Updater,
+    },
+    system::{folder::AppFolder, single_instance::Lock, startup_error, window},
 };
 
 mod app;
-mod folder;
-mod home;
-mod i18n;
-mod logger;
-mod notices;
-mod settings;
-mod settings_page;
-mod single_instance;
-mod startup_error;
-mod style;
-mod theme;
-mod title_bar;
+mod core;
+mod system;
 mod tools;
-mod updates;
-mod window;
+mod ui;
 
 #[cfg(test)]
 mod main_test;
@@ -88,6 +78,7 @@ fn main() -> ExitCode {
     let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
     let language = store.values.language.unwrap_or(system_language);
     let started = Arc::new(AtomicBool::new(false));
+    let tools = tools::all(&logger, &folder);
     let setup = Setup {
         update_program: Arc::new(Updater::new(&folder)),
         // RG-52 : écrit par updater.exe quand il rouvre l'ancienne version.
@@ -118,7 +109,7 @@ fn main() -> ExitCode {
                         window::bring_to_front(&ctx);
                     });
                 }
-                Ok(Box::new(App::new(&cc.egui_ctx, tools::all(), setup)))
+                Ok(Box::new(App::new(&cc.egui_ctx, tools, setup)))
             }),
         )
     });

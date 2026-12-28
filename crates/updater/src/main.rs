@@ -11,7 +11,7 @@ use std::{
     process::ExitCode,
 };
 
-use update_protocol::{CHECK, DOWNLOAD, Digest, INSTALL, Reply, UPDATE_FOLDER, Version};
+use update_protocol::{CACHE, CHECK, DOWNLOAD, Digest, INSTALL, Reply, UPDATE_FOLDER, Version};
 
 use crate::{github::Release, http::Transport};
 
@@ -49,7 +49,7 @@ impl Transport for Network {
 
 /// Le dossier de travail. RG-13 : dans celui de l'appli.
 fn update_folder(root: &Path) -> PathBuf {
-    root.join("cache").join(UPDATE_FOLDER)
+    root.join(CACHE).join(UPDATE_FOLDER)
 }
 
 /// RG-50 : la recherche n'écrit rien. Seul « download » télécharge, et il n'installe rien.

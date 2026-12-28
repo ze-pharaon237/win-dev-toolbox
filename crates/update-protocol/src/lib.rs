@@ -9,7 +9,9 @@ mod lib_test;
 
 pub const APP_EXE: &str = "NgBlays-DevToolBox.exe";
 pub const UPDATER_EXE: &str = "updater.exe";
-/// Dans `cache/` : le fichier téléchargé et la copie de l'ancienne version. Vidé au démarrage.
+/// Dans le dossier de l'appli : fichiers temporaires et travail en cours des outils (ADR 0016).
+pub const CACHE: &str = ".cache";
+/// Dans `.cache/` : le fichier téléchargé et la copie de l'ancienne version. Vidé au démarrage.
 pub const UPDATE_FOLDER: &str = "update";
 
 /// Les actions de `updater.exe`. « install » est suivi de l'empreinte du fichier.
