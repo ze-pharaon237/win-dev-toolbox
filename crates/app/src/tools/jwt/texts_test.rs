@@ -71,15 +71,3 @@ fn a_date_shows_the_local_time_and_the_gap() {
         "En cours, expire dans 1 an"
     );
 }
-
-#[test]
-fn sizes_are_short() {
-    let french = Texts::of(Language::French);
-    assert_eq!(french.size(12), "12 octets");
-    assert_eq!(french.size(250 * KILOBYTE), "250 Ko");
-    assert_eq!(french.size(MEGABYTE), "1 Mo");
-    assert_eq!(french.size(MEGABYTE * 5 / 4), "1,2 Mo");
-    assert_eq!(french.size(20 * MEGABYTE), "20 Mo");
-    let english = Texts::of(Language::English);
-    assert_eq!(english.size(MEGABYTE * 3 / 2), "1.5 MB");
-}

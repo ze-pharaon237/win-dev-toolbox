@@ -7,16 +7,15 @@ use eframe::egui::{
 };
 
 use self::{
-    date_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste, read_only_view::Rows,
+    line_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste, read_only_view::Rows,
 };
-use crate::tools::jwt::{
-    domain::dates::{DateMark, DateValue},
-    texts::{KILOBYTE, Texts},
-};
+use crate::core::i18n::{FieldTexts, KILOBYTE};
+
+pub use self::line_bubble::Bubble;
 
 mod context_menu;
-mod date_bubble;
 mod editor;
+mod line_bubble;
 mod line_numbers;
 mod paste;
 mod read_only_view;
@@ -65,16 +64,26 @@ pub struct TextField {
     cuts: bool,
 }
 
+/// Ce que je peux faire du texte.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    Editable,
+    /// RG-72 : pas modifiable, mais on peut coller un autre texte à la place.
+    Replaceable,
+    ReadOnly,
+}
+
 pub struct Options<'a> {
     pub id: Id,
     /// Le titre du bloc.
     pub title: Id,
     pub title_text: &'a str,
-    /// RG-72 : pas modifiable, mais on peut coller un autre texte à la place.
-    pub read_only: bool,
-    pub texts: &'a Texts,
+    pub access: Access,
+    pub texts: &'a FieldTexts,
     /// Taille maximale d'un texte collé, en octets.
     pub limit: usize,
+    /// Une seule ligne : un retour à la ligne collé devient une espace.
+    pub is_single_line: bool,
     /// RG-155 : numéros de ligne à gauche.
     pub has_numbers: bool,
     /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
@@ -83,10 +92,37 @@ pub struct Options<'a> {
     pub is_masked: bool,
     /// RG-86 : affiché à la place du texte, qui se copie et se remplace toujours.
     pub summary: Option<&'a str>,
-    pub dates: &'a [DateMark],
-    pub describe_date: &'a dyn Fn(DateValue) -> String,
+    /// Ce qui s'ajoute au bout ou devant une ligne, d'après le texte affiché.
+    pub bubbles: &'a dyn Fn(&str) -> Vec<Bubble>,
     /// RG-118 : retient le texte remplacé par un collage.
     pub keeps_previous: bool,
+}
+
+impl<'a> Options<'a> {
+    /// Un champ modifiable, sans rien de particulier. `title` est l'identifiant du titre du bloc.
+    pub fn new(
+        id: Id,
+        title: Id,
+        title_text: &'a str,
+        texts: &'a FieldTexts,
+        limit: usize,
+    ) -> Self {
+        Self {
+            id,
+            title,
+            title_text,
+            access: Access::Editable,
+            texts,
+            limit,
+            is_single_line: false,
+            has_numbers: false,
+            has_icons: false,
+            is_masked: false,
+            summary: None,
+            bubbles: &|_| Vec::new(),
+            keeps_previous: false,
+        }
+    }
 }
 
 /// La hauteur d'un champ qui montre une seule ligne.
@@ -184,8 +220,9 @@ impl TextField {
 
     /// Affiche le champ dans toute la place restante.
     pub fn show(&mut self, ui: &mut Ui, options: &Options<'_>) -> Option<Change> {
-        let is_read_only =
-            |field: &Self| options.read_only || options.summary.is_some() || field.is_locked();
+        let is_read_only = |field: &Self| {
+            options.access != Access::Editable || options.summary.is_some() || field.is_locked()
+        };
         // Pas pendant le clic lui-même : egui retire le clavier au champ quand on clique ailleurs.
         if self.takes_focus && !ui.input(|input| input.pointer.any_click()) {
             self.takes_focus = false;

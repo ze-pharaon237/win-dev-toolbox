@@ -1,0 +1,43 @@
+# Textes de l'outil Ansible Vault en français. Les mêmes clés existent dans en.toml (RG-60).
+language = "fr"
+name = "Ansible Vault"
+description = "Lire un vault : un fichier complet ou une valeur"
+
+# Titres
+encrypted = "Chiffré"
+clear_text = "Clair"
+password = "Mot de passe"
+
+# Boutons
+show_password = "Afficher le mot de passe"
+hide_password = "Masquer le mot de passe"
+erase = "Effacer"
+cancel = "Annuler"
+retry = "Recommencer"
+
+# États
+empty_page = "Colle un vault à gauche."
+missing_password = "Mot de passe manquant"
+opened = "Déchiffré"
+out_of_date = "Pas à jour"
+failed = "Impossible à déchiffrer"
+
+# Calcul
+computing = "Calcul en cours…"
+cancelled = "Calcul annulé. Tes textes sont toujours là."
+crashed = "Une erreur imprévue a arrêté le calcul. Tes textes sont toujours là."
+
+# Pourquoi un vault n'est pas lu
+not_a_vault = "Ce texte n'est pas un vault. Il doit contenir une ligne $ANSIBLE_VAULT."
+several = "Ce texte contient {count} vaults. Colles-en un seul."
+damaged = "Ce vault est incomplet ou abîmé. Copie-le en entier."
+unsupported_version = "Vault en version {name} : non pris en charge. Les versions lues sont 1.1 et 1.2."
+unsupported_cipher = "Chiffrement {name} : non pris en charge. Seul AES256 est lu."
+wrong_password = "Mot de passe incorrect, ou vault modifié."
+
+# Avertissements
+folded = "Ce bloc est écrit avec « > ». Ansible ne sait pas le lire : remplace « > » par « | »."
+binary = "Ce contenu n'est pas du texte. Taille : {size}."
+outer_space = "Les espaces au début et à la fin du mot de passe sont retirés, comme le fait Ansible."
+too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}."
+ordinary_copy = "Copié, mais sans protection : ce secret peut apparaître dans l'historique du presse-papiers (Win + V)."

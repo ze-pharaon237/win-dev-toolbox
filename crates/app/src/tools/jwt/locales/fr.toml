@@ -1,4 +1,5 @@
 # Textes de l'outil JWT en français. Les mêmes clés existent dans en.toml (RG-60).
+language = "fr"
 name = "JWT"
 description = "Lire, générer, modifier et signer un token"
 
@@ -9,17 +10,10 @@ content = "Contenu"
 signature = "Signature"
 
 # Boutons
-copy = "Copier"
-cut = "Couper"
-paste = "Coller"
-select_all = "Tout sélectionner"
 format = "Mettre en forme (Ctrl + Maj + F)"
 cancel = "Annuler"
 update = "Mettre à jour"
-replace = "Coller à la place du texte"
 clear = "Effacer la page"
-locked = "Lecture seule. Cliquer pour modifier."
-unlocked = "Modifiable. Cliquer pour passer en lecture seule."
 copy_bearer = "Copier avec « Bearer » devant"
 original = "Original : reprendre le token collé, sans mes modifications"
 dates = "Dates : écrire iat et exp"
@@ -117,11 +111,6 @@ encrypted = "Contenu chiffré, non pris en charge."
 
 # Tailles
 too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}. Elle se change dans les réglages."
-large = "Ce texte fait {size}. Le rendre modifiable, avec le cadenas, peut ralentir l'appli et demande environ {memory} de RAM."
-bytes = "octets"
-kilobytes = "Ko"
-megabytes = "Mo"
-decimal_mark = ","
 
 # Pages et anciens tokens
 old_tokens = "Anciens ({count})"

@@ -1,0 +1,46 @@
+//! Les textes communs aux champs de texte des outils (RG-60), et la taille d'un texte en toutes lettres.
+
+use serde::Deserialize;
+
+#[cfg(test)]
+#[path = "field_texts_test.rs"]
+mod field_texts_test;
+
+pub const KILOBYTE: usize = 1024;
+pub const MEGABYTE: usize = 1024 * KILOBYTE;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldTexts {
+    pub copy: String,
+    pub cut: String,
+    pub paste: String,
+    pub select_all: String,
+    pub replace: String,
+    pub locked: String,
+    pub unlocked: String,
+    /// `{size}` et `{memory}` sont remplacés par des tailles.
+    pub large: String,
+    pub bytes: String,
+    pub kilobytes: String,
+    pub megabytes: String,
+    pub decimal_mark: String,
+}
+
+impl FieldTexts {
+    /// Une décimale au plus, et seulement pour les Mo.
+    pub fn size(&self, bytes: usize) -> String {
+        if bytes < KILOBYTE {
+            return format!("{bytes} {}", self.bytes);
+        }
+        if bytes < MEGABYTE {
+            return format!("{} {}", bytes / KILOBYTE, self.kilobytes);
+        }
+        let tenths = bytes / (MEGABYTE / 10);
+        let mut number = (tenths / 10).to_string();
+        if !tenths.is_multiple_of(10) {
+            number += &format!("{}{}", self.decimal_mark, tenths % 10);
+        }
+        format!("{number} {}", self.megabytes)
+    }
+}

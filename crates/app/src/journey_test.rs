@@ -22,6 +22,14 @@ const MARKER: &str = "faux-texte-repere";
 /// RG-123 : une clé, avec le réglage « Non ». Elle n'est jamais écrite, même pendant le travail.
 const SECRET: &str = "fausse-cle-repere";
 
+/// RG-196 : un vault de test, son mot de passe et son contenu. Rien n'en est écrit, même pendant le
+/// travail.
+const VAULT: &str = include_str!("tools/ansible_vault/test_vaults/file-1.1.txt");
+const VAULT_PASSWORD: &str = "faux-mot-de-passe";
+const VAULT_CONTENT: &str = "valeur-fausse";
+/// Le début de sa deuxième ligne.
+const VAULT_DIGITS: &str = "61313261336438616530343864363664";
+
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
     let mut text = String::new();
@@ -73,6 +81,32 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
 }
 
+/// Ansible Vault : un vault ouvert, puis un mauvais mot de passe.
+fn read_a_vault(harness: &mut Harness<'_, App>) {
+    click_tab(harness, "Ansible Vault");
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_PASSWORD.to_owned()));
+    harness.run_steps(8);
+    // « Clair » est en lecture seule : « Chiffré » est le seul champ de ce type.
+    harness.get_by_role(Role::MultilineTextInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT.to_owned()));
+    // La lecture se fait dans son thread.
+    for _ in 0..2000 {
+        harness.run_steps(8);
+        if harness.query_by_label_contains("Déchiffré").is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    harness.get_by_label_contains("Déchiffré");
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste("x".to_owned()));
+    harness.run_steps(8);
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
 // dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
 // part : le relevé des plantages vaut pour tout le programme de test.
@@ -103,6 +137,7 @@ fn the_full_journey_keeps_the_text_private() {
     click(&mut harness, "Réglages");
     click(&mut harness, "Non");
     read_a_token(&mut harness);
+    read_a_vault(&mut harness);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
@@ -129,6 +164,9 @@ fn the_full_journey_keeps_the_text_private() {
     // ADR 0014 : pendant le travail, la page est dans `.cache/`, sans sa clé.
     let contents = all_contents(root);
     assert!(contents.contains(MARKER) && !contents.contains(SECRET));
+    for text in [VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS] {
+        assert!(!contents.contains(text), "{contents}");
+    }
     let ctx = harness.ctx.clone();
     let discard = Answer {
         keeps: false,
@@ -156,7 +194,7 @@ fn the_full_journey_keeps_the_text_private() {
     ] {
         assert!(contents.contains(expected), "{expected}\n{contents}");
     }
-    for text in [MARKER, SECRET] {
+    for text in [MARKER, SECRET, VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS] {
         assert!(!contents.contains(text), "{contents}");
     }
 }

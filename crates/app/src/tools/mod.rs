@@ -10,6 +10,7 @@ use crate::{
     system::folder::AppFolder,
 };
 
+pub mod ansible_vault;
 pub mod jwt;
 
 /// Ce que l'appli demande à un outil. Ses textes sont dans son dossier, dans les deux langues.
@@ -28,6 +29,11 @@ pub trait Tool {
     /// ADR 0014 : le nom de sa section dans `settings.toml`. `None` : l'outil n'a pas de réglage.
     fn settings_name(&self) -> Option<&'static str> {
         None
+    }
+    /// Faux si sa section ne contient que des choix faits dans l'outil, comme la taille des blocs :
+    /// il n'a alors pas de groupe dans la page Réglages.
+    fn has_settings_group(&self) -> bool {
+        self.settings_name().is_some()
     }
     /// Une valeur absente prend sa valeur par défaut.
     fn load_settings(&mut self, _values: &toml::Value) -> Result<(), InvalidSettings> {
@@ -74,5 +80,8 @@ pub struct Answer {
 /// Les outils, dans l'ordre des onglets.
 pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {
     let root = folder.writable_root();
-    vec![Box::new(jwt::JwtTool::new(Arc::clone(logger), root))]
+    vec![
+        Box::new(jwt::JwtTool::new(Arc::clone(logger), root)),
+        Box::new(ansible_vault::VaultTool::new(Arc::clone(logger))),
+    ]
 }

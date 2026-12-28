@@ -8,7 +8,6 @@ use eframe::egui::{
 
 use super::{
     Options, TextField,
-    date_bubble::bubbles,
     line_numbers::{count_breaks, show_number},
 };
 
@@ -31,7 +30,10 @@ impl TextField {
     pub(super) fn show_rows(&mut self, ui: &mut Ui, options: &Options<'_>) {
         let area = ui.available_rect_before_wrap();
         let response = ui.interact(area, options.id, Sense::click());
-        if response.clicked() {
+        // RG-219 : dès l'appui, comme le champ modifiable. `clicked` attendrait le relâchement, et
+        // ignorerait un clic un peu long.
+        let is_pressed = ui.input(|input| input.pointer.primary_pressed());
+        if response.clicked() || (is_pressed && response.is_pointer_button_down_on()) {
             response.request_focus();
         }
         response.widget_info(|| WidgetInfo::labeled(Role::Document, true, options.title_text));
@@ -62,7 +64,8 @@ impl TextField {
             return;
         };
 
-        let bubbles: Vec<_> = bubbles(&self.text, options)
+        let bubbles: Vec<_> = (options.bubbles)(&self.text)
+            .into_iter()
             .map(|bubble| {
                 let row = |at| starts.partition_point(|start| *start <= at) - 1;
                 (row(bubble.line_start), row(bubble.line_end), bubble)

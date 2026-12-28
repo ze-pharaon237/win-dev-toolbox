@@ -23,11 +23,11 @@ use egui_phosphor::regular as icons;
 
 use super::{
     domain::{analysis::Request, token::token_test::fake},
-    texts::MEGABYTE,
     *,
 };
 use crate::{
     core::{
+        i18n::MEGABYTE,
         settings::Settings,
         worker::{Cancel, Cancelled},
     },

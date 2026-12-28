@@ -1,73 +1,26 @@
-//! La date lisible au bout d'une ligne (RG-73), et l'icône d'une date non valable devant elle
-//! (RG-128).
+//! Ce qui s'ajoute à une ligne : un texte au bout, et l'icône d'un problème devant elle (RG-73,
+//! RG-128).
 
 use eframe::egui::{Align2, Margin, Pos2, Rect, Sense, TextStyle, Ui, pos2, vec2};
 use egui_phosphor::regular as icons;
 
-use super::{Options, RADIUS};
-use crate::tools::jwt::domain::dates::DateValue;
-
-#[cfg(test)]
-#[path = "date_bubble_test.rs"]
-mod date_bubble_test;
+use super::RADIUS;
 
 const BUBBLE_GAP: f32 = 12.0;
 const BUBBLE_PADDING: f32 = 6.0;
-/// RG-128 : la place de l'icône devant une ligne, dans un champ qui a des dates.
+/// RG-128 : la place de l'icône devant une ligne, dans un champ qui en a.
 pub const ICON_WIDTH: f32 = 18.0;
 
-/// RG-73, RG-128 : ce qui s'ajoute à une ligne qui a une date. C'est dessiné par-dessus, jamais dans
-/// le texte.
+/// RG-73, RG-128 : une ligne qui a quelque chose à dire. C'est dessiné par-dessus, jamais dans le
+/// texte.
 pub struct Bubble {
-    /// La date lisible, au bout de la ligne.
+    /// Au bout de la ligne.
     pub text: Option<String>,
     /// Ce qui ne va pas, au survol d'une icône devant la ligne.
     pub problem: Option<String>,
     /// Début et fin de sa ligne, en octets.
     pub line_start: usize,
     pub line_end: usize,
-}
-
-/// Une bulle par ligne qui a une date. Pendant la frappe, une date qui n'est plus sur sa ligne n'en a
-/// pas, jusqu'à la lecture suivante.
-pub fn bubbles<'a>(text: &'a str, options: &'a Options<'_>) -> impl Iterator<Item = Bubble> + 'a {
-    let dates = options.dates;
-    let last = dates.iter().map(|mark| mark.line).max().unwrap_or(0);
-    let mut start = 0;
-    text.split('\n')
-        .take(last)
-        .enumerate()
-        .filter_map(move |(index, line)| {
-            let line_start = start;
-            let line_end = start + line.trim_end_matches('\r').len();
-            start += line.len() + 1;
-            let here: Vec<_> = dates
-                .iter()
-                .filter(|mark| mark.line == index + 1 && line.contains(&mark.written))
-                .collect();
-            let describe = |are_valid: bool| {
-                let texts: Vec<_> = here
-                    .iter()
-                    .filter(|mark| matches!(mark.value, DateValue::At(_)) == are_valid)
-                    .map(|mark| {
-                        let date = (options.describe_date)(mark.value);
-                        // Sur une même ligne, le nom dit de quelle date il s'agit.
-                        if here.len() > 1 {
-                            format!("{} : {date}", mark.name)
-                        } else {
-                            date
-                        }
-                    })
-                    .collect();
-                (!texts.is_empty()).then(|| texts.join(" · "))
-            };
-            (!here.is_empty()).then(|| Bubble {
-                text: describe(true),
-                problem: describe(false),
-                line_start,
-                line_end,
-            })
-        })
 }
 
 impl Bubble {
@@ -104,7 +57,7 @@ impl Bubble {
             return;
         }
         // La place manque.
-        self.show_on_hover(ui, visible, end, "date", text);
+        self.show_on_hover(ui, visible, end, "text", text);
     }
 
     /// `text` s'affiche quand la souris est sur la ligne, à la hauteur de `place`.

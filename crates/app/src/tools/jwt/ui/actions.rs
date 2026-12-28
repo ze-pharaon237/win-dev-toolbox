@@ -2,7 +2,7 @@
 
 use eframe::egui::Ui;
 
-use super::{signature_block, text_field::Change};
+use super::signature_block;
 use crate::{
     core::logger::TaskEnd,
     tools::jwt::{
@@ -16,6 +16,7 @@ use crate::{
             token,
         },
     },
+    ui::components::text_field::Change,
 };
 
 /// RG-127 : ce qui s'ajoute devant le token copié.

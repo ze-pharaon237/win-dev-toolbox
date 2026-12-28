@@ -84,6 +84,21 @@ invalid = "Le fichier ou la réponse reçus sont inattendus. Rien n'est install�
 disk = "Le fichier n'a pas pu être enregistré. Vérifie l'espace libre."
 unavailable = "updater.exe est absent ou bloqué. Réinstalle l'appli."
 
+# Champs de texte des outils
+[fields]
+copy = "Copier"
+cut = "Couper"
+paste = "Coller"
+select_all = "Tout sélectionner"
+replace = "Coller à la place du texte"
+locked = "Lecture seule. Cliquer pour modifier."
+unlocked = "Modifiable. Cliquer pour passer en lecture seule."
+large = "Ce texte fait {size}. Le rendre modifiable, avec le cadenas, peut ralentir l'appli et demande environ {memory} de RAM."
+bytes = "octets"
+kilobytes = "Ko"
+megabytes = "Mo"
+decimal_mark = ","
+
 [startup]
 display_error = """
 L'affichage n'a pas pu démarrer. OpenGL est sans doute absent ou trop ancien sur ce PC.

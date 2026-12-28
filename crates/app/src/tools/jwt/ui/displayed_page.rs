@@ -4,21 +4,22 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{Context, Ui};
 
-use super::{
-    actions::Need, content_block, header_block, signature_block, text_field::TextField, token_block,
-};
-use crate::tools::jwt::{
-    JwtTool, Source, Wishes,
-    domain::{
-        algorithm::{Algorithm, Named},
-        analysis::{ContentKind, Report},
-        old_tokens::{OldTokens, is_same_token},
-        page::{Draft, Edits, Locks, Page, Summary},
-        page_list::PageId,
-        secret::{Encoding, Secret},
-        settings::OnClose,
+use super::{actions::Need, content_block, header_block, signature_block, token_block};
+use crate::{
+    tools::jwt::{
+        JwtTool, Source, Wishes,
+        domain::{
+            algorithm::{Algorithm, Named},
+            analysis::{ContentKind, Report},
+            old_tokens::{OldTokens, is_same_token},
+            page::{Draft, Edits, Locks, Page, Summary},
+            page_list::PageId,
+            secret::{Encoding, Secret},
+            settings::OnClose,
+        },
+        texts::Texts,
     },
-    texts::Texts,
+    ui::components::text_field::TextField,
 };
 
 /// RG-133 : deux secondes au plus après un changement, écriture comprise.

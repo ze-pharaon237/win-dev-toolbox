@@ -1,0 +1,43 @@
+# Textes de l'outil Ansible Vault en anglais. Les mêmes clés existent dans fr.toml (RG-60).
+language = "en"
+name = "Ansible Vault"
+description = "Read a vault: a whole file or a single value"
+
+# Titres
+encrypted = "Encrypted"
+clear_text = "Plain text"
+password = "Password"
+
+# Boutons
+show_password = "Show the password"
+hide_password = "Hide the password"
+erase = "Clear"
+cancel = "Cancel"
+retry = "Try again"
+
+# États
+empty_page = "Paste a vault on the left."
+missing_password = "Missing password"
+opened = "Decrypted"
+out_of_date = "Out of date"
+failed = "Cannot be decrypted"
+
+# Calcul
+computing = "Computing…"
+cancelled = "Computation cancelled. Your texts are still there."
+crashed = "An unexpected error stopped the computation. Your texts are still there."
+
+# Pourquoi un vault n'est pas lu
+not_a_vault = "This text is not a vault. It must contain a $ANSIBLE_VAULT line."
+several = "This text contains {count} vaults. Paste only one."
+damaged = "This vault is incomplete or damaged. Copy all of it."
+unsupported_version = "Vault version {name}: not supported. Versions 1.1 and 1.2 can be read."
+unsupported_cipher = "Cipher {name}: not supported. Only AES256 can be read."
+wrong_password = "Wrong password, or modified vault."
+
+# Avertissements
+folded = "This block is written with \">\". Ansible cannot read it: replace \">\" with \"|\"."
+binary = "This content is not text. Size: {size}."
+outer_space = "Spaces around the password are removed, as Ansible does."
+too_long = "Text too long, nothing was pasted. The limit is {limit}."
+ordinary_copy = "Copied, but without protection: this secret may appear in the clipboard history (Win + V)."

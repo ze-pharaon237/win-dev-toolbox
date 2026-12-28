@@ -5,10 +5,9 @@ use egui_phosphor::regular as icons;
 
 use super::{
     actions::{Action, Copy},
-    block_buttons::{Clicks, lock_button},
+    date_bubble::bubbles,
     dates_menu,
-    field_messages::{JSON_MEMORY_PER_BYTE, json_messages, large_warning},
-    text_field::Options,
+    field_messages::{JSON_MEMORY_PER_BYTE, json_messages},
 };
 use crate::{
     tools::jwt::{
@@ -16,7 +15,13 @@ use crate::{
         domain::{analysis::ContentKind, dates::DateValue},
         texts::Texts,
     },
-    ui::components::{block, icon_button, message},
+    ui::components::{
+        block,
+        block_buttons::{Clicks, lock_button},
+        field_messages::large_warning,
+        icon_button, message,
+        text_field::{Access, Options},
+    },
 };
 
 pub(super) fn id() -> Id {
@@ -49,16 +54,18 @@ impl JwtTool {
             ui,
             area,
             &texts.content,
-            |ui| toggles = lock_button(ui, texts, &texts.content, is_locked, is_json),
+            |ui| toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json),
             |ui| {
-                clicks.copy_and_paste(ui, texts, &texts.content, can_copy);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.content, can_copy);
                 formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
                 lifetime = dates_menu::show(ui, texts, can_date);
             },
             |ui, title| {
                 json_messages(ui, field, report, limit, texts);
                 match kind {
-                    ContentKind::Json => large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts),
+                    ContentKind::Json => {
+                        large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields())
+                    }
                     ContentKind::Text => message::info(ui, &texts.not_json),
                     ContentKind::Binary(size) => {
                         let text = texts.binary.replace("{size}", &texts.size(size));
@@ -68,19 +75,15 @@ impl JwtTool {
                 }
                 let describe = |value: DateValue| texts.date_value(value, now);
                 let options = Options {
-                    id: id(),
-                    title,
-                    title_text: &texts.content,
-                    read_only: !is_json,
-                    texts,
-                    limit,
+                    access: if is_json {
+                        Access::Editable
+                    } else {
+                        Access::Replaceable
+                    },
                     has_numbers: true,
                     has_icons: true,
-                    is_masked: false,
-                    summary: None,
-                    dates: &report.dates,
-                    describe_date: &describe,
-                    keeps_previous: false,
+                    bubbles: &|text| bubbles(text, &report.dates, &describe),
+                    ..Options::new(id(), title, &texts.content, texts.fields(), limit)
                 };
                 actions.extend(field.show(ui, &options).map(Action::Content));
             },
@@ -92,6 +95,8 @@ impl JwtTool {
         if toggles {
             self.content.toggle_lock();
         }
-        clicks.apply(ui, &mut self.content, id(), Copy::Content, actions);
+        if clicks.apply(ui, &mut self.content, id()) {
+            actions.push(Action::Copy(Copy::Content));
+        }
     }
 }

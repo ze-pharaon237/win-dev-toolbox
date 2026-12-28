@@ -5,6 +5,10 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use update_protocol::{Failure, Version};
 
+pub use self::field_texts::{FieldTexts, KILOBYTE, MEGABYTE};
+
+mod field_texts;
+
 #[cfg(test)]
 #[path = "i18n_test.rs"]
 mod i18n_test;
@@ -58,6 +62,7 @@ pub struct Texts {
     pub notices: NoticeTexts,
     pub closing: ClosingTexts,
     pub update_failures: UpdateFailureTexts,
+    pub fields: FieldTexts,
     pub startup: StartupTexts,
 }
 

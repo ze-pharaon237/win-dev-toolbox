@@ -7,9 +7,6 @@ use egui_phosphor::regular as icons;
 use super::{
     actions::{Action, Copy},
     algorithm_list,
-    block_buttons::Clicks,
-    field_messages::bottom_messages,
-    text_field::{Options, TextField, line_height},
 };
 use crate::{
     tools::jwt::{
@@ -21,7 +18,13 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::components::{block, icon_button, message},
+    ui::components::{
+        block,
+        block_buttons::Clicks,
+        field_messages::bottom_messages,
+        icon_button, message,
+        text_field::{Options, TextField, line_height},
+    },
 };
 
 mod key_messages;
@@ -103,7 +106,7 @@ impl JwtTool {
             },
             |ui| {
                 if has_field {
-                    clicks.copy_and_paste(ui, texts, &texts.signature, can_copy);
+                    clicks.copy_and_paste(ui, texts.fields(), &texts.signature, can_copy);
                 }
             },
             |ui, title| {
@@ -128,19 +131,9 @@ impl JwtTool {
                     ui.ctx().request_repaint();
                 }
                 let options = Options {
-                    id,
-                    title,
-                    title_text: &texts.signature,
-                    read_only: false,
-                    texts,
-                    limit,
-                    has_numbers: false,
-                    has_icons: false,
                     is_masked: !is_shown,
                     summary: summary.as_deref(),
-                    dates: &[],
-                    describe_date: &|_| String::new(),
-                    keeps_previous: false,
+                    ..Options::new(id, title, &texts.signature, texts.fields(), limit)
                 };
                 if is_key {
                     actions.extend(self.key.show(ui, &options).map(Action::Key));
@@ -158,7 +151,9 @@ impl JwtTool {
         } else {
             &mut self.secret
         };
-        clicks.apply(ui, field, id, Copy::Secret, actions);
+        if clicks.apply(ui, field, id) {
+            actions.push(Action::Copy(Copy::Secret));
+        }
         if removes_key {
             actions.push(Action::RemoveKey);
         }

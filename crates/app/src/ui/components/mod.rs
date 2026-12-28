@@ -1,14 +1,18 @@
 //! Un fichier par élément affiché. Ceux d'ici servent à l'appli ou à plusieurs outils.
 
 pub mod block;
+pub mod block_buttons;
 pub mod close_dialog;
 pub mod dialog;
+pub mod field_messages;
 pub mod icon_button;
 pub mod message;
 pub mod notice_bar;
+pub mod private_copy;
 pub mod setting_row;
 pub mod splitter;
 pub mod state_badge;
+pub mod text_field;
 pub mod title_bar;
 pub mod title_bar_button;
 pub mod tool_card;

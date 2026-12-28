@@ -29,14 +29,16 @@ use self::{
         displayed_page::Fingerprint,
         page::Splitters,
         page_row::Renaming,
-        text_field::TextField,
     },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
-use crate::core::{
-    i18n::Language,
-    logger::{Event, Logger},
-    worker::Worker,
+use crate::{
+    core::{
+        i18n::Language,
+        logger::{Event, Logger},
+        worker::Worker,
+    },
+    ui::components::text_field::TextField,
 };
 
 mod domain;

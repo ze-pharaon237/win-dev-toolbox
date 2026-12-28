@@ -3,11 +3,8 @@
 use eframe::egui::{Id, Ui};
 use egui_phosphor::regular as icons;
 
-use super::{
-    actions::{Action, Copy},
-    text_field::TextField,
-};
-use crate::{tools::jwt::texts::Texts, ui::components::icon_button};
+use super::{icon_button, text_field::TextField};
+use crate::core::i18n::FieldTexts;
 
 /// « Copier » et « Coller » d'un bloc, cliqués ou non pendant cette image.
 #[derive(Default)]
@@ -17,33 +14,29 @@ pub struct Clicks {
 }
 
 impl Clicks {
-    pub fn copy_and_paste(&mut self, ui: &mut Ui, texts: &Texts, block: &str, can_copy: bool) {
-        self.copy = icon_button::show(ui, icons::COPY, &texts.copy, Some(block), can_copy);
+    pub fn copy_and_paste(&mut self, ui: &mut Ui, texts: &FieldTexts, block: &str, can_copy: bool) {
+        self.copy = copy_button(ui, texts, block, can_copy);
         self.paste =
             icon_button::show(ui, icons::CLIPBOARD_TEXT, &texts.replace, Some(block), true);
     }
 
-    pub fn apply(
-        &self,
-        ui: &Ui,
-        field: &mut TextField,
-        id: Id,
-        copy: Copy,
-        actions: &mut Vec<Action>,
-    ) {
-        if self.copy {
-            actions.push(Action::Copy(copy));
-        }
+    /// Colle dans le champ si c'est demandé. Rend vrai s'il faut copier le bloc.
+    pub fn apply(&self, ui: &Ui, field: &mut TextField, id: Id) -> bool {
         if self.paste {
             field.ask_replacement(ui, id);
         }
+        self.copy
     }
+}
+
+pub fn copy_button(ui: &mut Ui, texts: &FieldTexts, block: &str, can_copy: bool) -> bool {
+    icon_button::show(ui, icons::COPY, &texts.copy, Some(block), can_copy)
 }
 
 /// RG-150
 pub fn lock_button(
     ui: &mut Ui,
-    texts: &Texts,
+    texts: &FieldTexts,
     block: &str,
     is_locked: bool,
     is_enabled: bool,
