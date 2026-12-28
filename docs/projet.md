@@ -136,7 +136,7 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 |---|---|---|---|
 | **0** | Démos jetables et choix de la stack | Fort | Fait |
 | **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
-| **2** | JWT | Fort | Prévu |
+| **2** | JWT | Fort | Cadrage |
 | **3** | Ansible Vault | Fort | Prévu |
 | **4** | Trivy | Moyen | Prévu |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Prévu |
@@ -258,7 +258,7 @@ Critères clés :
 
 - [ ] Trivy : images, dossiers ou les deux ?
 - [ ] Trivy : `trivy.exe` livré à côté de l'appli, ou installé à part ?
-- [ ] JWT : quels algorithmes en premier ?
+- [x] JWT : quels algorithmes en premier ? `HS256`, les autres au choix ([fiche](cadrage/02-jwt.md))
 - [ ] Ansible : faut-il gérer les vault IDs ?
 - [ ] Bloc-notes : quel format de fichier, et faut-il un export en texte simple ?
 - [ ] Anonymiseur ou comparateur ?

@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 7 des fondations (publication et programme de mise à jour).
+- **Dernière tâche réalisée :** cadrage du JWT, fiche validée.
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** cadrage du JWT.
+- **Tâche suivante :** livraison 1 du JWT.

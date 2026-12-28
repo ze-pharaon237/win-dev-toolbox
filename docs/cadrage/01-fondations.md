@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013) ; F-19 reste en cours jusqu'à la première version publiée.
+**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012). Livraison 7 faite (ADR 0013), première version publiée : 0.6.0.
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -31,7 +31,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
-| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | En cours |
+| **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Fait |
 | **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
@@ -303,7 +303,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 **À la première version publiée**
 
-- [ ] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
+- [x] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
 - [ ] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
 
 **À la main, sous Windows**
