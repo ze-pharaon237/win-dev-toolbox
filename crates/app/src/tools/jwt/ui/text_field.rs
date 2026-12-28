@@ -1,0 +1,186 @@
+//! Un champ de texte : modifiable, ou en lecture seule quand il est trop gros (RG-125, RG-143).
+//! Ses parties ont chacune leur fichier dans `text_field/`.
+
+use eframe::egui::{
+    Context, Frame, Id, Margin, StrokeKind, TextEdit, Ui, text::CCursorRange,
+    text_edit::TextEditState,
+};
+
+use self::{
+    date_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste, read_only_view::Rows,
+};
+use crate::tools::jwt::{
+    domain::dates::{DateMark, DateValue},
+    texts::{KILOBYTE, Texts},
+};
+
+mod context_menu;
+mod date_bubble;
+mod editor;
+mod line_numbers;
+mod paste;
+mod read_only_view;
+
+#[cfg(test)]
+#[path = "text_field_test.rs"]
+mod text_field_test;
+
+/// RG-125 : au-delà, un texte s'ouvre en lecture seule.
+pub const EDIT_LIMIT: usize = 250 * KILOBYTE;
+
+const PADDING: Margin = Margin::same(8);
+const RADIUS: u8 = 6;
+
+/// D'où vient un changement : un JSON collé est mis en forme, pas un JSON tapé (RG-113).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Typed,
+    Pasted,
+}
+
+#[derive(Default)]
+pub struct TextField {
+    text: String,
+    /// Augmente à chaque changement : les lignes de la lecture seule sont alors recalculées.
+    revision: u64,
+    rows: Option<Rows>,
+    /// RG-155 : le nombre de retours à la ligne.
+    line_breaks: usize,
+    /// RG-143, RG-150 : mon choix avec le cadenas. Sans choix, la taille décide (RG-125).
+    is_locked: Option<bool>,
+    /// Le dernier collage a remplacé tout le texte.
+    pub was_replaced: bool,
+    /// RG-100 : le dernier collage a été refusé.
+    pub too_long: bool,
+    /// RG-149 : la sélection à garder tant que le bouton droit est enfoncé ou le menu ouvert.
+    kept_selection: Option<CCursorRange>,
+    is_menu_open: bool,
+    /// RG-149 : le clavier revient au champ à l'image qui suit un choix dans le menu.
+    takes_focus: bool,
+    /// RG-149 : « Couper » choisi dans le menu, fait à l'image suivante.
+    cuts: bool,
+}
+
+pub struct Options<'a> {
+    pub id: Id,
+    /// Le titre du bloc.
+    pub title: Id,
+    pub title_text: &'a str,
+    /// RG-72 : pas modifiable, mais on peut coller un autre texte à la place.
+    pub read_only: bool,
+    pub texts: &'a Texts,
+    /// Taille maximale d'un texte collé, en octets.
+    pub limit: usize,
+    /// RG-155 : numéros de ligne à gauche.
+    pub has_numbers: bool,
+    /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
+    pub has_icons: bool,
+    pub dates: &'a [DateMark],
+    pub describe_date: &'a dyn Fn(DateValue) -> String,
+}
+
+impl TextField {
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn is_blank(&self) -> bool {
+        self.text.trim_start().is_empty()
+    }
+
+    pub fn is_large(&self) -> bool {
+        self.text.len() > EDIT_LIMIT
+    }
+
+    /// RG-125, RG-150
+    pub fn is_locked(&self) -> bool {
+        self.is_locked.unwrap_or_else(|| self.is_large())
+    }
+
+    pub fn toggle_lock(&mut self) {
+        self.is_locked = Some(!self.is_locked());
+    }
+
+    /// RG-143 : le choix est redemandé.
+    pub fn forget_lock(&mut self) {
+        self.is_locked = None;
+    }
+
+    /// RG-98 : vide le champ, historique d'annulation compris.
+    pub fn erase(&mut self, ctx: &Context, id: Id) {
+        *self = Self::default();
+        TextEdit::store_state(ctx, id, TextEditState::default());
+    }
+
+    pub fn set(&mut self, text: String) {
+        if self.text != text {
+            self.text = text;
+            self.touch();
+        }
+    }
+
+    fn touch(&mut self) {
+        self.revision += 1;
+        self.line_breaks = count_breaks(&self.text);
+        // La mémoire d'un gros texte remplacé est rendue tout de suite.
+        self.rows = None;
+    }
+
+    /// La place à gauche du texte : l'icône, puis le numéro de ligne.
+    fn gutter(&self, ui: &Ui, options: &Options<'_>) -> Margin {
+        let mut width = 0.0;
+        if options.has_icons {
+            width += ICON_WIDTH;
+        }
+        if options.has_numbers {
+            width += line_numbers::width(ui, self.line_breaks + 1);
+        }
+        Margin {
+            left: width.ceil() as i8,
+            ..Margin::ZERO
+        }
+    }
+
+    /// Affiche le champ dans toute la place restante.
+    pub fn show(&mut self, ui: &mut Ui, options: &Options<'_>) -> Option<Change> {
+        let is_read_only = |field: &Self| options.read_only || field.is_locked();
+        // Pas pendant le clic lui-même : egui retire le clavier au champ quand on clique ailleurs.
+        if self.takes_focus && !ui.input(|input| input.pointer.any_click()) {
+            self.takes_focus = false;
+            ui.memory_mut(|memory| memory.request_focus(options.id));
+        }
+        let paste = self.take_paste(ui, options, is_read_only(self));
+        let has_focus = ui.memory(|memory| memory.has_focus(options.id));
+        let widgets = &ui.visuals().widgets;
+        let stroke = if has_focus {
+            widgets.active.bg_stroke
+        } else {
+            widgets.inactive.bg_stroke
+        };
+        let area = ui.available_rect_before_wrap();
+        ui.painter()
+            .rect_filled(area, RADIUS, ui.visuals().extreme_bg_color);
+        ui.painter()
+            .rect_stroke(area, RADIUS, stroke, StrokeKind::Inside);
+        let changed = Frame::new()
+            .inner_margin(PADDING)
+            .show(ui, |ui| {
+                if is_read_only(self) {
+                    self.show_rows(ui, options);
+                    false
+                } else {
+                    self.show_editor(ui, options)
+                }
+            })
+            .inner;
+        if changed {
+            self.touch();
+            self.too_long = false;
+        }
+        match paste {
+            Paste::Applied => Some(Change::Pasted),
+            Paste::LeftToEditor if changed => Some(Change::Pasted),
+            _ => changed.then_some(Change::Typed),
+        }
+    }
+}

@@ -1,5 +1,5 @@
 //! L'outil JWT (docs/cadrage/02-jwt.md). Livraison 1 : lire un token.
-//! La logique est dans `analysis`, `token`, `json` et `dates`, sans egui (RG-19).
+//! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{sync::Arc, time::Duration};
 
@@ -7,27 +7,26 @@ use chrono::{DateTime, Utc};
 use eframe::egui::{Key, Modifiers, Ui};
 
 use self::{
-    analysis::{ContentKind, Edited, Report, Request, Text},
-    dates::{DateValue, Validity},
-    field::{Change, TextField},
-    layout::{Direction, Split},
+    domain::{
+        analysis::{self, ContentKind, Edited, Report, Request, Text},
+        dates::{self, DateValue, Validity},
+    },
     texts::{MEGABYTE, Texts},
+    ui::text_field::{Change, TextField},
 };
 use super::Tool;
 use crate::{
-    i18n::Language,
-    logger::{Event, Logger, TaskEnd},
-    worker::{Outcome, Worker},
+    core::{
+        i18n::Language,
+        logger::{Event, Logger, TaskEnd},
+        worker::{Outcome, Worker},
+    },
+    ui::components::splitter::{Direction, Splitter},
 };
 
-mod analysis;
-mod dates;
-mod field;
-mod json;
-mod layout;
+mod domain;
 mod texts;
-mod token;
-mod view;
+mod ui;
 
 #[cfg(test)]
 #[path = "jwt_test.rs"]
@@ -87,8 +86,8 @@ pub struct JwtTool {
     interruption: Option<Interruption>,
     /// RG-147 : un calcul a été abandonné en quittant l'outil.
     resumes: bool,
-    columns: Split,
-    rows: Split,
+    columns: Splitter,
+    rows: Splitter,
 }
 
 impl JwtTool {
@@ -112,8 +111,8 @@ impl JwtTool {
             can_copy_token: false,
             interruption: None,
             resumes: false,
-            columns: Split::new(Direction::Columns, 0.45),
-            rows: Split::new(Direction::Rows, 0.32),
+            columns: Splitter::new(Direction::Columns, 0.45),
+            rows: Splitter::new(Direction::Rows, 0.32),
         }
     }
 

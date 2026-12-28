@@ -13,17 +13,28 @@ use eframe::egui::{self, CentralPanel, Frame, Margin, ScrollArea, ViewportComman
 use update_protocol::{Failure, Reply};
 
 use crate::{
-    folder::{self, AppFolder, LOGS},
-    home,
-    i18n::Language,
-    logger::{Event, Logger},
-    notices::{self, Notice},
-    settings::{LoadProblem, Settings, SettingsStore},
-    settings_page::{self, Request},
-    style, theme, title_bar,
+    core::{
+        i18n::Language,
+        logger::{Event, Logger},
+        settings::{LoadProblem, Settings, SettingsStore},
+        updates::{self, UpdateProgram, Updates},
+    },
+    system::{
+        folder::{self, AppFolder, LOGS},
+        window,
+    },
     tools::Tool,
-    updates::{self, UpdateProgram, Updates},
-    window,
+    ui::{
+        components::{
+            notice_bar::{self, Notice},
+            title_bar,
+        },
+        pages::{
+            home_page,
+            settings_page::{self, Request},
+        },
+        style, theme,
+    },
 };
 
 #[cfg(test)]
@@ -118,7 +129,7 @@ impl App {
         let language = self.language();
         let before = self.view;
         title_bar::show(ui, &mut self.view, &self.tools, language);
-        notices::show(ui, &mut self.notices, language);
+        notice_bar::show(ui, &mut self.notices, language);
         let frame = Frame::new()
             .fill(ui.visuals().panel_fill)
             .inner_margin(Margin::same(style::PAGE_MARGIN));
@@ -146,7 +157,7 @@ impl App {
     fn page(&mut self, ui: &mut egui::Ui) {
         let language = self.language();
         match self.view {
-            View::Home => home::show(ui, &mut self.view, &self.tools, language),
+            View::Home => home_page::show(ui, &mut self.view, &self.tools, language),
             View::Settings => {
                 let before = self.store.values.clone();
                 let values = &mut self.store.values;
@@ -196,7 +207,7 @@ impl App {
             Ok(()) => self.logger.write(Event::SettingsSaved),
             Err(error) => {
                 self.logger.write(Event::SettingsNotSaved(error.kind()));
-                notices::add(&mut self.notices, Notice::SettingsNotSaved);
+                notice_bar::add(&mut self.notices, Notice::SettingsNotSaved);
             }
         }
         result.is_ok()
@@ -264,7 +275,7 @@ impl App {
         };
         // Une recherche demandée affiche son résultat dans les réglages, là où je viens de cliquer.
         if let Some(notice) = notice.filter(|_| self.updates.is_automatic()) {
-            notices::add(&mut self.notices, notice);
+            notice_bar::add(&mut self.notices, notice);
         }
     }
 
@@ -274,7 +285,7 @@ impl App {
         };
         if let Err(error) = folder::open(&root.join(LOGS)) {
             self.logger.write(Event::FolderNotOpened(error.kind()));
-            notices::add(&mut self.notices, Notice::FolderNotOpened);
+            notice_bar::add(&mut self.notices, Notice::FolderNotOpened);
         }
     }
 

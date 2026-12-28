@@ -21,12 +21,14 @@ use egui_kittest::{
 };
 use egui_phosphor::regular as icons;
 
-use super::{token::token_test::fake, *};
+use super::{domain::token::token_test::fake, *};
 use crate::{
-    folder::{AppFolder, LOGS, folder_test::TestFolder},
-    settings::Settings,
-    style, theme,
-    worker::{Cancel, Cancelled},
+    core::{
+        settings::Settings,
+        worker::{Cancel, Cancelled},
+    },
+    system::folder::{AppFolder, LOGS, folder_test::TestFolder},
+    ui::{style, theme},
 };
 
 const HS256: &str = r#"{"alg":"HS256","typ":"JWT"}"#;
@@ -958,12 +960,17 @@ fn a_crash_is_shown_and_can_be_retried() {
 #[test]
 fn the_logic_does_not_use_egui() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for file in ["token", "json", "dates", "analysis", "texts"] {
-        let path = source.join("tools/jwt").join(file).with_extension("rs");
-        let code = fs::read_to_string(path).expect("readable source file");
-        assert!(!code.contains("egui::"), "{file}");
+    let domain = fs::read_dir(source.join("tools/jwt/domain")).expect("readable folder");
+    let mut files: Vec<_> = domain
+        .map(|file| file.expect("readable entry").path())
+        .collect();
+    assert!(files.len() > 4, "{files:?}");
+    files.push(source.join("tools/jwt/texts.rs"));
+    for path in files {
+        let code = fs::read_to_string(&path).expect("readable source file");
+        assert!(!code.contains("egui::"), "{}", path.display());
     }
-    let worker = fs::read_to_string(source.join("worker.rs")).expect("readable source file");
+    let worker = fs::read_to_string(source.join("core/worker.rs")).expect("readable source file");
     assert!(!worker.contains("egui::"));
 }
 

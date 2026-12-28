@@ -1,11 +1,11 @@
 //! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all`.
-//! RG-19 : sa logique va dans un fichier à part, sans egui. RG-20 : il n'utilise aucun autre outil.
+//! RG-19 : sa logique va dans son dossier `domain/`, sans egui, et son affichage dans `ui/`. RG-20 : il n'utilise aucun autre outil.
 
 use std::sync::Arc;
 
 use eframe::egui;
 
-use crate::{i18n::Language, logger::Logger};
+use crate::core::{i18n::Language, logger::Logger};
 
 pub mod jwt;
 

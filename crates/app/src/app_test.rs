@@ -13,8 +13,8 @@ use update_protocol::Version;
 
 use super::*;
 use crate::{
-    folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
-    updates::{State, updates_test::FakeUpdater},
+    core::updates::{State, updates_test::FakeUpdater},
+    system::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
 };
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.

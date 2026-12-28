@@ -15,11 +15,11 @@ use super::{
     *,
 };
 use crate::{
-    folder::{SETTINGS_FILE, folder_test::TestFolder},
-    updates::{
+    core::updates::{
         State,
         updates_test::{DIGEST, FakeUpdater, version},
     },
+    system::folder::{SETTINGS_FILE, folder_test::TestFolder},
 };
 
 const NETWORK: Reply = Reply::Failed(Failure::Network);

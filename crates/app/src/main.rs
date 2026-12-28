@@ -16,32 +16,20 @@ use update_protocol::UPDATE_FAILED;
 
 use crate::{
     app::{App, Setup},
-    folder::AppFolder,
-    i18n::Language,
-    logger::{Event, Logger},
-    settings::SettingsStore,
-    single_instance::Lock,
-    updates::Updater,
+    core::{
+        i18n::Language,
+        logger::{self, Event, Logger},
+        settings::SettingsStore,
+        updates::Updater,
+    },
+    system::{folder::AppFolder, single_instance::Lock, startup_error, window},
 };
 
 mod app;
-mod folder;
-mod home;
-mod i18n;
-mod logger;
-mod messages;
-mod notices;
-mod settings;
-mod settings_page;
-mod single_instance;
-mod startup_error;
-mod style;
-mod theme;
-mod title_bar;
+mod core;
+mod system;
 mod tools;
-mod updates;
-mod window;
-mod worker;
+mod ui;
 
 #[cfg(test)]
 mod main_test;

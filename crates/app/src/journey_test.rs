@@ -12,8 +12,9 @@ use super::{
     *,
 };
 use crate::{
-    folder::{CACHE, SETTINGS_FILE},
-    logger, tools,
+    core::logger,
+    system::folder::{CACHE, SETTINGS_FILE},
+    tools,
 };
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
