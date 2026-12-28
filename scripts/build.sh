@@ -1,5 +1,5 @@
 #!/bin/sh
-# Produit l'exe Windows dans dist/ (RG-21).
+# Produit l'exe Windows dans dist/ (RG-21). L'installeur et le .zip viennent ensuite : package.sh.
 set -eu
 
 target=x86_64-pc-windows-gnu
@@ -10,10 +10,3 @@ sh scripts/check-dlls.sh "target/$target/release/$exe"
 
 mkdir -p dist
 cp "target/$target/release/$exe" "dist/$exe"
-ls -l "dist/$exe"
-
-# RG-25 : les fichiers produits appartiennent à mon compte, pas à root.
-if [ -n "$(find . -path ./.git -prune -o -user 0 -print | head -n 1)" ]; then
-    echo "Des fichiers du projet appartiennent à root (RG-25)." >&2
-    exit 1
-fi

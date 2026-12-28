@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 5 des fondations, réduite par l'ADR 0010 (tests de confidentialité, mesures).
+- **Dernière tâche réalisée :** livraison 6 des fondations (installeur et `.zip`).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 6 des fondations (installeur et `.zip`).
+- **Tâche suivante :** livraison 7 des fondations (publication et programme de mise à jour).

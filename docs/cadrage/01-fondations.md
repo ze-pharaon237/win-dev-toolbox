@@ -1,6 +1,6 @@
 # Fondations
 
-**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures.
+**État :** fiche validée, livraisons 1 à 3 faites. Livraison 4 sans contenu et F-02 supprimée (ADR 0010). Livraison 5 faite, réduite aux tests de confidentialité et aux mesures. Livraison 6 faite (ADR 0012).
 
 Les numéros `F-` et `RG-` ne changent pas d'une version à l'autre : les nouveaux sont ajoutés à la suite, d'où l'ordre irrégulier. RG-29 et RG-58 ont été supprimées et ne sont pas réutilisées.
 
@@ -27,7 +27,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Prévu |
 | **F-14** | Journal quotidien dans `./logs` | Première | En cours |
-| **F-15** | Installeur sans droits administrateur | Première | Prévu |
+| **F-15** | Installeur sans droits administrateur | Première | Fait |
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Prévu |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
@@ -329,7 +329,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 | **3** | Dossiers à côté de l'exe, réglages, journal, fenêtre unique | Les réglages restent, les fichiers sont au bon endroit | Fait |
 | **4** | Outil d'exemple, traitement en arrière-plan, erreurs, notifications, fermeture | L'attente, l'annulation, les alertes | Reportée |
 | **5** | Contenu gardé, tests de confidentialité, mesures | Les contrôles passent, le budget est tenu | Fait |
-| **6** | Installeur et `.zip` | L'installation sans droits administrateur | Prévu |
+| **6** | Installeur et `.zip` | L'installation sans droits administrateur | Fait |
 | **7** | Publication par GitHub Actions avec attestation, programme de mise à jour | L'origine d'un fichier publié, le passage d'une version à la suivante | Prévu |
 
 Les tests d'une règle arrivent dans la même livraison que la règle.
