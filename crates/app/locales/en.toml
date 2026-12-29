@@ -100,6 +100,19 @@ megabytes = "MB"
 gigabytes = "GB"
 decimal_mark = "."
 
+# L'écart entre une date et maintenant
+[gaps]
+now = "now"
+future = "in {count} {unit}"
+past = "{count} {unit} ago"
+second = "s"
+minute = "min"
+hour = "h"
+day = "d"
+year = "year"
+years = "years"
+old_date_format = "%Y-%m-%d %H:%M"
+
 [startup]
 display_error = """
 The display could not start. OpenGL is probably missing or too old on this PC.

@@ -34,8 +34,12 @@ use crate::{
     ui::{style, theme},
 };
 
-const CLEAN_STATE: &str = "Aucune vulnérabilité";
-const POM: &str = "<project></project>";
+/// Ici pour être ignoré avec les autres tests d'interface dans la CI (ADR 0001).
+#[path = "trivy_list_test.rs"]
+mod trivy_list_test;
+
+pub const CLEAN_STATE: &str = "Aucune vulnérabilité";
+pub const POM: &str = "<project></project>";
 
 #[derive(Debug)]
 struct FakeDrop(PathBuf);
@@ -50,20 +54,20 @@ impl DroppedFile for FakeDrop {
 }
 
 /// L'outil seul, dans la place que lui laisse l'appli à sa taille minimale (RG-04).
-struct Bench {
-    harness: Harness<'static, TrivyTool>,
-    fake: FakeTrivy,
+pub struct Bench {
+    pub harness: Harness<'static, TrivyTool>,
+    pub fake: FakeTrivy,
     /// Le prochain choix fait dans la fenêtre de Windows.
-    picked: Arc<Mutex<Option<PathBuf>>>,
-    free: Arc<AtomicU64>,
+    pub picked: Arc<Mutex<Option<PathBuf>>>,
+    pub free: Arc<AtomicU64>,
 }
 
 impl Bench {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self::with(FakeTrivy::new(), Language::French)
     }
 
-    fn with(fake: FakeTrivy, language: Language) -> Self {
+    pub fn with(fake: FakeTrivy, language: Language) -> Self {
         let folder = fake.test.app_folder();
         let logger = Arc::new(Logger::new(&folder, &Settings::default()));
         let picked = Arc::new(Mutex::new(None));
@@ -73,7 +77,7 @@ impl Bench {
             logger,
             folder.writable_root(),
             Arc::new(move |_| Some(space.load(Ordering::Relaxed))),
-            Arc::new(move |_| choice.lock().expect("not poisoned").take()),
+            Arc::new(move |_: &Wanted| choice.lock().expect("not poisoned").take()),
         );
         let mut harness = Harness::builder()
             .with_size(vec2(852.0, 508.0))
@@ -92,15 +96,15 @@ impl Bench {
         }
     }
 
-    fn tool(&self) -> &TrivyTool {
+    pub fn tool(&self) -> &TrivyTool {
         self.harness.state()
     }
 
-    fn settings(&mut self) -> &mut TrivySettings {
+    pub fn settings(&mut self) -> &mut TrivySettings {
         &mut self.harness.state_mut().settings
     }
 
-    fn drop_files(&mut self, files: &[PathBuf]) {
+    pub fn drop_files(&mut self, files: &[PathBuf]) {
         let files = files
             .iter()
             .map(|file| Arc::new(FakeDrop(file.clone())) as _);
@@ -108,17 +112,50 @@ impl Bench {
         self.harness.run_steps(3);
     }
 
-    fn drop_file(&mut self, name: &str, content: &str) {
+    /// Dépose un fichier ou un dossier, et attend ce qui y est trouvé.
+    pub fn look_at(&mut self, chosen: PathBuf) {
+        self.drop_files(&[chosen]);
+        self.wait_until("the search never ends", |tool| tool.searching.is_none());
+    }
+
+    /// RG-302 : dépose un fichier, puis clique sur « Scanner 1 fichier ».
+    pub fn drop_file(&mut self, name: &str, content: &str) {
         let file = self.fake.project_file(name, content);
-        self.drop_files(&[file]);
+        self.look_at(file);
+        self.click_first(["Scanner 1 fichier", "Scan 1 file"]);
+    }
+
+    /// Le bouton dans la langue de l'outil.
+    pub fn click_first(&mut self, labels: [&str; 2]) {
+        let buttons = self.harness.get_all_by_role(Role::Button);
+        let labels = buttons
+            .filter_map(|button| button.accesskit_node().label())
+            .filter(|label| labels.contains(&label.as_str()));
+        let label = labels.collect::<Vec<_>>().pop().expect("the button");
+        self.click(&label);
+    }
+
+    /// Ouvre le résultat de la première ligne (RG-303).
+    pub fn open_result(&mut self) {
+        let label = {
+            let scans = self.tool().scans.as_ref().expect("a list");
+            let list = scans.list();
+            let entry = &list.entries()[0];
+            format!("{} {}", entry.project_and_tag(), entry.file_name())
+        };
+        self.click(&label);
+        self.harness.run_steps(3);
+        self.wait_until("the result never comes", |tool| {
+            tool.opened.as_ref().is_some_and(|opened| opened.is_read())
+        });
     }
 
     /// Attend la fin du scan, puis dessine son résultat.
-    fn settle(&mut self) {
+    pub fn settle(&mut self) {
         self.wait_until("the scan never ends", |tool| !tool.is_scanning);
     }
 
-    fn wait_until(&mut self, problem: &str, is_reached: impl Fn(&TrivyTool) -> bool) {
+    pub fn wait_until(&mut self, problem: &str, is_reached: impl Fn(&TrivyTool) -> bool) {
         for _ in 0..5000 {
             self.harness.run_steps(1);
             if is_reached(self.tool()) {
@@ -130,31 +167,31 @@ impl Bench {
         panic!("{problem}");
     }
 
-    fn has(&self, text: &str) -> bool {
+    pub fn has(&self, text: &str) -> bool {
         self.harness
             .query_all_by_label_contains(text)
             .next()
             .is_some()
     }
 
-    fn shows_messages(&self) -> bool {
+    pub fn shows_messages(&self) -> bool {
         let mut fields = self.harness.query_all_by_role(Role::MultilineTextInput);
         fields.next().is_some()
     }
 
-    fn messages(&self) -> String {
+    pub fn messages(&self) -> String {
         let field = self.harness.get_by_role(Role::MultilineTextInput);
         field.accesskit_node().value().unwrap_or_default()
     }
 
-    fn click(&mut self, label: &str) {
+    pub fn click(&mut self, label: &str) {
         self.harness
             .get_by_role_and_label(Role::Button, label)
             .click();
         self.harness.run_steps(4);
     }
 
-    fn escape(&mut self) {
+    pub fn escape(&mut self) {
         self.harness.event(Input::Key {
             key: Key::Escape,
             physical_key: None,
@@ -165,20 +202,23 @@ impl Bench {
         self.harness.run_steps(3);
     }
 
-    fn open_space(&mut self) {
+    pub fn open_space(&mut self) {
         let label = self.space_label();
         self.click(&label);
     }
 
-    fn space_label(&self) -> String {
+    pub fn space_label(&self) -> String {
         let buttons = self.harness.get_all_by_role(Role::Button);
         let mut labels = buttons.filter_map(|button| button.accesskit_node().label());
-        let label = labels.find(|label| label.starts_with("Espace occupé"));
+        let label = labels.find(|label| {
+            let starts = ["Espace occupé", "Space used"];
+            starts.iter().any(|start| label.starts_with(start))
+        });
         label.expect("the space button")
     }
 }
 
-fn button(icon: &str, text: &str) -> String {
+pub fn button(icon: &str, text: &str) -> String {
     format!("{icon} {text}")
 }
 
@@ -205,7 +245,8 @@ fn a_picked_file_is_scanned() {
     let path = bench.fake.project_file("gradle.lockfile", "");
     *bench.picked.lock().expect("not poisoned") = Some(path);
     bench.click(&file);
-    bench.wait_until("nothing was picked", |tool| tool.followed.is_some());
+    bench.wait_until("nothing was picked", |tool| tool.choice.is_some());
+    bench.click("Scanner 1 fichier");
     bench.settle();
     assert!(bench.has(CLEAN_STATE));
 }
@@ -214,7 +255,8 @@ fn a_picked_file_is_scanned() {
 #[test]
 fn another_file_is_refused_with_the_list() {
     let mut bench = Bench::new();
-    bench.drop_file("yarn.lock", "");
+    let file = bench.fake.project_file("yarn.lock", "");
+    bench.look_at(file);
     for name in ["package-lock.json", "gradle.lockfile", "pom.xml", ".jar"] {
         assert!(bench.has(name), "{name}");
     }
@@ -232,6 +274,8 @@ fn vulnerabilities_are_listed() {
     bench.fake.answer("scan.json", VULNERABLE);
     bench.drop_file("package-lock.json", "{}");
     bench.settle();
+    assert!(!bench.has("CVE-2020-8203"));
+    bench.open_result();
     assert!(bench.has("8 vulnérabilités"));
     assert!(bench.has("CVE-2020-8203"));
     assert!(bench.has(&format!("4.17.15 {} 4.17.19", icons::ARROW_RIGHT)));
@@ -344,7 +388,7 @@ fn a_download_is_visible_and_can_be_cancelled() {
     bench.drop_file("package-lock.json", "{}");
     bench.wait_until("no progress", |tool| {
         let scan = tool.followed.as_ref().expect("a scan");
-        scan.progress.snapshot().received.is_some()
+        scan.live.progress.snapshot().received.is_some()
     });
     assert!(bench.has("Téléchargement de la base de vulnérabilités · 0:0"));
     assert!(bench.has("80 Mo sur 149,4 Mo (53 %)"));
@@ -355,11 +399,13 @@ fn a_download_is_visible_and_can_be_cancelled() {
     assert!(bench.shows_messages());
     assert!(bench.messages().contains("Need to update DB"));
     // RG-249 : pas de second scan.
-    bench.drop_file("api.jar", "");
+    let file = bench.fake.project_file("api.jar", "");
+    bench.drop_files(&[file]);
     assert!(bench.has("Un scan est déjà en cours"));
 
     bench.click("Annuler");
-    assert!(bench.has("package-lock.json : scan annulé."));
+    assert!(bench.has("Scan annulé."));
+    bench.open_result();
     assert!(bench.has("8 vulnérabilités"));
     bench.harness.state_mut().worker.finish();
     assert!(!bench.fake.folders().temporary.exists());
@@ -437,8 +483,8 @@ fn the_space_is_explained_and_can_be_cleaned() {
     assert!(bench.has("100 Go libres sur le disque"));
     assert!(bench.has("Sert à reconnaître les bibliothèques"));
     let clean = |bench: &mut Bench| {
-        let buttons = bench.harness.get_all_by_label("Nettoyer");
-        buttons.last().expect("the Java base").click();
+        let buttons: Vec<_> = bench.harness.get_all_by_label("Nettoyer").collect();
+        buttons[1].click();
         bench.harness.run_steps(4);
     };
     clean(&mut bench);
@@ -604,7 +650,7 @@ fn everything_fits_in_the_smallest_window() {
         bench.drop_file(&format!("{}.jar", "nom-tres-long-".repeat(12)), "");
         bench.wait_until("no progress", |tool| {
             let scan = tool.followed.as_ref().expect("a scan");
-            scan.progress.snapshot().received.is_some()
+            scan.live.progress.snapshot().received.is_some()
         });
         let area = |bench: &Bench, text: &str| {
             let mut found = bench.harness.query_all_by_label_contains(text);
@@ -617,14 +663,12 @@ fn everything_fits_in_the_smallest_window() {
         assert!(window.contains_rect(stage) && window.contains_rect(cancel));
         bench.fake.forget("db.wait");
         bench.settle();
+        bench.open_result();
         for title in [&texts.severity, &texts.library, &texts.title, "CVE-"] {
             let area = area(&bench, title);
             assert!(window.contains_rect(area), "{title} {area:?}");
         }
-        let label = bench.harness.get_all_by_role(Role::Button);
-        let label = label.filter_map(|button| button.accesskit_node().label());
-        let label = label.collect::<Vec<_>>().pop().expect("the space button");
-        bench.click(&label);
+        bench.open_space();
         for text in [&texts.java_base, &texts.clean_up, &texts.java_base_help] {
             let area = area(&bench, text);
             assert!(window.contains_rect(area), "{text} {area:?}");
@@ -640,11 +684,16 @@ fn a_network_folder_is_explained_before_any_download() {
     bench.harness.state_mut().is_on_network = true;
     bench.harness.run_steps(3);
     assert!(bench.has("dossier réseau ou WSL"));
-    let label = button(icons::FILE, "Fichier…");
-    let file = bench.harness.get_by_label(&label);
-    assert!(file.accesskit_node().is_disabled());
-    bench.drop_file("package-lock.json", "{}");
-    assert!(!bench.tool().is_scanning && bench.tool().question.is_none());
+    for label in [
+        button(icons::FILE, "Fichier…"),
+        button(icons::FOLDER, "Dossier…"),
+    ] {
+        let button = bench.harness.get_by_label(&label);
+        assert!(button.accesskit_node().is_disabled());
+    }
+    let file = bench.fake.project_file("package-lock.json", "{}");
+    bench.drop_files(&[file]);
+    assert!(bench.tool().searching.is_none() && bench.tool().choice.is_none());
     assert!(bench.fake.steps().is_empty());
 }
 

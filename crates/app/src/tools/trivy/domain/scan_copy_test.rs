@@ -8,7 +8,7 @@ fn write(path: &Path, content: &[u8]) {
 
 fn copy(sources: &Sources, folder: &Path) -> PathBuf {
     let copy = sources.copy(folder, &Cancel::default());
-    copy.expect("not cancelled").expect("copied")
+    folder.join(copy.expect("not cancelled").expect("copied"))
 }
 
 // RG-240 : copie identique, original inchangé. Plus d'un morceau, et un nom avec des accents.

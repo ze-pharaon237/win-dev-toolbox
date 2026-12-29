@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     core::logger,
-    system::folder::{CACHE, SETTINGS_FILE},
+    system::folder::{CACHE, SESSION, SETTINGS_FILE},
     tools::{
         self,
         ansible_vault::value_for_tests as value,
@@ -48,7 +48,7 @@ const VAULT_TYPED: &str = "faux-ajout-repere";
 const VAULT_BIG_LINE: &str = "faux-gros-contenu\n";
 
 /// RG-43 : le dossier d'un faux projet. Il n'arrive ni dans le journal, ni dans les réglages, ni dans ce
-/// que reçoit Trivy.
+/// que reçoit Trivy. Seule la liste des scans le garde.
 const PROJECT: &str = "faux-projet-repere";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
@@ -221,9 +221,17 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
 
     click_tab(harness, "Trivy");
     harness.input_mut().dropped_files = vec![Arc::new(Dropped(file))];
+    // RG-302 : le fichier est d'abord proposé, une fois regardé par un autre thread.
+    wait_for_state(harness, "Scanner 1 fichier");
+    harness.get_by_label("Scanner 1 fichier").click();
     harness.run_steps(8);
     // Pas « click » : il attend une fenêtre immobile, ce qu'elle n'est pas pendant un scan.
     harness.get_by_label("Télécharger").click();
+    // RG-303 : la ligne du fichier, puis son résultat.
+    wait_for_state(harness, "8/8");
+    let parent = root.file_name().expect("a name").to_string_lossy();
+    let line = format!("{parent}.{PROJECT}:latest package-lock.json");
+    harness.get_by_label(&line).click();
     wait_for_state(
         harness,
         &format!("{} 8 vulnérabilités", icons::SHIELD_WARNING),
@@ -323,6 +331,10 @@ fn the_full_journey_keeps_the_text_private() {
     fs::write(root.join(SETTINGS_FILE), "not a setting").expect("fake settings");
     drop(open(folder(), 2, 900.0));
 
+    // RG-277 : le chemin du projet est gardé dans la liste des scans, et nulle part ailleurs.
+    let session = root.join(SESSION).join("trivy");
+    assert!(all_contents(&session).contains(PROJECT));
+    fs::remove_dir_all(&session).expect("fake list removed");
     let contents = all_contents(root);
     for expected in [
         "INFO  started",

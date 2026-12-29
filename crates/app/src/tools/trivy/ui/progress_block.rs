@@ -15,7 +15,16 @@ const BAR_HEIGHT: f32 = 6.0;
 impl TrivyTool {
     pub(super) fn show_progress(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
         let Some(scan) = &self.followed else { return };
-        let now = scan.progress.snapshot();
+        let now = scan.live.progress.snapshot();
+        // RG-249 : le rang du fichier, puis son nom.
+        let current = scan.live.current();
+        let rank = texts.rank(current + 1, scan.ids.len());
+        let name = {
+            let list = self.scans.as_ref().map(|scans| scans.list());
+            let id = scan.ids.get(current).copied();
+            let entry = list.as_ref().zip(id).and_then(|(list, id)| list.get(id));
+            entry.map(|entry| entry.file_name()).unwrap_or_default()
+        };
         let frame = Frame::new()
             .fill(ui.visuals().window_fill)
             .stroke(ui.visuals().window_stroke)
@@ -36,7 +45,7 @@ impl TrivyTool {
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         let (stage, elapsed) =
                             (texts.stage(now.stage), Texts::elapsed(now.elapsed));
-                        let text = format!("{stage} · {elapsed} · {}", scan.name);
+                        let text = format!("{rank}{stage} · {elapsed} · {name}");
                         ui.add(Label::new(text).truncate());
                     });
                 });

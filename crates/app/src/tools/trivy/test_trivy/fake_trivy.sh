@@ -2,6 +2,8 @@
 # Faux Trivy pour les tests : il rejoue des réponses enregistrées avec le vrai, sans réseau. À côté de
 # lui, le dossier « fake/ » dit quoi répondre à chaque étape (db, java-db ou scan) et garde ce qu'il a reçu.
 fake="$(dirname "$0")/fake"
+# RG-249 : deux faux Trivy en même temps se voient à ce dossier.
+if mkdir "$fake/running" 2>/dev/null; then trap 'rmdir "$fake/running"' EXIT; else echo "$*" >>"$fake/overlaps"; fi
 echo "$*" >>"$fake/calls"
 env >"$fake/env"
 

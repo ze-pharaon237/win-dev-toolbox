@@ -77,6 +77,7 @@ pub struct Texts {
     pub folder_on_network: String,
     pub trivy_not_started: String,
     pub file_unreadable: String,
+    pub copy_unreadable: String,
     pub not_enough_space: String,
     pub disk_full: String,
     pub copy_failed: String,
@@ -129,6 +130,60 @@ pub struct Texts {
     pub gradle_test_dependencies_help: String,
     pub included: String,
     pub ignored: String,
+    pub own_file: String,
+    pub original_not_found: String,
+    pub folder: String,
+    pub tag: String,
+    pub tag_help: String,
+    pub wrong_tag: String,
+    pub nothing_found: String,
+    pub unreachable: String,
+    pub searching: String,
+    pub select_all: String,
+    pub scan_one: String,
+    pub scan_many: String,
+    pub close: String,
+    pub one_unreadable: String,
+    pub many_unreadable: String,
+    pub file_column: String,
+    pub critical_column: String,
+    pub high_column: String,
+    pub medium_column: String,
+    pub low_column: String,
+    pub unknown_column: String,
+    pub fixable_column: String,
+    pub fixable_help: String,
+    pub date_column: String,
+    pub rescan: String,
+    pub update: String,
+    pub rescan_all: String,
+    pub update_all: String,
+    pub remove_all: String,
+    pub waiting: String,
+    pub running: String,
+    pub incomplete_state: String,
+    pub to_rescan: String,
+    pub cancelled_state: String,
+    pub not_found: String,
+    pub failed: String,
+    pub no_copy: String,
+    pub escape: String,
+    pub reading: String,
+    pub remove_project: String,
+    pub remove_everything: String,
+    pub remove_help: String,
+    pub list_set_aside: String,
+    pub list_not_saved: String,
+    pub copies: String,
+    pub copies_help: String,
+    pub results: String,
+    pub results_help: String,
+    pub clean_up_copies: String,
+    pub clean_up_copies_help: String,
+    pub clean_up_results: String,
+    pub clean_up_results_help: String,
+    pub rank: String,
+    pub many_failures: String,
 }
 
 impl Texts {
@@ -148,6 +203,12 @@ impl Texts {
     pub fn date(&self, date: DateTime<Utc>) -> String {
         let date = date.with_timezone(&Local);
         date.format(&self.date_format).to_string()
+    }
+
+    /// RG-306 : l'âge d'un scan, ou sa date et son heure au bout d'un jour.
+    pub fn age(&self, date: DateTime<Utc>, now: DateTime<Utc>) -> String {
+        let gaps = &self.language.texts().gaps;
+        gaps.age(date.timestamp(), now.timestamp())
     }
 
     /// RG-250 : par exemple « 0:14 ».
@@ -186,6 +247,41 @@ impl Texts {
             Severity::Low => &self.low,
             Severity::Unknown => &self.unknown,
         }
+    }
+
+    /// Le début de son nom, pour une colonne étroite (RG-263).
+    pub fn severity_column(&self, severity: Severity) -> &str {
+        match severity {
+            Severity::Critical => &self.critical_column,
+            Severity::High => &self.high_column,
+            Severity::Medium => &self.medium_column,
+            Severity::Low => &self.low_column,
+            Severity::Unknown => &self.unknown_column,
+        }
+    }
+
+    /// RG-246
+    pub fn scan(&self, count: usize) -> String {
+        counted(count, &self.scan_one, &self.scan_many)
+    }
+
+    /// RG-244
+    pub fn unreadable_folders(&self, count: usize) -> String {
+        counted(count, &self.one_unreadable, &self.many_unreadable)
+    }
+
+    pub fn failures(&self, count: usize) -> String {
+        self.many_failures.replace("{count}", &count.to_string())
+    }
+
+    /// RG-249 : « 3 sur 12 », rien pour un fichier seul.
+    pub fn rank(&self, rank: usize, count: usize) -> String {
+        if count < 2 {
+            return String::new();
+        }
+        self.rank
+            .replace("{rank}", &rank.to_string())
+            .replace("{count}", &count.to_string())
     }
 
     pub fn found(&self, count: usize) -> String {
@@ -230,6 +326,7 @@ impl Texts {
         let text = match failure {
             Failure::TrivyNotStarted => &self.trivy_not_started,
             Failure::FileUnreadable => &self.file_unreadable,
+            Failure::CopyUnreadable => &self.copy_unreadable,
             Failure::NotEnoughSpace(shortage) => {
                 return self
                     .not_enough_space
@@ -249,6 +346,18 @@ impl Texts {
             Failure::ScanFailed => &self.scan_failed,
         };
         text.replace("{name}", name)
+    }
+
+    /// La même raison sur la ligne du fichier, sans répéter son nom.
+    pub fn reason(&self, failure: Failure, preserved: u64) -> String {
+        // RG-267
+        if failure == Failure::FileUnreadable {
+            return self.original_not_found.clone();
+        }
+        const NAME: &str = "{name}";
+        let text = self.failure(failure, NAME, preserved);
+        let reason = text.strip_prefix(NAME).unwrap_or(&text);
+        reason.trim_start_matches([' ', ':']).to_owned()
     }
 }
 

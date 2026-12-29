@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 #[path = "report_test.rs"]
@@ -95,11 +95,38 @@ pub struct Report {
 }
 
 impl Report {
+    pub fn summary(&self) -> Summary {
+        let mut summary = Summary {
+            is_analyzed: self.is_analyzed,
+            incomplete: self.incomplete,
+            ..Summary::default()
+        };
+        for found in &self.vulnerabilities {
+            summary.counts[found.severity as usize] += 1;
+            summary.fixable += usize::from(!found.fixed.is_empty());
+        }
+        summary
+    }
+}
+
+/// RG-263 : ce que la liste montre d'un résultat, sans le relire.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Summary {
+    pub is_analyzed: bool,
+    /// Dans l'ordre de `Severity::FROM_WORST`.
+    counts: [usize; Severity::FROM_WORST.len()],
+    /// Les vulnérabilités qui ont une version corrigée.
+    pub fixable: usize,
+    pub incomplete: usize,
+}
+
+impl Summary {
     pub fn count(&self, severity: Severity) -> usize {
-        let vulnerabilities = self.vulnerabilities.iter();
-        vulnerabilities
-            .filter(|found| found.severity == severity)
-            .count()
+        self.counts[severity as usize]
+    }
+
+    pub fn total(&self) -> usize {
+        self.counts.iter().sum()
     }
 }
 

@@ -6,11 +6,14 @@ use chrono::{DateTime, Local};
 use serde::Deserialize;
 
 use super::domain::{
-    dates::{DateValue, Gap, Unit, Validity, gap},
+    dates::{DateValue, Validity},
     key::KeySummary,
     page::Summary,
 };
-use crate::core::i18n::{FieldTexts, Language};
+use crate::core::{
+    gap::gap,
+    i18n::{FieldTexts, GapTexts, Language},
+};
 
 #[cfg(test)]
 #[path = "texts_test.rs"]
@@ -21,9 +24,6 @@ const ENGLISH_SOURCE: &str = include_str!("locales/en.toml");
 
 static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
-
-/// RG-130 : au-delà, un ancien token montre sa date plutôt que son âge.
-const DAY: i64 = 86_400;
 
 /// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
 #[derive(Deserialize)]
@@ -79,15 +79,6 @@ pub struct Texts {
     pub date: String,
     pub milliseconds: String,
     pub invalid_date: String,
-    pub now: String,
-    pub future: String,
-    pub past: String,
-    pub second: String,
-    pub minute: String,
-    pub hour: String,
-    pub day: String,
-    pub year: String,
-    pub years: String,
     pub computing: String,
     pub cancelled: String,
     pub crashed: String,
@@ -170,7 +161,6 @@ pub struct Texts {
     pub max_text: String,
     pub max_text_help: String,
     pub no_limit: String,
-    pub old_date_format: String,
 }
 
 impl Texts {
@@ -186,7 +176,7 @@ impl Texts {
         match value {
             DateValue::At(at) => {
                 let text = self.date.replace("{date}", &self.local_date(at));
-                text.replace("{gap}", &self.gap(gap(now, at)))
+                text.replace("{gap}", &self.gaps().text(gap(now, at)))
             }
             DateValue::Milliseconds(at) => {
                 self.milliseconds.replace("{date}", &self.local_date(at))
@@ -203,7 +193,7 @@ impl Texts {
             Validity::NotYet { from } => (&self.not_yet, from),
             Validity::NoExpiry => return self.no_expiry.clone(),
         };
-        text.replace("{gap}", &self.gap(gap(now, at)))
+        text.replace("{gap}", &self.gaps().text(gap(now, at)))
     }
 
     /// RG-86 : « Clé privée RSA, 2048 bits ».
@@ -247,12 +237,7 @@ impl Texts {
 
     /// RG-130 : l'âge d'un ancien token, ou sa date au bout d'un jour.
     pub fn replaced_at(&self, at: i64, now: i64) -> String {
-        // L'horloge a pu reculer : jamais « dans 5 min ».
-        let at = at.min(now);
-        if now - at < DAY {
-            return self.gap(gap(now, at));
-        }
-        self.local_time(at, &self.old_date_format)
+        self.gaps().age(at, now)
     }
 
     /// RG-129
@@ -260,7 +245,7 @@ impl Texts {
         match milliseconds {
             0 => self.no_delay.clone(),
             _ if milliseconds.is_multiple_of(1000) => {
-                format!("{} {}", milliseconds / 1000, self.second)
+                format!("{} {}", milliseconds / 1000, self.gaps().second)
             }
             _ => format!("{milliseconds} {}", self.millisecond),
         }
@@ -277,25 +262,8 @@ impl Texts {
         }
     }
 
-    fn gap(&self, gap: Gap) -> String {
-        if gap.count == 0 {
-            return self.now.clone();
-        }
-        let unit = match gap.unit {
-            Unit::Second => &self.second,
-            Unit::Minute => &self.minute,
-            Unit::Hour => &self.hour,
-            Unit::Day => &self.day,
-            Unit::Year if gap.count == 1 => &self.year,
-            Unit::Year => &self.years,
-        };
-        let text = if gap.is_future {
-            &self.future
-        } else {
-            &self.past
-        };
-        text.replace("{count}", &gap.count.to_string())
-            .replace("{unit}", unit)
+    fn gaps(&self) -> &'static GapTexts {
+        &self.language.texts().gaps
     }
 
     /// Les textes communs à tous les champs, dans la même langue.

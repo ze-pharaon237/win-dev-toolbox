@@ -1,13 +1,13 @@
-//! Les questions de l'outil : dépôts Maven, premier téléchargement et nettoyage (RG-253, RG-285,
-//! RG-287).
+//! Les questions de l'outil : dépôts Maven, premier téléchargement, suppressions et nettoyage (RG-253,
+//! RG-268, RG-285, RG-287).
 
 use eframe::egui::Ui;
 
-use super::actions::Chosen;
+use super::actions::Planned;
 use crate::{
     tools::trivy::{
         TrivyTool,
-        domain::{bases::Base, settings::MavenAccess},
+        domain::{bases::Base, scan_list::EntryId, settings::MavenAccess},
         texts::Texts,
     },
     ui::components::dialog,
@@ -16,16 +16,39 @@ use crate::{
 #[derive(Clone, Debug)]
 pub enum Question {
     Maven {
-        chosen: Chosen,
+        files: Vec<Planned>,
         /// « Ne plus afficher »
         is_remembered: bool,
     },
     Download {
-        chosen: Chosen,
+        files: Vec<Planned>,
         uses_maven: bool,
         bases: Vec<Base>,
     },
     Clean(Base),
+    Remove {
+        removal: Removal,
+        what: What,
+    },
+}
+
+/// Ce qui disparaît de la liste. Jamais les fichiers d'origine (RG-268).
+#[derive(Clone, Debug)]
+pub enum Removal {
+    /// Les lignes entières, copie et résultat compris.
+    Lines(Vec<EntryId>),
+    /// RG-287 : seulement les copies.
+    Copies(Vec<EntryId>),
+}
+
+/// Ce que la question nomme.
+#[derive(Clone, Debug)]
+pub enum What {
+    Project(String),
+    Everything,
+    /// Les deux postes de l'espace occupé (RG-286).
+    Copies,
+    Results,
 }
 
 impl TrivyTool {
@@ -34,20 +57,29 @@ impl TrivyTool {
         match self.question.take() {
             None => {}
             Some(Question::Maven {
-                chosen,
+                files,
                 is_remembered,
-            }) => self.ask_about_maven(ui, texts, chosen, is_remembered),
+            }) => self.ask_about_maven(ui, texts, files, is_remembered),
             Some(Question::Download {
-                chosen,
+                files,
                 uses_maven,
                 bases,
-            }) => self.ask_to_download(ui, texts, chosen, uses_maven, bases),
+            }) => self.ask_to_download(ui, texts, files, uses_maven, bases),
             Some(Question::Clean(base)) => self.ask_to_clean(ui, texts, base),
+            Some(Question::Remove { removal, what }) => {
+                self.ask_to_remove(ui, texts, removal, what);
+            }
         }
     }
 
     /// RG-285
-    fn ask_about_maven(&mut self, ui: &Ui, texts: &Texts, chosen: Chosen, mut remembers: bool) {
+    fn ask_about_maven(
+        &mut self,
+        ui: &Ui,
+        texts: &Texts,
+        files: Vec<Planned>,
+        mut remembers: bool,
+    ) {
         let buttons = [
             (Some(true), &*texts.allow),
             (Some(false), &*texts.scan_offline),
@@ -60,7 +92,7 @@ impl TrivyTool {
         match answer {
             None => {
                 self.question = Some(Question::Maven {
-                    chosen,
+                    files,
                     is_remembered: remembers,
                 });
             }
@@ -73,7 +105,7 @@ impl TrivyTool {
                         MavenAccess::Never
                     };
                 }
-                self.prepare(ui, chosen, uses_maven);
+                self.prepare(ui, files, uses_maven);
             }
         }
     }
@@ -83,7 +115,7 @@ impl TrivyTool {
         &mut self,
         ui: &Ui,
         texts: &Texts,
-        chosen: Chosen,
+        files: Vec<Planned>,
         uses_maven: bool,
         bases: Vec<Base>,
     ) {
@@ -98,12 +130,12 @@ impl TrivyTool {
         match answer {
             None => {
                 self.question = Some(Question::Download {
-                    chosen,
+                    files,
                     uses_maven,
                     bases,
                 });
             }
-            Some(true) => self.scan(ui, chosen, uses_maven),
+            Some(true) => self.scan(ui, files, uses_maven),
             Some(false) => {}
         }
     }
@@ -123,6 +155,44 @@ impl TrivyTool {
             None => self.question = Some(Question::Clean(base)),
             Some(true) => self.clean(ui, base),
             Some(false) => {}
+        }
+    }
+
+    /// RG-268, RG-287 : avec la place libérée.
+    fn ask_to_remove(&mut self, ui: &Ui, texts: &Texts, removal: Removal, what: What) {
+        let (title, help) = match &what {
+            What::Project(name) => (
+                texts.remove_project.replace("{name}", name),
+                &texts.remove_help,
+            ),
+            What::Everything => (texts.remove_everything.clone(), &texts.remove_help),
+            What::Copies => (texts.clean_up_copies.clone(), &texts.clean_up_copies_help),
+            What::Results => (texts.clean_up_results.clone(), &texts.clean_up_results_help),
+        };
+        let bytes = self.freed_by(&removal);
+        let buttons = [(true, &*texts.remove), (false, &*texts.cancel)];
+        let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
+            ui.label(help.replace("{size}", &texts.size(bytes)));
+        });
+        match answer {
+            None => self.question = Some(Question::Remove { removal, what }),
+            Some(true) => self.remove(ui, &removal),
+            Some(false) => {}
+        }
+    }
+
+    fn freed_by(&self, removal: &Removal) -> u64 {
+        let Some(scans) = &self.scans else { return 0 };
+        let list = scans.list();
+        let entries = |ids: &[EntryId]| {
+            let ids = ids.to_vec();
+            list.entries()
+                .iter()
+                .filter(move |entry| ids.contains(&entry.id))
+        };
+        match removal {
+            Removal::Lines(ids) => entries(ids).map(|entry| entry.bytes()).sum(),
+            Removal::Copies(ids) => entries(ids).map(|entry| entry.copy_bytes()).sum(),
         }
     }
 }

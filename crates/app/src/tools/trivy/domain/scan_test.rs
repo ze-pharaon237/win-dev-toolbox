@@ -32,6 +32,7 @@ fn request(file: PathBuf) -> Request {
     Request {
         kind: FileKind::of(&file).expect("accepted file"),
         file,
+        is_kept: false,
         uses_maven: false,
         dev_dependencies: true,
         base_updates: BaseUpdates::WithScan,
@@ -49,8 +50,14 @@ fn jar(fake: &FakeTrivy) -> Request {
 }
 
 fn run(fake: &FakeTrivy, request: &Request) -> Outcome {
-    let outcome = scanner(fake, Arc::new(|_| None)).run(request, &Cancel::default());
-    outcome.expect("not cancelled")
+    let scanner = scanner(fake, Arc::new(|_| None));
+    run_with(&scanner, request, &Cancel::default()).expect("not cancelled")
+}
+
+/// Un seul fichier, dont rien n'est gardé.
+fn run_with(scanner: &Scanner, request: &Request, cancel: &Cancel) -> Result<Outcome, Cancelled> {
+    let mut failed = FailedDownloads::default();
+    scanner.run(request, &mut failed, &mut |_| Ok(()), cancel)
 }
 
 /// Ce qui doit rester après chaque scan, quelle que soit sa fin (RG-258).
@@ -181,7 +188,7 @@ fn nothing_starts_without_enough_space() {
     let needed = 5 * GIGABYTE + 2 * size;
     let run = |free| {
         let scanner = scanner(&fake, Arc::new(move |_| Some(free)));
-        scanner.run(&request, &Cancel::default())
+        run_with(&scanner, &request, &Cancel::default())
     };
     assert!(matches!(run(needed), Ok(Ok(_))));
     let free = needed - 1;
@@ -202,9 +209,56 @@ fn the_space_is_checked_again_before_each_download() {
         0 | 1 => Some(100 * GIGABYTE),
         _ => Some(6 * GIGABYTE),
     };
-    let outcome = scanner(&fake, Arc::new(free_space)).run(&jar(&fake), &Cancel::default());
+    let scanner = scanner(&fake, Arc::new(free_space));
+    let outcome = run_with(&scanner, &jar(&fake), &Cancel::default());
     assert!(matches!(outcome, Ok(Err(Failure::NotEnoughSpace(_)))));
     assert_eq!(fake.steps(), ["db"]);
+}
+
+// RG-304 : raté une fois, le téléchargement n'est pas retenté dans la même série.
+#[test]
+fn a_failed_download_is_not_tried_again() {
+    let fake = FakeTrivy::new();
+    fake.answer("db.err", NO_NETWORK);
+    fake.answer("db.exit", "1");
+    let scanner = scanner(&fake, Arc::new(|_| None));
+    let mut failed = FailedDownloads::default();
+    let mut scan = || {
+        let outcome = scanner.run(
+            &lock_file(&fake),
+            &mut failed,
+            &mut |_| Ok(()),
+            &Cancel::default(),
+        );
+        outcome.expect("not cancelled")
+    };
+    fake.install(Base::Vulnerabilities, -2);
+    for _ in 0..2 {
+        let success = scan().expect("scanned");
+        assert!(success.old_bases[0].has_failed);
+    }
+    assert_eq!(fake.steps(), ["db", "scan", "scan"]);
+    fake.uninstall(Base::Vulnerabilities);
+    let failure = Failure::NoBase(Base::Vulnerabilities);
+    assert_eq!(scan(), Err(failure));
+    assert_eq!(fake.steps().len(), 3);
+}
+
+// RG-288 : un résultat qui ne peut pas être gardé est un échec.
+#[test]
+fn a_result_that_is_not_kept_is_a_failure() {
+    let fake = FakeTrivy::new();
+    let scanner = scanner(&fake, Arc::new(|_| None));
+    let run = |kind: io::ErrorKind| {
+        let mut failed = FailedDownloads::default();
+        let mut keep = |_: &Staged<'_>| Err(kind.into());
+        let request = lock_file(&fake);
+        scanner.run(&request, &mut failed, &mut keep, &Cancel::default())
+    };
+    let full = run(io::ErrorKind::StorageFull);
+    assert_eq!(full, Ok(Err(Failure::DiskFull)));
+    let refused = run(io::ErrorKind::PermissionDenied);
+    assert_eq!(refused, Ok(Err(Failure::CopyFailed)));
 }
 
 // RG-16 : chaque échec a sa raison.
@@ -236,7 +290,7 @@ fn a_download_is_followed_then_cancelled() {
     let ended = Arc::new(Mutex::new(None));
     let result = Arc::clone(&ended);
     let mut worker = Worker::new(move |request: Request, cancel: &Cancel| {
-        let outcome = scanner.run(&request, cancel);
+        let outcome = run_with(&scanner, &request, cancel);
         *result.lock().expect("not poisoned") = Some(outcome.is_err());
         outcome
     });

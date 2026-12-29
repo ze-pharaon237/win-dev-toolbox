@@ -29,7 +29,7 @@ impl TrivyTool {
                 .max_height(HEIGHT)
                 .auto_shrink([false, true])
                 .stick_to_bottom(true);
-            let text = scan.progress.all_messages();
+            let text = scan.live.progress.all_messages();
             area.show(ui, |ui| show_text(ui, &text));
         });
     }

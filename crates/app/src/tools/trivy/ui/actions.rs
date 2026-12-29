@@ -1,18 +1,20 @@
-//! Ce que je demande en cliquant ou en déposant un fichier, et ce que l'outil en fait.
+//! Ce que je demande dans l'outil, et ce qu'il en fait. Le choix des fichiers est dans
+//! `files_to_scan.rs`.
 
-use std::{path::PathBuf, sync::mpsc, thread};
+use std::{path::PathBuf, sync::Arc, thread};
 
 use eframe::egui::Ui;
 
-use super::questions::Question;
+use super::questions::{Question, Removal};
 use crate::{
     system::folder,
     tools::trivy::{
-        Followed, Refusal, StopReason, Stopped, TrivyTool,
+        End, Followed, Refusal, TrivyTool,
         domain::{
             accepted_file::FileKind,
             bases::{self, Base},
-            scan::Request,
+            scan_list::{Entry, EntryId, Problem},
+            series::{Item, Series},
             settings::MavenAccess,
         },
         texts::Texts,
@@ -21,151 +23,221 @@ use crate::{
 
 pub enum Action {
     PickFile,
+    PickFolder,
     /// RG-240 : déposés dans la fenêtre.
     Drop(Vec<PathBuf>),
+    CancelSearch,
+    /// RG-246
+    ScanChoice,
+    CloseChoice,
     Cancel,
-    OpenLocation(Base),
-    AskToClean(Base),
+    /// RG-293
+    OpenLocation(Location),
+    /// RG-268, RG-287 : avec confirmation.
+    Ask(Question),
+    /// Sans confirmation : une seule ligne, ou une seule copie (RG-294).
+    Remove(Removal),
+    /// RG-266
+    Rescan(Vec<EntryId>),
+    Update(Vec<EntryId>),
+    /// RG-303
+    OpenResult(EntryId),
+    CloseResult,
+    /// Replie ou déplie un projet, désigné par son dossier.
+    Toggle(PathBuf),
 }
 
-/// Un fichier accepté, en attente de mes réponses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Location {
+    Base(Base),
+    Copies,
+    Results,
+}
+
+/// Un fichier à scanner, en attente de mes réponses.
 #[derive(Clone, Debug)]
-pub struct Chosen {
+pub struct Planned {
     pub file: PathBuf,
     pub kind: FileKind,
+    pub tag: String,
+    /// RG-266 : scanner la copie gardée, et non l'original.
+    pub is_kept: bool,
+}
+
+impl Planned {
+    fn again(entry: &Entry, is_kept: bool) -> Self {
+        Self {
+            file: entry.file.clone(),
+            kind: entry.kind,
+            tag: entry.tag.clone(),
+            is_kept,
+        }
+    }
 }
 
 impl TrivyTool {
     pub(in crate::tools::trivy) fn act(&mut self, ui: &Ui, texts: &Texts, action: Action) {
         match action {
-            Action::PickFile => self.open_dialog(ui, texts),
+            Action::PickFile | Action::PickFolder => {
+                self.open_dialog(ui, texts, matches!(action, Action::PickFolder));
+            }
             Action::Drop(files) => match <[PathBuf; 1]>::try_from(files) {
-                Ok([file]) => self.choose(ui, file),
+                Ok([file]) => self.look_at(ui, file),
                 Err(_) => self.refusal = Some(Refusal::OneFile),
             },
+            Action::CancelSearch => {
+                self.searcher.cancel();
+                self.searching = None;
+            }
+            Action::ScanChoice => self.scan_choice(ui),
+            Action::CloseChoice => self.choice = None,
             Action::Cancel => self.cancel_scan(),
-            Action::OpenLocation(base) => {
-                let folders = self.folders.as_ref();
-                let opened = folders.map(|folders| folder::open(&folders.base(base)));
-                self.space.is_not_opened = !matches!(opened, Some(Ok(())));
+            Action::OpenLocation(location) => self.open_location(location),
+            Action::Ask(question) => self.question = Some(question),
+            Action::Remove(removal) => self.remove(ui, &removal),
+            Action::Rescan(ids) => self.scan_again(ui, &ids, true),
+            Action::Update(ids) => self.scan_again(ui, &ids, false),
+            Action::OpenResult(id) => self.open_result(ui, id),
+            Action::CloseResult => self.opened = None,
+            Action::Toggle(module) => {
+                let Some(scans) = &self.scans else { return };
+                scans.list().toggle(&module);
+                self.save_soon();
             }
-            Action::AskToClean(base) => self.question = Some(Question::Clean(base)),
         }
     }
 
-    /// RG-07 : la fenêtre de Windows attend mon choix dans son propre thread.
-    fn open_dialog(&mut self, ui: &Ui, texts: &Texts) {
-        let (sender, receiver) = mpsc::channel();
-        self.picking = Some(receiver);
-        let pick_file = self.pick_file.clone();
-        let filter = texts.file_filter.clone();
-        let ctx = ui.ctx().clone();
-        thread::spawn(move || {
-            // Si l'appli s'est fermée entre-temps, personne n'attend plus la réponse.
-            let _ = sender.send(pick_file(&filter));
-            ctx.request_repaint();
-        });
-    }
-
-    pub(in crate::tools::trivy) fn follow_choice(&mut self, ui: &Ui) {
-        let Some(picking) = &self.picking else { return };
-        match picking.try_recv() {
-            Err(mpsc::TryRecvError::Empty) => {}
-            Ok(Some(file)) => {
-                self.picking = None;
-                self.choose(ui, file);
-            }
-            Ok(None) | Err(mpsc::TryRecvError::Disconnected) => self.picking = None,
+    /// Hors du fil de l'interface, et sans attendre la fin d'un scan (RG-07).
+    pub(super) fn save_soon(&self) {
+        if let Some(scans) = self.scans.clone() {
+            // Un échec est retenu par `scans`, et affiché.
+            thread::spawn(move || drop(scans.save()));
         }
     }
 
-    /// RG-241 : accepte ou refuse, puis pose les questions utiles.
-    fn choose(&mut self, ui: &Ui, file: PathBuf) {
-        // RG-295 : la page dit déjà pourquoi, sans attendre un fichier.
-        if self.is_on_network {
+    fn open_location(&mut self, location: Location) {
+        let folder = match location {
+            Location::Base(base) => self.folders.as_ref().map(|folders| folders.base(base)),
+            Location::Copies => self.scans.as_ref().map(|scans| scans.copies_folder()),
+            Location::Results => self.scans.as_ref().map(|scans| scans.results_folder()),
+        };
+        let opened = folder.map(|folder| folder::open(&folder));
+        self.space.is_not_opened = !matches!(opened, Some(Ok(())));
+    }
+
+    fn scan_again(&mut self, ui: &Ui, ids: &[EntryId], is_kept: bool) {
+        let Some(scans) = &self.scans else { return };
+        let list = scans.list();
+        let entries = ids.iter().filter_map(|&id| list.get(id));
+        let planned = entries
+            // RG-287 : sans copie, il n'y a rien à rescanner.
+            .filter(|entry| !is_kept || entry.copy.is_some())
+            .map(|entry| Planned::again(entry, is_kept))
+            .collect();
+        drop(list);
+        self.plan(ui, planned);
+    }
+
+    /// Pose les questions utiles, une seule fois pour toute la série.
+    pub(super) fn plan(&mut self, ui: &Ui, files: Vec<Planned>) {
+        if files.is_empty() || self.is_scanning {
             return;
         }
-        self.refusal = None;
-        if self.is_scanning {
-            self.refusal = Some(Refusal::Busy);
-        } else if self.folders.is_none() {
-            // RG-41
-            self.refusal = Some(Refusal::FolderReadOnly);
-        } else if let Some(kind) = FileKind::of(&file) {
-            let chosen = Chosen { file, kind };
-            match (kind, self.settings.maven_access) {
-                // RG-285
-                (FileKind::Pom, MavenAccess::Ask) => {
-                    self.question = Some(Question::Maven {
-                        chosen,
-                        is_remembered: false,
-                    });
-                }
-                (_, access) => self.prepare(ui, chosen, access == MavenAccess::Allow),
+        let has_pom = files.iter().any(|file| file.kind == FileKind::Pom);
+        match self.settings.maven_access {
+            // RG-285
+            MavenAccess::Ask if has_pom => {
+                self.question = Some(Question::Maven {
+                    files,
+                    is_remembered: false,
+                });
             }
-        } else {
-            self.refusal = Some(Refusal::NotAccepted);
+            access => self.prepare(ui, files, access == MavenAccess::Allow),
         }
     }
 
     /// RG-253 : une base absente n'est jamais téléchargée sans mon accord.
-    pub(super) fn prepare(&mut self, ui: &Ui, chosen: Chosen, uses_maven: bool) {
+    pub(super) fn prepare(&mut self, ui: &Ui, files: Vec<Planned>, uses_maven: bool) {
         let Some(folders) = &self.folders else { return };
-        let needed = Base::needed_for(chosen.kind).iter().copied();
-        let absent = needed.filter(|&base| bases::read(folders, base).is_none());
+        let is_needed = |base: &Base| {
+            let mut kinds = files.iter().map(|file| file.kind);
+            kinds.any(|kind| Base::needed_for(kind).contains(base))
+        };
+        let absent = Base::ALL.into_iter().filter(is_needed);
+        let absent = absent.filter(|&base| bases::read(folders, base).is_none());
         let absent: Vec<Base> = absent.collect();
         if absent.is_empty() {
-            self.scan(ui, chosen, uses_maven);
+            self.scan(ui, files, uses_maven);
         } else {
             self.question = Some(Question::Download {
-                chosen,
+                files,
                 uses_maven,
                 bases: absent,
             });
         }
     }
 
-    pub(super) fn scan(&mut self, ui: &Ui, chosen: Chosen, uses_maven: bool) {
-        let followed = Followed {
-            name: file_name(&chosen.file),
-            progress: Default::default(),
+    pub(super) fn scan(&mut self, ui: &Ui, files: Vec<Planned>, uses_maven: bool) {
+        let Some(scans) = self.scans.clone() else {
+            return;
         };
-        // RG-290 : les réglages du moment.
-        let request = Request {
-            file: chosen.file,
-            kind: chosen.kind,
+        let mut items = Vec::new();
+        {
+            let mut list = scans.list();
+            for file in files {
+                let id = list.find_or_add(&file.file, file.kind, &file.tag);
+                let Some(entry) = list.get_mut(id) else {
+                    continue;
+                };
+                entry.problem = None;
+                let kept_copy = file.is_kept.then(|| scans.copy_of(entry)).flatten();
+                items.push(Item {
+                    id,
+                    kind: file.kind,
+                    kept_copy,
+                });
+            }
+        }
+        let followed = Followed {
+            ids: items.iter().map(|item| item.id).collect(),
+            live: Arc::default(),
+        };
+        let series = Series {
+            items,
             uses_maven,
-            dev_dependencies: self.settings.includes_dev_dependencies(chosen.kind),
-            base_updates: self.settings.base_updates,
-            preserved_space: self.settings.free_space(),
-            progress: followed.progress.clone(),
+            settings: self.settings.clone(),
+            scans,
+            live: Arc::clone(&followed.live),
         };
         self.followed = Some(followed);
-        self.stopped = None;
+        self.end = None;
+        self.refusal = None;
         self.is_scanning = true;
         let ctx = ui.ctx().clone();
-        self.worker.submit(request, move || ctx.request_repaint());
+        self.worker.submit(series, move || ctx.request_repaint());
     }
 
     /// RG-256
     pub(in crate::tools::trivy) fn cancel_scan(&mut self) {
-        self.worker.cancel();
+        // Avant d'arrêter la série : elle enregistre la liste en s'arrêtant.
         if self.is_scanning {
-            self.stop(StopReason::Cancelled);
+            self.stop(End::Cancelled, Problem::Cancelled);
+        }
+        self.worker.cancel();
+    }
+
+    /// Les fichiers restants. Seule une ligne sans résultat change d'état.
+    pub(super) fn stop(&mut self, end: End, problem: Problem) {
+        self.is_scanning = false;
+        self.end = Some(end);
+        let (Some(followed), Some(scans)) = (&self.followed, &self.scans) else {
+            return;
+        };
+        let mut list = scans.list();
+        for &id in followed.ids.iter().skip(followed.live.current()) {
+            if let Some(entry) = list.get_mut(id).filter(|entry| entry.result.is_none()) {
+                entry.problem = Some(problem);
+            }
         }
     }
-
-    pub(super) fn stop(&mut self, reason: StopReason) {
-        self.is_scanning = false;
-        let name = self.followed.as_ref().map(|scan| scan.name.clone());
-        self.stopped = Some(Stopped {
-            name: name.unwrap_or_default(),
-            reason,
-        });
-    }
-}
-
-fn file_name(file: &std::path::Path) -> String {
-    let name = file.file_name().unwrap_or_default();
-    name.to_string_lossy().into_owned()
 }

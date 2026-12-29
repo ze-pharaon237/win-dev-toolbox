@@ -47,8 +47,8 @@ impl Sources {
         Ok(Self { files, bytes })
     }
 
-    /// RG-282 : les fichiers gardent leur place les uns par rapport aux autres. Rend la copie du
-    /// fichier choisi.
+    /// RG-282 : les fichiers gardent leur place les uns par rapport aux autres. Rend la place de la
+    /// copie du fichier choisi, dans `folder`.
     pub fn copy(
         &self,
         folder: &Path,
@@ -67,7 +67,7 @@ impl Sources {
             if let Err(error) = copy_file(file, &target, cancel)? {
                 return Ok(Err(error));
             }
-            first.get_or_insert(target);
+            first.get_or_insert_with(|| place.to_owned());
         }
         Ok(first.ok_or(CopyError::Unreadable))
     }

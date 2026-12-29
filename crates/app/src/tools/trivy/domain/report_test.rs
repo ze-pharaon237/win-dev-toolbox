@@ -41,7 +41,7 @@ fn vulnerabilities_are_sorted_from_the_worst() {
             .vulnerabilities
             .is_sorted_by_key(|found| found.severity)
     );
-    let counts = Severity::FROM_WORST.map(|severity| report.count(severity));
+    let counts = Severity::FROM_WORST.map(|severity| report.summary().count(severity));
     assert_eq!(counts.iter().sum::<usize>(), 8);
     let known = report
         .vulnerabilities
@@ -69,7 +69,7 @@ fn a_repeated_vulnerability_counts_once() {
     );
     let report = report(&text, &[]);
     assert_eq!(report.vulnerabilities.len(), 2);
-    assert_eq!(report.count(Severity::Unknown), 2);
+    assert_eq!(report.summary().count(Severity::Unknown), 2);
 }
 
 // RG-283 : une version introuvable. Le parent absent est signalé aussi.

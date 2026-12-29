@@ -1,21 +1,32 @@
 //! L'espace occupé par Trivy : toujours visible, et expliqué en cliquant (RG-286, RG-287, RG-293).
+//! La liste des fichiers gardés est dans `kept_files_list.rs`.
 
 use std::{io, sync::mpsc};
 
-use eframe::egui::{Align, Button, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, Ui};
+use eframe::egui::{
+    Align, Button, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, ScrollArea, Ui,
+};
 use egui_phosphor::regular as icons;
 
-use super::actions::Action;
+use super::{
+    actions::{Action, Location},
+    questions::{Question, Removal},
+};
 use crate::{
     tools::trivy::{
         TrivyTool,
-        domain::bases::{self, Base, Installed},
+        domain::{
+            bases::{self, Base, Installed},
+            scan_list::Entry,
+        },
         texts::Texts,
     },
     ui::{components::message, style},
 };
 
 const WIDTH: f32 = 620.0;
+/// Entre la fenêtre et le contenu du panneau : à la taille minimale, il défile (RG-04).
+const HEIGHT_MARGIN: f32 = 140.0;
 
 /// Mesuré quand il change, pas à chaque image.
 #[derive(Default)]
@@ -24,6 +35,9 @@ pub struct Space {
     free: Option<u64>,
     pub is_not_opened: bool,
     is_not_removed: bool,
+    /// RG-294 : fermées au départ.
+    pub shows_copies: bool,
+    pub shows_results: bool,
 }
 
 impl Space {
@@ -31,7 +45,7 @@ impl Space {
         self.installed[base as usize]
     }
 
-    fn total(&self) -> u64 {
+    fn bases(&self) -> u64 {
         self.installed.iter().flatten().map(|base| base.bytes).sum()
     }
 }
@@ -62,6 +76,34 @@ impl TrivyTool {
         });
     }
 
+    /// RG-268, RG-287, RG-294 : la liste change tout de suite, les fichiers sont supprimés ensuite.
+    pub(super) fn remove(&mut self, ui: &Ui, removal: &Removal) {
+        let Some(scans) = self.scans.clone() else {
+            return;
+        };
+        {
+            let mut list = scans.list();
+            match removal {
+                Removal::Lines(ids) => list.remove(ids),
+                Removal::Copies(ids) => {
+                    for id in ids {
+                        if let Some(entry) = list.get_mut(*id) {
+                            entry.copy = None;
+                        }
+                    }
+                }
+            }
+        }
+        let (sender, receiver) = mpsc::channel();
+        self.cleaning = Some(receiver);
+        self.space.is_not_removed = false;
+        let ctx = ui.ctx().clone();
+        self.worker.queue(move || {
+            let _ = sender.send(scans.save_and_clean());
+            ctx.request_repaint();
+        });
+    }
+
     pub(in crate::tools::trivy) fn follow_cleaning(&mut self) {
         let Some(cleaning) = &self.cleaning else {
             return;
@@ -77,9 +119,12 @@ impl TrivyTool {
     }
 
     pub(super) fn show_space(&mut self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        let total = texts
-            .space
-            .replace("{size}", &texts.size(self.space.total()));
+        let kept: u64 = match &self.scans {
+            Some(scans) => scans.list().entries().iter().map(Entry::bytes).sum(),
+            None => 0,
+        };
+        let size = texts.size(self.space.bases() + kept);
+        let total = texts.space.replace("{size}", &size);
         let button = ui.button(format!("{total} {}", icons::CARET_DOWN));
         if button.clicked() {
             // La place libre a pu changer depuis la dernière fois.
@@ -97,16 +142,21 @@ impl TrivyTool {
                     title += &format!(" · {free}");
                 }
                 ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-                for base in Base::ALL {
-                    ui.separator();
-                    self.show_base(ui, texts, base, actions);
-                }
                 if self.space.is_not_removed {
                     message::error(ui, &texts.not_removed);
                 }
                 if self.space.is_not_opened {
                     message::error(ui, &texts.folder_not_opened);
                 }
+                let height = ui.ctx().content_rect().height() - HEIGHT_MARGIN;
+                let area = ScrollArea::vertical().max_height(height);
+                area.show(ui, |ui| {
+                    for base in Base::ALL {
+                        ui.separator();
+                        self.show_base(ui, texts, base, actions);
+                    }
+                    self.show_kept_files(ui, texts, actions);
+                });
             });
     }
 
@@ -114,30 +164,48 @@ impl TrivyTool {
         let (name, help) = texts.base(base);
         let installed = self.space.base(base);
         ui.push_id(name, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(name);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let is_present = installed.is_some();
-                    // RG-280 : jamais pendant un scan, qui s'en sert.
-                    let can_clean = is_present && !self.is_scanning && self.cleaning.is_none();
-                    if ui
-                        .add_enabled(can_clean, Button::new(&texts.clean_up))
-                        .clicked()
-                    {
-                        actions.push(Action::AskToClean(base));
-                    }
-                    // RG-293
-                    let text = format!("{} {}", icons::FOLDER_OPEN, texts.open_location);
-                    if ui.add_enabled(is_present, Button::new(text)).clicked() {
-                        actions.push(Action::OpenLocation(base));
-                    }
-                    ui.label(match installed {
-                        Some(installed) => texts.size(installed.bytes),
-                        None => texts.absent.clone(),
-                    });
+            let size = installed.map(|installed| installed.bytes);
+            let open = Action::OpenLocation(Location::Base(base));
+            let clean = Action::Ask(Question::Clean(base));
+            let show_name = |ui: &mut Ui| drop(ui.label(name));
+            self.show_item(ui, texts, show_name, size, [open, clean], actions);
+            ui.add(Label::new(RichText::new(help).weak().small()).wrap());
+        });
+    }
+
+    /// Un poste : son nom, sa taille, « Ouvrir l'emplacement » et « Nettoyer ». `size` est vide s'il est
+    /// absent.
+    pub(super) fn show_item(
+        &self,
+        ui: &mut Ui,
+        texts: &Texts,
+        show_name: impl FnOnce(&mut Ui),
+        size: Option<u64>,
+        [open, clean]: [Action; 2],
+        actions: &mut Vec<Action>,
+    ) {
+        ui.horizontal(|ui| {
+            show_name(ui);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let is_present = size.is_some();
+                // RG-280 : jamais pendant un scan, qui s'en sert.
+                let can_clean = is_present && self.can_change_list();
+                if ui
+                    .add_enabled(can_clean, Button::new(&texts.clean_up))
+                    .clicked()
+                {
+                    actions.push(clean);
+                }
+                // RG-293
+                let text = format!("{} {}", icons::FOLDER_OPEN, texts.open_location);
+                if ui.add_enabled(is_present, Button::new(text)).clicked() {
+                    actions.push(open);
+                }
+                ui.label(match size {
+                    Some(size) => texts.size(size),
+                    None => texts.absent.clone(),
                 });
             });
-            ui.add(Label::new(RichText::new(help).weak().small()).wrap());
         });
     }
 }

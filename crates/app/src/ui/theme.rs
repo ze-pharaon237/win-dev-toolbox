@@ -107,6 +107,9 @@ pub fn select(ctx: &egui::Context, choice: Option<ThemeChoice>) {
     });
 }
 
+/// Une couleur du thème, pour la transmettre d'une fonction à l'autre sans en écrire une (RG-39).
+pub type Color = Color32;
+
 /// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
 pub fn success(visuals: &Visuals) -> Color32 {
     let theme = if visuals.dark_mode { &*DARK } else { &*LIGHT };

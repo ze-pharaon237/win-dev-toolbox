@@ -26,7 +26,9 @@ fn downloads_are_counted_one_after_the_other() {
         vulnerabilities.installed + java.peak
     );
     assert_eq!(operation_size(&both[..1], 0), vulnerabilities.peak);
-    assert_eq!(operation_size(&[], 10), 20);
+    assert_eq!(operation_size(&[], files_size(10, false)), 20);
+    // RG-266 : la copie est déjà là.
+    assert_eq!(operation_size(&[], files_size(10, true)), 10);
 }
 
 // L'ancienne base laisse sa place à la nouvelle.

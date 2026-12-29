@@ -5,9 +5,13 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 use update_protocol::{Failure, Version};
 
-pub use self::field_texts::{FieldTexts, KILOBYTE, MEGABYTE};
+pub use self::{
+    field_texts::{FieldTexts, KILOBYTE, MEGABYTE},
+    gap_texts::GapTexts,
+};
 
 mod field_texts;
+mod gap_texts;
 
 #[cfg(test)]
 #[path = "i18n_test.rs"]
@@ -63,6 +67,7 @@ pub struct Texts {
     pub closing: ClosingTexts,
     pub update_failures: UpdateFailureTexts,
     pub fields: FieldTexts,
+    pub gaps: GapTexts,
     pub startup: StartupTexts,
 }
 
