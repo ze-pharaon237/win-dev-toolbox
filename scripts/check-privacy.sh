@@ -8,8 +8,9 @@ trap 'rm -rf "$work"' EXIT
 folder="$work/app"
 mkdir "$folder"
 
+# « -y » écrit le chemin de chaque dossier déjà ouvert : unlinkat(3</dossier>, "fichier", 0).
 observe() {
-    strace -f -qq -e trace=%file,socket -o "$work/trace" "$@"
+    strace -f -y -qq -e trace=%file,socket -o "$work/trace" "$@"
 }
 
 # Affiche les appels interdits. Tout ce qui n'est pas une lecture connue compte comme une écriture.
@@ -36,8 +37,12 @@ find_violations() {
             count = split(call, part, "\"")
             bad = count < 2
             for (i = 2; i <= count; i += 2) {
-                inside = index(part[i] "/", folder "/") == 1 && part[i] !~ /\/\.\.(\/|$)/
-                if (!inside && part[i] != "/dev/null") bad = 1
+                path = part[i]
+                # Un chemin relatif à un dossier ouvert est complété. Sans dossier connu, il est refusé.
+                if (path !~ /^\// && match(part[i - 1], /<\/[^<>]*>, $/))
+                    path = substr(part[i - 1], RSTART + 1, RLENGTH - 4) "/" path
+                inside = index(path "/", folder "/") == 1 && path !~ /\/\.\.(\/|$)/
+                if (!inside && path != "/dev/null") bad = 1
             }
             if (bad) print "écriture : " call
         }
@@ -58,6 +63,21 @@ expect_violation "réseau" wget -q -T 1 -O /dev/null http://127.0.0.1:9/
 expect_violation "écriture" touch "$work/elsewhere"
 expect_violation "écriture" mv "$work/elsewhere" "$folder/moved"
 rm -f "$folder/moved"
+
+# Les chemins relatifs à un dossier ouvert : dehors, inconnu ou remontant, ils doivent être repérés.
+expect_relative() {
+    expected=$1
+    echo "1 $2" >"$work/trace"
+    if [ "$(find_violations | wc -l)" -ne "$expected" ]; then
+        echo "Le contrôle de confidentialité lit mal : $2" >&2
+        exit 1
+    fi
+}
+expect_relative 1 "unlinkat(3<$work>, \"file\", 0) = 0"
+expect_relative 1 "unlinkat(3, \"file\", 0) = 0"
+expect_relative 1 "unlinkat(3<$folder>, \"../file\", 0) = 0"
+expect_relative 1 "renameat(3<$folder>, \"file\", 4<$work>, \"file\") = 0"
+expect_relative 0 "unlinkat(3<$folder/scan>, \"file\", 0) = 0"
 
 tests=$(cargo test --locked --package ngblays-devtoolbox --no-run 2>&1 |
     sed -n 's/^ *Executable .*(\(.*\))$/\1/p')

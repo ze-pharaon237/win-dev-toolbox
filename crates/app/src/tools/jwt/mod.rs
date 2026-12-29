@@ -34,6 +34,7 @@ use self::{
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{
+        gap,
         i18n::Language,
         logger::{Event, Logger},
         worker::Worker,
@@ -252,7 +253,7 @@ impl JwtTool {
             let DateValue::At(at) = mark.value else {
                 return None;
             };
-            u64::try_from(dates::gap(seconds, at).changes_in).ok()
+            u64::try_from(gap::gap(seconds, at).changes_in).ok()
         });
         // RG-117 : l'état des autres pages change aussi avec le temps.
         let entries = self.session.list.iter().filter_map(|entry| {

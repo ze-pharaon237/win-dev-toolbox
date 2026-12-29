@@ -1,17 +1,9 @@
 //! Le champ quand il est modifiable : celui d'egui, avec ce qui lui manque.
 
-use eframe::egui::{
-    Frame, PointerButton, Rect, Response, ScrollArea, TextEdit, TextStyle, Ui,
-    style::ScrollAnimation, text::CCursor, vec2,
-};
+use eframe::egui::{Frame, ScrollArea, TextEdit, TextStyle, Ui, text::CCursor};
 
 use super::{Options, TextField, line_numbers::show_number};
-
-/// RG-154 : vitesse du défilement pendant une sélection, en points par seconde.
-const SCROLL_START: f32 = 60.0;
-/// Ce qui s'ajoute pour chaque point entre le curseur et le bord du champ.
-const SCROLL_GAIN: f32 = 30.0;
-const SCROLL_LIMIT: f32 = 3000.0;
+use crate::ui::components::selection_scroll::{Axes, follow_selection};
 
 impl TextField {
     /// Rend vrai si le texte a changé.
@@ -43,7 +35,7 @@ impl TextField {
                     .min_size(ui.available_size())
                     .show(ui);
                 let response = output.response.response.labelled_by(options.title);
-                scroll_while_selecting(ui, &response, visible);
+                follow_selection(ui, &response, visible, Axes::Vertical);
                 let place = |at: usize| {
                     let index = self.text[..at].chars().count();
                     let cursor = output.galley.pos_from_cursor(CCursor::new(index));
@@ -73,28 +65,4 @@ impl TextField {
             })
             .inner
     }
-}
-
-/// RG-154 : egui étend la sélection jusqu'à la souris, mais ne fait défiler que pour le clavier.
-fn scroll_while_selecting(ui: &Ui, response: &Response, visible: Rect) {
-    if !response.dragged_by(PointerButton::Primary) {
-        return;
-    }
-    let Some(pointer) = ui.input(|input| input.pointer.latest_pos()) else {
-        return;
-    };
-    let beyond = if pointer.y < visible.top() {
-        pointer.y - visible.top()
-    } else {
-        (pointer.y - visible.bottom()).max(0.0)
-    };
-    if beyond == 0.0 {
-        return;
-    }
-    let speed = (SCROLL_START + SCROLL_GAIN * beyond.abs()).min(SCROLL_LIMIT);
-    let elapsed = ui.input(|input| input.stable_dt).min(0.1);
-    let step = vec2(0.0, -beyond.signum() * speed * elapsed);
-    ui.scroll_with_delta_animation(step, ScrollAnimation::none());
-    // Le défilement continue même si la souris ne bouge plus.
-    ui.ctx().request_repaint();
 }

@@ -12,6 +12,7 @@ use crate::{
 
 pub mod ansible_vault;
 pub mod jwt;
+pub mod trivy;
 
 /// Ce que l'appli demande à un outil. Ses textes sont dans son dossier, dans les deux langues.
 pub trait Tool {
@@ -83,5 +84,6 @@ pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(jwt::JwtTool::new(Arc::clone(logger), root)),
         Box::new(ansible_vault::VaultTool::new(Arc::clone(logger), root)),
+        Box::new(trivy::TrivyTool::new(Arc::clone(logger), root)),
     ]
 }

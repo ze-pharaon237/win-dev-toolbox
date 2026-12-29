@@ -2,12 +2,13 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** deux outils disponibles, JWT et Ansible Vault. Le prochain est Trivy, dont la fiche de cadrage est prête. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** trois outils, JWT, Ansible Vault et Trivy. Pour Trivy, les notifications de fin de scan viendront ensuite. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 - **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
+- **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un `package-lock.json`, d'un `gradle.lockfile`, d'un `pom.xml` ou d'un `.jar`, choisi ou déposé dans la fenêtre, ou de tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Un résultat est rangé par bibliothèque, avec la version à installer, et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord, et l'espace occupé est toujours affiché.
 
 ## Installer
 
@@ -15,6 +16,8 @@ Les fichiers sont dans les [versions publiées](https://github.com/ze-pharaon237
 
 - **Installeur**, `NgBlays-DevToolBox-<version>-setup.exe` : il propose le dossier `%LOCALAPPDATA%\Programs\ngblays-dev-toolbox`, des raccourcis dans le menu Démarrer et sur le bureau, puis de lancer l'appli. Elle se désinstalle depuis les Paramètres de Windows. Les réglages et les journaux restent, sauf si on coche leur suppression.
 - **`.zip`**, `NgBlays-DevToolBox-<version>.zip` : à extraire où on veut, puis lancer `NgBlays-DevToolBox.exe`. Pour le retirer, supprimer le dossier.
+
+Le dossier doit être sur un disque de Windows : depuis un dossier réseau ou WSL, Trivy ne fonctionne pas.
 
 Aucun fichier n'est signé : Windows affiche un avertissement SmartScreen au premier lancement.
 
@@ -30,7 +33,10 @@ gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon23
 
 Dans les réglages, « Chercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
 
-L'appli elle-même n'utilise jamais le réseau. C'est `updater.exe`, à côté d'elle, qui contacte GitHub, et seulement GitHub. Il n'envoie rien d'autre que sa demande.
+L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle le font :
+
+- `updater.exe` contacte GitHub, et seulement GitHub. Il n'envoie rien d'autre que sa demande.
+- `trivy.exe` télécharge ses bases. Pour un `pom.xml`, et seulement si tu l'autorises, il demande aussi les dépendances aux dépôts Maven publics, ce qui leur envoie le nom et la version des bibliothèques.
 
 ## Fichiers de l'appli
 
@@ -40,8 +46,9 @@ L'appli n'écrit que dans son propre dossier, celui de l'exe.
 |---|---|
 | `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
 | `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
-| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets, les clés et le mot de passe d'Ansible Vault en font partie, sauf si on le refuse dans les réglages. Par défaut, ce mot de passe est chiffré par Windows, et donc à ressaisir sur un autre PC |
+| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets, les clés et le mot de passe d'Ansible Vault en font partie, sauf si on le refuse dans les réglages. Par défaut, ce mot de passe est chiffré par Windows, et donc à ressaisir sur un autre PC. La liste des scans de Trivy, les fichiers copiés et leurs résultats y sont toujours gardés, jusqu'à leur suppression dans l'outil |
 | `.cache/` | Fichiers temporaires, mise à jour téléchargée, et contenu du travail en cours, en clair lui aussi. À supprimer quand l'appli est fermée : seul un contenu pas encore gardé est perdu |
+| `.cache/trivy/` | Bases de Trivy, jusqu'à 3,6 Go. Elles se nettoient depuis l'outil, et seront téléchargées de nouveau au besoin |
 
 ## Développer
 
@@ -51,12 +58,14 @@ Il faut `make` et Docker, rien d'autre.
 |---|---|
 | `make check` | Vérifie le formatage, le lint, les tests, la confidentialité et les dépendances |
 | `make check-ci` | La même chose sans les tests d'interface et de confidentialité, pour la CI |
-| `make build` | Produit dans `dist/` les deux exe, l'installeur et le `.zip` |
+| `make build` | Produit dans `dist/` les deux exe, `trivy.exe`, l'installeur et le `.zip` |
 | `make fmt` | Remet le code en forme |
 | `make lock` | Met `Cargo.lock` à jour après un changement de version |
 | `make clean` | Supprime `target/` et `dist/` |
 
 Le premier lancement est long : il prépare l'image Docker et compile les bibliothèques.
+
+La version de Trivy et son empreinte sont écrites dans `scripts/get-trivy.sh`. `make build` le télécharge une fois, et échoue si le fichier n'est pas celui attendu.
 
 La version est écrite à un seul endroit, dans le `Cargo.toml` de la racine. Une PR doit l'augmenter, ou porter le label `sans-release`.
 
@@ -82,15 +91,20 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
 | Ansible Vault : état, mot de passe, vault ID, les deux blocs, puis « Vault brut », « Valeur YAML » et le nom | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `vault_id_field.rs`, `encrypted_block.rs`, `clear_block.rs`, `form_rows.rs` |
 | Ansible Vault, valeurs d'un YAML : liste, vue « YAML », mots de passe par vault ID | `tools/ansible_vault/ui/value_list.rs`, `clear_yaml.rs`, `label_passwords.rs` |
+| Trivy : choix du fichier, tag et date de la base, fichiers à cocher, scan en cours | `tools/trivy/ui/file_bar.rs`, `files_to_scan.rs`, `progress_block.rs` |
+| Trivy : liste des projets, une de ses lignes, résultat ouvert | `tools/trivy/ui/project_list.rs`, `scan_row.rs`, `result_block.rs` |
+| Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/severity_filter.rs`, `library_list.rs`, `export_dialog.rs` |
+| Trivy : messages, espace occupé, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel.rs`, `kept_files_list.rs`, `questions.rs` |
 | Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
+| Texte à sélectionner d'une ligne à l'autre, message qui s'efface seul | `ui/components/selectable_text.rs`, `brief_message.rs` |
 | Autres éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Réglages, langues, journal, calculs, mises à jour | `core/` |
-| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret | `system/` |
+| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil
 
@@ -106,7 +120,7 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 - [Fondations](docs/cadrage/01-fondations.md) : règles et critères de la base commune.
 - [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'outil JWT.
 - [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
-- [Trivy](docs/cadrage/04-trivy.md) : règles et critères du prochain outil.
+- [Trivy](docs/cadrage/04-trivy.md) : règles et critères de l'outil Trivy.
 
 ## Licence
 

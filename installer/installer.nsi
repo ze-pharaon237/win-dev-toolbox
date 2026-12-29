@@ -16,6 +16,9 @@ SetCompressor /SOLID lzma
 !define EXE "NgBlays-DevToolBox.exe"
 !define UPDATER "updater.exe"
 !define LICENSE_FILE "LICENSE.txt"
+; RG-261 : Trivy et sa licence.
+!define TRIVY "trivy.exe"
+!define TRIVY_LICENSE "LICENSE-trivy.txt"
 !define UNINSTALLER "uninstall.exe"
 !define START_MENU_SHORTCUT "$SMPROGRAMS\${APP_NAME}.lnk"
 !define DESKTOP_SHORTCUT "$DESKTOP\${APP_NAME}.lnk"
@@ -104,6 +107,8 @@ Function CheckFolder
       ${AndIf} $1 != ".."
       ${AndIf} $1 != "${UPDATER}"
       ${AndIf} $1 != "${LICENSE_FILE}"
+      ${AndIf} $1 != "${TRIVY}"
+      ${AndIf} $1 != "${TRIVY_LICENSE}"
       ${AndIf} $1 != "${UNINSTALLER}"
       ${AndIf} $1 != "settings.toml"
       ${AndIf} $2 != "settings.invalid"
@@ -182,6 +187,8 @@ Section "${APP_NAME}" APP_SECTION
   File "${SOURCE}/${EXE}"
   File "${SOURCE}/${UPDATER}"
   File "${SOURCE}/${LICENSE_FILE}"
+  File "${SOURCE}/${TRIVY}"
+  File "${SOURCE}/${TRIVY_LICENSE}"
   ; RG-48 : une copie .zip mise à jour reste sans désinstalleur ni entrée dans Windows.
   ${If} $IsUpdate == 0
   ${OrIf} ${FileExists} "$INSTDIR\${UNINSTALLER}"
@@ -240,6 +247,8 @@ Section "un.${APP_NAME}"
     Abort "$(INCOMPLETE)"
   ${EndIf}
   Delete "$INSTDIR\${LICENSE_FILE}"
+  Delete "$INSTDIR\${TRIVY}"
+  Delete "$INSTDIR\${TRIVY_LICENSE}"
   Delete "$INSTDIR\${UNINSTALLER}"
 
   ; Si l'appli a été installée ailleurs depuis, l'entrée et les raccourcis sont ceux de l'autre copie.

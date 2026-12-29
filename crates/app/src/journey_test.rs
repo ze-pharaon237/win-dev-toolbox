@@ -1,7 +1,11 @@
 //! Tests de confidentialité (F-17, niveau 3) : un parcours complet, observé de l'extérieur par
 //! `strace`. C'est `scripts/check-privacy.sh` qui juge les fichiers et le réseau (RG-12, RG-13).
 
-use std::{env, fs, panic, path::Path, time::Duration};
+use std::{
+    env, fs, panic,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::accesskit::Role;
@@ -17,8 +21,12 @@ use super::{
 };
 use crate::{
     core::logger,
-    system::folder::{CACHE, SETTINGS_FILE},
-    tools::{self, ansible_vault::value_for_tests as value},
+    system::folder::{CACHE, SESSION, SETTINGS_FILE},
+    tools::{
+        self,
+        ansible_vault::value_for_tests as value,
+        trivy::fake_trivy_test::{self as fake_trivy, VULNERABLE},
+    },
 };
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
@@ -38,6 +46,10 @@ const VAULT_TYPED: &str = "faux-ajout-repere";
 
 /// Répété, il dépasse 1 Mo une fois chiffré : la page passe par le cache (RG-210).
 const VAULT_BIG_LINE: &str = "faux-gros-contenu\n";
+
+/// RG-43 : le dossier d'un faux projet. Il n'arrive ni dans le journal, ni dans les réglages, ni dans ce
+/// que reçoit Trivy. Seule la liste des scans le garde.
+const PROJECT: &str = "faux-projet-repere";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
@@ -183,6 +195,51 @@ fn read_a_big_yaml(harness: &mut Harness<'_, App>, root: &Path) {
     assert!(!cache.exists());
 }
 
+/// Un fichier choisi par la souris, pour l'outil Trivy.
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        Err("never read".to_owned())
+    }
+}
+
+/// Trivy : un premier téléchargement accepté, puis un scan. RG-258 : rien hors du dossier de l'appli.
+/// C'est un faux Trivy : le vrai a été observé à part, dans Docker.
+fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
+    fake_trivy::prepare(root);
+    fake_trivy::copy_script(&root.join("trivy.exe"));
+    fs::write(root.join("fake/scan.json"), VULNERABLE).expect("answer written");
+    let project = root.join(PROJECT);
+    fs::create_dir_all(&project).expect("folder created");
+    let file = project.join("package-lock.json");
+    fs::write(&file, "{}").expect("file written");
+
+    click_tab(harness, "Trivy");
+    harness.input_mut().dropped_files = vec![Arc::new(Dropped(file))];
+    // RG-302 : le fichier est d'abord proposé, une fois regardé par un autre thread.
+    wait_for_state(harness, "Scanner 1 fichier");
+    harness.get_by_label("Scanner 1 fichier").click();
+    harness.run_steps(8);
+    // Pas « click » : il attend une fenêtre immobile, ce qu'elle n'est pas pendant un scan.
+    harness.get_by_label("Télécharger").click();
+    // RG-303 : la ligne du fichier, puis son résultat.
+    wait_for_state(harness, "8/8");
+    let parent = root.file_name().expect("a name").to_string_lossy();
+    let line = format!("{parent}.{PROJECT}:latest package-lock.json");
+    harness.get_by_label(&line).click();
+    wait_for_state(
+        harness,
+        &format!("{} 8 vulnérabilités", icons::SHIELD_WARNING),
+    );
+    let left = [".cache/trivy/tmp", ".cache/trivy/scan", ".cache/trivy/home"];
+    assert!(left.iter().all(|folder| !root.join(folder).exists()));
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
 // dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
 // part : le relevé des plantages vaut pour tout le programme de test.
@@ -224,6 +281,7 @@ fn the_full_journey_keeps_the_text_private() {
     read_a_token(&mut harness);
     read_a_vault(&mut harness);
     read_a_big_yaml(&mut harness, root);
+    scan_a_file(&mut harness, root);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
@@ -273,11 +331,16 @@ fn the_full_journey_keeps_the_text_private() {
     fs::write(root.join(SETTINGS_FILE), "not a setting").expect("fake settings");
     drop(open(folder(), 2, 900.0));
 
+    // RG-277 : le chemin du projet est gardé dans la liste des scans, et nulle part ailleurs.
+    let session = root.join(SESSION).join("trivy");
+    assert!(all_contents(&session).contains(PROJECT));
+    fs::remove_dir_all(&session).expect("fake list removed");
     let contents = all_contents(root);
     for expected in [
         "INFO  started",
         "ERROR settings not saved",
         "DEBUG settings saved",
+        "INFO  task done tool=trivy",
         "ERROR crashed at",
         "INFO  stopped",
         "WARN  settings unreadable",
@@ -291,6 +354,7 @@ fn the_full_journey_keeps_the_text_private() {
         VAULT_CONTENT,
         VAULT_DIGITS,
         VAULT_TYPED,
+        PROJECT,
     ] {
         assert!(!contents.contains(text), "{contents}");
     }

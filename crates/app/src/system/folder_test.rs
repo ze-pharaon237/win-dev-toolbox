@@ -72,3 +72,20 @@ fn a_read_only_folder_is_detected() {
 fn an_unknown_folder_is_not_writable() {
     assert_eq!(AppFolder::new(None).writable_root(), None);
 }
+
+// RG-295 : un dossier WSL ou partagé est reconnu, un disque de Windows ne l'est pas.
+#[test]
+fn a_network_folder_is_recognized() {
+    for (path, expected) in [
+        (r"\\wsl.localhost\Ubuntu\home\moi\dist", true),
+        (r"\\wsl$\Ubuntu\home\moi\dist", true),
+        (r"\\serveur\partage\appli", true),
+        (r"\\?\UNC\serveur\partage\appli", true),
+        (r"C:\Outils\appli", false),
+        (r"\\?\C:\Outils\appli", false),
+        (r"Z:\appli", false),
+        ("", false),
+    ] {
+        assert_eq!(is_on_network(Path::new(path)), expected, "{path}");
+    }
+}
