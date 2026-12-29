@@ -2,11 +2,12 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** premier outil en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** deux outils disponibles, JWT et Ansible Vault. Le prochain est Trivy, dont la fiche de cadrage est prête. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
+- **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
 
 ## Installer
 
@@ -39,7 +40,7 @@ L'appli n'écrit que dans son propre dossier, celui de l'exe.
 |---|---|
 | `settings.toml` | Réglages, modifiables à la main quand l'appli est fermée |
 | `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
-| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets et les clés en font partie, sauf si on le refuse dans les réglages |
+| `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets, les clés et le mot de passe d'Ansible Vault en font partie, sauf si on le refuse dans les réglages. Par défaut, ce mot de passe est chiffré par Windows, et donc à ressaisir sur un autre PC |
 | `.cache/` | Fichiers temporaires, mise à jour téléchargée, et contenu du travail en cours, en clair lui aussi. À supprimer quand l'appli est fermée : seul un contenu pas encore gardé est perdu |
 
 ## Développer
@@ -79,13 +80,17 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
-| Éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
+| Ansible Vault : état, mot de passe, vault ID, les deux blocs, puis « Vault brut », « Valeur YAML » et le nom | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `vault_id_field.rs`, `encrypted_block.rs`, `clear_block.rs`, `form_rows.rs` |
+| Ansible Vault, valeurs d'un YAML : liste, vue « YAML », mots de passe par vault ID | `tools/ansible_vault/ui/value_list.rs`, `clear_yaml.rs`, `label_passwords.rs` |
+| Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
+| Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
+| Autres éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Réglages, langues, journal, calculs, mises à jour | `core/` |
-| Fenêtre Windows, dossier de l'appli, instance unique | `system/` |
+| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret | `system/` |
 
 ### Ajouter un outil
 
@@ -99,7 +104,9 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 
 - [Projet](docs/projet.md) : but, contraintes, architecture et feuille de route.
 - [Fondations](docs/cadrage/01-fondations.md) : règles et critères de la base commune.
-- [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'étape en cours.
+- [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'outil JWT.
+- [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
+- [Trivy](docs/cadrage/04-trivy.md) : règles et critères du prochain outil.
 
 ## Licence
 

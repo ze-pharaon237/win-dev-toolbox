@@ -4,7 +4,7 @@ use eframe::egui::{
     Button, Event, Id, PointerButton, TextEdit, Ui, ViewportCommand, text::CCursorRange,
 };
 
-use super::{Options, TextField};
+use super::{Access, Options, TextField};
 
 impl TextField {
     /// Avant le champ : egui efface la sélection quand le bouton droit s'enfonce, et de nouveau quand
@@ -102,7 +102,8 @@ impl TextField {
         if menu_item(ui, &options.texts.copy, !self.text.is_empty()) {
             ui.copy_text(self.text.clone());
         }
-        if menu_item(ui, &options.texts.paste, true) {
+        let can_paste = options.access != Access::ReadOnly;
+        if menu_item(ui, &options.texts.paste, can_paste) {
             self.ask_paste(ui);
         }
     }

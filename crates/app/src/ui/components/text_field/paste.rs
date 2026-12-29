@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use eframe::egui::{Event, Id, TextEdit, Ui};
 
-use super::{EDIT_LIMIT, Options, TextField};
+use super::{Access, EDIT_LIMIT, Options, TextField};
 
 #[cfg(test)]
 #[path = "paste_test.rs"]
@@ -27,7 +27,8 @@ impl TextField {
         options: &Options<'_>,
         is_read_only: bool,
     ) -> Paste {
-        if !ui.memory(|memory| memory.has_focus(options.id)) {
+        let has_focus = ui.memory(|memory| memory.has_focus(options.id));
+        if !has_focus || options.access == Access::ReadOnly {
             return Paste::None;
         }
         let pasted = ui.input(|input| {

@@ -131,9 +131,10 @@ pub fn show(
 
     // ADR 0014 : un groupe par outil. RG-18 : cette page n'en connaît aucun en particulier.
     for tool in tools {
-        if tool.settings_name().is_some() {
+        if tool.has_settings_group() {
             section(ui, tool.name(language));
-            tool.show_settings(ui, language);
+            // Deux outils peuvent avoir un réglage du même nom.
+            ui.push_id(tool.settings_name(), |ui| tool.show_settings(ui, language));
         }
     }
 

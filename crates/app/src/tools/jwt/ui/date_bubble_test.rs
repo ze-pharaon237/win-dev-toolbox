@@ -1,31 +1,4 @@
-use eframe::egui::Id;
-
 use super::*;
-use crate::{
-    core::i18n::Language,
-    tools::jwt::{
-        domain::dates::DateMark,
-        texts::{KILOBYTE, Texts},
-    },
-};
-
-fn options<'a>(dates: &'a [DateMark], describe: &'a dyn Fn(DateValue) -> String) -> Options<'a> {
-    Options {
-        id: Id::unique("field_test"),
-        title: Id::unique("field_test_title"),
-        title_text: "",
-        read_only: false,
-        texts: Texts::of(Language::French),
-        limit: KILOBYTE,
-        has_numbers: true,
-        has_icons: true,
-        is_masked: false,
-        summary: None,
-        keeps_previous: false,
-        dates,
-        describe_date: describe,
-    }
-}
 
 fn mark(name: &'static str, line: usize, written: &str) -> DateMark {
     DateMark {
@@ -42,7 +15,8 @@ fn a_bubble_goes_at_the_end_of_its_line() {
     let describe = |_: DateValue| "date".to_owned();
     let text = "{\n  \"é\": 1,\n  \"exp\": 12\n}";
     let dates = [mark("exp", 3, "12")];
-    let found: Vec<_> = bubbles(text, &options(&dates, &describe))
+    let found: Vec<_> = bubbles(text, &dates, &describe)
+        .into_iter()
         .map(|bubble| (bubble.text, &text[..bubble.line_end]))
         .collect();
     assert_eq!(
@@ -51,10 +25,12 @@ fn a_bubble_goes_at_the_end_of_its_line() {
     );
     // La ligne vient de changer : pas de date fausse en attendant la lecture suivante.
     let edited = text.replace("12", "3");
-    assert_eq!(bubbles(&edited, &options(&dates, &describe)).count(), 0);
+    assert_eq!(bubbles(&edited, &dates, &describe).len(), 0);
 
     let dates = [mark("iat", 1, "1"), mark("exp", 1, "2")];
-    let found = bubbles("{\"iat\":1,\"exp\":2}", &options(&dates, &describe)).next();
+    let found = bubbles("{\"iat\":1,\"exp\":2}", &dates, &describe)
+        .into_iter()
+        .next();
     let text = found.and_then(|bubble| bubble.text);
     assert_eq!(text.as_deref(), Some("iat : date · exp : date"));
 }
@@ -76,7 +52,7 @@ fn an_invalid_date_is_a_problem_of_its_line() {
         invalid("nbf", 3, "x"),
         mark("iat", 3, "1"),
     ];
-    let found: Vec<_> = bubbles(text, &options(&dates, &describe)).collect();
+    let found: Vec<_> = bubbles(text, &dates, &describe);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].text, None);
     assert_eq!(found[0].problem.as_deref(), Some("problème"));

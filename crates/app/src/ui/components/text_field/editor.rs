@@ -5,7 +5,7 @@ use eframe::egui::{
     style::ScrollAnimation, text::CCursor, vec2,
 };
 
-use super::{Options, TextField, date_bubble::bubbles, line_numbers::show_number};
+use super::{Options, TextField, line_numbers::show_number};
 
 /// RG-154 : vitesse du défilement pendant une sélection, en points par seconde.
 const SCROLL_START: f32 = 60.0;
@@ -27,7 +27,12 @@ impl TextField {
                 let visible = ui.clip_rect();
                 self.prepare_menu(ui, options.id);
                 let gutter = self.gutter(ui, options);
-                let output = TextEdit::multiline(&mut self.text)
+                let editor = if options.is_single_line {
+                    TextEdit::singleline(&mut self.text)
+                } else {
+                    TextEdit::multiline(&mut self.text)
+                };
+                let output = editor
                     .id(options.id)
                     .font(TextStyle::Monospace)
                     .password(options.is_masked)
@@ -56,7 +61,7 @@ impl TextField {
                         number += usize::from(starts_line);
                     }
                 }
-                for bubble in bubbles(&self.text, options) {
+                for bubble in (options.bubbles)(&self.text) {
                     let start = place(bubble.line_start);
                     bubble.show_problem(ui, visible, start, gutter);
                     bubble.show(ui, visible, place(bubble.line_end));

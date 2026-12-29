@@ -1,4 +1,5 @@
 # Textes de l'outil JWT en anglais. Les mêmes clés existent dans fr.toml (RG-60).
+language = "en"
 name = "JWT"
 description = "Read, generate, edit and sign a token"
 
@@ -9,17 +10,10 @@ content = "Payload"
 signature = "Signature"
 
 # Boutons
-copy = "Copy"
-cut = "Cut"
-paste = "Paste"
-select_all = "Select all"
 format = "Format (Ctrl + Shift + F)"
 cancel = "Cancel"
 update = "Update"
-replace = "Paste over the text"
 clear = "Clear the page"
-locked = "Read only. Click to edit."
-unlocked = "Editable. Click to make read only."
 copy_bearer = "Copy with “Bearer” in front"
 original = "Original: go back to the pasted token, without my changes"
 dates = "Dates: write iat and exp"
@@ -117,11 +111,6 @@ encrypted = "Encrypted payload, not supported."
 
 # Tailles
 too_long = "Text too long, nothing was pasted. The limit is {limit}. You can change it in the settings."
-large = "This text is {size}. Making it editable, with the padlock, may slow the app down and needs about {memory} of RAM."
-bytes = "bytes"
-kilobytes = "KB"
-megabytes = "MB"
-decimal_mark = "."
 
 # Pages et anciens tokens
 old_tokens = "Previous ({count})"

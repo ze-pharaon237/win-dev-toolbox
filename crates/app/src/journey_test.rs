@@ -5,7 +5,11 @@ use std::{env, fs, panic, path::Path, time::Duration};
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::accesskit::Role;
-use egui_kittest::{Harness, kittest::Queryable};
+use egui_kittest::{
+    Harness, Node,
+    kittest::{NodeT, Queryable},
+};
+use egui_phosphor::regular as icons;
 
 use super::{
     app_test::{click, click_tab, fake_tools, open, open_with_tools},
@@ -14,13 +18,26 @@ use super::{
 use crate::{
     core::logger,
     system::folder::{CACHE, SETTINGS_FILE},
-    tools,
+    tools::{self, ansible_vault::value_for_tests as value},
 };
 
 /// Tapé dans un outil, puis cherché partout sur le disque.
 const MARKER: &str = "faux-texte-repere";
 /// RG-123 : une clé, avec le réglage « Non ». Elle n'est jamais écrite, même pendant le travail.
 const SECRET: &str = "fausse-cle-repere";
+
+/// RG-196 : un vault de test, son mot de passe et son contenu. Rien n'en est écrit, même pendant le
+/// travail.
+const VAULT: &str = include_str!("tools/ansible_vault/test_vaults/file-1.1.txt");
+const VAULT_PASSWORD: &str = "faux-mot-de-passe";
+const VAULT_CONTENT: &str = "valeur-fausse";
+/// Le début de sa deuxième ligne.
+const VAULT_DIGITS: &str = "61313261336438616530343864363664";
+/// Ajouté au texte clair, au nom et à l'étiquette.
+const VAULT_TYPED: &str = "faux-ajout-repere";
+
+/// Répété, il dépasse 1 Mo une fois chiffré : la page passe par le cache (RG-210).
+const VAULT_BIG_LINE: &str = "faux-gros-contenu\n";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
@@ -73,6 +90,99 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
 }
 
+/// Attend la fin d'un calcul, fait dans son thread.
+fn wait_for_state(harness: &mut Harness<'_, App>, state: &str) {
+    for _ in 0..2000 {
+        harness.run_steps(8);
+        if harness.query_by_label(state).is_some() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    panic!("never {state}");
+}
+
+/// Ansible Vault : un vault ouvert, puis modifié et chiffré avec un autre mot de passe.
+fn read_a_vault(harness: &mut Harness<'_, App>) {
+    click_tab(harness, "Ansible Vault");
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_PASSWORD.to_owned()));
+    harness.run_steps(8);
+    // « Chiffré » est le premier champ de ce type, « Clair » le second.
+    let fields = |harness: &Harness<'_, App>, place: usize| {
+        let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
+        fields.nth(place).expect("a field").focus();
+    };
+    fields(harness, 0);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT.to_owned()));
+    let state = |icon: &str, text: &str| format!("{icon} {text}");
+    wait_for_state(harness, &state(icons::LOCK_OPEN, "Déchiffré"));
+    fields(harness, 1);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+    wait_for_state(harness, &state(icons::LOCK, "Chiffré"));
+    click(harness, "Valeur YAML");
+    for name in ["Nom", "Vault ID"] {
+        let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
+        let mut nodes = harness.get_all_by_label(name);
+        nodes.find(is_field).expect("a field").focus();
+        drop(nodes);
+        harness.run_steps(8);
+        harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+        harness.run_steps(8);
+    }
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste("x".to_owned()));
+    wait_for_state(harness, &state(icons::KEY, "Nouveau mot de passe"));
+}
+
+/// Ansible Vault : toutes les valeurs d'un YAML, dont une grosse, puis un passage par le cache.
+fn read_a_big_yaml(harness: &mut Harness<'_, App>, root: &Path) {
+    let big = value(
+        "gros: ",
+        "dev",
+        &VAULT_BIG_LINE.repeat(20_000),
+        VAULT_PASSWORD,
+    );
+    let small = value("mot: ", "dev", VAULT_CONTENT, VAULT_PASSWORD);
+    click(harness, "Effacer");
+    harness.get_by_role(Role::PasswordInput).focus();
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_PASSWORD.to_owned()));
+    harness.run_steps(8);
+    let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
+    fields.next().expect("a field").focus();
+    drop(fields);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(small + &big));
+    let opened = format!("{} 2 valeurs déchiffrées sur 2", icons::LOCK_OPEN);
+    wait_for_state(harness, &opened);
+    click(harness, "Accueil");
+    let cache = root.join(CACHE).join("ansible-vault").join("page.cache");
+    for _ in 0..2000 {
+        if cache.exists() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert!(cache.exists());
+    let contents = all_contents(root);
+    for text in [
+        VAULT_PASSWORD,
+        VAULT_CONTENT,
+        VAULT_BIG_LINE.trim_end(),
+        "$ANSIBLE_VAULT",
+    ] {
+        assert!(!contents.contains(text));
+    }
+    click_tab(harness, "Ansible Vault");
+    wait_for_state(harness, &opened);
+    assert!(!cache.exists());
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
 // dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
 // part : le relevé des plantages vaut pour tout le programme de test.
@@ -101,8 +211,19 @@ fn the_full_journey_keeps_the_text_private() {
     let typed = harness.get_by_role(Role::TextInput).value();
     assert_eq!(typed.as_deref(), Some(MARKER));
     click(&mut harness, "Réglages");
-    click(&mut harness, "Non");
+    // RG-123 : les secrets du JWT, premier outil de la page. Ansible Vault garde son réglage : son mot
+    // de passe ne doit pas être écrit pour autant avant la fermeture (RG-236).
+    let first_no = |harness: &Harness<'_, App>, act: fn(&Node<'_>)| {
+        let mut nodes = harness.get_all_by_label("Non");
+        act(&nodes.next().expect("the JWT setting"));
+    };
+    first_no(&harness, |node| node.scroll_to_me());
+    harness.run();
+    first_no(&harness, |node| node.click());
+    harness.run();
     read_a_token(&mut harness);
+    read_a_vault(&mut harness);
+    read_a_big_yaml(&mut harness, root);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
@@ -129,12 +250,19 @@ fn the_full_journey_keeps_the_text_private() {
     // ADR 0014 : pendant le travail, la page est dans `.cache/`, sans sa clé.
     let contents = all_contents(root);
     assert!(contents.contains(MARKER) && !contents.contains(SECRET));
+    // La page Ansible Vault, elle, y est chiffrée (RG-211).
+    assert!(root.join(CACHE).join("ansible-vault").exists());
+    for text in [VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS, VAULT_TYPED] {
+        assert!(!contents.contains(text));
+    }
     let ctx = harness.ctx.clone();
     let discard = Answer {
         keeps: false,
         is_remembered: false,
     };
     assert!(harness.state_mut().close_tools(&ctx, Some(discard)));
+    // RG-212
+    assert!(!root.join(CACHE).join("ansible-vault").exists());
     log.write(Event::Stopped);
     drop(harness);
 
@@ -156,7 +284,14 @@ fn the_full_journey_keeps_the_text_private() {
     ] {
         assert!(contents.contains(expected), "{expected}\n{contents}");
     }
-    for text in [MARKER, SECRET] {
+    for text in [
+        MARKER,
+        SECRET,
+        VAULT_PASSWORD,
+        VAULT_CONTENT,
+        VAULT_DIGITS,
+        VAULT_TYPED,
+    ] {
         assert!(!contents.contains(text), "{contents}");
     }
 }

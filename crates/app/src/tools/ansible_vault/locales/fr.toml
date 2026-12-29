@@ -1,0 +1,100 @@
+# Textes de l'outil Ansible Vault en français. Les mêmes clés existent dans en.toml (RG-60).
+language = "fr"
+name = "Ansible Vault"
+description = "Lire, créer et modifier un vault : un fichier complet ou une valeur"
+
+# Titres
+encrypted = "Chiffré"
+clear_text = "Clair"
+password = "Mot de passe"
+vault_id = "Vault ID"
+value_name = "Nom"
+file = "Vault brut"
+yaml_value = "Valeur YAML"
+
+# Boutons
+show_password = "Afficher le mot de passe"
+hide_password = "Masquer le mot de passe"
+erase = "Effacer"
+cancel = "Annuler"
+retry = "Recommencer"
+move_to_encrypted = "Déplacer dans « Chiffré »"
+
+# États
+empty_page = "Colle un vault à gauche, ou un texte à chiffrer à droite."
+missing_password = "Mot de passe manquant"
+opened = "Déchiffré"
+encrypted_state = "Chiffré"
+new_password = "Nouveau mot de passe"
+out_of_date = "Pas à jour"
+failed = "Impossible à déchiffrer"
+
+# Calcul
+computing = "Calcul en cours…"
+cancelled = "Calcul annulé. Tes textes sont toujours là."
+crashed = "Une erreur imprévue a arrêté le calcul. Tes textes sont toujours là."
+
+# Pourquoi un vault n'est pas lu
+not_a_vault = "Ce texte n'est pas un vault. Il doit contenir une ligne $ANSIBLE_VAULT."
+several = "Ce texte contient {count} vaults, mais aucune valeur YAML. Colles-en un seul."
+damaged = "Ce vault est incomplet ou abîmé. Copie-le en entier."
+unsupported_version = "Vault en version {name} : non pris en charge. Les versions lues sont 1.1 et 1.2."
+unsupported_cipher = "Chiffrement {name} : non pris en charge. Seul AES256 est lu."
+wrong_password = "Mot de passe incorrect, ou vault modifié."
+
+# Avertissements
+folded = "Ce bloc est écrit avec « > ». Ansible ne sait pas le lire : remplace « > » par « | »."
+binary = "Ce contenu n'est pas du texte. Taille : {size}."
+outer_space = "Les espaces au début et à la fin du mot de passe sont retirés, comme le fait Ansible."
+already_a_vault = "Ce texte est déjà un vault : il n'est pas chiffré une deuxième fois."
+forbidden_name = "Nom : lettres sans accent, chiffres, « _ », « - » et « . » seulement."
+forbidden_label = "Vault ID : lettres sans accent, chiffres, espaces et ponctuation, sauf « ; »."
+final_line_break = "Le texte se termine par un retour à la ligne, chiffré avec lui. Dans un mot de passe, c'est souvent une erreur."
+crlf = "Fins de ligne Windows (CRLF), gardées dans le vault."
+unsaved = "Ansible Vault : le texte clair ou le mot de passe a changé depuis la dernière copie du vault. Ce changement sera perdu."
+too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}. Elle se change dans les réglages."
+ordinary_copy = "Copié, mais sans protection : ce secret peut apparaître dans l'historique du presse-papiers (Win + V)."
+
+# Valeurs d'un YAML
+list = "Liste"
+yaml = "YAML"
+copy_all = "Copier tout"
+value_title = "{name}, ligne {line}"
+unnamed = "(sans nom)"
+empty_value = "(vide)"
+no_vault_id = "sans vault ID"
+password_of = "Mot de passe : {name}"
+progress = "{done} sur {total}"
+one_opened = "{count} valeur déchiffrée sur {total}"
+values_opened = "{count} valeurs déchiffrées sur {total}"
+one_closed = "1 valeur reste chiffrée dans le YAML en clair."
+values_closed = "{count} valeurs restent chiffrées dans le YAML en clair."
+ignored_password = "{name} : ce mot de passe ne modifie pas le fichier, car toutes les valeurs ne sont pas déchiffrées."
+folded_values = "Blocs écrits avec « > » : lignes {lines}. Ansible ne sait pas les lire : remplace « > » par « | »."
+not_a_value = "Ce vault n'est pas une valeur « !vault ». Colle-le seul."
+value_already_a_vault = "Cette valeur est déjà un vault : elle n'est pas chiffrée une deuxième fois."
+
+# Cache
+loading = "Retour du contenu…"
+cache_lost = "Le contenu mis de côté est illisible : la page est vide. Colle de nouveau ton texte."
+
+# Réglages
+on_close = "À la fermeture"
+on_close_help = "Garde le contenu de « Chiffré », jamais les valeurs déchiffrées. Le reste d'un YAML est gardé tel quel"
+ask = "Demander"
+keep = "Garder"
+discard = "Ne pas garder"
+keep_password = "Garder aussi le mot de passe"
+keep_password_help = "Avec le contenu gardé, dans le dossier de l'appli"
+encrypt_password = "Chiffrer le mot de passe gardé"
+encrypt_password_help = "Avec ton compte Windows : illisible sur un autre compte ou un autre PC. Non : en clair"
+yes = "Oui"
+no = "Non"
+update_delay = "Délai avant mise à jour"
+update_delay_help = "Après la dernière frappe"
+no_delay = "Aucun"
+millisecond = "ms"
+second = "s"
+max_text = "Taille maximale d'un texte"
+max_text_help = "Pour « Clair ». « Chiffré » accepte cinq fois plus"
+no_limit = "Sans limite"

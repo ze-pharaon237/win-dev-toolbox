@@ -84,6 +84,21 @@ invalid = "The file or answer received is not the expected one. Nothing is insta
 disk = "The file could not be saved. Check the free space."
 unavailable = "updater.exe is missing or blocked. Install the app again."
 
+# Champs de texte des outils
+[fields]
+copy = "Copy"
+cut = "Cut"
+paste = "Paste"
+select_all = "Select all"
+replace = "Paste over the text"
+locked = "Read only. Click to edit."
+unlocked = "Editable. Click to make read only."
+large = "This text is {size}. Making it editable, with the padlock, may slow the app down and needs about {memory} of RAM."
+bytes = "bytes"
+kilobytes = "KB"
+megabytes = "MB"
+decimal_mark = "."
+
 [startup]
 display_error = """
 The display could not start. OpenGL is probably missing or too old on this PC.

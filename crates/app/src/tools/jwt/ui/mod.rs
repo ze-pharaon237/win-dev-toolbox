@@ -2,10 +2,10 @@
 
 pub mod actions;
 mod algorithm_list;
-mod block_buttons;
 mod calculation;
 pub mod confirmation;
 mod content_block;
+mod date_bubble;
 mod dates_menu;
 pub mod displayed_page;
 mod field_messages;
@@ -18,5 +18,4 @@ pub mod pages_panel;
 mod settings_group;
 mod signature_block;
 mod status_bar;
-pub mod text_field;
 mod token_block;

@@ -4,13 +4,16 @@ use eframe::egui::{Id, Rect, Ui};
 
 use super::{
     actions::{Action, Copy},
-    block_buttons::{Clicks, lock_button},
-    field_messages::{JSON_MEMORY_PER_BYTE, json_messages, large_warning},
-    text_field::Options,
+    field_messages::{JSON_MEMORY_PER_BYTE, json_messages},
 };
 use crate::{
     tools::jwt::{JwtTool, texts::Texts},
-    ui::components::block,
+    ui::components::{
+        block,
+        block_buttons::{Clicks, lock_button},
+        field_messages::large_warning,
+        text_field::Options,
+    },
 };
 
 pub(super) fn id() -> Id {
@@ -36,25 +39,14 @@ impl JwtTool {
             ui,
             area,
             &texts.header,
-            |ui| toggles = lock_button(ui, texts, &texts.header, is_locked, true),
-            |ui| clicks.copy_and_paste(ui, texts, &texts.header, can_copy),
+            |ui| toggles = lock_button(ui, texts.fields(), &texts.header, is_locked, true),
+            |ui| clicks.copy_and_paste(ui, texts.fields(), &texts.header, can_copy),
             |ui, title| {
                 json_messages(ui, field, report, limit, texts);
-                large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts);
+                large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields());
                 let options = Options {
-                    id: id(),
-                    title,
-                    title_text: &texts.header,
-                    read_only: false,
-                    texts,
-                    limit,
                     has_numbers: true,
-                    has_icons: false,
-                    is_masked: false,
-                    summary: None,
-                    dates: &[],
-                    describe_date: &|_| String::new(),
-                    keeps_previous: false,
+                    ..Options::new(id(), title, &texts.header, texts.fields(), limit)
                 };
                 actions.extend(field.show(ui, &options).map(Action::Header));
             },
@@ -62,6 +54,8 @@ impl JwtTool {
         if toggles {
             self.header.toggle_lock();
         }
-        clicks.apply(ui, &mut self.header, id(), Copy::Header, actions);
+        if clicks.apply(ui, &mut self.header, id()) {
+            actions.push(Action::Copy(Copy::Header));
+        }
     }
 }

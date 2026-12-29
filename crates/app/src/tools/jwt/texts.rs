@@ -10,7 +10,7 @@ use super::domain::{
     key::KeySummary,
     page::Summary,
 };
-use crate::core::i18n::Language;
+use crate::core::i18n::{FieldTexts, Language};
 
 #[cfg(test)]
 #[path = "texts_test.rs"]
@@ -25,36 +25,28 @@ static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
 /// RG-130 : au-delà, un ancien token montre sa date plutôt que son âge.
 const DAY: i64 = 86_400;
 
-pub const KILOBYTE: usize = 1024;
-pub const MEGABYTE: usize = 1024 * KILOBYTE;
-
 /// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Texts {
+    /// Celle du fichier : elle donne aussi les textes communs.
+    pub language: Language,
     pub name: String,
     pub description: String,
     pub token: String,
     pub header: String,
     pub content: String,
     pub signature: String,
-    pub copy: String,
     pub copy_bearer: String,
     pub original: String,
     pub dates: String,
     pub one_hour: String,
     pub one_day: String,
     pub already_expired: String,
-    pub cut: String,
-    pub paste: String,
-    pub select_all: String,
     pub format: String,
     pub cancel: String,
     pub update: String,
-    pub replace: String,
     pub clear: String,
-    pub locked: String,
-    pub unlocked: String,
     pub algorithm: String,
     pub other_algorithm: String,
     pub show_secret: String,
@@ -130,11 +122,6 @@ pub struct Texts {
     pub binary: String,
     pub encrypted: String,
     pub too_long: String,
-    pub large: String,
-    pub bytes: String,
-    pub kilobytes: String,
-    pub megabytes: String,
-    pub decimal_mark: String,
     pub old_tokens: String,
     pub old_tokens_help: String,
     pub delete: String,
@@ -311,20 +298,13 @@ impl Texts {
             .replace("{unit}", unit)
     }
 
-    /// Une décimale au plus, et seulement pour les Mo.
+    /// Les textes communs à tous les champs, dans la même langue.
+    pub fn fields(&self) -> &'static FieldTexts {
+        &self.language.texts().fields
+    }
+
     pub fn size(&self, bytes: usize) -> String {
-        if bytes < KILOBYTE {
-            return format!("{bytes} {}", self.bytes);
-        }
-        if bytes < MEGABYTE {
-            return format!("{} {}", bytes / KILOBYTE, self.kilobytes);
-        }
-        let tenths = bytes / (MEGABYTE / 10);
-        let mut number = (tenths / 10).to_string();
-        if !tenths.is_multiple_of(10) {
-            number += &format!("{}{}", self.decimal_mark, tenths % 10);
-        }
-        format!("{number} {}", self.megabytes)
+        self.fields().size(bytes)
     }
 }
 

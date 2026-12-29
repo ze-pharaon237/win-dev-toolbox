@@ -5,9 +5,7 @@ use egui_phosphor::regular as icons;
 
 use super::{
     actions::{Action, Copy},
-    block_buttons::{Clicks, lock_button},
-    field_messages::{bottom_messages, large_warning, too_long_message},
-    text_field::Options,
+    field_messages::too_long_message,
 };
 use crate::{
     tools::jwt::{
@@ -15,7 +13,13 @@ use crate::{
         domain::analysis::{Part, Problem},
         texts::Texts,
     },
-    ui::components::{block, icon_button, message},
+    ui::components::{
+        block,
+        block_buttons::{Clicks, lock_button},
+        field_messages::{bottom_messages, large_warning},
+        icon_button, message,
+        text_field::Options,
+    },
 };
 
 /// RG-125 : RAM prise par le token s'il est modifiable, mesurée au cadrage. Il tient sur une ligne :
@@ -46,9 +50,9 @@ impl JwtTool {
             ui,
             area,
             &texts.token,
-            |ui| toggles = lock_button(ui, texts, &texts.token, is_locked, true),
+            |ui| toggles = lock_button(ui, texts.fields(), &texts.token, is_locked, true),
             |ui| {
-                clicks.copy_and_paste(ui, texts, &texts.token, can_copy);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.token, can_copy);
                 // RG-127
                 let icon = icons::IDENTIFICATION_CARD;
                 copies_bearer = icon_button::show(ui, icon, &texts.copy_bearer, None, can_copy);
@@ -60,21 +64,10 @@ impl JwtTool {
                 bottom_messages(ui, self.has_token_messages(), |ui| {
                     self.token_messages(ui, texts, actions);
                 });
-                large_warning(ui, &self.token, MEMORY_PER_BYTE, texts);
+                large_warning(ui, &self.token, MEMORY_PER_BYTE, texts.fields());
                 let options = Options {
-                    id: id(),
-                    title,
-                    title_text: &texts.token,
-                    read_only: false,
-                    texts,
-                    limit,
-                    has_numbers: false,
-                    has_icons: false,
-                    is_masked: false,
-                    summary: None,
-                    dates: &[],
-                    describe_date: &|_| String::new(),
                     keeps_previous: true,
+                    ..Options::new(id(), title, &texts.token, texts.fields(), limit)
                 };
                 actions.extend(self.token.show(ui, &options).map(Action::Token));
             },
@@ -88,7 +81,9 @@ impl JwtTool {
         if wants_original {
             actions.push(Action::Original);
         }
-        clicks.apply(ui, &mut self.token, id(), Copy::Token, actions);
+        if clicks.apply(ui, &mut self.token, id()) {
+            actions.push(Action::Copy(Copy::Token));
+        }
     }
 
     fn has_token_messages(&self) -> bool {
