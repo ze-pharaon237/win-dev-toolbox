@@ -139,12 +139,12 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | **2** | JWT | Fort | En cours |
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
-| **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Prévu |
+| **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
 | **6** | Bloc-notes | Moyen | Prévu |
 
 Chaque étape commence par sa fiche de cadrage, fondations comprises.
 
-Statuts : Prévu, Cadrage, En cours, Fait.
+Statuts : Prévu, Cadrage, En cours, Fait, Annulé.
 
 ## Étape 0 : choix de la stack
 
@@ -222,6 +222,8 @@ Critères clés :
 
 ### Anonymiseur
 
+**Annulé le 2026-12-29 :** les outils obligatoires passent d'abord. L'idée reste notée ici.
+
 - Remplacer secrets, IP, e-mails et noms choisis par des étiquettes (`IP_1`, `NOM_2`), puis les remettre.
 
 Critères clés :
@@ -261,7 +263,7 @@ Critères clés :
 - [x] JWT : quels algorithmes en premier ? `HS256`, les autres au choix ([fiche](cadrage/02-jwt.md))
 - [x] Ansible : faut-il gérer les vault IDs ? Oui ([fiche](cadrage/03-ansible-vault.md))
 - [ ] Bloc-notes : quel format de fichier, et faut-il un export en texte simple ?
-- [ ] Anonymiseur ou comparateur ?
+- [x] Anonymiseur ou comparateur ? Aucun des deux, l'étape 5 est annulée
 
 ## Journal des décisions
 
@@ -283,3 +285,4 @@ Critères clés :
 | 2026-12-27 | Interface en français et en anglais, documentation et commentaires en français, code en anglais | L'appli suit la langue du PC |
 | 2026-12-27 | Publication par GitHub Actions avec attestation, sans clé de signature | L'origine est vérifiable sans clé à gérer |
 | 2026-12-27 | Pas d'outil d'exemple. Traitements, notifications et contenu gardé arrivent avec le premier outil concerné | Pas de code inutilisé, et chaque élément est essayé pour de vrai ([ADR 0010](adr/0010-sans-outil-exemple.md)) |
+| 2026-12-29 | Étape 5 annulée : ni anonymiseur, ni comparateur. Le bloc-notes est l'étape suivante | Coder d'abord les outils obligatoires |
