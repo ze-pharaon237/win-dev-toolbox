@@ -1,12 +1,16 @@
 # Textes de l'outil Ansible Vault en anglais. Les mêmes clés existent dans fr.toml (RG-60).
 language = "en"
 name = "Ansible Vault"
-description = "Read a vault: a whole file or a single value"
+description = "Read, create and edit a vault: a whole file or a single value"
 
 # Titres
 encrypted = "Encrypted"
 clear_text = "Plain text"
 password = "Password"
+vault_id = "Vault ID"
+value_name = "Name"
+file = "File"
+yaml_value = "YAML value"
 
 # Boutons
 show_password = "Show the password"
@@ -14,11 +18,14 @@ hide_password = "Hide the password"
 erase = "Clear"
 cancel = "Cancel"
 retry = "Try again"
+move_to_encrypted = "Move to \"Encrypted\""
 
 # États
-empty_page = "Paste a vault on the left."
+empty_page = "Paste a vault on the left, or a text to encrypt on the right."
 missing_password = "Missing password"
 opened = "Decrypted"
+encrypted_state = "Encrypted"
+new_password = "New password"
 out_of_date = "Out of date"
 failed = "Cannot be decrypted"
 
@@ -39,5 +46,11 @@ wrong_password = "Wrong password, or modified vault."
 folded = "This block is written with \">\". Ansible cannot read it: replace \">\" with \"|\"."
 binary = "This content is not text. Size: {size}."
 outer_space = "Spaces around the password are removed, as Ansible does."
+already_a_vault = "This text is already a vault: it is not encrypted a second time."
+forbidden_name = "Name: unaccented letters, digits, \"_\", \"-\" and \".\" only."
+forbidden_label = "Vault ID: unaccented letters, digits, spaces and punctuation, except \";\"."
+final_line_break = "The text ends with a line break, encrypted with it. In a password, this is often a mistake."
+crlf = "Windows line endings (CRLF), kept in the vault."
+unsaved = "Ansible Vault: the plain text or the password has changed since the vault was last copied. This change will be lost."
 too_long = "Text too long, nothing was pasted. The limit is {limit}."
 ordinary_copy = "Copied, but without protection: this secret may appear in the clipboard history (Win + V)."

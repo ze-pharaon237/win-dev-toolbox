@@ -1,4 +1,4 @@
-//! L'outil Ansible Vault (docs/cadrage/03-ansible-vault.md) : lire un vault.
+//! L'outil Ansible Vault (docs/cadrage/03-ansible-vault.md) : lire, créer et modifier un vault.
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{sync::Arc, time::Duration};
@@ -7,13 +7,14 @@ use eframe::egui::{Context, Ui};
 
 use self::{
     domain::{
-        reading::{self, Report, Request},
+        linked::{self, Known, Report, Request, Secret, State},
         settings::VaultSettings,
+        shape::Form,
     },
     texts::Texts,
     ui::{calculation::Interruption, page},
 };
-use super::{InvalidSettings, Tool};
+use super::{Closing, InvalidSettings, Tool};
 use crate::{
     core::{i18n::Language, logger::Logger, worker::Worker},
     system::clipboard,
@@ -49,8 +50,23 @@ pub struct VaultTool {
     clear: TextField,
     /// RG-195 : masqué tant que je ne demande pas à le voir.
     is_password_shown: bool,
-    /// Le résultat du dernier calcul terminé. Son texte clair est dans `clear`.
-    report: Report,
+    /// RG-193
+    label: TextField,
+    /// RG-192
+    name: TextField,
+    form: Form,
+    /// RG-188 : les fins de ligne de « Clair » sont celles de Windows. Le champ, lui, n'a que des `\n`.
+    is_crlf: bool,
+    /// Le résultat du dernier calcul terminé.
+    state: State,
+    known: Known,
+    /// « Chiffré » vient de moi et n'est pas encore lu, ou n'est pas lisible : le reste le suit. Sinon,
+    /// c'est lui qui suit le reste.
+    must_read: bool,
+    /// RG-183 : « Copier » attend la fin du calcul.
+    copies_when_ready: bool,
+    /// RG-199 : le contenu et le mot de passe du vault lu, puis de sa dernière copie.
+    saved: Option<Arc<Secret>>,
     /// RG-176 : l'heure du prochain calcul, si une saisie vient d'avoir lieu.
     due: Option<f64>,
     interruption: Option<Interruption>,
@@ -66,7 +82,7 @@ pub struct VaultTool {
 
 impl VaultTool {
     pub fn new(logger: Arc<Logger>) -> Self {
-        let worker = Worker::new(reading::run);
+        let worker = Worker::new(linked::run);
         Self::with(logger, worker, Box::new(clipboard::copy_private))
     }
 
@@ -80,7 +96,15 @@ impl VaultTool {
             password: TextField::default(),
             clear: TextField::default(),
             is_password_shown: false,
-            report: Report::default(),
+            label: TextField::default(),
+            name: TextField::default(),
+            form: Form::default(),
+            is_crlf: false,
+            state: State::default(),
+            known: Known::default(),
+            must_read: false,
+            copies_when_ready: false,
+            saved: None,
             due: None,
             interruption: None,
             is_abandoned: false,
@@ -114,7 +138,7 @@ impl Tool for VaultTool {
     }
 
     fn ui(&mut self, ui: &mut Ui, language: Language) {
-        self.follow_worker();
+        self.follow_worker(ui);
         let actions = self.show(ui, Texts::of(language));
         for action in actions {
             self.act(ui, action);
@@ -128,6 +152,7 @@ impl Tool for VaultTool {
         if self.is_waiting() {
             self.worker.cancel();
             self.due = None;
+            self.copies_when_ready = false;
             self.is_abandoned = true;
         }
     }
@@ -155,5 +180,15 @@ impl Tool for VaultTool {
         }
         self.known_settings = self.settings.clone();
         toml::Value::try_from(&self.settings).ok()
+    }
+
+    /// RG-199 : rien n'est à garder (RG-196), mais un changement peut être perdu.
+    fn closing(&mut self, language: Language) -> Closing {
+        Closing {
+            asks: false,
+            warning: self
+                .has_uncopied_change()
+                .then(|| Texts::of(language).unsaved.clone()),
+        }
     }
 }

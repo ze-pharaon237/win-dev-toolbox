@@ -49,6 +49,8 @@ ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["all
 aes = { version = "=0.9.4", default-features = false }
 ctr = { version = "=0.10.1", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+# F-39 : un nouveau sel à chaque chiffrement, demandé à Windows. Déjà utilisée par « rsa », même version.
+getrandom = "=0.4.4"
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.

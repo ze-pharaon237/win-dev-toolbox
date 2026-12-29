@@ -1,4 +1,4 @@
-//! Le déchiffrement d'un vault : le format d'Ansible, avec des bibliothèques reconnues. Sans egui
+//! Le chiffrement d'un vault, dans les deux sens : le format d'Ansible, avec des bibliothèques reconnues. Sans egui
 //! (RG-19).
 //!
 //! Le contenu est écrit deux fois en hexadécimal. À l'intérieur, trois lignes : le sel, l'empreinte,
@@ -25,6 +25,8 @@ const KEY_SIZE: usize = 32;
 /// Un texte est complété jusqu'à un multiple de cette taille.
 const BLOCK_SIZE: usize = 16;
 const DIGEST_SIZE: usize = 32;
+/// Celle qu'utilise Ansible.
+const SALT_SIZE: usize = 32;
 /// RG-145 : entre deux contrôles de l'annulation, en octets.
 const CHUNK: usize = 64 * 1024;
 
@@ -73,21 +75,12 @@ impl Sealed {
     pub fn open(self, password: &str, cancel: &Cancel) -> Result<Opened, Cancelled> {
         let keys = Keys::new(password, &self.salt);
         cancel.check()?;
-        let mut digest =
-            Hmac::<Sha256>::new_from_slice(&keys.digest).expect("HMAC accepts any key size");
-        for chunk in self.content.chunks(CHUNK) {
-            cancel.check()?;
-            digest.update(chunk);
-        }
+        let digest = keys.digest_of(&self.content, cancel)?;
         if digest.verify_slice(&self.digest).is_err() {
             return Ok(Opened::WrongPassword);
         }
         let mut content = self.content;
-        let mut cipher = Ctr128BE::<Aes256>::new(&keys.encryption.into(), &keys.start.into());
-        for chunk in content.chunks_mut(CHUNK) {
-            cancel.check()?;
-            cipher.apply_keystream(chunk);
-        }
+        keys.apply_cipher(&mut content, cancel)?;
         let Some(length) = length_without_padding(&content) else {
             return Ok(Opened::Damaged);
         };
@@ -112,6 +105,63 @@ impl Keys {
         keys.start.copy_from_slice(start);
         keys
     }
+
+    /// L'empreinte du contenu chiffré, à comparer ou à écrire.
+    fn digest_of(&self, content: &[u8], cancel: &Cancel) -> Result<Hmac<Sha256>, Cancelled> {
+        let mut digest =
+            Hmac::<Sha256>::new_from_slice(&self.digest).expect("HMAC accepts any key size");
+        for chunk in content.chunks(CHUNK) {
+            cancel.check()?;
+            digest.update(chunk);
+        }
+        Ok(digest)
+    }
+
+    /// En mode CTR, chiffrer et déchiffrer sont la même opération.
+    fn apply_cipher(&self, content: &mut [u8], cancel: &Cancel) -> Result<(), Cancelled> {
+        let mut cipher = Ctr128BE::<Aes256>::new(&self.encryption.into(), &self.start.into());
+        for chunk in content.chunks_mut(CHUNK) {
+            cancel.check()?;
+            cipher.apply_keystream(chunk);
+        }
+        Ok(())
+    }
+}
+
+/// RG-183 : un sel au hasard, différent à chaque chiffrement.
+pub fn new_salt() -> [u8; SALT_SIZE] {
+    let mut salt = [0; SALT_SIZE];
+    getrandom::fill(&mut salt).expect("the system provides random bytes");
+    salt
+}
+
+/// F-39 : les chiffres hexadécimaux d'un nouveau vault, sans sa première ligne.
+pub fn encrypt(
+    content: &[u8],
+    password: &str,
+    salt: &[u8],
+    cancel: &Cancel,
+) -> Result<String, Cancelled> {
+    let count = BLOCK_SIZE - content.len() % BLOCK_SIZE;
+    let mut padded = Vec::with_capacity(content.len() + count);
+    padded.extend_from_slice(content);
+    // De 1 à 16 : tient toujours dans un octet.
+    padded.resize(content.len() + count, count as u8);
+    encrypt_padded(padded, password, salt, cancel)
+}
+
+fn encrypt_padded(
+    mut content: Vec<u8>,
+    password: &str,
+    salt: &[u8],
+    cancel: &Cancel,
+) -> Result<String, Cancelled> {
+    let keys = Keys::new(password, salt);
+    keys.apply_cipher(&mut content, cancel)?;
+    let digest = keys.digest_of(&content, cancel)?.finalize().into_bytes();
+    cancel.check()?;
+    let parts = [to_hex(salt), to_hex(&digest), to_hex(&content)];
+    Ok(to_hex(parts.join("\n").as_bytes()))
 }
 
 /// Le format ajoute de 1 à 16 octets, qui valent tous leur nombre.
@@ -123,6 +173,15 @@ fn length_without_padding(content: &[u8]) -> Option<usize> {
             .iter()
             .all(|byte| usize::from(*byte) == count);
     is_valid.then_some(length)
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let digit = |value: u8| char::from(DIGITS[usize::from(value)]);
+    bytes
+        .iter()
+        .flat_map(|byte| [digit(byte >> 4), digit(byte & 15)])
+        .collect()
 }
 
 /// Majuscules et minuscules sont acceptées (RG-175).

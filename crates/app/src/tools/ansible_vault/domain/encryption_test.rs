@@ -1,33 +1,17 @@
 use super::*;
 use crate::core::worker::cancelled;
 
-fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
+const SALT: [u8; SALT_SIZE] = [7; SALT_SIZE];
 
-/// Un contenu chiffré comme le fait Ansible, avec un sel fixe. `padded` est déjà complété : un test
-/// peut ainsi se tromper exprès.
-fn seal_padded(mut padded: Vec<u8>, password: &str) -> String {
-    let salt = [7; 32];
-    let keys = Keys::new(password, &salt);
-    Ctr128BE::<Aes256>::new(&keys.encryption.into(), &keys.start.into())
-        .apply_keystream(&mut padded);
-    let mut digest = Hmac::<Sha256>::new_from_slice(&keys.digest).expect("any key size");
-    digest.update(&padded);
-    let digest = digest.finalize().into_bytes();
-    let parts = [to_hex(&salt), to_hex(&digest), to_hex(&padded)];
-    to_hex(parts.join("\n").as_bytes())
+/// `padded` est déjà complété : un test peut ainsi se tromper exprès.
+fn seal_padded(padded: Vec<u8>, password: &str) -> String {
+    encrypt_padded(padded, password, &SALT, &Cancel::default()).expect("not cancelled")
 }
 
 /// Un vault entier, pour les cas que les vaults d'Ansible ne couvrent pas.
 pub fn seal(content: &[u8], password: &str) -> String {
-    let count = BLOCK_SIZE - content.len() % BLOCK_SIZE;
-    let mut padded = content.to_vec();
-    padded.resize(content.len() + count, count as u8);
-    format!(
-        "$ANSIBLE_VAULT;1.1;AES256\n{}\n",
-        seal_padded(padded, password)
-    )
+    let digits = encrypt(content, password, &SALT, &Cancel::default()).expect("not cancelled");
+    format!("$ANSIBLE_VAULT;1.1;AES256\n{digits}\n")
 }
 
 fn open(digits: &str, password: &str) -> Option<Opened> {
@@ -69,4 +53,71 @@ fn a_cancelled_opening_stops() {
     let digits = seal_padded(vec![1; 16], "faux");
     let sealed = Sealed::parse(&digits).expect("a complete vault");
     assert_eq!(sealed.open("faux", &cancelled()), Err(Cancelled));
+}
+
+// F-39, RG-183 : avec le sel d'un vault d'Ansible, exactement les mêmes chiffres. Ce que l'outil chiffre
+// est donc lisible par Ansible.
+#[test]
+fn the_same_salt_gives_what_ansible_wrote() {
+    for (vault, content, password) in [
+        (
+            include_str!("../test_vaults/file-1.1.txt"),
+            "utilisateur: test\nmot: valeur-fausse\n",
+            "faux-mot-de-passe",
+        ),
+        (
+            include_str!("../test_vaults/file-1.2.txt"),
+            "valeur-fausse",
+            "faux-mot-de-passe",
+        ),
+        (
+            include_str!("../test_vaults/accents.txt"),
+            "été, œuf, 日本\n",
+            "faux mot de passe é",
+        ),
+        (
+            include_str!("../test_vaults/empty.txt"),
+            "",
+            "faux-mot-de-passe",
+        ),
+        (
+            include_str!("../test_vaults/crlf.txt"),
+            "un\r\ndeux\r\n",
+            "faux-mot-de-passe",
+        ),
+    ] {
+        let digits: String = vault.lines().skip(1).collect();
+        let salt = Sealed::parse(&digits).expect("a complete vault").salt;
+        let made = encrypt(content.as_bytes(), password, &salt, &Cancel::default());
+        assert_eq!(made, Ok(digits));
+    }
+}
+
+// RG-183
+#[test]
+fn each_salt_is_different() {
+    assert_ne!(new_salt(), new_salt());
+}
+
+// RG-187 : autour de la taille d'un bloc, où la fin ajoutée change de longueur.
+#[test]
+fn any_size_comes_back() {
+    for size in [0, 1, 15, 16, 17, 32, CHUNK - 1, CHUNK, CHUNK + 1] {
+        let content = vec![b'a'; size];
+        let made = encrypt(&content, "faux", &SALT, &Cancel::default()).expect("not cancelled");
+        assert_eq!(
+            open(&made, "faux"),
+            Some(Opened::Content(content)),
+            "{size}"
+        );
+    }
+}
+
+// RG-145
+#[test]
+fn a_cancelled_encryption_stops() {
+    assert_eq!(
+        encrypt(b"faux", "faux", &SALT, &cancelled()),
+        Err(Cancelled)
+    );
 }

@@ -1,12 +1,16 @@
 # Textes de l'outil Ansible Vault en français. Les mêmes clés existent dans en.toml (RG-60).
 language = "fr"
 name = "Ansible Vault"
-description = "Lire un vault : un fichier complet ou une valeur"
+description = "Lire, créer et modifier un vault : un fichier complet ou une valeur"
 
 # Titres
 encrypted = "Chiffré"
 clear_text = "Clair"
 password = "Mot de passe"
+vault_id = "Vault ID"
+value_name = "Nom"
+file = "Fichier"
+yaml_value = "Valeur YAML"
 
 # Boutons
 show_password = "Afficher le mot de passe"
@@ -14,11 +18,14 @@ hide_password = "Masquer le mot de passe"
 erase = "Effacer"
 cancel = "Annuler"
 retry = "Recommencer"
+move_to_encrypted = "Déplacer dans « Chiffré »"
 
 # États
-empty_page = "Colle un vault à gauche."
+empty_page = "Colle un vault à gauche, ou un texte à chiffrer à droite."
 missing_password = "Mot de passe manquant"
 opened = "Déchiffré"
+encrypted_state = "Chiffré"
+new_password = "Nouveau mot de passe"
 out_of_date = "Pas à jour"
 failed = "Impossible à déchiffrer"
 
@@ -39,5 +46,11 @@ wrong_password = "Mot de passe incorrect, ou vault modifié."
 folded = "Ce bloc est écrit avec « > ». Ansible ne sait pas le lire : remplace « > » par « | »."
 binary = "Ce contenu n'est pas du texte. Taille : {size}."
 outer_space = "Les espaces au début et à la fin du mot de passe sont retirés, comme le fait Ansible."
+already_a_vault = "Ce texte est déjà un vault : il n'est pas chiffré une deuxième fois."
+forbidden_name = "Nom : lettres sans accent, chiffres, « _ », « - » et « . » seulement."
+forbidden_label = "Vault ID : lettres sans accent, chiffres, espaces et ponctuation, sauf « ; »."
+final_line_break = "Le texte se termine par un retour à la ligne, chiffré avec lui. Dans un mot de passe, c'est souvent une erreur."
+crlf = "Fins de ligne Windows (CRLF), gardées dans le vault."
+unsaved = "Ansible Vault : le texte clair ou le mot de passe a changé depuis la dernière copie du vault. Ce changement sera perdu."
 too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}."
 ordinary_copy = "Copié, mais sans protection : ce secret peut apparaître dans l'historique du presse-papiers (Win + V)."

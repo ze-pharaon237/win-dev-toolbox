@@ -7,7 +7,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
-- **Ansible Vault** (en cours) : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Rien n'est gardé après la fermeture, et un secret se copie hors de l'historique du presse-papiers de Windows.
+- **Ansible Vault** (en cours) : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Rien n'est gardé après la fermeture, et un secret se copie hors de l'historique du presse-papiers de Windows.
 
 ## Installer
 
@@ -80,7 +80,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
-| Ansible Vault : état, mot de passe, les deux blocs | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `encrypted_block.rs`, `clear_block.rs` |
+| Ansible Vault : état, mot de passe, vault ID, les deux blocs, puis « Fichier », « Valeur YAML » et le nom | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `vault_id_field.rs`, `encrypted_block.rs`, `clear_block.rs`, `form_rows.rs` |
 | Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
 | Autres éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |

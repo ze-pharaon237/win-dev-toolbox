@@ -2,8 +2,8 @@
 //! Ses parties ont chacune leur fichier dans `text_field/`.
 
 use eframe::egui::{
-    Context, Frame, Id, Margin, StrokeKind, TextEdit, TextStyle, Ui, text::CCursorRange,
-    text_edit::TextEditState,
+    Context, Frame, Id, Margin, Sense, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder,
+    text::CCursorRange, text_edit::TextEditState, vec2,
 };
 
 use self::{
@@ -128,6 +128,14 @@ impl<'a> Options<'a> {
 /// La hauteur d'un champ qui montre une seule ligne.
 pub fn line_height(ui: &Ui) -> f32 {
     ui.text_style_height(&TextStyle::Monospace) + PADDING.sum().y
+}
+
+/// La place d'un champ d'une ligne, au milieu d'autres éléments. Un champ prend toute la place de son
+/// `Ui`.
+pub fn one_line(ui: &mut Ui, width: f32) -> Ui {
+    let size = vec2(width, line_height(ui));
+    let (area, _) = ui.allocate_exact_size(size, Sense::hover());
+    ui.new_child(UiBuilder::new().max_rect(area))
 }
 
 impl TextField {

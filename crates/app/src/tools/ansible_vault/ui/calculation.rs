@@ -11,7 +11,12 @@ use crate::{
     },
     tools::ansible_vault::{
         MARGIN, NAME, SLOW, VaultTool,
-        domain::reading::{Reading, Report, Request},
+        domain::{
+            clear_text::ClearText,
+            linked::{Known, Report, Request, State},
+            reading::Content,
+            shape::Shape,
+        },
     },
     ui::components::text_field::Change,
 };
@@ -41,7 +46,7 @@ impl VaultTool {
         !self.is_waiting() && self.interruption.is_none()
     }
 
-    pub(in crate::tools::ansible_vault) fn follow_worker(&mut self) {
+    pub(in crate::tools::ansible_vault) fn follow_worker(&mut self, ui: &Ui) {
         let Some((outcome, elapsed)) = self.worker.poll() else {
             return;
         };
@@ -51,22 +56,77 @@ impl VaultTool {
                     self.log(TaskEnd::Done, elapsed);
                 }
                 self.apply(report);
+                if std::mem::take(&mut self.copies_when_ready) {
+                    self.copy_encrypted(ui);
+                }
             }
             Outcome::Crashed => {
                 self.log(TaskEnd::Failed, elapsed);
-                self.interruption = Some(Interruption::Crashed);
+                self.interrupt(Interruption::Crashed);
             }
         }
     }
 
-    /// RG-177 : sans texte déchiffré, « Clair » est vide.
-    fn apply(&mut self, mut report: Report) {
-        let text = match &mut report.reading {
-            Reading::Text(text) => std::mem::take(text),
-            _ => String::new(),
-        };
-        self.clear.set(text);
-        self.report = report;
+    pub(super) fn interrupt(&mut self, interruption: Interruption) {
+        self.interruption = Some(interruption);
+        self.copies_when_ready = false;
+    }
+
+    fn apply(&mut self, report: Report) {
+        self.known = report.known;
+        self.state = report.state;
+        // Un texte où aucun vault n'est trouvé sera relu en entier au prochain changement.
+        self.must_read = self.known.original.is_none() && matches!(self.state, State::Failed(_));
+        if let Some(text) = report.encrypted {
+            self.encrypted.set(text);
+        }
+        if let Some(clear) = report.clear {
+            self.clear.set(clear.text);
+            self.is_crlf = clear.is_crlf;
+            // RG-143 : le choix est redemandé pour un autre texte.
+            self.clear.set_lock(None);
+            // RG-199 : un vault qui vient d'être lu n'a rien à perdre.
+            self.saved = self.known.opened.clone();
+        }
+        if let Some(Shape { form, name, label }) = report.shape {
+            self.form = form;
+            self.name.set(name);
+            self.label.set(label);
+        }
+    }
+
+    /// Aucun vault n'a été trouvé dans « Chiffré ».
+    pub(super) fn has_unreadable_vault(&self) -> bool {
+        self.must_read && !self.is_waiting() && !self.encrypted.is_blank()
+    }
+
+    pub(super) fn shape(&self) -> Shape {
+        Shape {
+            form: self.form,
+            name: self.name.text().to_owned(),
+            label: self.label.text().to_owned(),
+        }
+    }
+
+    /// RG-179
+    pub(super) fn binary_size(&self) -> Option<usize> {
+        match &self.known.opened.as_ref()?.content {
+            Content::Binary(bytes) => Some(bytes.len()),
+            Content::Text(_) => None,
+        }
+    }
+
+    /// RG-179, RG-222 : seul un texte connu se modifie.
+    pub(super) fn can_edit_clear(&self) -> bool {
+        !self.must_read && !self.known.is_closed() && self.binary_size().is_none()
+    }
+
+    /// Exactement ce qui est, ou serait, dans le vault.
+    pub(super) fn clear_text(&self) -> ClearText {
+        ClearText {
+            text: self.clear.text().to_owned(),
+            is_crlf: self.is_crlf,
+        }
     }
 
     /// RG-43 : l'outil, la durée et la fin, jamais de texte.
@@ -83,9 +143,20 @@ impl VaultTool {
         self.due = None;
         self.is_abandoned = false;
         self.interruption = None;
-        let request = Request {
-            encrypted: self.encrypted.text().to_owned(),
-            password: self.password.text().to_owned(),
+        self.copies_when_ready = false;
+        let password = self.password.text().to_owned();
+        let request = if self.must_read {
+            Request::Read {
+                encrypted: self.encrypted.text().to_owned(),
+                password,
+            }
+        } else {
+            Request::Follow {
+                known: Known::clone(&self.known),
+                clear: self.can_edit_clear().then(|| self.clear_text()),
+                password,
+                shape: self.shape(),
+            }
         };
         let ctx = ui.ctx().clone();
         self.worker.submit(request, move || ctx.request_repaint());
@@ -98,6 +169,7 @@ impl VaultTool {
             Change::Typed => {
                 // Le résultat en cours ne correspond plus à la saisie.
                 self.worker.cancel();
+                self.copies_when_ready = false;
                 self.due = Some(ui.input(|input| input.time) + PAUSE);
             }
         }

@@ -5,7 +5,11 @@ use std::{env, fs, panic, path::Path, time::Duration};
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use eframe::egui::accesskit::Role;
-use egui_kittest::{Harness, kittest::Queryable};
+use egui_kittest::{
+    Harness, Node,
+    kittest::{NodeT, Queryable},
+};
+use egui_phosphor::regular as icons;
 
 use super::{
     app_test::{click, click_tab, fake_tools, open, open_with_tools},
@@ -29,6 +33,8 @@ const VAULT_PASSWORD: &str = "faux-mot-de-passe";
 const VAULT_CONTENT: &str = "valeur-fausse";
 /// Le début de sa deuxième ligne.
 const VAULT_DIGITS: &str = "61313261336438616530343864363664";
+/// Ajouté au texte clair, au nom et à l'étiquette.
+const VAULT_TYPED: &str = "faux-ajout-repere";
 
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
@@ -81,30 +87,53 @@ fn read_a_token(harness: &mut Harness<'_, App>) {
     assert_eq!(secret.map(|dots| dots.chars().count()), Some(length));
 }
 
-/// Ansible Vault : un vault ouvert, puis un mauvais mot de passe.
+/// Attend la fin d'un calcul, fait dans son thread.
+fn wait_for_state(harness: &mut Harness<'_, App>, state: &str) {
+    for _ in 0..2000 {
+        harness.run_steps(8);
+        if harness.query_by_label(state).is_some() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    panic!("never {state}");
+}
+
+/// Ansible Vault : un vault ouvert, puis modifié et chiffré avec un autre mot de passe.
 fn read_a_vault(harness: &mut Harness<'_, App>) {
     click_tab(harness, "Ansible Vault");
     harness.get_by_role(Role::PasswordInput).focus();
     harness.run_steps(8);
     harness.event(egui::Event::Paste(VAULT_PASSWORD.to_owned()));
     harness.run_steps(8);
-    // « Clair » est en lecture seule : « Chiffré » est le seul champ de ce type.
-    harness.get_by_role(Role::MultilineTextInput).focus();
+    // « Chiffré » est le premier champ de ce type, « Clair » le second.
+    let fields = |harness: &Harness<'_, App>, place: usize| {
+        let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
+        fields.nth(place).expect("a field").focus();
+    };
+    fields(harness, 0);
     harness.run_steps(8);
     harness.event(egui::Event::Paste(VAULT.to_owned()));
-    // La lecture se fait dans son thread.
-    for _ in 0..2000 {
+    let state = |icon: &str, text: &str| format!("{icon} {text}");
+    wait_for_state(harness, &state(icons::LOCK_OPEN, "Déchiffré"));
+    fields(harness, 1);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+    wait_for_state(harness, &state(icons::LOCK, "Chiffré"));
+    click(harness, "Valeur YAML");
+    for name in ["Nom", "Vault ID"] {
+        let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
+        let mut nodes = harness.get_all_by_label(name);
+        nodes.find(is_field).expect("a field").focus();
+        drop(nodes);
         harness.run_steps(8);
-        if harness.query_by_label_contains("Déchiffré").is_some() {
-            break;
-        }
-        thread::sleep(Duration::from_millis(1));
+        harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+        harness.run_steps(8);
     }
-    harness.get_by_label_contains("Déchiffré");
     harness.get_by_role(Role::PasswordInput).focus();
     harness.run_steps(8);
     harness.event(egui::Event::Paste("x".to_owned()));
-    harness.run_steps(8);
+    wait_for_state(harness, &state(icons::KEY, "Nouveau mot de passe"));
 }
 
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
@@ -164,7 +193,7 @@ fn the_full_journey_keeps_the_text_private() {
     // ADR 0014 : pendant le travail, la page est dans `.cache/`, sans sa clé.
     let contents = all_contents(root);
     assert!(contents.contains(MARKER) && !contents.contains(SECRET));
-    for text in [VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS] {
+    for text in [VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS, VAULT_TYPED] {
         assert!(!contents.contains(text), "{contents}");
     }
     let ctx = harness.ctx.clone();
@@ -194,7 +223,14 @@ fn the_full_journey_keeps_the_text_private() {
     ] {
         assert!(contents.contains(expected), "{expected}\n{contents}");
     }
-    for text in [MARKER, SECRET, VAULT_PASSWORD, VAULT_CONTENT, VAULT_DIGITS] {
+    for text in [
+        MARKER,
+        SECRET,
+        VAULT_PASSWORD,
+        VAULT_CONTENT,
+        VAULT_DIGITS,
+        VAULT_TYPED,
+    ] {
         assert!(!contents.contains(text), "{contents}");
     }
 }

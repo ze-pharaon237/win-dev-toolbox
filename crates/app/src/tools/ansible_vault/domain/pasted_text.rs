@@ -1,5 +1,7 @@
 //! Trouve le vault dans un texte collé : le contenu d'un fichier, ou un bloc YAML (RG-175, RG-180 à
-//! RG-182). Sans egui (RG-19).
+//! RG-182), et où il est écrit, pour ne remplacer que lui (RG-223). Sans egui (RG-19).
+
+use std::ops::Range;
 
 use super::reading::Problem;
 
@@ -8,47 +10,126 @@ use super::reading::Problem;
 mod pasted_text_test;
 
 /// Le début de la première ligne d'un vault.
-const MARKER: &str = "$ANSIBLE_VAULT";
+pub const MARKER: &str = "$ANSIBLE_VAULT";
 /// L'ancienne écriture commence par la nouvelle : une seule recherche suffit (RG-180).
-const TAG: &str = "!vault";
+pub const TAG: &str = "!vault";
 const OLD_TAG_END: &str = "-encrypted";
 /// RG-178 : les versions lues.
 const VERSIONS: [&str; 2] = ["1.1", "1.2"];
-const CIPHER: &str = "AES256";
+pub const CIPHER: &str = "AES256";
 /// Au-delà, ce n'est pas un nom de version ou de chiffrement : il n'est pas répété à l'écran (RG-15).
 const LONGEST_NAME: usize = 16;
 
+/// Les places sont en octets dans le texte collé.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Pasted {
     /// Les chiffres hexadécimaux du vault, sans espace ni retour à la ligne.
     pub digits: String,
+    /// F-42 : l'étiquette, vide s'il n'y en a pas.
+    pub label: String,
+    /// La première ligne du vault, sans les espaces autour.
+    pub header: Range<usize>,
+    /// Tout ce que le vault occupe, ligne `!vault` comprise.
+    pub place: Range<usize>,
+    /// Absent si le vault n'est pas une valeur YAML.
+    pub block: Option<Block>,
+}
+
+/// Ce qui entoure les chiffres d'une valeur YAML.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Block {
+    /// La ligne jusqu'à `!vault` : `  - db_password: `.
+    pub before: String,
+    /// Dans `before`, la fin des espaces et des tirets de liste.
+    pub name_start: usize,
+    /// Le nom tel qu'il est écrit, vide s'il n'y en a pas.
+    pub name: String,
+    /// Le commentaire au bout de la ligne, avec son `#`.
+    pub comment: String,
+    /// Les espaces devant le vault.
+    pub indentation: String,
+    pub line_end: &'static str,
     /// RG-182 : écrit avec `>`.
     pub is_folded: bool,
 }
 
+/// Une ligne sans son retour à la ligne, et sa place.
+struct Line<'a> {
+    text: &'a str,
+    start: usize,
+}
+
+impl Line<'_> {
+    fn is_blank(&self) -> bool {
+        self.text.trim().is_empty()
+    }
+
+    fn end(&self) -> usize {
+        self.start + self.text.len()
+    }
+}
+
 pub fn find(text: &str) -> Result<Pasted, Problem> {
-    let lines: Vec<_> = text.lines().collect();
+    let mut start = 0;
+    let lines: Vec<_> = text
+        .split_inclusive('\n')
+        .map(|line| {
+            let place = start;
+            start += line.len();
+            Line {
+                text: line.trim_end_matches(['\r', '\n']),
+                start: place,
+            }
+        })
+        .collect();
     let mut starts = lines
         .iter()
         .enumerate()
-        .filter(|(_, line)| line.trim().starts_with(MARKER))
+        .filter(|(_, line)| line.text.trim().starts_with(MARKER))
         .map(|(index, _)| index);
-    let start = starts.next().ok_or(Problem::NotAVault)?;
+    let first = starts.next().ok_or(Problem::NotAVault)?;
     // RG-181
     let others = starts.count();
     if others > 0 {
         return Err(Problem::Several(others + 1));
     }
-    check_header(lines[start].trim())?;
-    let before = lines[..start].iter().rfind(|line| !line.trim().is_empty());
+    let header = &lines[first];
+    let label = check_header(header.text.trim())?;
+    let (digits, end) = read_digits(&lines[first..])?;
+    let header_start = header.start + indentation(header.text);
+    let tag_line = lines[..first].iter().rfind(|line| !line.is_blank());
+    let mut block = tag_line.and_then(|line| read_block(line.text));
+    if let Some(block) = &mut block {
+        header.text[..indentation(header.text)].clone_into(&mut block.indentation);
+        if text[header.end()..].starts_with("\r\n") {
+            block.line_end = "\r\n";
+        }
+    }
+    let place_start = match tag_line {
+        Some(line) if block.is_some() => line.start,
+        _ => header.start,
+    };
     Ok(Pasted {
-        digits: read_digits(&lines[start..])?,
-        is_folded: before.is_some_and(|line| is_folded(line)),
+        digits,
+        label,
+        header: header_start..header_start + header.text.trim().len(),
+        place: place_start..end,
+        block,
     })
 }
 
-/// RG-178 : `$ANSIBLE_VAULT;1.2;AES256;étiquette`.
-fn check_header(header: &str) -> Result<(), Problem> {
+/// RG-190 : ce texte est un vault, et rien d'autre. Ansible refuse aussi de chiffrer ce qui commence
+/// comme un vault.
+pub fn is_only_a_vault(text: &str) -> bool {
+    text.trim_start().starts_with(MARKER)
+        || find(text).is_ok_and(|pasted| {
+            let around = [&text[..pasted.place.start], &text[pasted.place.end..]];
+            around.iter().all(|part| part.trim().is_empty())
+        })
+}
+
+/// RG-178 : `$ANSIBLE_VAULT;1.2;AES256;étiquette`. Rend l'étiquette.
+fn check_header(header: &str) -> Result<String, Problem> {
     let mut parts = header.split(';').map(str::trim).skip(1);
     let version = parts.next().unwrap_or_default();
     let cipher = parts.next().unwrap_or_default();
@@ -61,7 +142,7 @@ fn check_header(header: &str) -> Result<(), Problem> {
     if cipher != CIPHER {
         return Err(Problem::UnsupportedCipher(cipher.to_owned()));
     }
-    Ok(())
+    Ok(parts.next().unwrap_or_default().to_owned())
 }
 
 fn is_name(text: &str) -> bool {
@@ -69,24 +150,30 @@ fn is_name(text: &str) -> bool {
     (1..=LONGEST_NAME).contains(&text.len()) && text.bytes().all(is_allowed)
 }
 
-/// Les lignes qui suivent la première. Dans un YAML, le vault s'arrête à la clé suivante.
-fn read_digits(lines: &[&str]) -> Result<String, Problem> {
+/// Les lignes qui suivent la première, et où finit la dernière. Dans un YAML, le vault s'arrête à la
+/// clé suivante.
+fn read_digits(lines: &[Line<'_>]) -> Result<(String, usize), Problem> {
     let Some((header, body)) = lines.split_first() else {
         return Err(Problem::Damaged);
     };
-    let margin = indentation(header);
+    let margin = indentation(header.text);
     let mut digits = String::new();
+    let mut end = header.end();
     for line in body {
-        let content = line.trim();
+        let content = line.text.trim();
+        if content.is_empty() {
+            continue;
+        }
         if content.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             digits += content;
-        } else if indentation(line) < margin || is_yaml(content) {
+            end = line.end();
+        } else if indentation(line.text) < margin || is_yaml(content) {
             break;
         } else {
             return Err(Problem::Damaged);
         }
     }
-    Ok(digits)
+    Ok((digits, end))
 }
 
 fn indentation(line: &str) -> usize {
@@ -98,11 +185,31 @@ fn is_yaml(content: &str) -> bool {
     content.contains(':') || content.starts_with(['#', '-']) || content == "..."
 }
 
-/// RG-180, RG-182 : la ligne `nom: !vault >`, avec ou sans nom, et peut-être un commentaire.
-fn is_folded(line: &str) -> bool {
-    let Some((_, after)) = line.split_once(TAG) else {
-        return false;
-    };
+/// RG-180, RG-182 : la ligne `nom: !vault |`, avec ou sans nom, et peut-être un commentaire. Son
+/// indentation et ses fins de ligne sont celles du vault, que cette ligne ne connaît pas.
+fn read_block(line: &str) -> Option<Block> {
+    let (before, after) = line.split_once(TAG)?;
     let after = after.strip_prefix(OLD_TAG_END).unwrap_or(after);
-    after.trim_start().starts_with('>')
+    let style = after.trim_start();
+    let is_folded = style.starts_with('>');
+    if !is_folded && !style.starts_with('|') {
+        return None;
+    }
+    let comment = style.find(" #").map_or("", |at| style[at..].trim());
+    // Les tirets d'une liste, avec leurs espaces : `- - nom`.
+    let mut name_start = indentation(before);
+    while before[name_start..].starts_with("- ") {
+        name_start += 1;
+        name_start += indentation(&before[name_start..]);
+    }
+    let name = before[name_start..].trim_end().strip_suffix(':');
+    Some(Block {
+        before: before.to_owned(),
+        name_start,
+        name: name.unwrap_or_default().trim_end().to_owned(),
+        comment: comment.to_owned(),
+        indentation: String::new(),
+        line_end: "\n",
+        is_folded,
+    })
 }

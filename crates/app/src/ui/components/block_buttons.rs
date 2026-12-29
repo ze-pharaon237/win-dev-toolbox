@@ -15,9 +15,20 @@ pub struct Clicks {
 
 impl Clicks {
     pub fn copy_and_paste(&mut self, ui: &mut Ui, texts: &FieldTexts, block: &str, can_copy: bool) {
+        self.show(ui, texts, block, can_copy, true);
+    }
+
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        texts: &FieldTexts,
+        block: &str,
+        can_copy: bool,
+        can_paste: bool,
+    ) {
         self.copy = copy_button(ui, texts, block, can_copy);
-        self.paste =
-            icon_button::show(ui, icons::CLIPBOARD_TEXT, &texts.replace, Some(block), true);
+        let icon = icons::CLIPBOARD_TEXT;
+        self.paste = icon_button::show(ui, icon, &texts.replace, Some(block), can_paste);
     }
 
     /// Colle dans le champ si c'est demandé. Rend vrai s'il faut copier le bloc.

@@ -21,7 +21,7 @@ use egui_kittest::{
 use super::{
     domain::{
         encryption::encryption_test::seal,
-        reading::{ENCRYPTED_LIMIT, Reading},
+        reading::{CLEAR_LIMIT, ENCRYPTED_LIMIT},
     },
     *,
 };
@@ -33,6 +33,9 @@ use crate::{
     system::folder::{AppFolder, LOGS, folder_test::TestFolder},
     ui::{style, theme},
 };
+
+#[path = "ansible_vault_editing_test.rs"]
+mod ansible_vault_editing_test;
 
 const PASSWORD: &str = "faux-mot-de-passe";
 const FILE: &str = include_str!("test_vaults/file-1.1.txt");
@@ -52,7 +55,7 @@ struct Bench {
 
 impl Bench {
     fn new() -> Self {
-        Self::with(reading::run, &AppFolder::new(None), Language::French)
+        Self::with(linked::run, &AppFolder::new(None), Language::French)
     }
 
     fn with(
@@ -167,12 +170,16 @@ impl Bench {
 
     /// Remplace tout le texte d'un champ, même s'il a défilé.
     fn paste_over(&mut self, name: &str, text: &str) {
+        self.select_all(name);
+        self.harness.event(Input::Paste(text.to_owned()));
+        self.settle();
+    }
+
+    fn select_all(&mut self, name: &str) {
         self.field(name).focus();
         self.harness.run();
         self.harness.key_press_modifiers(Modifiers::COMMAND, Key::A);
         self.harness.run();
-        self.harness.event(Input::Paste(text.to_owned()));
-        self.settle();
     }
 
     /// Le vault d'Ansible, ouvert.
@@ -220,7 +227,7 @@ impl Bench {
 #[test]
 fn typing_the_password_opens_the_vault_after_a_pause() {
     let mut bench = Bench::new();
-    assert!(bench.shows("Colle un vault à gauche."));
+    assert!(bench.shows("Colle un vault à gauche, ou un texte"));
     bench.paste("Chiffré", FILE);
     assert!(bench.shows("Mot de passe manquant"));
     bench.focus("Mot de passe");
@@ -241,14 +248,12 @@ fn typing_the_password_opens_the_vault_after_a_pause() {
     assert_eq!(bench.tool().encrypted.text(), FILE);
 }
 
-// RG-177, RG-201 : un mauvais mot de passe retire le texte déjà affiché.
+// RG-177, RG-201 : un vault collé qui ne s'ouvre pas retire le texte déjà affiché.
 #[test]
 fn a_wrong_password_shows_no_text() {
     let mut bench = Bench::new();
-    bench.open();
-    bench.focus("Mot de passe");
-    bench.harness.event(Input::Text("x".to_owned()));
-    bench.settle();
+    bench.paste("Chiffré", NAMED);
+    bench.paste("Mot de passe", &format!("{PASSWORD}x"));
     assert_eq!(bench.clear(), "");
     assert!(bench.shows("Impossible à déchiffrer"));
     assert!(bench.shows("Mot de passe incorrect, ou vault modifié."));
@@ -259,6 +264,11 @@ fn a_wrong_password_shows_no_text() {
     );
     bench.click("Copier : Clair");
     assert!(bench.secrets.borrow().is_empty());
+    bench.paste_over("Mot de passe", PASSWORD);
+    assert_eq!(bench.clear(), "valeur-fausse");
+    bench.paste_over("Chiffré", &seal(b"autre", "autre mot de passe"));
+    assert_eq!(bench.clear(), "");
+    assert!(bench.shows("Mot de passe incorrect, ou vault modifié."));
 }
 
 // RG-178, RG-181, RG-182 : les messages, sans jamais citer le texte collé (RG-15).
@@ -322,7 +332,8 @@ fn a_secret_is_never_copied_the_ordinary_way() {
     bench.open();
     let copies = bench.ordinary_copies(|bench| {
         bench.click("Copier : Clair");
-        let at = bench.area("Clair").center();
+        bench.select_all("Clair");
+        let at = bench.area("Clair").left_top() + vec2(60.0, 12.0);
         bench.click_with(at, PointerButton::Secondary);
         bench.click("Copier");
         // Le mot de passe affiché : sélection, copie, puis coupe.
@@ -423,6 +434,7 @@ fn a_big_vault_is_locked_until_i_ask() {
 fn a_read_only_field_reacts_when_the_button_goes_down() {
     let mut bench = Bench::new();
     bench.open();
+    bench.click("Modifiable. Cliquer pour passer en lecture seule. : Clair");
     for (held, moved) in [(2, 0.0), (30, 0.0), (2, 12.0)] {
         bench.focus("Chiffré");
         let at = bench.area("Clair").left_top() + vec2(30.0, 12.0);
@@ -447,16 +459,21 @@ fn a_read_only_field_reacts_when_the_button_goes_down() {
     }
 }
 
-// « Clair » est en lecture seule : ni frappe, ni collage.
+// RG-222 : ni frappe, ni collage dans « Clair » tant que le vault n'est pas ouvert ou pas lisible.
 #[test]
-fn the_clear_text_cannot_be_changed() {
-    let mut bench = Bench::new();
-    bench.open();
-    bench.focus("Clair");
-    bench.harness.event(Input::Text("x".to_owned()));
-    bench.harness.event(Input::Paste("autre".to_owned()));
-    bench.settle();
-    assert_eq!(bench.clear(), FILE_TEXT);
+fn a_closed_vault_cannot_be_overwritten() {
+    for (encrypted, password) in [(FILE, ""), (FILE, "faux"), ("faux", PASSWORD)] {
+        let mut bench = Bench::new();
+        bench.paste("Chiffré", encrypted);
+        bench.paste("Mot de passe", password);
+        bench.focus("Clair");
+        bench.harness.event(Input::Text("x".to_owned()));
+        bench.settle();
+        bench.harness.event(Input::Paste("autre".to_owned()));
+        bench.settle();
+        assert_eq!(bench.clear(), "");
+        assert_eq!(bench.tool().encrypted.text(), encrypted);
+    }
 }
 
 // RG-203 : juste à la limite, puis un octet de trop. Le champ ne change pas.
@@ -510,10 +527,13 @@ fn leaving_the_tool_loses_nothing() {
 #[test]
 fn erasing_empties_everything_for_good() {
     let mut bench = Bench::new();
-    bench.open();
+    bench.paste("Chiffré", NAMED);
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste("Vault ID", "dev");
+    bench.paste("Clair", "x");
     bench.click("Afficher le mot de passe");
     bench.click("Effacer");
-    for name in ["Mot de passe", "Chiffré", "Clair"] {
+    for name in ["Mot de passe", "Vault ID", "Nom", "Chiffré", "Clair"] {
         bench.focus(name);
         bench
             .harness
@@ -521,11 +541,18 @@ fn erasing_empties_everything_for_good() {
         bench.settle();
     }
     let tool = bench.tool();
-    for field in [&tool.encrypted, &tool.password, &tool.clear] {
+    for field in [
+        &tool.encrypted,
+        &tool.password,
+        &tool.clear,
+        &tool.label,
+        &tool.name,
+    ] {
         assert_eq!(field.text(), "");
     }
-    assert!(tool.report.reading == Reading::Nothing && !tool.is_password_shown);
-    assert!(bench.shows("Colle un vault à gauche."));
+    assert!(tool.state == State::Nothing && !tool.is_password_shown);
+    assert!(tool.known.original.is_none() && tool.known.made.is_none() && tool.saved.is_none());
+    assert!(bench.shows("Colle un vault à gauche, ou un texte"));
 }
 
 // RG-146, RG-43 : au bout d'une seconde, « Annuler » apparaît. Le journal ne contient aucun texte.
@@ -540,7 +567,7 @@ fn a_long_calculation_can_be_cancelled() {
             cancel.check()?;
             thread::sleep(Duration::from_millis(1));
         }
-        reading::run(request, cancel)
+        linked::run(request, cancel)
     };
     let mut bench = Bench::with(run, &folder, Language::French);
     bench.focus("Chiffré");
@@ -577,7 +604,7 @@ fn a_crash_is_announced() {
     let run = move |request, cancel: &Cancel| {
         let has_crashed = receiver.lock().is_ok_and(|calls| calls.try_recv().is_err());
         assert!(!has_crashed, "a fake crash");
-        reading::run(request, cancel)
+        linked::run(request, cancel)
     };
     let mut bench = Bench::with(run, &AppFolder::new(None), Language::French);
     bench.paste("Chiffré", FILE);
@@ -624,7 +651,7 @@ fn only_the_sizes_are_kept() {
 #[test]
 fn everything_fits_in_the_smallest_window() {
     for language in Language::ALL {
-        let mut bench = Bench::with(reading::run, &AppFolder::new(None), language);
+        let mut bench = Bench::with(linked::run, &AppFolder::new(None), language);
         let texts = Texts::of(language);
         bench.paste(&texts.password, &format!(" {PASSWORD}"));
         bench.paste(&texts.encrypted, &NAMED.replace('|', ">"));

@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 1 d'Ansible Vault (lire un vault).
+- **Dernière tâche réalisée :** livraison 2 d'Ansible Vault (chiffrer et modifier).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 2 d'Ansible Vault (chiffrer et modifier).
+- **Tâche suivante :** livraison 3 d'Ansible Vault (toutes les valeurs d'un YAML).
