@@ -2,12 +2,12 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** deuxième outil en cours. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** deux outils disponibles, JWT et Ansible Vault. Le prochain est Trivy, dont la fiche de cadrage est prête. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
-- **Ansible Vault** (en cours) : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
+- **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
 
 ## Installer
 
@@ -105,7 +105,8 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 - [Projet](docs/projet.md) : but, contraintes, architecture et feuille de route.
 - [Fondations](docs/cadrage/01-fondations.md) : règles et critères de la base commune.
 - [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'outil JWT.
-- [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'étape en cours.
+- [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
+- [Trivy](docs/cadrage/04-trivy.md) : règles et critères du prochain outil.
 
 ## Licence
 

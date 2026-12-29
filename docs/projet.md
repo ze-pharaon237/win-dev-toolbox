@@ -25,7 +25,7 @@ Dans cet ordre, quand il faut choisir :
 
 - Windows, **sans droits administrateur**.
 - Appli non signée : l'avertissement SmartScreen est accepté.
-- Livraison par un installeur ou un `.zip` : l'appli et son programme de mise à jour, sans dossier de DLL. Le cas de `trivy.exe` reste à trancher.
+- Livraison par un installeur ou un `.zip` : l'appli, son programme de mise à jour et `trivy.exe`, sans dossier de DLL.
 - L'appli n'écrit jamais hors de son dossier, sauf un export dont je choisis l'emplacement.
 - Développement et compilation dans Docker.
 - Aucun service permanent et aucun lancement au démarrage de Windows.
@@ -137,8 +137,8 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | **0** | Démos jetables et choix de la stack | Fort | Fait |
 | **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
 | **2** | JWT | Fort | En cours |
-| **3** | Ansible Vault | Fort | En cours |
-| **4** | Trivy | Moyen | Prévu |
+| **3** | Ansible Vault | Fort | Fait |
+| **4** | Trivy | Moyen | Cadrage |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Prévu |
 | **6** | Bloc-notes | Moyen | Prévu |
 
@@ -256,8 +256,8 @@ Critères clés :
 
 ## Questions ouvertes
 
-- [ ] Trivy : images, dossiers ou les deux ?
-- [ ] Trivy : `trivy.exe` livré à côté de l'appli, ou installé à part ?
+- [x] Trivy : images, dossiers ou les deux ? Des fichiers et des dossiers, pas d'images ([fiche](cadrage/04-trivy.md))
+- [x] Trivy : `trivy.exe` livré à côté de l'appli, ou installé à part ? Livré avec l'appli ([fiche](cadrage/04-trivy.md))
 - [x] JWT : quels algorithmes en premier ? `HS256`, les autres au choix ([fiche](cadrage/02-jwt.md))
 - [x] Ansible : faut-il gérer les vault IDs ? Oui ([fiche](cadrage/03-ansible-vault.md))
 - [ ] Bloc-notes : quel format de fichier, et faut-il un export en texte simple ?

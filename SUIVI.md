@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 3 d'Ansible Vault (toutes les valeurs d'un YAML) et ses réglages (ADR 0029).
-- **Tâche en cours :** mot de passe d'Ansible Vault gardé, chiffré ou non (ADR 0030), codé, à essayer sous Windows.
-- **Tâche suivante :** fiche de cadrage de Trivy (étape 4), en commençant par les questions ouvertes de `docs/projet.md`.
+- **Dernière tâche réalisée :** derniers essais d'Ansible Vault validés, étape 3 terminée (0.13.0).
+- **Tâche en cours :** aucune.
+- **Tâche suivante :** livraison 1 de Trivy : `trivy.exe` livré avec l'appli et scan d'un fichier, avec le suivi en direct.

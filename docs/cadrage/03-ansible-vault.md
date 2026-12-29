@@ -253,7 +253,7 @@ Les vaults de test sont produits par le vrai `ansible-vault`, avec de fausses do
 - [x] Mot de passe masqué, espaces retirés et signalés, vide (RG-195).
 - [x] YAML avec valeurs en clair, commentaires, bloc commenté et blocs imbriqués : liste, noms et numéros de ligne (RG-204).
 - [x] Calcul ralenti exprès : avancement, puis « Annuler » sans aucune valeur affichée (RG-205). Un bloc abîmé parmi trois : les deux autres sont affichés, avec le total (RG-206).
-- [ ] Une valeur modifiée : seul son bloc change dans le fichier (RG-207). « Copier tout » relu avec les cas du tableau d'essais (RG-208).
+- [x] Une valeur modifiée : seul son bloc change dans le fichier (RG-207). « Copier tout » relu avec les cas du tableau d'essais (RG-208).
 - [x] Deux étiquettes et deux mots de passe, puis étiquettes inversées (RG-209). Mot de passe changé quand tout est ouvert, puis quand une valeur manque : chiffré de nouveau seulement dans le premier cas (RG-214).
 - [x] Bascule entre « Liste » et « YAML » après une modification : même contenu, vue YAML non modifiable, choix retrouvé après redémarrage (RG-215).
 - [x] Textes repères saisis dans chaque champ, puis outil changé, erreur et fermeture : absents de `session/`, `.cache/`, `settings.toml` et `logs/`, avec moins et plus de 1 Mo de contenu (RG-196, RG-210).
@@ -271,8 +271,8 @@ Les vaults de test sont produits par le vrai `ansible-vault`, avec de fausses do
 
 - [x] Un vault fait par l'outil est lu par un vrai `ansible-vault`, et inversement.
 - [x] Un texte clair copié de chaque façon n'apparaît pas dans `Win` + `V` (RG-198).
-- [ ] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
-- [ ] Coller 1 Mo ne fige pas la fenêtre. RAM avec un vault courant, avec 1 Mo, puis après « Effacer ».
+- [x] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
+- [x] Coller 1 Mo ne fige pas la fenêtre. RAM avec un vault courant, avec 1 Mo, puis après « Effacer ».
 
 ## Découpage
 
