@@ -47,6 +47,7 @@ pub enum Opened {
 }
 
 /// Les trois clés tirées du mot de passe et du sel.
+#[derive(Clone)]
 struct Keys {
     encryption: [u8; KEY_SIZE],
     digest: [u8; KEY_SIZE],
@@ -106,10 +107,17 @@ impl Keys {
         keys
     }
 
+    fn hmac(&self) -> Hmac<Sha256> {
+        Hmac::new_from_slice(&self.digest).expect("HMAC accepts any key size")
+    }
+
+    fn cipher(&self) -> Ctr128BE<Aes256> {
+        Ctr128BE::new(&self.encryption.into(), &self.start.into())
+    }
+
     /// L'empreinte du contenu chiffré, à comparer ou à écrire.
     fn digest_of(&self, content: &[u8], cancel: &Cancel) -> Result<Hmac<Sha256>, Cancelled> {
-        let mut digest =
-            Hmac::<Sha256>::new_from_slice(&self.digest).expect("HMAC accepts any key size");
+        let mut digest = self.hmac();
         for chunk in content.chunks(CHUNK) {
             cancel.check()?;
             digest.update(chunk);
@@ -119,7 +127,7 @@ impl Keys {
 
     /// En mode CTR, chiffrer et déchiffrer sont la même opération.
     fn apply_cipher(&self, content: &mut [u8], cancel: &Cancel) -> Result<(), Cancelled> {
-        let mut cipher = Ctr128BE::<Aes256>::new(&self.encryption.into(), &self.start.into());
+        let mut cipher = self.cipher();
         for chunk in content.chunks_mut(CHUNK) {
             cancel.check()?;
             cipher.apply_keystream(chunk);
@@ -128,11 +136,60 @@ impl Keys {
     }
 }
 
+/// RG-211 : la clé du cache, tirée au hasard. Elle n'existe qu'en mémoire.
+pub struct CacheKey(Keys);
+
+impl CacheKey {
+    pub fn random() -> Self {
+        Self(Keys {
+            encryption: random(),
+            digest: random(),
+            start: random(),
+        })
+    }
+
+    /// Le début du chiffrement, le contenu chiffré, puis l'empreinte des deux.
+    pub fn seal(&self, mut content: Vec<u8>) -> Vec<u8> {
+        // Un autre début à chaque fois : deux contenus ne sont jamais chiffrés de la même façon.
+        let keys = Keys {
+            start: random(),
+            ..self.0.clone()
+        };
+        keys.cipher().apply_keystream(&mut content);
+        let mut sealed = Vec::with_capacity(BLOCK_SIZE + content.len() + DIGEST_SIZE);
+        sealed.extend_from_slice(&keys.start);
+        sealed.extend_from_slice(&content);
+        let digest = keys.hmac().chain_update(&sealed).finalize().into_bytes();
+        sealed.extend_from_slice(&digest);
+        sealed
+    }
+
+    /// `None` si le fichier est abîmé, ou chiffré avec une autre clé.
+    pub fn open(&self, sealed: &[u8]) -> Option<Vec<u8>> {
+        let (inside, digest) = sealed.split_last_chunk::<DIGEST_SIZE>()?;
+        let hmac = self.0.hmac().chain_update(inside);
+        hmac.verify_slice(digest).ok()?;
+        let (start, content) = inside.split_first_chunk::<BLOCK_SIZE>()?;
+        let keys = Keys {
+            start: *start,
+            ..self.0.clone()
+        };
+        let mut content = content.to_vec();
+        keys.cipher().apply_keystream(&mut content);
+        Some(content)
+    }
+}
+
+/// Demandé à Windows.
+fn random<const SIZE: usize>() -> [u8; SIZE] {
+    let mut bytes = [0; SIZE];
+    getrandom::fill(&mut bytes).expect("the system provides random bytes");
+    bytes
+}
+
 /// RG-183 : un sel au hasard, différent à chaque chiffrement.
 pub fn new_salt() -> [u8; SALT_SIZE] {
-    let mut salt = [0; SALT_SIZE];
-    getrandom::fill(&mut salt).expect("the system provides random bytes");
-    salt
+    random()
 }
 
 /// F-39 : les chiffres hexadécimaux d'un nouveau vault, sans sa première ligne.

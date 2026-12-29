@@ -4,7 +4,7 @@ use eframe::egui::{Id, Ui};
 
 use super::actions::Action;
 use crate::{
-    tools::ansible_vault::{VaultTool, domain::reading::CLEAR_LIMIT, texts::Texts},
+    tools::ansible_vault::{VaultTool, domain::reading::SHORT_TEXT_LIMIT, texts::Texts},
     ui::components::text_field::{Options, one_line},
 };
 
@@ -25,7 +25,13 @@ impl VaultTool {
             let title = ui.label(&texts.vault_id).id;
             let options = Options {
                 is_single_line: true,
-                ..Options::new(id(), title, &texts.vault_id, texts.fields(), CLEAR_LIMIT)
+                ..Options::new(
+                    id(),
+                    title,
+                    &texts.vault_id,
+                    texts.fields(),
+                    SHORT_TEXT_LIMIT,
+                )
             };
             let mut place = one_line(ui, WIDTH);
             let change = self.label.show(&mut place, &options);

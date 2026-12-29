@@ -22,11 +22,6 @@ impl Bench {
         self.tool().encrypted.text()
     }
 
-    /// L'état affiché en haut de la page, avec son icône.
-    fn has_state(&self, icon: &str, text: &str) -> bool {
-        self.shows(&format!("{icon} {text}"))
-    }
-
     fn is_encrypted(&self) -> bool {
         self.has_state(egui_phosphor::regular::LOCK, "Chiffré")
     }
@@ -42,7 +37,6 @@ impl Bench {
     /// RG-199 : l'avertissement à la fermeture.
     fn warns(&mut self) -> bool {
         let closing = self.harness.state_mut().closing(Language::French);
-        assert!(!closing.asks);
         closing.warning.is_some()
     }
 }
@@ -232,7 +226,7 @@ fn the_form_and_the_name_can_change() {
     bench.settle();
     assert!(bench.shows("Nom : lettres sans accent") && bench.shows("Pas à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
-    bench.click("Fichier");
+    bench.click("Vault brut");
     bench.settle();
     assert_eq!(bench.encrypted(), FILE);
     assert!(!bench.shows("Nom : lettres sans accent") && bench.shows("Déchiffré"));

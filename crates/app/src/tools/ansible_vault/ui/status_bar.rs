@@ -25,7 +25,8 @@ impl VaultTool {
                     &self.label,
                     &self.name,
                 ]
-                .iter()
+                .into_iter()
+                .chain(self.label_passwords.iter().map(|row| &row.field))
                 .any(|field| !field.text().is_empty());
                 if icon_button::show(ui, icons::ERASER, &texts.erase, None, has_text) {
                     actions.push(Action::Erase);
@@ -39,17 +40,22 @@ impl VaultTool {
 
     /// RG-201 : en toutes lettres, avec une couleur et une icône.
     fn show_state(&self, ui: &mut Ui, texts: &Texts) {
+        // RG-213
+        if self.is_cache_lost {
+            state_badge::show(ui, Tone::Bad, icons::X_CIRCLE, &texts.cache_lost);
+            return;
+        }
         if self.encrypted.is_blank() && (self.must_read || self.clear.text().is_empty()) {
             ui.weak(&texts.empty_page);
             return;
         }
         let out_of_date = (Tone::Warning, icons::HOURGLASS, &texts.out_of_date);
-        let (tone, icon, text) = if self.is_up_to_date() {
+        let (mut tone, icon, text) = if self.is_up_to_date() {
             match &self.state {
                 State::Nothing => return,
                 State::MissingPassword => (Tone::Neutral, icons::PASSWORD, &texts.missing_password),
                 // La raison est sous le vault.
-                State::Failed(_) => (Tone::Bad, icons::PROHIBIT, &texts.failed),
+                State::Failed(_) | State::NoneOpened => (Tone::Bad, icons::PROHIBIT, &texts.failed),
                 // RG-225 : la raison est près du champ.
                 State::AlreadyAVault => out_of_date,
                 _ if !self.shape().is_allowed(self.known.original.as_deref()) => out_of_date,
@@ -60,6 +66,22 @@ impl VaultTool {
         } else {
             out_of_date
         };
-        state_badge::show(ui, tone, icon, text);
+        let list = self.list.as_ref().filter(|_| self.is_up_to_date());
+        let Some(list) = list else {
+            state_badge::show(ui, tone, icon, text);
+            return;
+        };
+        // RG-206 : le total, qui remplace « Déchiffré ».
+        let (count, total) = (list.opened_count(), list.len());
+        if tone == Tone::Good && count < total {
+            tone = Tone::Warning;
+        }
+        let opened = texts.opened_values(count, total);
+        let text = if self.state == State::Opened {
+            opened
+        } else {
+            format!("{text} · {opened}")
+        };
+        state_badge::show(ui, tone, icon, &text);
     }
 }

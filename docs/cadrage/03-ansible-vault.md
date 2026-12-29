@@ -1,6 +1,6 @@
 # Ansible Vault
 
-**État :** fiche validée, livraisons 1 et 2 faites.
+**État :** fiche validée, livraisons 1 à 3 faites.
 
 Les numéros suivent ceux du JWT et de ses ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -27,10 +27,10 @@ L'outil peut recevoir de vrais secrets : rien n'est gardé après la fermeture.
 | **F-42** | Vault ID : l'étiquette est lue, gardée et modifiable | Première | Fait |
 | **F-43** | Copie d'un secret sans passer par l'historique du presse-papiers de Windows | Première | Fait |
 | **F-44** | Changer le mot de passe : le vault suit, comme avec `ansible-vault rekey` | Première | Fait |
-| **F-45** | Convertir en une fois toutes les valeurs `!vault` d'un fichier YAML collé | Première | Prévu |
+| **F-45** | Convertir en une fois toutes les valeurs `!vault` d'un fichier YAML collé | Première | Fait |
 | **F-46** | Ouvrir et enregistrer un fichier | Non | Supprimée |
 | **F-47** | Plusieurs pages, gardées d'une ouverture à l'autre | Non | Supprimée |
-| **F-48** | Cache chiffré pour libérer la mémoire quand l'outil n'est pas affiché | Première | Prévu |
+| **F-48** | Cache chiffré pour libérer la mémoire quand l'outil n'est pas affiché | Première | Fait |
 
 Statuts : Prévu, En cours, Fait.
 
@@ -240,7 +240,7 @@ Les vaults de test sont produits par le vrai `ansible-vault`, avec de fausses do
 - [x] Mauvais mot de passe, puis un caractère du vault changé : message, et aucun texte clair (RG-177).
 - [x] Versions 1.0 et 1.3, puis chiffrement inconnu : message qui les nomme (RG-178).
 - [x] Contenu binaire : taille seule, non modifiable (RG-179).
-- [ ] Bloc avec et sans nom, dans une liste, `|`, `|-`, commentaire, `!vault-encrypted` (RG-180). Deux blocs : la liste (RG-181). Bloc avec `>` : lu, avec avertissement (RG-182).
+- [x] Bloc avec et sans nom, dans une liste, `|`, `|-`, commentaire, `!vault-encrypted` (RG-180). Deux blocs : la liste (RG-181). Bloc avec `>` : lu, avec avertissement (RG-182).
 - [x] Texte modifié : nouveau vault, relu par l'outil, et sel différent à chaque fois. « Copier » pendant la pause donne le vault à jour (RG-183).
 - [x] Même contenu qu'Ansible avec le même sel, en 1.1 et en 1.2 (RG-183, RG-193).
 - [x] Vault non modifié, puis modifié et remis comme au départ : identique à l'original (RG-184).
@@ -251,19 +251,19 @@ Les vaults de test sont produits par le vrai `ansible-vault`, avec de fausses do
 - [x] « Fichier » et « Valeur YAML » : même contenu chiffré, forme suivie au collage (RG-191). Nom et indentation gardés, 10 espaces pour une nouvelle valeur, nom interdit refusé (RG-192).
 - [x] Étiquette modifiée : seule la première ligne change (RG-193). Étiquette avec `;` ou un accent : refusée (RG-194).
 - [x] Mot de passe masqué, espaces retirés et signalés, vide (RG-195).
-- [ ] YAML avec valeurs en clair, commentaires, bloc commenté et blocs imbriqués : liste, noms et numéros de ligne (RG-204).
-- [ ] Calcul ralenti exprès : avancement, puis « Annuler » sans aucune valeur affichée (RG-205). Un bloc abîmé parmi trois : les deux autres sont affichés, avec le total (RG-206).
+- [x] YAML avec valeurs en clair, commentaires, bloc commenté et blocs imbriqués : liste, noms et numéros de ligne (RG-204).
+- [x] Calcul ralenti exprès : avancement, puis « Annuler » sans aucune valeur affichée (RG-205). Un bloc abîmé parmi trois : les deux autres sont affichés, avec le total (RG-206).
 - [ ] Une valeur modifiée : seul son bloc change dans le fichier (RG-207). « Copier tout » relu avec les cas du tableau d'essais (RG-208).
-- [ ] Deux étiquettes et deux mots de passe, puis étiquettes inversées (RG-209). Mot de passe changé quand tout est ouvert, puis quand une valeur manque : chiffré de nouveau seulement dans le premier cas (RG-214).
-- [ ] Bascule entre « Liste » et « YAML » après une modification : même contenu, vue YAML non modifiable, choix retrouvé après redémarrage (RG-215).
-- [ ] Textes repères saisis dans chaque champ, puis outil changé, erreur et fermeture : absents de `session/`, `.cache/`, `settings.toml` et `logs/`, avec moins et plus de 1 Mo de contenu (RG-196, RG-210).
-- [ ] Moins de 1 Mo : aucun fichier créé. Plus de 1 Mo : cache créé en quittant l'outil, contenu retrouvé au retour, fichier supprimé (RG-210, RG-212).
-- [ ] Arrêt brutal avec un cache : supprimé au lancement suivant, sans ouvrir l'outil. Deux lancements n'ont pas la même clé (RG-211, RG-212).
-- [ ] Disque plein simulé, puis cache abîmé (RG-213).
+- [x] Deux étiquettes et deux mots de passe, puis étiquettes inversées (RG-209). Mot de passe changé quand tout est ouvert, puis quand une valeur manque : chiffré de nouveau seulement dans le premier cas (RG-214).
+- [x] Bascule entre « Liste » et « YAML » après une modification : même contenu, vue YAML non modifiable, choix retrouvé après redémarrage (RG-215).
+- [x] Textes repères saisis dans chaque champ, puis outil changé, erreur et fermeture : absents de `session/`, `.cache/`, `settings.toml` et `logs/`, avec moins et plus de 1 Mo de contenu (RG-196, RG-210).
+- [x] Moins de 1 Mo : aucun fichier créé. Plus de 1 Mo : cache créé en quittant l'outil, contenu retrouvé au retour, fichier supprimé (RG-210, RG-212).
+- [x] Arrêt brutal avec un cache : supprimé au lancement suivant, sans ouvrir l'outil. Deux lancements n'ont pas la même clé (RG-211, RG-212).
+- [x] Disque plein simulé, puis cache abîmé (RG-213).
 - [x] Champs retrouvés après un passage par un autre outil (RG-197).
 - [x] Fermer avec un texte ou un mot de passe modifié non copié, copié, puis non modifié : prévenu seulement dans le premier cas (RG-199).
 - [x] « Effacer » vide tout, et `Ctrl` + `Z` ne ramène rien (RG-200).
-- [ ] Chaque état de RG-201. « Chiffré » non modifiable, mais remplaçable (RG-202).
+- [x] Chaque état de RG-201. « Chiffré » non modifiable, mais remplaçable (RG-202).
 - [x] Chaque limite de taille, juste en dessous et juste au-dessus (RG-203).
 - [x] La logique se teste sans egui (RG-19), et l'outil n'utilise pas le code du JWT (RG-20).
 
@@ -280,7 +280,7 @@ Les vaults de test sont produits par le vrai `ansible-vault`, avec de fausses do
 |---|---|---|---|
 | **1** | Champ de texte du JWT déplacé dans la partie commune, sans changement visible. Onglet Ansible Vault, lecture, mot de passe, blocs YAML, copie hors historique (F-38, F-41 en lecture, F-43) | Usage 1 : coller un vault et le lire. Le JWT marche comme avant | Fait |
 | **2** | Chiffrer, modifier, changer le mot de passe, forme du vault, étiquette, avertissement à la fermeture (F-39, F-40, F-41, F-42, F-44) | Usage 2 : créer un vault, modifier sa valeur ou son mot de passe, et le relire avec `ansible-vault` | Fait |
-| **3** | Valeurs d'un YAML en liste ou en YAML clair, un mot de passe par étiquette, cache chiffré (F-45, F-48) | Usage 3 : coller un fichier YAML entier, changer une valeur, recopier le fichier | Prévu |
+| **3** | Valeurs d'un YAML en liste ou en YAML clair, un mot de passe par étiquette, cache chiffré (F-45, F-48) | Usage 3 : coller un fichier YAML entier, changer une valeur, recopier le fichier | Fait |
 
 Le déplacement du champ de texte est imposé par RG-20 : un outil n'utilise pas le code d'un autre.
 

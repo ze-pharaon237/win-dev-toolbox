@@ -1,5 +1,6 @@
 //! Trouve le vault dans un texte collé : le contenu d'un fichier, ou un bloc YAML (RG-175, RG-180 à
-//! RG-182), et où il est écrit, pour ne remplacer que lui (RG-223). Sans egui (RG-19).
+//! RG-182), et où il est écrit, pour ne remplacer que lui (RG-223). Trouve aussi tous ceux d'un YAML
+//! (RG-204). Sans egui (RG-19).
 
 use std::ops::Range;
 
@@ -53,6 +54,18 @@ pub struct Block {
     pub is_folded: bool,
 }
 
+/// RG-204 : un vault parmi ceux d'un YAML.
+pub struct Found {
+    /// Celle de `!vault`, ou du vault s'il n'est pas une valeur YAML. La première est la ligne 1.
+    pub line: usize,
+    pub name: String,
+    /// Lue même si le vault est abîmé.
+    pub label: String,
+    /// Écrit après `!vault |`.
+    pub is_value: bool,
+    pub vault: Result<Pasted, Problem>,
+}
+
 /// Une ligne sans son retour à la ligne, et sa place.
 struct Line<'a> {
     text: &'a str,
@@ -69,10 +82,40 @@ impl Line<'_> {
     }
 }
 
+/// Le seul vault du texte.
 pub fn find(text: &str) -> Result<Pasted, Problem> {
+    let lines = cut(text);
+    let mut starts = headers(&lines);
+    let first = starts.next().ok_or(Problem::NotAVault)?;
+    // RG-181
+    let others = starts.count();
+    if others > 0 {
+        return Err(Problem::Several(others + 1));
+    }
+    read_vault(text, &lines, first)
+}
+
+/// RG-204 : tous les vaults du texte, dans l'ordre. Un vault abîmé n'empêche pas de lire les autres.
+pub fn find_all(text: &str) -> Vec<Found> {
+    let lines = cut(text);
+    headers(&lines)
+        .map(|first| {
+            let tag = tag_line(&lines, first);
+            let label = lines[first].text.split(';').nth(3).unwrap_or_default();
+            Found {
+                line: 1 + tag.as_ref().map_or(first, |(line, _)| *line),
+                is_value: tag.is_some(),
+                name: tag.map(|(_, block)| block.name).unwrap_or_default(),
+                label: label.trim().to_owned(),
+                vault: read_vault(text, &lines, first),
+            }
+        })
+        .collect()
+}
+
+fn cut(text: &str) -> Vec<Line<'_>> {
     let mut start = 0;
-    let lines: Vec<_> = text
-        .split_inclusive('\n')
+    text.split_inclusive('\n')
         .map(|line| {
             let place = start;
             start += line.len();
@@ -81,34 +124,39 @@ pub fn find(text: &str) -> Result<Pasted, Problem> {
                 start: place,
             }
         })
-        .collect();
-    let mut starts = lines
+        .collect()
+}
+
+/// Les premières lignes des vaults. Celle d'un vault mis en commentaire commence par `#`.
+fn headers(lines: &[Line<'_>]) -> impl Iterator<Item = usize> {
+    lines
         .iter()
         .enumerate()
         .filter(|(_, line)| line.text.trim().starts_with(MARKER))
-        .map(|(index, _)| index);
-    let first = starts.next().ok_or(Problem::NotAVault)?;
-    // RG-181
-    let others = starts.count();
-    if others > 0 {
-        return Err(Problem::Several(others + 1));
-    }
+        .map(|(index, _)| index)
+}
+
+/// La ligne `!vault |` d'un vault, s'il est une valeur YAML.
+fn tag_line(lines: &[Line<'_>], first: usize) -> Option<(usize, Block)> {
+    let line = lines[..first].iter().rposition(|line| !line.is_blank())?;
+    Some((line, read_block(lines[line].text)?))
+}
+
+/// `first` est la première ligne du vault.
+fn read_vault(text: &str, lines: &[Line<'_>], first: usize) -> Result<Pasted, Problem> {
     let header = &lines[first];
     let label = check_header(header.text.trim())?;
     let (digits, end) = read_digits(&lines[first..])?;
     let header_start = header.start + indentation(header.text);
-    let tag_line = lines[..first].iter().rfind(|line| !line.is_blank());
-    let mut block = tag_line.and_then(|line| read_block(line.text));
-    if let Some(block) = &mut block {
+    let mut place_start = header.start;
+    let block = tag_line(lines, first).map(|(line, mut block)| {
+        place_start = lines[line].start;
         header.text[..indentation(header.text)].clone_into(&mut block.indentation);
         if text[header.end()..].starts_with("\r\n") {
             block.line_end = "\r\n";
         }
-    }
-    let place_start = match tag_line {
-        Some(line) if block.is_some() => line.start,
-        _ => header.start,
-    };
+        block
+    });
     Ok(Pasted {
         digits,
         label,

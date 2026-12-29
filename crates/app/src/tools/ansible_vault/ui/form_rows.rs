@@ -1,4 +1,4 @@
-//! Sous le titre de « Chiffré » : « Fichier » ou « Valeur YAML », puis le nom de la valeur (RG-191,
+//! Sous le titre de « Chiffré » : « Vault brut » ou « Valeur YAML », puis le nom de la valeur (RG-191,
 //! RG-192).
 
 use eframe::egui::{Id, Ui};
@@ -7,7 +7,7 @@ use super::actions::Action;
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{reading::CLEAR_LIMIT, shape::Form},
+        domain::{reading::SHORT_TEXT_LIMIT, shape::Form},
         texts::Texts,
     },
     ui::components::text_field::{Options, one_line},
@@ -45,7 +45,7 @@ impl VaultTool {
                         title,
                         &texts.value_name,
                         texts.fields(),
-                        CLEAR_LIMIT,
+                        SHORT_TEXT_LIMIT,
                     )
                 };
                 let width = ui.available_width();

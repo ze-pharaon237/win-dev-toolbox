@@ -134,7 +134,7 @@ impl Shape {
     }
 
     /// RG-192 : le bloc collé, avec d'autres chiffres ou un autre nom.
-    fn rewrite(&self, digits: &str, block: &Block) -> String {
+    pub(super) fn rewrite(&self, digits: &str, block: &Block) -> String {
         let mut first = block.before.clone();
         let mut indentation = block.indentation.clone();
         if self.name != block.name {

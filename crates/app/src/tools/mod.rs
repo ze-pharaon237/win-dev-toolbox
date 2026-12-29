@@ -82,6 +82,6 @@ pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {
     let root = folder.writable_root();
     vec![
         Box::new(jwt::JwtTool::new(Arc::clone(logger), root)),
-        Box::new(ansible_vault::VaultTool::new(Arc::clone(logger))),
+        Box::new(ansible_vault::VaultTool::new(Arc::clone(logger), root)),
     ]
 }

@@ -38,7 +38,11 @@ impl Page {
         };
         let request = Request::Read {
             encrypted: encrypted.to_owned(),
-            password: password.to_owned(),
+            passwords: Passwords {
+                single: password.to_owned(),
+                by_label: Vec::new(),
+            },
+            progress: Arc::default(),
         };
         page.apply(run(request, &Cancel::default()).expect("not cancelled"));
         page

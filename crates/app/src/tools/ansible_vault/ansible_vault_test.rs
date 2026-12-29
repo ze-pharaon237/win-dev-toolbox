@@ -19,10 +19,7 @@ use egui_kittest::{
 };
 
 use super::{
-    domain::{
-        encryption::encryption_test::seal,
-        reading::{CLEAR_LIMIT, ENCRYPTED_LIMIT},
-    },
+    domain::{encryption::encryption_test::seal, settings::OnClose},
     *,
 };
 use crate::{
@@ -34,9 +31,15 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "ansible_vault_cache_test.rs"]
+mod ansible_vault_cache_test;
 #[path = "ansible_vault_editing_test.rs"]
 mod ansible_vault_editing_test;
+#[path = "ansible_vault_list_test.rs"]
+mod ansible_vault_list_test;
 
+const CLEAR_LIMIT: usize = 1024 * 1024;
+const ENCRYPTED_LIMIT: usize = 5 * CLEAR_LIMIT;
 const PASSWORD: &str = "faux-mot-de-passe";
 const FILE: &str = include_str!("test_vaults/file-1.1.txt");
 const FILE_TEXT: &str = "utilisateur: test\nmot: valeur-fausse\n";
@@ -89,7 +92,7 @@ impl Bench {
             })
             .build_ui_state(
                 move |ui, tool: &mut VaultTool| tool.ui(ui, language),
-                VaultTool::with(logger, worker, Box::new(copy)),
+                VaultTool::with(logger, folder.writable_root(), worker, Box::new(copy)),
             );
         harness.run();
         Self {
@@ -112,13 +115,19 @@ impl Bench {
     fn settle(&mut self) {
         for _ in 0..5000 {
             self.harness.run();
-            if !self.tool().is_waiting() {
+            if !self.tool().is_waiting() && self.tool().away.is_none() {
                 self.harness.run();
                 return;
             }
             thread::sleep(Duration::from_millis(1));
         }
         panic!("the computation never ends");
+    }
+
+    /// Une autre page remplace l'outil.
+    fn leave(&mut self) {
+        let ctx = self.harness.ctx.clone();
+        self.harness.state_mut().hidden(&ctx);
     }
 
     fn click_with(&mut self, at: Pos2, button: PointerButton) {
@@ -132,6 +141,13 @@ impl Bench {
             });
         }
         self.harness.run();
+    }
+
+    /// Ouvre une valeur de la liste.
+    fn open_value(&mut self, name: &str) {
+        let row = self.harness.get_by_role_and_label(Role::Button, name);
+        let at = row.rect().left_center() + vec2(40.0, 0.0);
+        self.click_with(at, PointerButton::Primary);
     }
 
     fn click(&mut self, name: &str) {
@@ -210,6 +226,11 @@ impl Bench {
         seen.lock().expect("not poisoned").clone()
     }
 
+    /// L'état affiché en haut de la page, avec son icône.
+    fn has_state(&self, icon: &str, text: &str) -> bool {
+        self.shows(&format!("{icon} {text}"))
+    }
+
     fn shows(&self, part: &str) -> bool {
         fn contains(shape: &Shape, part: &str) -> bool {
             match shape {
@@ -279,7 +300,7 @@ fn each_problem_has_its_message() {
     for (text, message) in [
         ("faux-secret", "Ce texte n'est pas un vault."),
         (&FILE[..200], "Ce vault est incomplet ou abîmé."),
-        (&format!("{FILE}{NAMED}"), "Ce texte contient 2 vaults."),
+        (&format!("{FILE}{FILE}"), "Ce texte contient 2 vaults, mais"),
         (&FILE.replace(";1.1;", ";1.3;"), "Vault en version 1.3"),
         (&FILE.replace("AES256", "AES"), "Chiffrement AES :"),
     ] {
@@ -407,7 +428,7 @@ fn the_vault_is_an_ordinary_text() {
     bench.harness.run();
     bench.harness.event(Input::Paste(NAMED.to_owned()));
     bench.settle();
-    assert!(bench.shows("Ce texte contient 2 vaults."));
+    assert_eq!(bench.tool().list.as_ref().map(List::len), Some(2));
     bench.paste_over("Chiffré", NAMED);
     assert_eq!(bench.clear(), "valeur-fausse");
 }
@@ -615,7 +636,7 @@ fn a_crash_is_announced() {
     assert!(bench.shows("Mot de passe manquant"));
 }
 
-// RG-138, RG-196 : seule la taille des blocs est retenue, jamais un contenu.
+// RG-138, RG-196, RG-215 : seules la taille des blocs et la vue sont retenues, jamais un contenu.
 #[test]
 fn only_the_sizes_are_kept() {
     let mut bench = Bench::new();
@@ -634,7 +655,7 @@ fn only_the_sizes_are_kept() {
     let section = section.expect("a changed size");
     let text = toml::to_string(&section).expect("valid TOML");
     assert!(
-        text.starts_with("[sizes]\ncolumns = ") && text.lines().count() == 2,
+        text.contains("view = \"list\"\n\n[sizes]\ncolumns = ") && text.lines().count() == 9,
         "{text}"
     );
 
@@ -644,7 +665,7 @@ fn only_the_sizes_are_kept() {
     assert_eq!(tool.columns.size(), bench.tool().columns.size());
     assert_eq!(tool.changed_settings(), None);
     assert!(tool.load_settings(&toml::Value::Integer(1)).is_err());
-    assert!(!tool.has_settings_group());
+    assert!(tool.has_settings_group());
 }
 
 // RG-60, RG-138 : à la taille minimale, tout tient dans la fenêtre, dans les deux langues.

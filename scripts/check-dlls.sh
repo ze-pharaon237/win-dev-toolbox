@@ -4,7 +4,7 @@
 set -eu
 
 # À compléter seulement avec des DLL présentes sur tout Windows 10 ou 11.
-allowed='advapi32|bcrypt|bcryptprimitives|combase|comctl32|comdlg32|dwmapi|gdi32|imm32'
+allowed='advapi32|bcrypt|bcryptprimitives|combase|comctl32|comdlg32|crypt32|dwmapi|gdi32|imm32'
 allowed="$allowed|kernel32|msvcrt|ntdll|ole32|oleaut32|opengl32|propsys|shell32|shlwapi"
 allowed="$allowed|user32|userenv|uxtheme|winmm|ws2_32|api-ms-win-[a-z0-9-]+"
 # RG-23 : la DLL de connexion n'est permise que si elle est demandée, donc pour updater.exe.

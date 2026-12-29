@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use eframe::egui::Ui;
+use eframe::egui::{Context, Ui};
 
 use super::{
-    calculation::Interruption, clear_block, encrypted_block, form_rows, password_row,
-    vault_id_field,
+    calculation::Interruption, clear_block, clear_yaml, encrypted_block, form_rows,
+    label_passwords, password_row, vault_id_field,
 };
 use crate::{
     core::logger::TaskEnd,
@@ -15,6 +15,7 @@ use crate::{
         domain::{
             linked::{Known, Secret, State},
             password,
+            settings::View,
             shape::Form,
         },
     },
@@ -31,6 +32,12 @@ pub enum Action {
     CopyEncrypted,
     /// RG-198 : une copie faite dans un champ secret.
     CopySecret(String),
+    /// RG-208 : « Copier tout ».
+    CopyAll,
+    /// RG-226 : ouvre une valeur de la liste.
+    Select(usize),
+    /// RG-215
+    View(View),
     /// RG-190
     MoveToEncrypted,
     Cancel,
@@ -45,7 +52,10 @@ impl VaultTool {
                 self.must_read = true;
                 self.follow_typing(ui, change);
             }
-            Action::Followed(change) => self.follow_typing(ui, change),
+            Action::Followed(change) => {
+                self.keep_typed_value();
+                self.follow_typing(ui, change);
+            }
             Action::Form(form) => {
                 self.form = form;
                 self.submit(ui);
@@ -62,6 +72,22 @@ impl VaultTool {
                 self.copies_when_ready = true;
             }
             Action::CopySecret(text) => self.copy_secret(ui, text),
+            Action::CopyAll => {
+                if let Some(list) = &self.list {
+                    let text = list.write_clear();
+                    self.copy_secret(ui, text);
+                }
+            }
+            Action::Select(index) => {
+                self.selected = Some(index);
+                // Un autre texte : `Ctrl` + `Z` ne doit pas ramener celui de l'ancienne valeur.
+                self.clear.erase(ui.ctx(), clear_block::id());
+                self.show_selected_value();
+            }
+            Action::View(view) => {
+                self.settings.view = view;
+                self.write_clear_yaml();
+            }
             Action::MoveToEncrypted => {
                 self.encrypted.set(self.clear.text().to_owned());
                 self.encrypted.set_lock(None);
@@ -73,10 +99,21 @@ impl VaultTool {
                 let elapsed = self.worker.waiting_for().unwrap_or_default();
                 self.worker.cancel();
                 self.log(TaskEnd::Cancelled, elapsed);
+                if self.must_read {
+                    // RG-205 : les valeurs affichées seraient celles d'un autre texte.
+                    self.list = None;
+                    self.selected = None;
+                    self.clear.erase(ui.ctx(), clear_block::id());
+                    self.write_clear_yaml();
+                }
                 self.interrupt(Interruption::Cancelled);
             }
             Action::Retry => self.submit(ui),
-            Action::Erase => self.erase(ui),
+            Action::Erase => {
+                self.erase(ui.ctx());
+                // RG-233. Un échec est repris à la fermeture.
+                let _ = self.kept.remove();
+            }
         }
     }
 
@@ -85,6 +122,11 @@ impl VaultTool {
         // RG-216 : ce que j'ai mis dans « Chiffré » se reprend toujours.
         if self.must_read {
             return !self.encrypted.is_blank();
+        }
+        if let Some(list) = &self.list {
+            return self.interruption.is_none()
+                && !list.lacks_a_password(&self.typed_passwords())
+                && (self.is_waiting() || self.state != State::AlreadyAVault);
         }
         let original = self.known.original.as_deref();
         if self.interruption.is_some() || !self.shape().is_allowed(original) {
@@ -111,6 +153,10 @@ impl VaultTool {
         if self.must_read {
             return;
         }
+        if let Some(list) = &mut self.list {
+            list.mark_as_copied();
+            return;
+        }
         let Known { opened, made, .. } = &self.known;
         let secret = match self.state {
             State::Opened => opened.as_ref(),
@@ -124,6 +170,9 @@ impl VaultTool {
 
     /// RG-199 : le texte clair ou le mot de passe n'est plus celui du vault lu ou copié.
     pub(in crate::tools::ansible_vault) fn has_uncopied_change(&self) -> bool {
+        if let Some(list) = self.list.as_ref().filter(|_| !self.must_read) {
+            return list.has_uncopied_change(&self.typed_passwords());
+        }
         let is_new = self.known.original.is_none();
         if self.must_read || self.known.is_closed() || (is_new && self.clear.text().is_empty()) {
             return false;
@@ -139,16 +188,22 @@ impl VaultTool {
     }
 
     /// RG-200 : tout, mot de passe et historique d'annulation compris.
-    fn erase(&mut self, ui: &Ui) {
+    pub(super) fn erase(&mut self, ctx: &Context) {
         self.worker.cancel();
+        // RG-212 : au cas où sa suppression aurait échoué au retour.
+        self.cache.remove();
+        for row in &mut self.label_passwords {
+            row.field.erase(ctx, label_passwords::id(&row.name));
+        }
         for (field, id) in [
             (&mut self.encrypted, encrypted_block::id()),
             (&mut self.password, password_row::id()),
             (&mut self.clear, clear_block::id()),
             (&mut self.label, vault_id_field::id()),
             (&mut self.name, form_rows::name_id()),
+            (&mut self.clear_yaml, clear_yaml::id()),
         ] {
-            field.erase(ui.ctx(), id);
+            field.erase(ctx, id);
         }
         self.is_password_shown = false;
         self.form = Form::default();
@@ -162,5 +217,9 @@ impl VaultTool {
         self.interruption = None;
         self.is_abandoned = false;
         self.is_copy_ordinary = false;
+        self.list = None;
+        self.label_passwords.clear();
+        self.selected = None;
+        self.is_cache_lost = false;
     }
 }

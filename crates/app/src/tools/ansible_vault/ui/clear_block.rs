@@ -1,4 +1,5 @@
-//! Le bloc « Clair » : le texte déchiffré, ou celui à chiffrer (F-39, F-40).
+//! Le bloc « Clair » : le texte déchiffré, ou celui à chiffrer (F-39, F-40). Avec un YAML, le même
+//! champ montre la valeur ouverte sous la liste (RG-226).
 
 use eframe::egui::{Id, Rect, Ui};
 
@@ -9,7 +10,7 @@ use super::{
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{clear_text::with_crlf, linked::State, reading::CLEAR_LIMIT, shape::Form},
+        domain::{clear_text::with_crlf, linked::State, reading::Problem, shape::Form},
         texts::Texts,
     },
     ui::components::{
@@ -33,6 +34,21 @@ impl VaultTool {
         texts: &Texts,
         actions: &mut Vec<Action>,
     ) {
+        if self.list.is_some() {
+            self.show_values(ui, area, texts, actions);
+        } else {
+            self.show_clear_field(ui, area, &texts.clear_text, texts, actions);
+        }
+    }
+
+    pub(super) fn show_clear_field(
+        &mut self,
+        ui: &mut Ui,
+        area: Rect,
+        name: &str,
+        texts: &Texts,
+        actions: &mut Vec<Action>,
+    ) {
         let mut clicks = Clicks::default();
         let mut toggles = false;
         // RG-221
@@ -42,9 +58,9 @@ impl VaultTool {
         block::show(
             ui,
             area,
-            &texts.clear_text,
-            |ui| toggles = lock_button(ui, texts.fields(), &texts.clear_text, is_locked, can_edit),
-            |ui| clicks.show(ui, texts.fields(), &texts.clear_text, can_copy, can_edit),
+            name,
+            |ui| toggles = lock_button(ui, texts.fields(), name, is_locked, can_edit),
+            |ui| clicks.show(ui, texts.fields(), name, can_copy, can_edit),
             |ui, title| {
                 bottom_messages(ui, self.has_clear_messages(), |ui| {
                     self.clear_messages(ui, texts, actions);
@@ -57,7 +73,13 @@ impl VaultTool {
                         Access::ReadOnly
                     },
                     has_numbers: true,
-                    ..Options::new(id(), title, &texts.clear_text, texts.fields(), CLEAR_LIMIT)
+                    ..Options::new(
+                        id(),
+                        title,
+                        name,
+                        texts.fields(),
+                        self.settings.text_limit(),
+                    )
                 };
                 // RG-198 : le menu du clic droit copie aussi.
                 let (change, copied) = private_copy::catch(ui, |ui| self.clear.show(ui, &options));
@@ -80,27 +102,41 @@ impl VaultTool {
         if self.is_crlf { with_crlf(&text) } else { text }
     }
 
+    /// RG-206 : pourquoi la valeur ouverte sous la liste n'est pas déchiffrée.
+    fn selected_problem(&self) -> Option<&Problem> {
+        self.list.as_ref()?.problem(self.selected?)
+    }
+
     /// RG-190
     fn holds_a_vault(&self) -> bool {
+        if let Some((list, index)) = self.list.as_ref().zip(self.selected) {
+            return list.holds_a_vault(index);
+        }
         self.is_up_to_date() && self.state == State::AlreadyAVault
     }
 
     /// RG-189
     fn has_final_line_break(&self) -> bool {
-        self.form == Form::YamlValue && self.clear.text().ends_with('\n')
+        (self.list.is_some() || self.form == Form::YamlValue) && self.clear.text().ends_with('\n')
     }
 
     fn has_clear_messages(&self) -> bool {
         self.clear.too_long
             || self.is_crlf
             || self.binary_size().is_some()
+            || self.selected_problem().is_some()
             || self.holds_a_vault()
             || self.has_final_line_break()
     }
 
     fn clear_messages(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        too_long_message(ui, &self.clear, CLEAR_LIMIT, texts);
-        if self.holds_a_vault() {
+        too_long_message(ui, &self.clear, self.settings.text_limit(), texts);
+        if let Some(problem) = self.selected_problem() {
+            message::error(ui, &texts.problem(problem));
+        }
+        if self.holds_a_vault() && self.list.is_some() {
+            message::warning(ui, &texts.value_already_a_vault);
+        } else if self.holds_a_vault() {
             message::warning(ui, &texts.already_a_vault);
             if ui.button(&texts.move_to_encrypted).clicked() {
                 actions.push(Action::MoveToEncrypted);

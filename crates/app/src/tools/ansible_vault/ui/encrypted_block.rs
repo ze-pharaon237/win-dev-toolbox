@@ -7,7 +7,7 @@ use super::{actions::Action, calculation::Interruption};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{linked::State, reading::ENCRYPTED_LIMIT},
+        domain::{linked::State, value_list::List},
         texts::Texts,
     },
     ui::components::{
@@ -22,6 +22,9 @@ use crate::{
 /// RG-125 : RAM prise par un gros texte modifiable. Un vault a des lignes courtes, comme un JSON mis en
 /// forme : c'est la mesure faite pour le JWT.
 pub(super) const MEMORY_PER_BYTE: usize = 260;
+
+/// Un message ne cite pas plus de lignes.
+const SHOWN_LINES: usize = 5;
 
 pub(super) fn id() -> Id {
     Id::unique("vault_encrypted")
@@ -54,7 +57,10 @@ impl VaultTool {
             |ui| toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true),
             |ui| clicks.copy_and_paste(ui, texts.fields(), &texts.encrypted, can_copy),
             |ui, title| {
-                self.show_form_rows(ui, texts, actions);
+                // RG-228
+                if self.list.is_none() {
+                    self.show_form_rows(ui, texts, actions);
+                }
                 bottom_messages(ui, self.has_messages(), |ui| {
                     self.encrypted_messages(ui, texts, actions);
                 });
@@ -64,7 +70,7 @@ impl VaultTool {
                     title,
                     &texts.encrypted,
                     texts.fields(),
-                    ENCRYPTED_LIMIT,
+                    self.settings.encrypted_limit(),
                 );
                 let size = self.encrypted.text().len();
                 let (change, copied) =
@@ -88,11 +94,18 @@ impl VaultTool {
         }
     }
 
+    /// RG-182 : dans une liste, les lignes à corriger.
+    fn folded_lines(&self) -> Vec<usize> {
+        let list = self.list.as_ref();
+        list.map(List::folded_lines).unwrap_or_default()
+    }
+
     fn has_messages(&self) -> bool {
         self.is_slow()
             || self.interruption.is_some()
             || self.encrypted.too_long
             || self.known.is_folded
+            || !self.folded_lines().is_empty()
             || matches!(self.state, State::Failed(_))
             || !self.shape().is_name_allowed(self.known.original.as_deref())
     }
@@ -102,6 +115,11 @@ impl VaultTool {
         if self.is_slow() {
             ui.horizontal(|ui| {
                 ui.label(&texts.computing);
+                // RG-205
+                if let Some((done, total)) = self.progress.get() {
+                    let text = texts.progress.replace("{done}", &done.to_string());
+                    ui.label(text.replace("{total}", &total.to_string()));
+                }
                 if ui.button(&texts.cancel).clicked() {
                     actions.push(Action::Cancel);
                 }
@@ -116,7 +134,7 @@ impl VaultTool {
                 actions.push(Action::Retry);
             }
         }
-        too_long_message(ui, &self.encrypted, ENCRYPTED_LIMIT, texts);
+        too_long_message(ui, &self.encrypted, self.settings.encrypted_limit(), texts);
         if self.is_up_to_date()
             && let State::Failed(problem) = &self.state
         {
@@ -128,6 +146,13 @@ impl VaultTool {
         }
         if self.known.is_folded {
             message::warning(ui, &texts.folded);
+        }
+        let lines = self.folded_lines();
+        if !lines.is_empty() {
+            let more = if lines.len() > SHOWN_LINES { "…" } else { "" };
+            let lines = lines.iter().take(SHOWN_LINES).map(usize::to_string);
+            let lines = lines.collect::<Vec<_>>().join(", ") + more;
+            message::warning(ui, &texts.folded_values.replace("{lines}", &lines));
         }
     }
 }

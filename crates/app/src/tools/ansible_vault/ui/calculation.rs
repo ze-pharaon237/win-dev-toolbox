@@ -1,6 +1,6 @@
 //! Le suivi des calculs : quand les lancer, et quoi faire de leur résultat (RG-144 à RG-148, RG-176).
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use eframe::egui::Ui;
 
@@ -13,7 +13,8 @@ use crate::{
         MARGIN, NAME, SLOW, VaultTool,
         domain::{
             clear_text::ClearText,
-            linked::{Known, Report, Request, State},
+            linked::{Known, Passwords, Report, Request, State},
+            progress::Progress,
             reading::Content,
             shape::Shape,
         },
@@ -21,8 +22,8 @@ use crate::{
     ui::components::text_field::Change,
 };
 
-/// RG-176 : la pause après la dernière frappe, en secondes.
-const PAUSE: f64 = 0.3;
+/// RG-205 : entre deux affichages de l'avancement.
+const REFRESH: Duration = Duration::from_millis(100);
 
 /// RG-146, RG-148 : pourquoi le dernier calcul n'a pas de résultat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +45,14 @@ impl VaultTool {
     /// Le texte clair est celui du vault et du mot de passe affichés.
     pub(super) fn is_up_to_date(&self) -> bool {
         !self.is_waiting() && self.interruption.is_none()
+    }
+
+    /// RG-147 : le calcul est à refaire au retour dans l'outil.
+    pub(in crate::tools::ansible_vault) fn abandon(&mut self) {
+        self.worker.cancel();
+        self.due = None;
+        self.copies_when_ready = false;
+        self.is_abandoned = true;
     }
 
     pub(in crate::tools::ansible_vault) fn follow_worker(&mut self, ui: &Ui) {
@@ -77,6 +86,12 @@ impl VaultTool {
         self.state = report.state;
         // Un texte où aucun vault n'est trouvé sera relu en entier au prochain changement.
         self.must_read = self.known.original.is_none() && matches!(self.state, State::Failed(_));
+        self.list = report.list;
+        if let Some(passwords) = report.passwords {
+            // Un nouveau texte vient d'être lu.
+            self.selected = None;
+            self.place_passwords(passwords);
+        }
         if let Some(text) = report.encrypted {
             self.encrypted.set(text);
         }
@@ -92,6 +107,63 @@ impl VaultTool {
             self.form = form;
             self.name.set(name);
             self.label.set(label);
+        }
+        self.show_selected_value();
+        self.write_clear_yaml();
+    }
+
+    /// Tous les champs de mot de passe.
+    pub(super) fn passwords(&self) -> Passwords {
+        let rows = self.label_passwords.iter();
+        let by_label = rows.map(|row| (row.name.clone(), row.field.text().to_owned()));
+        Passwords {
+            single: self.password.text().to_owned(),
+            by_label: by_label.collect(),
+        }
+    }
+
+    /// RG-228 : un champ par étiquette de la liste, ou celui du vault seul.
+    fn place_passwords(&mut self, passwords: Vec<String>) {
+        let mut old = std::mem::take(&mut self.label_passwords);
+        let Some(list) = &self.list else {
+            if let Some(password) = passwords.into_iter().next() {
+                self.password.set(password);
+            }
+            return;
+        };
+        let labels = &list.document.labels;
+        for (label, password) in labels.iter().zip(passwords) {
+            // Le champ d'une étiquette déjà affichée garde son curseur et son historique.
+            let place = old.iter().position(|row| row.name == label.name);
+            let mut row = place.map(|place| old.remove(place)).unwrap_or_default();
+            label.name.clone_into(&mut row.name);
+            row.count = label.count;
+            row.field.set(password);
+            self.label_passwords.push(row);
+        }
+    }
+
+    /// RG-226 : le texte de la valeur ouverte sous la liste. Le champ ne bouge pas s'il l'a déjà.
+    pub(super) fn show_selected_value(&mut self) {
+        let Some((list, index)) = self.list.as_ref().zip(self.selected) else {
+            return;
+        };
+        let content = list.text(index).unwrap_or_default();
+        if content != self.clear_text().into_content() {
+            let clear = ClearText::from_content(content.to_owned());
+            self.clear.set(clear.text);
+            self.is_crlf = clear.is_crlf;
+        }
+    }
+
+    /// RG-207 : ce que je viens de taper va dans la valeur ouverte.
+    pub(super) fn keep_typed_value(&mut self) {
+        if !self.can_edit_clear() {
+            return;
+        }
+        let text = self.clear_text().into_content();
+        if let Some((list, index)) = self.list.as_mut().zip(self.selected) {
+            list.set_text(index, &text);
         }
     }
 
@@ -110,6 +182,9 @@ impl VaultTool {
 
     /// RG-179
     pub(super) fn binary_size(&self) -> Option<usize> {
+        if let Some(list) = &self.list {
+            return list.binary_size(self.selected?);
+        }
         match &self.known.opened.as_ref()?.content {
             Content::Binary(bytes) => Some(bytes.len()),
             Content::Text(_) => None,
@@ -118,6 +193,10 @@ impl VaultTool {
 
     /// RG-179, RG-222 : seul un texte connu se modifie.
     pub(super) fn can_edit_clear(&self) -> bool {
+        if let Some(list) = &self.list {
+            let text = self.selected.and_then(|index| list.text(index));
+            return !self.must_read && text.is_some();
+        }
         !self.must_read && !self.known.is_closed() && self.binary_size().is_none()
     }
 
@@ -144,11 +223,21 @@ impl VaultTool {
         self.is_abandoned = false;
         self.interruption = None;
         self.copies_when_ready = false;
+        // RG-213 : la page a de nouveau un contenu.
+        self.is_cache_lost = false;
+        self.progress = Arc::new(Progress::default());
         let password = self.password.text().to_owned();
         let request = if self.must_read {
             Request::Read {
                 encrypted: self.encrypted.text().to_owned(),
-                password,
+                passwords: self.passwords(),
+                progress: Arc::clone(&self.progress),
+            }
+        } else if let Some(list) = &self.list {
+            Request::FollowList {
+                list: list.clone(),
+                passwords: self.typed_passwords(),
+                progress: Arc::clone(&self.progress),
             }
         } else {
             Request::Follow {
@@ -167,10 +256,11 @@ impl VaultTool {
         match change {
             Change::Pasted => self.submit(ui),
             Change::Typed => {
+                let pause = self.settings.update_delay().as_secs_f64();
                 // Le résultat en cours ne correspond plus à la saisie.
                 self.worker.cancel();
                 self.copies_when_ready = false;
-                self.due = Some(ui.input(|input| input.time) + PAUSE);
+                self.due = Some(ui.input(|input| input.time) + pause);
             }
         }
     }
@@ -184,10 +274,12 @@ impl VaultTool {
             let delay = Duration::from_secs_f64(due - now);
             ui.ctx().request_repaint_after(delay + MARGIN);
         }
-        if let Some(waiting) = self.worker.waiting_for()
-            && waiting < SLOW
-        {
-            ui.ctx().request_repaint_after(SLOW - waiting + MARGIN);
+        if let Some(waiting) = self.worker.waiting_for() {
+            if waiting < SLOW {
+                ui.ctx().request_repaint_after(SLOW - waiting + MARGIN);
+            } else if self.progress.get().is_some() {
+                ui.ctx().request_repaint_after(REFRESH);
+            }
         }
     }
 }

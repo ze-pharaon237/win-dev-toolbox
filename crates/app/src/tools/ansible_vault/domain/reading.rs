@@ -1,19 +1,21 @@
 //! L'ouverture d'un vault (F-38), et pourquoi elle échoue. Sans egui (RG-19).
 
+use serde::{Deserialize, Serialize};
+
 use super::encryption::{Opened, Sealed};
 use crate::core::worker::{Cancel, Cancelled};
 
-/// RG-203 : pour un texte clair, et pour le mot de passe.
-pub const CLEAR_LIMIT: usize = 1024 * 1024;
-/// RG-203 : pour le texte collé dans « Chiffré ». Un vault est quatre fois plus gros que son contenu.
-pub const ENCRYPTED_LIMIT: usize = 5 * CLEAR_LIMIT;
+/// Pour le nom et l'étiquette. Les autres champs suivent le réglage (RG-234).
+pub const SHORT_TEXT_LIMIT: usize = 1024 * 1024;
 
 /// Pourquoi un vault n'est pas déchiffré.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Problem {
     NotAVault,
-    /// RG-181 : leur nombre.
+    /// RG-181 : leur nombre. Aucun n'est une valeur YAML.
     Several(usize),
+    /// Parmi les valeurs d'un YAML, un vault qui n'en est pas une.
+    NotAValue,
     Damaged,
     /// RG-178
     UnsupportedVersion(String),
@@ -23,7 +25,7 @@ pub enum Problem {
 }
 
 /// `Debug` seulement pour les tests : un contenu ne doit jamais finir dans un message (RG-15).
-#[derive(PartialEq, Eq)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(Debug))]
 pub enum Content {
     Text(String),

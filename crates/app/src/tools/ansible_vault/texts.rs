@@ -65,6 +65,44 @@ pub struct Texts {
     pub crlf: String,
     pub unsaved: String,
     pub ordinary_copy: String,
+    pub list: String,
+    pub yaml: String,
+    pub copy_all: String,
+    pub value_title: String,
+    pub unnamed: String,
+    pub empty_value: String,
+    pub no_vault_id: String,
+    pub password_of: String,
+    pub progress: String,
+    pub one_opened: String,
+    pub values_opened: String,
+    pub one_closed: String,
+    pub values_closed: String,
+    pub ignored_password: String,
+    pub folded_values: String,
+    pub not_a_value: String,
+    pub value_already_a_vault: String,
+    pub loading: String,
+    pub cache_lost: String,
+    pub on_close: String,
+    pub on_close_help: String,
+    pub ask: String,
+    pub keep: String,
+    pub discard: String,
+    pub keep_password: String,
+    pub keep_password_help: String,
+    pub encrypt_password: String,
+    pub encrypt_password_help: String,
+    pub yes: String,
+    pub no: String,
+    pub update_delay: String,
+    pub update_delay_help: String,
+    pub no_delay: String,
+    pub millisecond: String,
+    pub second: String,
+    pub max_text: String,
+    pub max_text_help: String,
+    pub no_limit: String,
 }
 
 impl Texts {
@@ -80,11 +118,53 @@ impl Texts {
         &self.language.texts().fields
     }
 
+    /// Le nom d'une étiquette de vault ID.
+    pub fn label<'a>(&'a self, name: &'a str) -> &'a str {
+        if name.is_empty() {
+            &self.no_vault_id
+        } else {
+            name
+        }
+    }
+
+    pub fn delay(&self, milliseconds: u32) -> String {
+        match milliseconds {
+            0 => self.no_delay.clone(),
+            _ if milliseconds.is_multiple_of(1000) => {
+                format!("{} {}", milliseconds / 1000, self.second)
+            }
+            _ => format!("{milliseconds} {}", self.millisecond),
+        }
+    }
+
+    /// RG-206
+    pub fn opened_values(&self, count: usize, total: usize) -> String {
+        // En français, zéro est au singulier. En anglais, il est au pluriel.
+        let is_one = count == 1 || (count == 0 && self.language == Language::French);
+        let text = if is_one {
+            &self.one_opened
+        } else {
+            &self.values_opened
+        };
+        text.replace("{count}", &count.to_string())
+            .replace("{total}", &total.to_string())
+    }
+
+    /// RG-227
+    pub fn closed_values(&self, count: usize) -> String {
+        if count == 1 {
+            self.one_closed.clone()
+        } else {
+            self.values_closed.replace("{count}", &count.to_string())
+        }
+    }
+
     /// Ce qui s'est passé et quoi faire (RG-16).
     pub fn problem(&self, problem: &Problem) -> String {
         match problem {
             Problem::NotAVault => self.not_a_vault.clone(),
             Problem::Several(count) => self.several.replace("{count}", &count.to_string()),
+            Problem::NotAValue => self.not_a_value.clone(),
             Problem::Damaged => self.damaged.clone(),
             Problem::UnsupportedVersion(name) => self.unsupported_version.replace("{name}", name),
             Problem::UnsupportedCipher(name) => self.unsupported_cipher.replace("{name}", name),

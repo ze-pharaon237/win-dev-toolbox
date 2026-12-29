@@ -133,7 +133,8 @@ pub fn show(
     for tool in tools {
         if tool.has_settings_group() {
             section(ui, tool.name(language));
-            tool.show_settings(ui, language);
+            // Deux outils peuvent avoir un réglage du même nom.
+            ui.push_id(tool.settings_name(), |ui| tool.show_settings(ui, language));
         }
     }
 

@@ -1,15 +1,19 @@
-//! Le vault et son texte clair, l'un suivant l'autre (F-38 à F-40, F-44). C'est le calcul du thread de
-//! l'outil (RG-144). Sans egui (RG-19).
+//! Le vault et son texte clair, l'un suivant l'autre (F-38 à F-40, F-44), ou toutes les valeurs d'un
+//! YAML (F-45). C'est le calcul du thread de l'outil (RG-144). Sans egui (RG-19).
 
 use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
 
 use super::{
     clear_text::ClearText,
     encryption::{Sealed, encrypt, new_salt},
     password,
     pasted_text::{self, is_only_a_vault},
+    progress::Progress,
     reading::{Content, Problem, open},
     shape::{Original, Shape},
+    value_list::{Document, List},
 };
 use crate::core::worker::{Cancel, Cancelled};
 
@@ -27,7 +31,7 @@ pub struct Secret {
 
 /// Un vault chiffré ici.
 pub struct Made {
-    digits: String,
+    pub digits: String,
     pub secret: Arc<Secret>,
 }
 
@@ -51,10 +55,25 @@ impl Known {
     }
 }
 
+/// Ce que je sais des mots de passe avant de lire un nouveau texte. Gardé tel quel d'une ouverture à
+/// l'autre, si je le choisis (RG-236) : ces noms sont ceux du fichier.
+#[derive(Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(Debug))]
+pub struct Passwords {
+    /// Celui d'un vault seul.
+    pub single: String,
+    /// RG-209 : l'étiquette et le mot de passe de chaque champ, si une liste est affichée.
+    pub by_label: Vec<(String, String)>,
+}
+
 /// Pas de `Debug` : ces textes ne doivent jamais finir dans un message (RG-15).
 pub enum Request {
     /// « Chiffré » vient de changer.
-    Read { encrypted: String, password: String },
+    Read {
+        encrypted: String,
+        passwords: Passwords,
+        progress: Arc<Progress>,
+    },
     /// Le reste vient de changer.
     Follow {
         known: Known,
@@ -62,6 +81,13 @@ pub enum Request {
         clear: Option<ClearText>,
         password: String,
         shape: Shape,
+    },
+    /// Une valeur de la liste ou un mot de passe vient de changer.
+    FollowList {
+        list: List,
+        /// Dans l'ordre des étiquettes.
+        passwords: Vec<String>,
+        progress: Arc<Progress>,
     },
 }
 
@@ -80,6 +106,8 @@ pub enum State {
     /// RG-190 : « Clair » contient déjà un vault.
     AlreadyAVault,
     Failed(Problem),
+    /// RG-206 : aucune valeur de la liste ne s'ouvre. Chacune a son erreur.
+    NoneOpened,
 }
 
 #[derive(Default)]
@@ -92,14 +120,34 @@ pub struct Report {
     pub clear: Option<ClearText>,
     /// RG-191, RG-192 : la forme du vault qui vient d'être lu.
     pub shape: Option<Shape>,
+    /// F-45 : absente, la page montre un vault seul.
+    pub list: Option<List>,
+    /// Si un texte vient d'être lu : un mot de passe par étiquette de la liste, ou celui du vault seul.
+    pub passwords: Option<Vec<String>>,
 }
 
 pub fn run(request: Request, cancel: &Cancel) -> Result<Report, Cancelled> {
     match request {
         Request::Read {
             encrypted,
-            password,
-        } => read(encrypted, &password, cancel),
+            passwords,
+            progress,
+        } => read(encrypted, passwords, &progress, cancel),
+        Request::FollowList {
+            mut list,
+            passwords,
+            progress,
+        } => {
+            let state = list.follow(&passwords, &progress, cancel)?;
+            let can_write = !matches!(state, State::AlreadyAVault | State::MissingPassword);
+            Ok(Report {
+                // RG-186, RG-190 : l'ancien YAML reste affiché, sans pouvoir être copié.
+                encrypted: can_write.then(|| list.write()),
+                state,
+                list: Some(list),
+                ..Report::default()
+            })
+        }
         Request::Follow {
             known,
             clear,
@@ -109,8 +157,87 @@ pub fn run(request: Request, cancel: &Cancel) -> Result<Report, Cancelled> {
     }
 }
 
+/// RG-181, RG-204 : plusieurs vaults, dont au moins une valeur YAML, donnent une liste.
+fn read(
+    encrypted: String,
+    passwords: Passwords,
+    progress: &Progress,
+    cancel: &Cancel,
+) -> Result<Report, Cancelled> {
+    let found = pasted_text::find_all(&encrypted);
+    cancel.check()?;
+    if found.len() > 1
+        && let Some(document) = Document::new(encrypted.clone(), found, cancel)?
+    {
+        return read_list(List::new(document), passwords, progress, cancel);
+    }
+    let password = passwords.for_a_single_vault(&encrypted);
+    let report = read_single(encrypted, &password, cancel)?;
+    Ok(Report {
+        passwords: Some(vec![password]),
+        ..report
+    })
+}
+
+impl Passwords {
+    pub fn is_empty(&self) -> bool {
+        self.single.is_empty() && self.by_label.iter().all(|(_, text)| text.is_empty())
+    }
+
+    /// En quittant une liste, celui de la même étiquette, ou le premier saisi.
+    fn for_a_single_vault(self, encrypted: &str) -> String {
+        if self.by_label.is_empty() {
+            return self.single;
+        }
+        let label = pasted_text::find(encrypted).map(|pasted| pasted.label);
+        let is_same = |(name, _): &&(String, String)| label.as_ref() == Ok(name);
+        let own = self.by_label.iter().find(is_same);
+        let first = || self.by_label.iter().find(|(_, text)| !text.is_empty());
+        let chosen = own.filter(|(_, text)| !text.is_empty()).or_else(first);
+        chosen.map(|(_, text)| text.clone()).unwrap_or_default()
+    }
+}
+
+fn read_list(
+    mut list: List,
+    known: Passwords,
+    progress: &Progress,
+    cancel: &Cancel,
+) -> Result<Report, Cancelled> {
+    let labels = &list.document.labels;
+    let mut passwords: Vec<_> = labels
+        .iter()
+        .map(|label| {
+            let mut known = known.by_label.iter();
+            let same = known.find(|(name, _)| *name == label.name);
+            same.map(|(_, text)| text.clone()).unwrap_or_default()
+        })
+        .collect();
+    if passwords.iter().all(String::is_empty) {
+        // Aucune étiquette en commun, ou un mot de passe saisi avant le fichier.
+        let typed = known.by_label.into_iter().map(|(_, text)| text);
+        let typed = typed.chain([known.single]).find(|text| !text.is_empty());
+        if let Some(typed) = typed {
+            let field = list.field_for(&typed, cancel)?;
+            if let Some(password) = passwords.get_mut(field) {
+                *password = typed;
+            }
+        }
+    }
+    let state = list.follow(&passwords, progress, cancel)?;
+    Ok(Report {
+        state,
+        // RG-226 : aucune valeur n'est encore choisie.
+        clear: Some(ClearText::default()),
+        shape: Some(Shape::default()),
+        list: Some(list),
+        passwords: Some(passwords),
+        ..Report::default()
+    })
+}
+
 /// F-38 : un vault abîmé est signalé même sans mot de passe, qui ne servirait à rien.
-fn read(encrypted: String, password: &str, cancel: &Cancel) -> Result<Report, Cancelled> {
+fn read_single(encrypted: String, password: &str, cancel: &Cancel) -> Result<Report, Cancelled> {
     let empty = |state| Report {
         state,
         clear: Some(ClearText::default()),
@@ -207,8 +334,8 @@ fn follow(
         state,
         encrypted,
         clear: shown,
-        shape: None,
         known,
+        ..Report::default()
     })
 }
 
