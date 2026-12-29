@@ -296,9 +296,9 @@ fn everything_is_kept_without_asking() {
     let scans = bench.tool().scans.as_ref().expect("a list");
     assert_eq!(scans.list().last_folder.as_deref(), Some(&*folder));
     bench.open_result();
-    assert!(bench.has("CVE-2020-8203"));
+    assert!(bench.detail().contains("CVE-2020-8203"));
     bench.escape();
-    assert!(!bench.has("CVE-2020-8203") && bench.has("gradle.lockfile"));
+    assert!(!bench.detail().contains("CVE-2020-8203") && bench.has("gradle.lockfile"));
 }
 
 // RG-278 : le résultat abîmé se voit en l'ouvrant, et la ligne reste.
@@ -359,7 +359,7 @@ fn the_opened_result_follows_its_line() {
     bench.wait_until("never read", |tool| {
         tool.opened.as_ref().is_some_and(|opened| opened.is_read())
     });
-    assert!(bench.has("CVE-2020-8203"));
+    assert!(bench.detail().contains("CVE-2020-8203"));
     act(&mut bench, |id| {
         ui::actions::Action::Remove(ui::questions::Removal::Lines(vec![id]))
     });
@@ -529,7 +529,7 @@ fn a_full_disk_only_prevents_scans() {
     bench.wait_for_removal();
     assert!(bench.entries().iter().all(|entry| entry.copy.is_none()));
     bench.open_result();
-    assert!(bench.has("CVE-2020-8203"));
+    assert!(bench.detail().contains("CVE-2020-8203"));
 }
 
 // RG-267 : la raison d'un échec est visible en entier, entre sa ligne et le projet suivant.

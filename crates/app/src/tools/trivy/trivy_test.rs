@@ -23,6 +23,7 @@ use egui_phosphor::regular as icons;
 use super::{
     domain::{
         bases::{self, Base},
+        library_groups::FixScope,
         settings::{BaseUpdates, GIGABYTE, MavenAccess},
     },
     fake_trivy_test::{CLEAN, DAMAGED, FakeTrivy, NO_NETWORK, VULNERABLE},
@@ -34,6 +35,8 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "trivy_detail_test.rs"]
+mod trivy_detail_test;
 /// Ici pour être ignoré avec les autres tests d'interface dans la CI (ADR 0001).
 #[path = "trivy_list_test.rs"]
 mod trivy_list_test;
@@ -167,6 +170,12 @@ impl Bench {
         panic!("{problem}");
     }
 
+    /// Le détail du résultat ouvert, vide s'il n'y en a pas.
+    pub fn detail(&self) -> &str {
+        let opened = self.tool().opened.as_ref();
+        opened.map_or("", |opened| opened.libraries().text())
+    }
+
     pub fn has(&self, text: &str) -> bool {
         self.harness
             .query_all_by_label_contains(text)
@@ -274,11 +283,10 @@ fn vulnerabilities_are_listed() {
     bench.fake.answer("scan.json", VULNERABLE);
     bench.drop_file("package-lock.json", "{}");
     bench.settle();
-    assert!(!bench.has("CVE-2020-8203"));
+    assert!(!bench.detail().contains("CVE-2020-8203"));
     bench.open_result();
     assert!(bench.has("8 vulnérabilités"));
-    assert!(bench.has("CVE-2020-8203"));
-    assert!(bench.has(&format!("4.17.15 {} 4.17.19", icons::ARROW_RIGHT)));
+    assert!(bench.detail().contains("CVE-2020-8203"));
     assert!(!bench.has(CLEAN_STATE));
 }
 
@@ -562,6 +570,9 @@ fn settings_change_the_next_scan() {
         choices[line].click();
         page.run();
     }
+    // RG-309 : « Toutes » les vulnérabilités, même masquées.
+    page.get_by_label("Toutes").click();
+    page.run();
     let saved = page.state_mut().changed_settings().expect("a change");
     assert_eq!(page.state_mut().changed_settings(), None);
     let tool = bench.harness.state_mut();
@@ -572,6 +583,8 @@ fn settings_change_the_next_scan() {
         maven_access: MavenAccess::Never,
         dev_dependencies: false,
         gradle_test_dependencies: false,
+        proposed_version: FixScope::All,
+        ..TrivySettings::default()
     };
     assert_eq!(tool.settings, expected);
 
@@ -664,7 +677,7 @@ fn everything_fits_in_the_smallest_window() {
         bench.fake.forget("db.wait");
         bench.settle();
         bench.open_result();
-        for title in [&texts.severity, &texts.library, &texts.title, "CVE-"] {
+        for title in [&texts.critical, &texts.export_csv, &texts.fold_all] {
             let area = area(&bench, title);
             assert!(window.contains_rect(area), "{title} {area:?}");
         }

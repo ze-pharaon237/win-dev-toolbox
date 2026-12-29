@@ -98,3 +98,39 @@ fn an_unreachable_maven_repository_is_noticed() {
 fn an_unreadable_report_is_an_error() {
     assert!(read(Path::new("absent.json"), BTreeSet::new()).is_err());
 }
+
+// RG-273, RG-274 : ce que le détail et l'export montrent en plus.
+#[test]
+fn a_vulnerability_keeps_its_details() {
+    let report = report(VULNERABLE, &[]);
+    let mut known = report.vulnerabilities.iter();
+    let known = known.find(|v| v.id == "CVE-2020-8203");
+    let known = known.expect("a known vulnerability");
+    assert!(known.description.starts_with("Prototype pollution"));
+    assert_eq!(known.link, "https://avd.aquasec.com/nvd/cve-2020-8203");
+    assert_eq!(known.source(), "GitHub Security Advisory npm");
+    assert_eq!(known.cwe, ["CWE-770", "CWE-1321"]);
+    assert!(known.published.starts_with("2020-07-15"));
+    assert!(known.references.len() > 20);
+    let (score, vector) = known.cvss().expect("a score");
+    assert_eq!(score.to_string(), "7.4");
+    assert!(vector.starts_with("CVSS:3.1/"));
+}
+
+// Le score de l'organisme qui a donné la gravité, sinon celui du NVD, sinon le premier.
+#[test]
+fn the_score_comes_from_the_source_of_the_severity() {
+    let score = |source: &str, scores: &str| {
+        let text = format!(
+            "{{\"VulnerabilityID\":\"CVE-1\",\"SeveritySource\":\"{source}\",\"CVSS\":{{{scores}}}}}"
+        );
+        let found: Vulnerability = serde_json::from_str(&text).expect("valid");
+        found.cvss().map(|(score, _)| score.to_string())
+    };
+    let all = r#""a":{"V3Score":1.5},"ghsa":{"V3Score":2.5},"nvd":{"V3Score":3.5}"#;
+    assert_eq!(score("ghsa", all).as_deref(), Some("2.5"));
+    assert_eq!(score("autre", all).as_deref(), Some("3.5"));
+    let only_v2 = r#""a":{"V3Score":1.5},"nvd":{"V2Score":3.5}"#;
+    assert_eq!(score("nvd", only_v2).as_deref(), Some("1.5"));
+    assert_eq!(score("nvd", ""), None);
+}

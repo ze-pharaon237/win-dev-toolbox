@@ -1,4 +1,4 @@
-//! La fenêtre de Windows pour choisir un fichier ou un dossier (RG-240, RG-242).
+//! Les fenêtres de Windows pour choisir un fichier, un dossier ou où écrire (RG-240, RG-242, RG-276).
 
 use std::path::{Path, PathBuf};
 
@@ -30,5 +30,20 @@ pub fn pick_folder(start: Option<&Path>) -> Option<PathBuf> {
 
 #[cfg(not(windows))]
 pub fn pick_folder(_start: Option<&Path>) -> Option<PathBuf> {
+    None
+}
+
+/// Comme `pick_file`, pour un fichier à écrire. Windows demande lui-même s'il faut remplacer un fichier
+/// existant. `proposed` : le nom proposé. `extension` : ajoutée si je l'oublie.
+#[cfg(windows)]
+pub fn pick_new_file(name: &str, extension: &str, proposed: &str) -> Option<PathBuf> {
+    rfd::FileDialog::new()
+        .add_filter(name, &[extension])
+        .set_file_name(proposed)
+        .save_file()
+}
+
+#[cfg(not(windows))]
+pub fn pick_new_file(_name: &str, _extension: &str, _proposed: &str) -> Option<PathBuf> {
     None
 }

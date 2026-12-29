@@ -3,7 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::accepted_file::FileKind;
+use super::{
+    accepted_file::FileKind,
+    csv_export::{Column, Separator},
+    library_groups::FixScope,
+};
 
 #[cfg(test)]
 #[path = "settings_test.rs"]
@@ -45,6 +49,12 @@ pub struct TrivySettings {
     pub dev_dependencies: bool,
     /// RG-298 : celles d'un `gradle.lockfile`.
     pub gradle_test_dependencies: bool,
+    /// RG-309
+    pub proposed_version: FixScope,
+    /// RG-274 : celles du dernier export.
+    pub export_columns: Vec<Column>,
+    /// RG-308
+    pub export_separator: Separator,
 }
 
 impl Default for TrivySettings {
@@ -55,6 +65,9 @@ impl Default for TrivySettings {
             maven_access: MavenAccess::default(),
             dev_dependencies: true,
             gradle_test_dependencies: true,
+            proposed_version: FixScope::default(),
+            export_columns: Column::DEFAULT.to_vec(),
+            export_separator: Separator::default(),
         }
     }
 }

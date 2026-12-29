@@ -4,6 +4,8 @@
 use eframe::egui::{Label, RichText, Ui};
 use egui_phosphor::regular as icons;
 
+use crate::ui::theme;
+
 /// Toujours une icône et un texte, jamais seulement une couleur.
 pub fn error(ui: &mut Ui, text: &str) {
     let color = ui.visuals().error_fg_color;
@@ -19,6 +21,15 @@ pub fn warning(ui: &mut Ui, text: &str) {
     row(
         ui,
         RichText::new(icons::WARNING).color(color),
+        RichText::new(text).color(color),
+    );
+}
+
+pub fn success(ui: &mut Ui, text: &str) {
+    let color = theme::success(ui.visuals());
+    row(
+        ui,
+        RichText::new(icons::CHECK_CIRCLE).color(color),
         RichText::new(text).color(color),
     );
 }

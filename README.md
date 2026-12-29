@@ -2,13 +2,13 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** trois outils, JWT, Ansible Vault et Trivy. Pour Trivy, le détail par bibliothèque et l'export viendront ensuite. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** trois outils, JWT, Ansible Vault et Trivy. Pour Trivy, les notifications de fin de scan viendront ensuite. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 - **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
-- **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un `package-lock.json`, d'un `gradle.lockfile`, d'un `pom.xml` ou d'un `.jar`, choisi ou déposé dans la fenêtre, ou de tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord, et l'espace occupé est toujours affiché.
+- **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un `package-lock.json`, d'un `gradle.lockfile`, d'un `pom.xml` ou d'un `.jar`, choisi ou déposé dans la fenêtre, ou de tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Un résultat est rangé par bibliothèque, avec la version à installer, et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord, et l'espace occupé est toujours affiché.
 
 ## Installer
 
@@ -92,10 +92,12 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Ansible Vault : état, mot de passe, vault ID, les deux blocs, puis « Vault brut », « Valeur YAML » et le nom | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `vault_id_field.rs`, `encrypted_block.rs`, `clear_block.rs`, `form_rows.rs` |
 | Ansible Vault, valeurs d'un YAML : liste, vue « YAML », mots de passe par vault ID | `tools/ansible_vault/ui/value_list.rs`, `clear_yaml.rs`, `label_passwords.rs` |
 | Trivy : choix du fichier, tag et date de la base, fichiers à cocher, scan en cours | `tools/trivy/ui/file_bar.rs`, `files_to_scan.rs`, `progress_block.rs` |
-| Trivy : liste des projets, une de ses lignes, résultat ouvert, liste des vulnérabilités | `tools/trivy/ui/project_list.rs`, `scan_row.rs`, `result_block.rs`, `vulnerability_list.rs` |
+| Trivy : liste des projets, une de ses lignes, résultat ouvert | `tools/trivy/ui/project_list.rs`, `scan_row.rs`, `result_block.rs` |
+| Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/severity_filter.rs`, `library_list.rs`, `export_dialog.rs` |
 | Trivy : messages, espace occupé, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel.rs`, `kept_files_list.rs`, `questions.rs` |
 | Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
+| Texte à sélectionner d'une ligne à l'autre, message qui s'efface seul | `ui/components/selectable_text.rs`, `brief_message.rs` |
 | Autres éléments communs : bloc, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |

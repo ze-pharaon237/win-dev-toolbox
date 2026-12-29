@@ -27,7 +27,7 @@ impl TrivyTool {
         }
         self.show_end(ui, texts);
         self.show_messages(ui, texts);
-        // RG-303 : un résultat ouvert prend la place de la liste.
+        // RG-270 : un résultat ouvert prend la place de la liste.
         if self.opened.is_some() {
             self.show_opened_result(ui, texts, &mut actions);
             // Une question ou un menu ouvert se ferme en premier.

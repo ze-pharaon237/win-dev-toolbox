@@ -22,8 +22,8 @@ use self::{
     },
     texts::Texts,
     ui::{
-        files_to_scan::FilesToScan, questions::Question, result_block::OpenedResult,
-        space_panel::Space,
+        export_dialog::Exported, files_to_scan::FilesToScan, questions::Question,
+        result_block::OpenedResult, space_panel::Space,
     },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
@@ -34,6 +34,7 @@ use crate::{
         folder::{self, CACHE, SESSION},
         free_space,
     },
+    ui::components::brief_message::BriefMessage,
 };
 
 mod domain;
@@ -59,6 +60,8 @@ enum Wanted {
     File(String),
     /// Avec le dossier ouvert au départ (RG-277).
     Folder(Option<PathBuf>),
+    /// RG-276 : où écrire un export, avec le nom de la liste de fichiers et le nom proposé.
+    NewFile { filter: String, proposed: String },
 }
 
 /// Ouvre la fenêtre de choix, et attend.
@@ -129,6 +132,12 @@ pub struct TrivyTool {
     end: Option<End>,
     /// RG-284 : un seul résultat ouvert à la fois.
     opened: Option<OpenedResult>,
+    /// La fenêtre d'export est ouverte, ou le fichier s'écrit. Rien si j'annule.
+    exporting: Option<Receiver<Option<Exported>>>,
+    /// RG-276, RG-315 : la fin du dernier export du résultat ouvert.
+    exported: Option<Exported>,
+    /// RG-273
+    brief: Option<BriefMessage>,
     refusal: Option<Refusal>,
     space: Space,
     /// RG-287 : une suppression est en cours.
@@ -145,6 +154,9 @@ impl TrivyTool {
         let pick = |wanted: &Wanted| match wanted {
             Wanted::File(name) => file_dialog::pick_file(name, &["json", "lockfile", "xml", "jar"]),
             Wanted::Folder(start) => file_dialog::pick_folder(start.as_deref()),
+            Wanted::NewFile { filter, proposed } => {
+                file_dialog::pick_new_file(filter, "csv", proposed)
+            }
         };
         Self::with(logger, root, Arc::new(free_space::of), Arc::new(pick))
     }
@@ -197,6 +209,9 @@ impl TrivyTool {
             is_scanning: false,
             end: None,
             opened: None,
+            exporting: None,
+            exported: None,
+            brief: None,
             refusal: None,
             space: Space::default(),
             cleaning: None,
@@ -248,11 +263,13 @@ impl Tool for TrivyTool {
         self.follow_search(ui);
         self.follow_cleaning();
         self.follow_opened(ui);
+        self.follow_export();
         let actions = self.show(ui, texts);
         for action in actions {
             self.act(ui, texts, action);
         }
         self.show_question(ui, texts);
+        self.brief.take_if(|brief| !brief.show(ui.ctx()));
     }
 
     fn settings_name(&self) -> Option<&'static str> {

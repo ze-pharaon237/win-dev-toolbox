@@ -5,7 +5,10 @@ use eframe::egui::Ui;
 use crate::{
     tools::trivy::{
         TrivyTool,
-        domain::settings::{BaseUpdates, FREE_SPACES, GIGABYTE, MavenAccess},
+        domain::{
+            library_groups::FixScope,
+            settings::{BaseUpdates, FREE_SPACES, GIGABYTE, MavenAccess},
+        },
         texts::Texts,
     },
     ui::components::setting_row::choices,
@@ -54,6 +57,17 @@ impl TrivyTool {
         let current = self.settings.gradle_test_dependencies;
         if let Some(is_included) = choices(ui, name, help, current, states) {
             self.settings.gradle_test_dependencies = is_included;
+        }
+
+        // RG-309
+        let scopes = [
+            (FixScope::Visible, &*texts.fixes_visible),
+            (FixScope::All, &*texts.fixes_all),
+        ];
+        let (name, help) = (&texts.proposed_version, &texts.proposed_version_help);
+        let current = self.settings.proposed_version;
+        if let Some(scope) = choices(ui, name, help, current, scopes) {
+            self.settings.proposed_version = scope;
         }
     }
 }

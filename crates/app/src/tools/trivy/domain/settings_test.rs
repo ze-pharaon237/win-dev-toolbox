@@ -10,6 +10,10 @@ fn a_missing_setting_has_its_default_value() {
         maven_access: MavenAccess::Never,
         dev_dependencies: true,
         gradle_test_dependencies: true,
+        // RG-309, RG-274, RG-308
+        proposed_version: FixScope::Visible,
+        export_columns: Column::DEFAULT.to_vec(),
+        export_separator: Separator::Semicolon,
     };
     assert_eq!(settings, expected);
 }
@@ -22,6 +26,9 @@ fn settings_survive_a_round_trip() {
         maven_access: MavenAccess::Allow,
         dev_dependencies: false,
         gradle_test_dependencies: true,
+        proposed_version: FixScope::All,
+        export_columns: vec![Column::Id, Column::CvssScore],
+        export_separator: Separator::Comma,
     };
     let text = toml::to_string(&settings).expect("written");
     assert_eq!(toml::from_str(&text), Ok(settings));

@@ -19,6 +19,7 @@ use crate::{
         },
         texts::Texts,
     },
+    ui::components::brief_message::BriefMessage,
 };
 
 pub enum Action {
@@ -40,9 +41,11 @@ pub enum Action {
     /// RG-266
     Rescan(Vec<EntryId>),
     Update(Vec<EntryId>),
-    /// RG-303
+    /// RG-270
     OpenResult(EntryId),
     CloseResult,
+    /// RG-273
+    CopyLink(String),
     /// Replie ou déplie un projet, désigné par son dossier.
     Toggle(PathBuf),
 }
@@ -99,6 +102,10 @@ impl TrivyTool {
             Action::Update(ids) => self.scan_again(ui, &ids, false),
             Action::OpenResult(id) => self.open_result(ui, id),
             Action::CloseResult => self.opened = None,
+            Action::CopyLink(link) => {
+                ui.copy_text(link);
+                self.brief = Some(BriefMessage::new(ui.ctx(), &texts.link_copied));
+            }
             Action::Toggle(module) => {
                 let Some(scans) = &self.scans else { return };
                 scans.list().toggle(&module);

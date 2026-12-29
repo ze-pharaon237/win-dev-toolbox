@@ -2,6 +2,7 @@
 
 pub mod block;
 pub mod block_buttons;
+pub mod brief_message;
 pub mod close_dialog;
 pub mod dialog;
 pub mod field_messages;
@@ -9,6 +10,7 @@ pub mod icon_button;
 pub mod message;
 pub mod notice_bar;
 pub mod private_copy;
+pub mod selectable_text;
 pub mod selection_scroll;
 pub mod setting_row;
 pub mod splitter;

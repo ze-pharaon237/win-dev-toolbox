@@ -1,9 +1,9 @@
 //! Les questions de l'outil : dépôts Maven, premier téléchargement, suppressions et nettoyage (RG-253,
-//! RG-268, RG-285, RG-287).
+//! RG-268, RG-285, RG-287). Celle de l'export est dans `export_dialog.rs`.
 
 use eframe::egui::Ui;
 
-use super::actions::Planned;
+use super::{actions::Planned, export_dialog::Export};
 use crate::{
     tools::trivy::{
         TrivyTool,
@@ -30,6 +30,8 @@ pub enum Question {
         removal: Removal,
         what: What,
     },
+    /// RG-274
+    Export(Export),
 }
 
 /// Ce qui disparaît de la liste. Jamais les fichiers d'origine (RG-268).
@@ -69,6 +71,7 @@ impl TrivyTool {
             Some(Question::Remove { removal, what }) => {
                 self.ask_to_remove(ui, texts, removal, what);
             }
+            Some(Question::Export(export)) => self.ask_to_export(ui, texts, export),
         }
     }
 

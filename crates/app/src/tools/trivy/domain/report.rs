@@ -1,13 +1,16 @@
 //! Lit la réponse de Trivy (RG-255, RG-269, RG-283). Les textes du rapport sont en anglais.
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     fs::File,
     io::{self, BufReader},
     path::Path,
 };
 
 use serde::{Deserialize, Serialize};
+use serde_json::Number;
+
+use super::version::{self, Ecosystem};
 
 #[cfg(test)]
 #[path = "report_test.rs"]
@@ -51,6 +54,77 @@ pub struct Vulnerability {
     pub severity: Severity,
     #[serde(rename = "Title", default)]
     pub title: String,
+    #[serde(rename = "Description", default)]
+    pub description: String,
+    /// RG-273 : l'adresse de sa fiche.
+    #[serde(rename = "PrimaryURL", default)]
+    pub link: String,
+    #[serde(rename = "Status", default)]
+    pub status: String,
+    /// D'où vient sa gravité, par exemple « ghsa ».
+    #[serde(rename = "SeveritySource", default)]
+    pub severity_source: String,
+    #[serde(rename = "DataSource", default)]
+    pub(super) source: DataSource,
+    #[serde(rename = "CVSS", default)]
+    pub(super) cvss: BTreeMap<String, Cvss>,
+    #[serde(rename = "CweIDs", default)]
+    pub cwe: Vec<String>,
+    /// Au format ISO, avec l'heure.
+    #[serde(rename = "PublishedDate", default)]
+    pub published: String,
+    #[serde(rename = "LastModifiedDate", default)]
+    pub modified: String,
+    /// Dans un `.jar`, la place de la bibliothèque.
+    #[serde(rename = "PkgPath", default)]
+    pub path: String,
+    #[serde(rename = "References", default)]
+    pub references: Vec<String>,
+}
+
+/// La base qui décrit la vulnérabilité.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+pub(super) struct DataSource {
+    #[serde(rename = "Name", default)]
+    name: String,
+}
+
+/// Un score par organisme. `Number` garde le nombre tel qu'il est écrit.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub(super) struct Cvss {
+    #[serde(rename = "V3Score")]
+    score: Option<Number>,
+    #[serde(rename = "V3Vector", default)]
+    vector: String,
+}
+
+impl Vulnerability {
+    /// Presque vide, pour les tests.
+    #[cfg(test)]
+    pub fn new(id: &str, severity: Severity) -> Self {
+        let text = format!("{{\"VulnerabilityID\":\"{id}\"}}");
+        let empty: Self = serde_json::from_str(&text).expect("valid");
+        Self { severity, ..empty }
+    }
+
+    pub fn source(&self) -> &str {
+        &self.source.name
+    }
+
+    /// RG-271 : la version à installer pour elle seule.
+    pub fn proposed(&self, ecosystem: Ecosystem) -> Option<String> {
+        version::proposed(ecosystem, &self.installed, &self.fixed)
+    }
+
+    /// Le score et le vecteur CVSS v3 : de l'organisme qui a donné la gravité, sinon du NVD, sinon du
+    /// premier qui en a un.
+    pub fn cvss(&self) -> Option<(&Number, &str)> {
+        let preferred = [&*self.severity_source, "nvd"];
+        let preferred = preferred.iter().filter_map(|name| self.cvss.get(*name));
+        preferred
+            .chain(self.cvss.values())
+            .find_map(|cvss| Some((cvss.score.as_ref()?, &*cvss.vector)))
+    }
 }
 
 fn unknown() -> Severity {

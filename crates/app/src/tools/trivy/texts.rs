@@ -2,11 +2,12 @@
 
 use std::{sync::LazyLock, time::Duration};
 
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 use serde::Deserialize;
 
 use super::domain::{
     bases::Base,
+    csv_export::Column,
     progress::Stage,
     report::Severity,
     scan::{Failure, OldBase},
@@ -68,7 +69,6 @@ pub struct Texts {
     pub severity: String,
     pub vulnerability: String,
     pub library: String,
-    pub versions: String,
     pub title: String,
     pub no_fix: String,
     pub cancelled: String,
@@ -184,6 +184,49 @@ pub struct Texts {
     pub clean_up_results_help: String,
     pub rank: String,
     pub many_failures: String,
+    pub without_one_fix: String,
+    pub without_many_fixes: String,
+    pub fixed_versions: String,
+    pub source: String,
+    pub published: String,
+    pub modified: String,
+    pub link_copied: String,
+    pub fold_all: String,
+    pub unfold_all: String,
+    pub all_hidden: String,
+    pub fixes_visible_help: String,
+    pub fixes_all_help: String,
+    pub proposed_version: String,
+    pub proposed_version_help: String,
+    pub fixes_visible: String,
+    pub fixes_all: String,
+    pub export_csv: String,
+    pub export_title: String,
+    pub one_exported: String,
+    pub many_exported: String,
+    pub export: String,
+    pub exported: String,
+    pub export_failed: String,
+    pub csv_filter: String,
+    pub separator: String,
+    pub separator_help: String,
+    pub semicolon: String,
+    pub comma: String,
+    pub no_column: String,
+    pub installed_column: String,
+    pub proposed_column: String,
+    pub link_column: String,
+    pub fixed_versions_column: String,
+    pub status_column: String,
+    pub description_column: String,
+    pub cvss_score_column: String,
+    pub cvss_vector_column: String,
+    pub severity_source_column: String,
+    pub cwe_column: String,
+    pub published_column: String,
+    pub modified_column: String,
+    pub path_column: String,
+    pub references_column: String,
 }
 
 impl Texts {
@@ -203,6 +246,14 @@ impl Texts {
     pub fn date(&self, date: DateTime<Utc>) -> String {
         let date = date.with_timezone(&Local);
         date.format(&self.date_format).to_string()
+    }
+
+    /// Le jour d'une date écrite par Trivy, comme « 2020-07-15T17:15:11.797Z ». Vide s'il est illisible.
+    pub fn day(&self, date: &str) -> String {
+        let day = date.split('T').next().and_then(|day| day.parse().ok());
+        day.map_or(String::new(), |day: NaiveDate| {
+            day.format(&self.date_format).to_string()
+        })
     }
 
     /// RG-306 : l'âge d'un scan, ou sa date et son heure au bout d'un jour.
@@ -286,6 +337,40 @@ impl Texts {
 
     pub fn found(&self, count: usize) -> String {
         counted(count, &self.one_found, &self.many_found)
+    }
+
+    /// RG-271
+    pub fn without_fix(&self, count: usize) -> String {
+        counted(count, &self.without_one_fix, &self.without_many_fixes)
+    }
+
+    /// RG-274
+    pub fn exported_count(&self, count: usize) -> String {
+        counted(count, &self.one_exported, &self.many_exported)
+    }
+
+    /// Le titre d'une colonne de l'export.
+    pub fn column(&self, column: Column) -> &str {
+        match column {
+            Column::Id => &self.vulnerability,
+            Column::Severity => &self.severity,
+            Column::Library => &self.library,
+            Column::Installed => &self.installed_column,
+            Column::Proposed => &self.proposed_column,
+            Column::Title => &self.title,
+            Column::Link => &self.link_column,
+            Column::FixedVersions => &self.fixed_versions_column,
+            Column::Status => &self.status_column,
+            Column::Description => &self.description_column,
+            Column::CvssScore => &self.cvss_score_column,
+            Column::CvssVector => &self.cvss_vector_column,
+            Column::SeveritySource => &self.severity_source_column,
+            Column::Cwe => &self.cwe_column,
+            Column::Published => &self.published_column,
+            Column::Modified => &self.modified_column,
+            Column::Path => &self.path_column,
+            Column::References => &self.references_column,
+        }
     }
 
     /// RG-283

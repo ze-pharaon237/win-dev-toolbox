@@ -8,7 +8,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icons;
 
-use super::{actions::Action, project_list, questions::Removal, vulnerability_list};
+use super::{actions::Action, project_list, questions::Removal, severity_color};
 use crate::{
     tools::trivy::{
         domain::{
@@ -119,7 +119,7 @@ pub fn state(ui: &Ui, texts: &Texts, state: State) -> (String, Color) {
     let visuals = ui.visuals();
     let (icon, text, color) = match state {
         State::Found(severity) => {
-            let color = vulnerability_list::color(ui, severity);
+            let color = severity_color::color(ui, severity);
             (icons::SHIELD_WARNING, texts.severity_name(severity), color)
         }
         State::Clean => (icons::SHIELD_CHECK, &*texts.clean, theme::success(visuals)),
@@ -237,7 +237,7 @@ fn show_counts(ui: &mut Ui, columns: &Columns, summary: &Summary) {
     for severity in Severity::FROM_WORST {
         let text = match summary.count(severity) {
             0 => RichText::new(NOTHING).weak(),
-            count => vulnerability_list::colored(ui, severity, count.to_string()),
+            count => severity_color::colored(ui, severity, count.to_string()),
         };
         cell(ui, columns.count(severity), text);
     }
