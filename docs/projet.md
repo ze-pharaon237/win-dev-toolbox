@@ -138,7 +138,7 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
 | **2** | JWT | Fort | En cours |
 | **3** | Ansible Vault | Fort | Fait |
-| **4** | Trivy | Moyen | En cours |
+| **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Prévu |
 | **6** | Bloc-notes | Moyen | Prévu |
 

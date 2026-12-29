@@ -44,6 +44,10 @@ impl Folders {
         self.cache.join(base.folder())
     }
 
+    pub fn metadata(&self, base: Base) -> PathBuf {
+        self.base(base).join(METADATA)
+    }
+
     /// RG-258 : supprime ce qui ne sert qu'à un scan, et une base restée à moitié installée.
     pub fn remove_leftovers(&self) {
         for folder in [&self.temporary, &self.scan, &self.home] {
@@ -51,9 +55,8 @@ impl Folders {
             let _ = fs::remove_dir_all(folder);
         }
         for base in Base::ALL {
-            let folder = self.base(base);
-            if !folder.join(METADATA).is_file() {
-                let _ = fs::remove_dir_all(folder);
+            if !self.metadata(base).is_file() {
+                let _ = fs::remove_dir_all(self.base(base));
             }
         }
     }
@@ -114,7 +117,7 @@ impl Base {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Installed {
     pub updated_at: DateTime<Utc>,
-    next_update: DateTime<Utc>,
+    pub next_update: DateTime<Utc>,
     downloaded_at: DateTime<Utc>,
     pub bytes: u64,
 }
@@ -141,7 +144,7 @@ struct Metadata {
 /// `None` si la base est absente, ou n'est pas entièrement installée.
 pub fn read(folders: &Folders, base: Base) -> Option<Installed> {
     let folder = folders.base(base);
-    let text = fs::read_to_string(folder.join(METADATA)).ok()?;
+    let text = fs::read_to_string(folders.metadata(base)).ok()?;
     let metadata: Metadata = serde_json::from_str(&text).ok()?;
     // RG-286 : la taille réelle, celle de tous les fichiers du dossier.
     let mut bytes = 0;
@@ -158,8 +161,7 @@ pub fn read(folders: &Folders, base: Base) -> Option<Installed> {
 
 /// RG-287 : la base sera téléchargée de nouveau au prochain scan.
 pub fn remove(folders: &Folders, base: Base) -> io::Result<()> {
-    let folder = folders.base(base);
     // En premier : si le reste résiste, la base n'est plus vue comme utilisable.
-    fs::remove_file(folder.join(METADATA))?;
-    fs::remove_dir_all(folder)
+    fs::remove_file(folders.metadata(base))?;
+    fs::remove_dir_all(folders.base(base))
 }

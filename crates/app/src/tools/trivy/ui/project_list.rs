@@ -30,7 +30,7 @@ const RADIUS: u8 = 6;
 impl TrivyTool {
     /// Rien ne change dans la liste pendant un scan ou une suppression (RG-09, RG-280).
     pub(super) fn can_change_list(&self) -> bool {
-        !self.is_scanning && self.cleaning.is_none() && self.question.is_none()
+        !self.is_busy() && self.cleaning.is_none() && self.question.is_none()
     }
 
     pub(super) fn show_project_list(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {

@@ -1,8 +1,10 @@
 //! L'outil entier, avec un faux Trivy, un faux disque et une fausse fenêtre de choix.
 
 use std::{
+    cell::{Cell, RefCell},
     fs,
     path::Path,
+    rc::Rc,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -40,6 +42,8 @@ mod trivy_detail_test;
 /// Ici pour être ignoré avec les autres tests d'interface dans la CI (ADR 0001).
 #[path = "trivy_list_test.rs"]
 mod trivy_list_test;
+#[path = "trivy_settings_test.rs"]
+mod trivy_settings_test;
 
 pub const CLEAN_STATE: &str = "Aucune vulnérabilité";
 pub const POM: &str = "<project></project>";
@@ -63,6 +67,10 @@ pub struct Bench {
     /// Le prochain choix fait dans la fenêtre de Windows.
     pub picked: Arc<Mutex<Option<PathBuf>>>,
     pub free: Arc<AtomicU64>,
+    /// La page Réglages est affichée, à la place de l'outil.
+    pub shows_settings: Rc<Cell<bool>>,
+    /// Ce que l'outil a annoncé.
+    pub news: Rc<RefCell<Vec<News>>>,
 }
 
 impl Bench {
@@ -82,6 +90,9 @@ impl Bench {
             Arc::new(move |_| Some(space.load(Ordering::Relaxed))),
             Arc::new(move |_: &Wanted| choice.lock().expect("not poisoned").take()),
         );
+        let shows_settings = Rc::new(Cell::new(false));
+        let news: Rc<RefCell<Vec<News>>> = Rc::default();
+        let (is_settings, received) = (Rc::clone(&shows_settings), Rc::clone(&news));
         let mut harness = Harness::builder()
             .with_size(vec2(852.0, 508.0))
             .with_step_dt(0.05)
@@ -89,13 +100,26 @@ impl Bench {
                 style::install(ctx);
                 theme::install(ctx);
             })
-            .build_ui_state(move |ui, tool: &mut TrivyTool| tool.ui(ui, language), tool);
+            .build_ui_state(
+                move |ui, tool: &mut TrivyTool| {
+                    // Comme l'appli, avant chaque image.
+                    received.borrow_mut().extend(tool.follow(ui.ctx()));
+                    if is_settings.get() {
+                        tool.show_settings(ui, language);
+                    } else {
+                        tool.ui(ui, language);
+                    }
+                },
+                tool,
+            );
         harness.run_steps(3);
         Self {
             harness,
             fake,
             picked,
             free,
+            shows_settings,
+            news,
         }
     }
 
@@ -554,7 +578,8 @@ fn settings_change_the_next_scan() {
 
     let tool = TrivyTool::new(bench.tool_logger(), None);
     let mut page = Harness::builder()
-        .with_size(vec2(720.0, 600.0))
+        .with_size(vec2(720.0, 1900.0))
+        .with_context_setup(style::install)
         .build_ui_state(
             |ui, tool: &mut TrivyTool| tool.show_settings(ui, Language::French),
             tool,

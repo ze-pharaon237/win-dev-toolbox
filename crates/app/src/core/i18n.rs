@@ -64,6 +64,7 @@ pub struct Texts {
     pub home: HomeTexts,
     pub settings: SettingsTexts,
     pub notices: NoticeTexts,
+    pub notifications: NotificationTexts,
     pub closing: ClosingTexts,
     pub update_failures: UpdateFailureTexts,
     pub fields: FieldTexts,
@@ -75,6 +76,9 @@ pub struct Texts {
 #[serde(deny_unknown_fields)]
 pub struct BarTexts {
     pub home: String,
+    /// RG-33 : `{name}` est remplacé par le nom de l'outil.
+    pub working: String,
+    pub unseen: String,
     pub settings: String,
     pub minimize: String,
     pub maximize: String,
@@ -150,6 +154,18 @@ pub struct NoticeTexts {
     /// `{version}` est remplacé par le numéro.
     pub update_available: String,
     pub update_not_installed: String,
+}
+
+/// F-12 : la cloche et le message.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationTexts {
+    pub title: String,
+    pub one_unread: String,
+    pub many_unread: String,
+    pub none: String,
+    pub unread: String,
+    pub see_result: String,
 }
 
 /// RG-102 : la question posée avant de fermer.

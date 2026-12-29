@@ -1,17 +1,20 @@
-//! Le groupe « Trivy » de la page Réglages (F-62, RG-290).
+//! Le groupe « Trivy » de la page Réglages (F-62, RG-290) : les réglages, puis les bases et l'espace
+//! occupé (F-58, RG-280).
 
 use eframe::egui::Ui;
 
+use super::files_to_scan::card;
 use crate::{
     tools::trivy::{
-        TrivyTool,
+        TRIVY_VERSION, TrivyTool,
         domain::{
+            bases::Base,
             library_groups::FixScope,
             settings::{BaseUpdates, FREE_SPACES, GIGABYTE, MavenAccess},
         },
         texts::Texts,
     },
-    ui::components::setting_row::choices,
+    ui::components::setting_row::{choices, row},
 };
 
 impl TrivyTool {
@@ -69,5 +72,45 @@ impl TrivyTool {
         if let Some(scope) = choices(ui, name, help, current, scopes) {
             self.settings.proposed_version = scope;
         }
+
+        // RG-67
+        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        let (name, help) = (&texts.notifications, &texts.notifications_help);
+        let current = self.settings.notifications;
+        if let Some(is_enabled) = choices(ui, name, help, current, states) {
+            self.settings.notifications = is_enabled;
+        }
+
+        self.show_bases_and_space(ui, texts);
+    }
+
+    /// RG-280 : la version de Trivy, les bases, puis le même détail de l'espace que dans l'outil.
+    fn show_bases_and_space(&mut self, ui: &mut Ui, texts: &Texts) {
+        self.open_once();
+        // À chaque arrivée sur la page, les tailles et les dates sont relues.
+        let frame = ui.ctx().cumulative_frame_nr();
+        let last = self.settings_frame.replace(frame);
+        if last.is_none_or(|last| frame > last + 1) {
+            self.space.is_not_opened = false;
+            self.measure_space();
+        }
+
+        let mut actions = Vec::new();
+        row(ui, &texts.trivy_version, &texts.trivy_version_help, |ui| {
+            ui.label(TRIVY_VERSION);
+        });
+        for base in Base::ALL {
+            self.show_base_row(ui, texts, base, &mut actions);
+        }
+        self.show_base_end(ui, texts);
+        card(ui).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            self.show_space_title(ui, texts);
+            self.show_space_items(ui, texts, &mut actions);
+        });
+        for action in actions {
+            self.act(ui, texts, action);
+        }
+        self.show_question(ui, texts);
     }
 }

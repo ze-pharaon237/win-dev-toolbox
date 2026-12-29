@@ -16,6 +16,7 @@ use crate::{
     core::{
         i18n::Language,
         logger::{Event, Logger},
+        notifications::Notifications,
         settings::{LoadProblem, Settings, SettingsStore},
         updates::{self, UpdateProgram, Updates},
     },
@@ -28,7 +29,7 @@ use crate::{
         components::{
             close_dialog::{self, Decision, Question},
             notice_bar::{self, Notice},
-            title_bar,
+            notification_message, title_bar,
         },
         pages::{
             home_page,
@@ -41,6 +42,9 @@ use crate::{
 #[cfg(test)]
 #[path = "app_closing_test.rs"]
 mod app_closing_test;
+#[cfg(test)]
+#[path = "app_notifications_test.rs"]
+mod app_notifications_test;
 #[cfg(test)]
 #[path = "app_test.rs"]
 mod app_test;
@@ -82,6 +86,7 @@ pub struct App {
     logger: Arc<Logger>,
     system_language: Language,
     notices: Vec<Notice>,
+    notifications: Notifications,
     started: Arc<AtomicBool>,
     updates: Updates,
     /// RG-102 : la question affichée avant de fermer.
@@ -131,6 +136,7 @@ impl App {
             logger: setup.logger,
             system_language: setup.system_language,
             notices,
+            notifications: Notifications::default(),
             started: setup.started,
             updates: Updates::new(setup.update_program),
             question: None,
@@ -149,7 +155,8 @@ impl App {
         let whole_window = ui.max_rect();
         let language = self.language();
         let before = self.view;
-        title_bar::show(ui, &mut self.view, &self.tools, language);
+        let notifications = &self.notifications;
+        title_bar::show(ui, &mut self.view, &self.tools, notifications, language);
         notice_bar::show(ui, &mut self.notices, language);
         let frame = Frame::new()
             .fill(ui.visuals().panel_fill)
@@ -165,6 +172,14 @@ impl App {
                 .auto_shrink(false)
                 .show(ui, |ui| self.page(ui));
         });
+        // RG-31 : cliquer sur le message ouvre l'outil concerné.
+        if let Some(tool) = notification_message::show(ui, &mut self.notifications, language) {
+            self.view = View::Tool(tool);
+        }
+        if before != self.view {
+            // RG-32 : la page ouverte peut rendre lue une notification, dès l'image suivante.
+            ui.ctx().request_repaint();
+        }
         // RG-147 : un outil qu'on quitte abandonne son calcul.
         if let View::Tool(index) = before
             && before != self.view
@@ -315,6 +330,30 @@ impl App {
         }
     }
 
+    /// F-12 : ce que les outils viennent de terminer, affichés ou non.
+    fn follow_tools(&mut self, ctx: &egui::Context) {
+        let is_in_front = window::is_in_front(ctx);
+        let view = self.view;
+        // RG-321 : ce que je peux voir en ce moment.
+        let is_shown = |tool: usize, is_in_settings: bool| {
+            is_in_front && (view == View::Tool(tool) || is_in_settings && view == View::Settings)
+        };
+        for (index, tool) in self.tools.iter_mut().enumerate() {
+            let Some(news) = tool.follow(ctx) else {
+                continue;
+            };
+            if is_shown(index, news.is_in_settings) {
+                continue;
+            }
+            // RG-34
+            if !is_in_front {
+                window::ask_for_attention(ctx);
+            }
+            self.notifications.receive(index, news);
+        }
+        self.notifications.see(is_shown);
+    }
+
     /// Avant chaque image, et aussi quand la fenêtre est réduite : elle peut alors se fermer depuis
     /// la barre des tâches.
     fn follow_window(&mut self, ctx: &egui::Context) {
@@ -323,6 +362,7 @@ impl App {
         {
             tool.tick(ctx);
         }
+        self.follow_tools(ctx);
         let is_closing = ctx.input(|input| input.viewport().close_requested());
         if !is_closing || self.may_close {
             return;

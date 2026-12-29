@@ -1,10 +1,10 @@
 //! L'espace occupé par Trivy : toujours visible, et expliqué en cliquant (RG-286, RG-287, RG-293).
 //! La liste des fichiers gardés est dans `kept_files_list.rs`.
 
-use std::{io, sync::mpsc};
+use std::{io, mem, sync::mpsc};
 
 use eframe::egui::{
-    Align, Button, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, ScrollArea, Ui,
+    Align, Button, Context, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, ScrollArea, Ui,
 };
 use egui_phosphor::regular as icons;
 
@@ -35,6 +35,8 @@ pub struct Space {
     free: Option<u64>,
     pub is_not_opened: bool,
     is_not_removed: bool,
+    /// RG-292 : à ouvrir au prochain affichage de l'outil.
+    pub is_to_open: bool,
     /// RG-294 : fermées au départ.
     pub shows_copies: bool,
     pub shows_results: bool,
@@ -66,12 +68,21 @@ impl TrivyTool {
         let Some(folders) = self.folders.clone() else {
             return;
         };
+        self.clean_with(ui.ctx(), move || bases::remove(&folders, base));
+    }
+
+    /// Une suppression après l'autre, dans le thread de l'outil. Les tailles sont mesurées ensuite.
+    pub(super) fn clean_with(
+        &mut self,
+        ctx: &Context,
+        work: impl FnOnce() -> io::Result<()> + Send + 'static,
+    ) {
         let (sender, receiver) = mpsc::channel();
         self.cleaning = Some(receiver);
         self.space.is_not_removed = false;
-        let ctx = ui.ctx().clone();
+        let ctx = ctx.clone();
         self.worker.queue(move || {
-            let _ = sender.send(bases::remove(&folders, base));
+            let _ = sender.send(work());
             ctx.request_repaint();
         });
     }
@@ -94,14 +105,7 @@ impl TrivyTool {
                 }
             }
         }
-        let (sender, receiver) = mpsc::channel();
-        self.cleaning = Some(receiver);
-        self.space.is_not_removed = false;
-        let ctx = ui.ctx().clone();
-        self.worker.queue(move || {
-            let _ = sender.send(scans.save_and_clean());
-            ctx.request_repaint();
-        });
+        self.clean_with(ui.ctx(), move || scans.save_and_clean());
     }
 
     pub(in crate::tools::trivy) fn follow_cleaning(&mut self) {
@@ -119,13 +123,11 @@ impl TrivyTool {
     }
 
     pub(super) fn show_space(&mut self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        let kept: u64 = match &self.scans {
-            Some(scans) => scans.list().entries().iter().map(Entry::bytes).sum(),
-            None => 0,
-        };
-        let size = texts.size(self.space.bases() + kept);
-        let total = texts.space.replace("{size}", &size);
+        let total = self.total_space(texts);
         let button = ui.button(format!("{total} {}", icons::CARET_DOWN));
+        if mem::take(&mut self.space.is_to_open) {
+            Popup::open_id(ui.ctx(), id());
+        }
         if button.clicked() {
             // La place libre a pu changer depuis la dernière fois.
             self.measure_space();
@@ -136,28 +138,50 @@ impl TrivyTool {
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(WIDTH);
-                let mut title = total;
-                if let Some(free) = self.space.free {
-                    let free = texts.free_space.replace("{size}", &texts.size(free));
-                    title += &format!(" · {free}");
-                }
-                ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-                if self.space.is_not_removed {
-                    message::error(ui, &texts.not_removed);
-                }
-                if self.space.is_not_opened {
-                    message::error(ui, &texts.folder_not_opened);
-                }
+                self.show_space_title(ui, texts);
                 let height = ui.ctx().content_rect().height() - HEIGHT_MARGIN;
                 let area = ScrollArea::vertical().max_height(height);
-                area.show(ui, |ui| {
-                    for base in Base::ALL {
-                        ui.separator();
-                        self.show_base(ui, texts, base, actions);
-                    }
-                    self.show_kept_files(ui, texts, actions);
-                });
+                area.show(ui, |ui| self.show_space_items(ui, texts, actions));
             });
+    }
+
+    fn total_space(&self, texts: &Texts) -> String {
+        let kept: u64 = match &self.scans {
+            Some(scans) => scans.list().entries().iter().map(Entry::bytes).sum(),
+            None => 0,
+        };
+        let size = texts.size(self.space.bases() + kept);
+        texts.space.replace("{size}", &size)
+    }
+
+    /// Le total, la place libre, et ce qui n'a pas marché. Aussi dans les réglages (RG-280).
+    pub(super) fn show_space_title(&self, ui: &mut Ui, texts: &Texts) {
+        let mut title = self.total_space(texts);
+        if let Some(free) = self.space.free {
+            let free = texts.free_space.replace("{size}", &texts.size(free));
+            title += &format!(" · {free}");
+        }
+        ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
+        if self.space.is_not_removed {
+            message::error(ui, &texts.not_removed);
+        }
+        if self.space.is_not_opened {
+            message::error(ui, &texts.folder_not_opened);
+        }
+    }
+
+    /// RG-286 : poste par poste.
+    pub(super) fn show_space_items(
+        &mut self,
+        ui: &mut Ui,
+        texts: &Texts,
+        actions: &mut Vec<Action>,
+    ) {
+        for base in Base::ALL {
+            ui.separator();
+            self.show_base(ui, texts, base, actions);
+        }
+        self.show_kept_files(ui, texts, actions);
     }
 
     fn show_base(&self, ui: &mut Ui, texts: &Texts, base: Base, actions: &mut Vec<Action>) {

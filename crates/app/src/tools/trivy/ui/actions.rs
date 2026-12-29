@@ -3,9 +3,12 @@
 
 use std::{path::PathBuf, sync::Arc, thread};
 
-use eframe::egui::Ui;
+use eframe::egui::{Context, Ui};
 
-use super::questions::{Question, Removal};
+use super::{
+    base_row::BaseEnd,
+    questions::{Question, Removal},
+};
 use crate::{
     system::folder,
     tools::trivy::{
@@ -13,6 +16,7 @@ use crate::{
         domain::{
             accepted_file::FileKind,
             bases::{self, Base},
+            job::Job,
             scan_list::{Entry, EntryId, Problem},
             series::{Item, Series},
             settings::MavenAccess,
@@ -32,6 +36,8 @@ pub enum Action {
     ScanChoice,
     CloseChoice,
     Cancel,
+    /// RG-280
+    DownloadBase(Base),
     /// RG-293
     OpenLocation(Location),
     /// RG-268, RG-287 : avec confirmation.
@@ -94,7 +100,8 @@ impl TrivyTool {
             }
             Action::ScanChoice => self.scan_choice(ui),
             Action::CloseChoice => self.choice = None,
-            Action::Cancel => self.cancel_scan(),
+            Action::Cancel => self.cancel_job(ui.ctx()),
+            Action::DownloadBase(base) => self.ask_to_download_base(ui, base),
             Action::OpenLocation(location) => self.open_location(location),
             Action::Ask(question) => self.question = Some(question),
             Action::Remove(removal) => self.remove(ui, &removal),
@@ -147,7 +154,7 @@ impl TrivyTool {
 
     /// Pose les questions utiles, une seule fois pour toute la série.
     pub(super) fn plan(&mut self, ui: &Ui, files: Vec<Planned>) {
-        if files.is_empty() || self.is_scanning {
+        if files.is_empty() || self.is_busy() {
             return;
         }
         let has_pom = files.iter().any(|file| file.kind == FileKind::Pom);
@@ -221,16 +228,22 @@ impl TrivyTool {
         self.refusal = None;
         self.is_scanning = true;
         let ctx = ui.ctx().clone();
-        self.worker.submit(series, move || ctx.request_repaint());
+        self.worker
+            .submit(Job::Series(series), move || ctx.request_repaint());
     }
 
-    /// RG-256
-    pub(in crate::tools::trivy) fn cancel_scan(&mut self) {
+    /// RG-256, RG-318
+    pub(in crate::tools::trivy) fn cancel_job(&mut self, ctx: &Context) {
         // Avant d'arrêter la série : elle enregistre la liste en s'arrêtant.
         if self.is_scanning {
             self.stop(End::Cancelled, Problem::Cancelled);
         }
         self.worker.cancel();
+        if self.downloading.take().is_some() {
+            self.end = Some(End::Base(BaseEnd::Cancelled));
+            // RG-316 : ses dates sont remises quand Trivy est arrêté. Elles sont relues après.
+            self.clean_with(ctx, || Ok(()));
+        }
     }
 
     /// Les fichiers restants. Seule une ligne sans résultat change d'état.

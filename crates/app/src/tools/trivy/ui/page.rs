@@ -22,7 +22,7 @@ impl TrivyTool {
         self.show_problems(ui, texts);
         self.show_search(ui, texts, &mut actions);
         self.show_files_to_scan(ui, texts, &mut actions);
-        if self.is_scanning {
+        if self.is_busy() {
             self.show_progress(ui, texts, &mut actions);
         }
         self.show_end(ui, texts);
@@ -66,6 +66,7 @@ impl TrivyTool {
             Some(Refusal::OwnFile) => message::error(ui, &texts.own_file),
             Some(Refusal::OneFile) => message::error(ui, &texts.one_file),
             Some(Refusal::Busy) => message::warning(ui, &texts.busy),
+            Some(Refusal::BusyWithBase) => message::warning(ui, &texts.busy_base),
             Some(Refusal::FolderReadOnly) => message::error(ui, &texts.folder_read_only),
             Some(Refusal::NothingFound) => message::warning(ui, &texts.nothing_found),
             Some(Refusal::Unreachable(path)) => {
@@ -81,6 +82,7 @@ impl TrivyTool {
             None => return,
             Some(End::Cancelled) => return message::info(ui, &texts.cancelled),
             Some(End::Crashed) => return message::error(ui, &texts.crashed),
+            Some(End::Base(_)) => return self.show_base_end(ui, texts),
             Some(End::Done(end)) => end,
         };
         for &old in &end.old_bases {

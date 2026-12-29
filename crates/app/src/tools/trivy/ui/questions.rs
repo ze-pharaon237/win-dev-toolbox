@@ -25,6 +25,8 @@ pub enum Question {
         uses_maven: bool,
         bases: Vec<Base>,
     },
+    /// RG-316, RG-317 : une base seule, encore valable ou absente.
+    DownloadBase(Base),
     Clean(Base),
     Remove {
         removal: Removal,
@@ -67,6 +69,7 @@ impl TrivyTool {
                 uses_maven,
                 bases,
             }) => self.ask_to_download(ui, texts, files, uses_maven, bases),
+            Some(Question::DownloadBase(base)) => self.ask_about_base(ui, texts, base),
             Some(Question::Clean(base)) => self.ask_to_clean(ui, texts, base),
             Some(Question::Remove { removal, what }) => {
                 self.ask_to_remove(ui, texts, removal, what);
@@ -139,6 +142,30 @@ impl TrivyTool {
                 });
             }
             Some(true) => self.scan(ui, files, uses_maven),
+            Some(false) => {}
+        }
+    }
+
+    /// RG-316 : encore valable, elle sera peut-être identique. RG-317 : absente, avec les trois tailles.
+    fn ask_about_base(&mut self, ui: &Ui, texts: &Texts, base: Base) {
+        let installed = self.space.base(base);
+        let title = match installed {
+            Some(_) => &texts.still_valid_title,
+            None => &texts.download_title,
+        };
+        let buttons = [(true, &*texts.download), (false, &*texts.cancel)];
+        let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
+            ui.label(texts.base(base).0);
+            if let Some(installed) = installed {
+                ui.label(texts.still_valid(base, installed));
+            } else {
+                ui.weak(texts.base_sizes(base));
+                ui.label(&texts.base_download_help);
+            }
+        });
+        match answer {
+            None => self.question = Some(Question::DownloadBase(base)),
+            Some(true) => self.download_base(ui, base),
             Some(false) => {}
         }
     }

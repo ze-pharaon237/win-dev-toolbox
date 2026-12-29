@@ -24,7 +24,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Fait |
 | **F-10** | Page Réglages | Première | En cours |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
-| **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Prévu |
+| **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Fait |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |
 | **F-14** | Journal quotidien dans `./logs` | Première | En cours |
 | **F-15** | Installeur sans droits administrateur | Première | Fait |
@@ -279,7 +279,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [ ] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
 - [ ] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
 - [ ] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
-- [ ] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
+- [x] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
 - [x] Réglages absents, abîmés et relus (RG-36, RG-37).
 - [x] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
 - [x] Mêmes textes présents dans les deux langues, et bon choix de langue pour un Windows en français, en anglais et en allemand (RG-59, RG-60).
@@ -310,7 +310,7 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 - [x] Aspect des deux thèmes, taille minimale dans les deux langues, redimensionnement et clavier (RG-04, RG-38).
 - [ ] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
-- [ ] L'icône clignote dans la barre des tâches (RG-34).
+- [x] L'icône clignote dans la barre des tâches (RG-34).
 - [x] Sans OpenGL, un message s'affiche (RG-17).
 - [ ] Installation puis mise à jour sur un PC restreint, sans droits administrateur.
 - [ ] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010).

@@ -4,10 +4,15 @@ use eframe::egui::{Frame, Id, Panel, Sense, Ui, Vec2, ViewportCommand};
 use egui_phosphor::regular as icons;
 
 use super::{
-    title_bar_button::{BUTTON_WIDTH, HEIGHT, TitleBarButton, named_width},
+    notification_bell,
+    title_bar_button::{BUTTON_WIDTH, HEIGHT, Mark, TitleBarButton, named_width},
     window_buttons::{self, toggle_maximized},
 };
-use crate::{app::View, core::i18n::Language, tools::Tool};
+use crate::{
+    app::View,
+    core::{i18n::Language, notifications::Notifications},
+    tools::Tool,
+};
 
 #[cfg(test)]
 #[path = "title_bar_test.rs"]
@@ -15,10 +20,16 @@ mod title_bar_test;
 
 /// RG-63 : largeur toujours laissée vide, pour attraper la fenêtre.
 const DRAG_WIDTH: f32 = 100.0;
-/// À droite : Réglages, puis réduire, agrandir et fermer.
-const RIGHT_BUTTONS: f32 = 4.0;
+/// À droite : la cloche, Réglages, puis réduire, agrandir et fermer.
+const RIGHT_BUTTONS: f32 = 5.0;
 
-pub fn show(ui: &mut Ui, view: &mut View, tools: &[Box<dyn Tool>], language: Language) {
+pub fn show(
+    ui: &mut Ui,
+    view: &mut View,
+    tools: &[Box<dyn Tool>],
+    notifications: &Notifications,
+    language: Language,
+) {
     let frame = Frame::new().fill(ui.visuals().window_fill);
     Panel::top("title_bar")
         .resizable(false)
@@ -29,7 +40,7 @@ pub fn show(ui: &mut Ui, view: &mut View, tools: &[Box<dyn Tool>], language: Lan
             move_window(ui);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
-                content(ui, view, tools, language);
+                content(ui, view, tools, notifications, language);
             });
         });
 }
@@ -46,7 +57,13 @@ fn move_window(ui: &mut Ui) {
     }
 }
 
-fn content(ui: &mut Ui, view: &mut View, tools: &[Box<dyn Tool>], language: Language) {
+fn content(
+    ui: &mut Ui,
+    view: &mut View,
+    tools: &[Box<dyn Tool>],
+    notifications: &Notifications,
+    language: Language,
+) {
     let texts = &language.texts().bar;
 
     // RG-27 : retour à l'accueil. Les outils gardent leur contenu.
@@ -65,9 +82,20 @@ fn content(ui: &mut Ui, view: &mut View, tools: &[Box<dyn Tool>], language: Lang
     let all_named = all_names_fit(&names, ui.available_width() - right);
     for (index, tool) in tools.iter().enumerate() {
         let selected = *view == View::Tool(index);
-        let mut tab = TitleBarButton::new(tool.icon(), tool.name(language)).selected(selected);
+        // RG-33 : même quand l'onglet est réduit à son icône.
+        let name = tool.name(language);
+        let (mark, label) = if tool.is_working() {
+            (Some(Mark::Working), texts.working.replace("{name}", name))
+        } else if notifications.has_unseen(index) {
+            (Some(Mark::Unseen), texts.unseen.replace("{name}", name))
+        } else {
+            (None, name.to_owned())
+        };
+        let mut tab = TitleBarButton::new(tool.icon(), &label)
+            .selected(selected)
+            .marked(mark);
         if all_named || selected {
-            tab = tab.with_name(names[index]);
+            tab = tab.with_name(name, names[index]);
         }
         if tab.show(ui).clicked() {
             *view = View::Tool(index);
@@ -75,6 +103,9 @@ fn content(ui: &mut Ui, view: &mut View, tools: &[Box<dyn Tool>], language: Lang
     }
 
     ui.add_space((ui.available_width() - right).max(0.0));
+    if let Some(tool) = notification_bell::show(ui, notifications, language) {
+        *view = View::Tool(tool);
+    }
     let settings =
         TitleBarButton::new(icons::GEAR_SIX, &texts.settings).selected(*view == View::Settings);
     if settings.show(ui).clicked() {

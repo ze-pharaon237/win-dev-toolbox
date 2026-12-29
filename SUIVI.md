@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 3 de Trivy : détail complet, sélection à la souris et export CSV (0.16.0).
+- **Dernière tâche réalisée :** livraison 4 de Trivy : notifications, bases et nettoyage dans les réglages (0.17.0).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 4 de Trivy : notifications, bases et nettoyage dans les réglages.
+- **Tâche suivante :** étape 5 : choisir entre l'anonymiseur et le comparateur JSON/YAML, puis écrire sa fiche de cadrage.
