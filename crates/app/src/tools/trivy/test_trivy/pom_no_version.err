@@ -1,0 +1,28 @@
+2026-12-29T14:06:54Z	DEBUG	Cache dir	dir="cache"
+2026-12-29T14:06:54Z	DEBUG	Cache dir	dir="cache"
+2026-12-29T14:06:54Z	DEBUG	Parsed severities	severities=[UNKNOWN LOW MEDIUM HIGH CRITICAL]
+2026-12-29T14:06:54Z	DEBUG	Ignore statuses	statuses=[]
+2026-12-29T14:06:54Z	DEBUG	[vulndb] Skipping DB update...
+2026-12-29T14:06:54Z	DEBUG	DB info	schema=2 updated_at=2026-12-29T07:14:17.871466528Z next_update=2026-12-30T07:14:17.871465711Z downloaded_at=2026-12-29T14:03:46.392652945Z
+2026-12-29T14:06:54Z	DEBUG	[notification] Version check and telemetry are disabled, skipping request
+2026-12-29T14:06:54Z	DEBUG	[pkg] Package types	types=[os library]
+2026-12-29T14:06:54Z	DEBUG	[pkg] Package relationships	relationships=[unknown root workspace direct indirect]
+2026-12-29T14:06:54Z	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-29T14:06:54Z	DEBUG	Initializing scan cache...	type="memory"
+2026-12-29T14:06:54Z	DEBUG	[fs] Analyzing...	root="p/pomalone/pom.xml"
+2026-12-29T14:06:54Z	DEBUG	[fs] Random cache key will be used	err="failed to open git repository: lstat /lab/p/pomalone/pom.xml/.git: not a directory"
+2026-12-29T14:06:54Z	DEBUG	Created process-specific temp directory	path="/tmp/trivy-3409567826"
+2026-12-29T14:06:54Z	DEBUG	[pom] Start parent	artifact="demo:parent:1.0"
+2026-12-29T14:06:54Z	DEBUG	[pom] Fetching the remote pom.xml is skipped
+2026-12-29T14:06:54Z	DEBUG	[pom] Parent POM not found	artifact="demo:parent:1.0" err="2 errors occurred:\n\t* stat p/pom.xml: no such file or directory\n\t* demo:parent:1.0 was not found in local/remote repositories\n\n"
+2026-12-29T14:06:54Z	DEBUG	[pom] Exit parent	artifact="demo:parent:1.0"
+2026-12-29T14:06:54Z	WARN	[pom] Dependency version cannot be determined. Child dependencies will not be found.	details="https://trivy.dev/docs/v0.77/guide/coverage/language/java#empty-dependency-version"
+2026-12-29T14:06:54Z	DEBUG	[pom] Dependency version cannot be determined.	GroupID="org.apache.logging.log4j" ArtifactID="log4j-core"
+2026-12-29T14:06:54Z	DEBUG	OS is not detected.
+2026-12-29T14:06:54Z	DEBUG	Detected OS: unknown
+2026-12-29T14:06:54Z	INFO	Number of language-specific files	num=1
+2026-12-29T14:06:54Z	INFO	[pom] Detecting vulnerabilities...
+2026-12-29T14:06:54Z	DEBUG	[pom] Scanning packages for vulnerabilities	file_path="pom.xml"
+2026-12-29T14:06:54Z	DEBUG	[pom] Skipping vulnerability scan as no version is detected for the package	name="org.apache.logging.log4j:log4j-core"
+2026-12-29T14:06:54Z	DEBUG	[vex] VEX filtering is disabled
+2026-12-29T14:06:54Z	DEBUG	Cleaning up temp directory	path="/tmp/trivy-3409567826"

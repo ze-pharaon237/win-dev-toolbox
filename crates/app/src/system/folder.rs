@@ -58,6 +58,17 @@ fn is_writable(root: &Path) -> bool {
     created
 }
 
+/// RG-295 : un dossier partagé ou WSL, comme `\\serveur\partage` ou `\\wsl.localhost\Ubuntu`. Un partage
+/// qui a sa propre lettre n'en fait pas partie.
+pub fn is_on_network(folder: &Path) -> bool {
+    let folder = folder.to_string_lossy();
+    match folder.strip_prefix(r"\\?\") {
+        // La forme longue d'un chemin, avec ou sans disque.
+        Some(long) => long.starts_with(r"UNC\"),
+        None => folder.starts_with(r"\\"),
+    }
+}
+
 /// Ouvre un dossier de l'appli dans l'Explorateur, créé au besoin.
 pub fn open(folder: &Path) -> io::Result<()> {
     fs::create_dir_all(folder)?;

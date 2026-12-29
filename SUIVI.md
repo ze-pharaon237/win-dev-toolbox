@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** derniers essais d'Ansible Vault validés, étape 3 terminée (0.13.0).
+- **Dernière tâche réalisée :** livraison 1 de Trivy : scan d'un fichier, avec le suivi en direct (0.14.0).
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** livraison 1 de Trivy : `trivy.exe` livré avec l'appli et scan d'un fichier, avec le suivi en direct.
+- **Tâche suivante :** livraison 2 de Trivy : scan d'un dossier, liste par projet et contenu gardé.

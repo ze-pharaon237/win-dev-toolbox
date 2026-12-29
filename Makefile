@@ -13,7 +13,7 @@ RUN := $(DOCKER_RUN) $(IMAGE)
 help:
 	@echo "make check  formatage, lint, tests et dépendances"
 	@echo "make check-ci  comme check, sans les tests d'interface et de confidentialité"
-	@echo "make build  les deux exe Windows, installeur et .zip dans dist/"
+	@echo "make build  les deux exe Windows, trivy.exe, installeur et .zip dans dist/"
 	@echo "make fmt    remet le code en forme"
 	@echo "make lock   met Cargo.lock à jour après un changement de version"
 	@echo "make clean  supprime target/ et dist/"
@@ -34,6 +34,7 @@ check-ci: image
 
 build: image packaging-image
 	$(RUN) sh scripts/build.sh
+	$(RUN) sh scripts/get-trivy.sh
 	$(DOCKER_RUN) $(PACKAGING_IMAGE) sh scripts/package.sh
 	$(RUN) sh scripts/check-package.sh
 

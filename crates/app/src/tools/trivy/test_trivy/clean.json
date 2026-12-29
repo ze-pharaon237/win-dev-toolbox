@@ -1,0 +1,36 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2c21c-37e3-7135-b6a4-be58243bf1e4",
+  "CreatedAt": "2026-12-29T14:02:38.947079884Z",
+  "ArtifactName": "p/clean",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Class": "lang-pkgs",
+      "Type": "npm",
+      "Packages": [
+        {
+          "ID": "is-odd@3.0.1",
+          "Name": "is-odd",
+          "Identifier": {
+            "PURL": "pkg:npm/is-odd@3.0.1",
+            "UID": "90912aabed4a071c"
+          },
+          "Version": "3.0.1",
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 1,
+              "EndLine": 1
+            }
+          ],
+          "AnalyzedBy": "npm"
+        }
+      ]
+    }
+  ]
+}

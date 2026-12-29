@@ -1,0 +1,35 @@
+{
+  "SchemaVersion": 2,
+  "Trivy": {
+    "Version": "0.77.0"
+  },
+  "ReportID": "01a2c21d-a5cb-7461-889f-9ecf3f238d4f",
+  "CreatedAt": "2026-12-29T14:04:12.619287995Z",
+  "ArtifactName": "p/pomalone/pom.xml",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "pom.xml",
+      "Class": "lang-pkgs",
+      "Type": "pom",
+      "Packages": [
+        {
+          "ID": "org.apache.logging.log4j:log4j-core::14c3fa15",
+          "Name": "org.apache.logging.log4j:log4j-core",
+          "Identifier": {
+            "PURL": "pkg:maven/org.apache.logging.log4j/log4j-core",
+            "UID": "b704385484b447dd"
+          },
+          "Relationship": "direct",
+          "Locations": [
+            {
+              "StartLine": 2,
+              "EndLine": 2
+            }
+          ],
+          "AnalyzedBy": "pom"
+        }
+      ]
+    }
+  ]
+}

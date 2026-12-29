@@ -1,7 +1,11 @@
-//! Le lien avec Windows : la fenêtre, le dossier de l'appli, l'instance unique, le presse-papiers.
+//! Le lien avec Windows : la fenêtre, le dossier de l'appli, l'instance unique, le presse-papiers, un
+//! programme lancé par un outil, la place libre du disque.
 
+pub mod child_process;
 pub mod clipboard;
+pub mod file_dialog;
 pub mod folder;
+pub mod free_space;
 pub mod safe_file;
 pub mod single_instance;
 pub mod startup_error;

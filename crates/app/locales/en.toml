@@ -97,6 +97,7 @@ large = "This text is {size}. Making it editable, with the padlock, may slow the
 bytes = "bytes"
 kilobytes = "KB"
 megabytes = "MB"
+gigabytes = "GB"
 decimal_mark = "."
 
 [startup]

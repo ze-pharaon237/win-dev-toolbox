@@ -1,0 +1,76 @@
+//! Les réglages de l'outil (F-62, RG-290), dans la section `[tools.trivy]` de `settings.toml`.
+//! Sans egui (RG-19).
+
+use serde::{Deserialize, Serialize};
+
+use super::accepted_file::FileKind;
+
+#[cfg(test)]
+#[path = "settings_test.rs"]
+mod settings_test;
+
+/// RG-291 : les choix proposés, en Go. `settings.toml` en accepte d'autres.
+pub const FREE_SPACES: [u32; 3] = [5, 10, 20];
+/// RG-291 : un choix écrit à la main ne descend pas plus bas.
+const LEAST_FREE_SPACE: u32 = 5;
+pub const GIGABYTE: u64 = 1024 * 1024 * 1024;
+
+/// Quand mettre à jour une base périmée.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BaseUpdates {
+    #[default]
+    WithScan,
+    ByHand,
+}
+
+/// RG-285 : les dépôts Maven publics, pour un `pom.xml`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MavenAccess {
+    #[default]
+    Ask,
+    Allow,
+    Never,
+}
+
+/// Ces noms sont ceux du fichier : ils ne changent plus.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TrivySettings {
+    pub free_space_gb: u32,
+    pub base_updates: BaseUpdates,
+    pub maven_access: MavenAccess,
+    /// Celles d'un `package-lock.json`.
+    pub dev_dependencies: bool,
+    /// RG-298 : celles d'un `gradle.lockfile`.
+    pub gradle_test_dependencies: bool,
+}
+
+impl Default for TrivySettings {
+    fn default() -> Self {
+        Self {
+            free_space_gb: LEAST_FREE_SPACE,
+            base_updates: BaseUpdates::default(),
+            maven_access: MavenAccess::default(),
+            dev_dependencies: true,
+            gradle_test_dependencies: true,
+        }
+    }
+}
+
+impl TrivySettings {
+    /// RG-290, RG-298 : Trivy n'a qu'une option pour les deux. Elle ne sert pas aux autres fichiers.
+    pub fn includes_dev_dependencies(&self, kind: FileKind) -> bool {
+        match kind {
+            FileKind::PackageLock => self.dev_dependencies,
+            FileKind::GradleLock => self.gradle_test_dependencies,
+            FileKind::Pom | FileKind::Jar => false,
+        }
+    }
+
+    /// RG-291 : ce qui doit rester libre, en octets.
+    pub fn free_space(&self) -> u64 {
+        u64::from(self.free_space_gb.max(LEAST_FREE_SPACE)) * GIGABYTE
+    }
+}

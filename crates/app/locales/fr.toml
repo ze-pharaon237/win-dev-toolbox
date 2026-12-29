@@ -97,6 +97,7 @@ large = "Ce texte fait {size}. Le rendre modifiable, avec le cadenas, peut ralen
 bytes = "octets"
 kilobytes = "Ko"
 megabytes = "Mo"
+gigabytes = "Go"
 decimal_mark = ","
 
 [startup]

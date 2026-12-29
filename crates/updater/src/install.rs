@@ -22,8 +22,15 @@ mod install_test;
 
 /// La copie de la version en place, dans le dossier de travail.
 const PREVIOUS: &str = "previous";
-/// Remplacés par l'installeur, en plus de `updater.exe`. Le deuxième n'existe pas dans le `.zip`.
-const REPLACED: [&str; 3] = [APP_EXE, "uninstall.exe", "LICENSE.txt"];
+/// Remplacés par l'installeur, en plus de `updater.exe`. Le deuxième n'existe pas dans le `.zip`, et les
+/// deux derniers n'existent pas avant la 0.14.0.
+const REPLACED: [&str; 5] = [
+    APP_EXE,
+    "uninstall.exe",
+    "LICENSE.txt",
+    "trivy.exe",
+    "LICENSE-trivy.txt",
+];
 /// Le temps laissé à l'appli pour se fermer, et à l'antivirus pour rendre un fichier.
 const PATIENCE: Duration = Duration::from_secs(30);
 

@@ -9,6 +9,7 @@ pub mod icon_button;
 pub mod message;
 pub mod notice_bar;
 pub mod private_copy;
+pub mod selection_scroll;
 pub mod setting_row;
 pub mod splitter;
 pub mod state_badge;

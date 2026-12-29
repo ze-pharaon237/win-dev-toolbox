@@ -1,6 +1,6 @@
 # Trivy
 
-**État :** fiche validée, développement pas commencé.
+**État :** fiche validée, livraison 1 faite.
 
 Les numéros suivent ceux d'Ansible Vault et de ses ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -18,19 +18,19 @@ En dev, je dois m'assurer que mes projets Node.js et Java n'utilisent pas de bib
 
 | N° | Fonctionnalité | Version | Statut |
 |---|---|---|---|
-| **F-50** | Scanner un fichier, choisi ou déposé dans la fenêtre | Première | Prévu |
+| **F-50** | Scanner un fichier, choisi ou déposé dans la fenêtre | Première | Fait |
 | **F-51** | Parcourir un dossier et choisir les fichiers à scanner | Première | Prévu |
-| **F-52** | Étape en cours, avancement et messages de Trivy en direct | Première | Prévu |
+| **F-52** | Étape en cours, avancement et messages de Trivy en direct | Première | Fait |
 | **F-53** | Liste des scans par projet et par tag, avec le nombre de vulnérabilités par gravité | Première | Prévu |
 | **F-54** | Rescanner, mettre à jour ou supprimer un fichier, un projet ou toute la liste | Première | Prévu |
 | **F-55** | Détail des vulnérabilités par bibliothèque, avec filtre par gravité et version corrigée | Première | Prévu |
 | **F-56** | Export CSV, avec choix des colonnes | Première | Prévu |
 | **F-57** | Liste, fichiers copiés et résultats gardés d'une ouverture à l'autre | Première | Prévu |
-| **F-58** | Espace occupé : tailles, explications et nettoyage. Date et mise à jour des bases | Première | Prévu |
+| **F-58** | Espace occupé : tailles, explications et nettoyage. Date et mise à jour des bases | Première | En cours |
 | **F-59** | Scanner une image Docker exportée en `.tar` | Non | Supprimée |
 | **F-60** | Autres fichiers : `yarn.lock`, `pnpm-lock.yaml` | Plus tard | Prévu |
-| **F-62** | Réglages de l'outil | Première | Prévu |
-| **F-63** | Protection du disque : pas de scan s'il reste trop peu d'espace libre | Première | Prévu |
+| **F-62** | Réglages de l'outil | Première | En cours |
+| **F-63** | Protection du disque : pas de scan s'il reste trop peu d'espace libre | Première | Fait |
 | **F-61** | Sélectionner à la souris n'importe quel texte du détail, et le copier | Première | Prévu |
 
 Les notifications (F-12) et la confirmation de fermeture (RG-06, RG-53) arrivent avec cet outil ([ADR 0010](../adr/0010-sans-outil-exemple.md)).
@@ -294,16 +294,16 @@ Un faux Trivy, petit programme de test, rejoue des réponses enregistrées avec 
 - [ ] Lien symbolique en boucle et dossier illisible (RG-244). Parcours annulé, puis remplacé par un autre (RG-245).
 - [ ] Cases, « Tout sélectionner » et bouton désactivé (RG-246). Tag vide, valide et interdit (RG-247). Noms pour un module, un `build/libs` et un `target` (RG-248).
 - [ ] Trois fichiers, dont un en échec au milieu : les deux autres ont un résultat, et jamais deux Trivy en même temps (RG-249).
-- [ ] Messages enregistrés de Trivy : étape, Mo, pourcentage et temps écoulé (RG-250). 1 500 lignes : les 1 000 dernières restent, aucune dans `logs/` (RG-251).
-- [ ] Base Java demandée seulement avec un `.jar` (RG-252). Accord demandé la première fois avec les trois tailles, pas ensuite, et refus sans téléchargement (RG-253).
-- [ ] Mise à jour de la base ratée, avec puis sans ancienne base (RG-254).
-- [ ] Réponses enregistrées pour un fichier sain, abîmé et sans bibliothèque : « Aucune vulnérabilité » seulement pour le premier (RG-255). Bibliothèque sans version, puis dépôt Maven inaccessible : « Incomplet » (RG-283).
+- [x] Messages enregistrés de Trivy : étape, Mo, pourcentage et temps écoulé (RG-250). 1 500 lignes : les 1 000 dernières restent, aucune dans `logs/` (RG-251).
+- [x] Base Java demandée seulement avec un `.jar` (RG-252). Accord demandé la première fois avec les trois tailles, pas ensuite, et refus sans téléchargement (RG-253).
+- [x] Mise à jour de la base ratée, avec puis sans ancienne base (RG-254).
+- [x] Réponses enregistrées pour un fichier sain, abîmé et sans bibliothèque : « Aucune vulnérabilité » seulement pour le premier (RG-255). Bibliothèque sans version, puis dépôt Maven inaccessible : « Incomplet » (RG-283).
 - [ ] Annulation au deuxième fichier sur trois : premier résultat gardé, ancien résultat du deuxième gardé, troisième non lancé (RG-256).
-- [ ] Commande lancée : dossiers dans `.cache/trivy/`, télémétrie et recherche de version coupées, variables `TRIVY_*` retirées, proxy gardé (RG-258 à RG-260). `pom.xml` : « Autoriser », « Scanner sans réseau », avec et sans « Ne plus afficher » (RG-285). Restes supprimés au lancement (RG-258).
+- [x] Commande lancée : dossiers dans `.cache/trivy/`, télémétrie et recherche de version coupées, variables `TRIVY_*` retirées, proxy gardé (RG-258 à RG-260). `pom.xml` : « Autoriser », « Scanner sans réseau », avec et sans « Ne plus afficher » (RG-285). Restes supprimés au lancement (RG-258).
 - [ ] Tri des projets et des tags, dont `1.9` et `1.10` (RG-262). Colonnes et pire gravité (RG-263). Deux dossiers de même nom (RG-264).
 - [ ] Même fichier avec le même tag, puis un autre (RG-265). Original modifié : « Rescanner » donne l'ancien contenu, « Mettre à jour » le nouveau (RG-266). Original supprimé (RG-267). Échec et annulation : ancienne copie et ancien résultat gardés (RG-288).
 - [ ] Suppression d'une ligne, d'un projet et de tout, avec confirmation. L'original existe toujours (RG-268).
-- [ ] Vulnérabilité en double comptée une fois (RG-269).
+- [x] Vulnérabilité en double comptée une fois (RG-269).
 - [ ] Ordre, repli et `Échap` (RG-270). Versions proposées avec plusieurs branches corrigées, `10.1.9` et `10.1.10`, et sans correctif (RG-271). Filtre et compteurs (RG-272). Clic sur l'identifiant : lien copié et message, rien dans la cloche (RG-273). Texte sélectionné sur deux lignes, puis copié, sans repli ni lien copié (RG-281). Ouvrir un second résultat libère le premier (RG-284).
 - [ ] CSV filtré, dans l'ordre, avec les deux séparateurs (RG-274). Accents, guillemets, retour à la ligne et formule (RG-275). Écriture impossible (RG-276).
 - [ ] Fermer et rouvrir : tout est là. « Tout effacer » : plus rien, sauf les bases (RG-277). Résultat abîmé (RG-278).
@@ -311,7 +311,7 @@ Un faux Trivy, petit programme de test, rejoue des réponses enregistrées avec 
 - [ ] Réglages : version, dates, boutons désactivés pendant un scan (RG-280). Tailles égales à celles du disque, dans l'outil et par projet (RG-286, RG-289). Nettoyage de chaque poste et ce qui reste possible ensuite (RG-287). Un fichier très lourd parmi cent : premier de la liste, puis supprimé seul (RG-294).
 - [ ] Chaque réglage change la commande du scan suivant, et reste après redémarrage (RG-290, RG-36).
 - [ ] Espace libre simulé juste au-dessus et juste en dessous de la limite, avec et sans base à télécharger, puis qui diminue au milieu d'une série (RG-291). Message, puis consultation et nettoyage possibles (RG-292).
-- [ ] Fermeture et mise à jour pendant un scan : confirmation (RG-06, RG-53).
+- [x] Fermeture et mise à jour pendant un scan : confirmation (RG-06, RG-53).
 
 **Automatique, dans `make build`**
 
@@ -320,8 +320,8 @@ Un faux Trivy, petit programme de test, rejoue des réponses enregistrées avec 
 **À la main, sous Windows**
 
 - [ ] Un vrai projet dans WSL, puis un sur le disque Windows : fichier, dossier et rescan (RG-240, RG-266).
-- [ ] Premier téléchargement des deux bases : je vois toujours ce qui se passe (RG-250, RG-253).
-- [ ] Pendant un scan : fenêtre fluide, aucune console. Appli fermée, puis tuée dans le gestionnaire des tâches : plus de `trivy.exe` (RG-257).
+- [x] Premier téléchargement des deux bases : je vois toujours ce qui se passe (RG-250, RG-253).
+- [x] Pendant un scan : fenêtre fluide, aucune console. Appli fermée, puis tuée dans le gestionnaire des tâches : plus de `trivy.exe` (RG-257).
 - [ ] Après des scans de chaque type, rien de Trivy dans `%LOCALAPPDATA%`, `%TEMP%` ni le dossier utilisateur (RG-258). « Ouvrir l'emplacement » ouvre le bon dossier (RG-293).
 - [ ] Avec les bases présentes, un scan n'ouvre aucune connexion, sauf pour un `pom.xml` accepté (RG-259, RG-285).
 - [ ] CSV ouvert dans Excel (RG-275). L'icône clignote (RG-34).
@@ -332,7 +332,7 @@ Un faux Trivy, petit programme de test, rejoue des réponses enregistrées avec 
 
 | Livraison | Contenu | Je peux vérifier | Statut |
 |---|---|---|---|
-| **1** | `trivy.exe` livré, onglet Trivy, scan d'un fichier, étapes et messages, annulation, espace occupé et espace libre, réglages liés au scan, confirmation de fermeture, liste simple des vulnérabilités (F-50, F-52, F-62, F-63, et F-58 dans l'outil) | Usage 1 : scanner un fichier dans WSL et voir ce que fait Trivy | Prévu |
+| **1** | `trivy.exe` livré, onglet Trivy, scan d'un fichier, étapes et messages, annulation, espace occupé et espace libre, réglages liés au scan, confirmation de fermeture, liste simple des vulnérabilités (F-50, F-52, F-62, F-63, et F-58 dans l'outil) | Usage 1 : scanner un fichier dans WSL et voir ce que fait Trivy | Fait |
 | **2** | Dossier, choix des fichiers, tags, liste par projet, rescan, mise à jour, suppression, contenu gardé, liste des fichiers les plus lourds (F-51, F-53, F-54, F-57) | Usages 2 et 3 : scanner un projet, fermer, rouvrir, rescanner | Prévu |
 | **3** | Détail complet, sélection à la souris et export CSV (F-55, F-56, F-61) | Filtrer, trouver la version à installer, copier un texte, exporter | Prévu |
 | **4** | Notifications, bases et nettoyage dans les réglages (F-12, F-58) | Travailler dans un autre outil et être prévenu à la fin. Libérer de la place | Prévu |

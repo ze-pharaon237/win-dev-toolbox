@@ -9,6 +9,9 @@ fn sizes_are_short() {
     assert_eq!(french.size(MEGABYTE), "1 Mo");
     assert_eq!(french.size(MEGABYTE * 5 / 4), "1,2 Mo");
     assert_eq!(french.size(20 * MEGABYTE), "20 Mo");
+    assert_eq!(french.size(GIGABYTE - 1), "1024 Mo");
+    assert_eq!(french.size(2 * GIGABYTE), "2 Go");
+    assert_eq!(french.size(GIGABYTE * 27 / 5), "5,4 Go");
     let english = &Language::English.texts().fields;
     assert_eq!(english.size(MEGABYTE * 3 / 2), "1.5 MB");
 }
