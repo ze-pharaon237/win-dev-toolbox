@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** calendrier du bloc-notes à la bonne largeur (fix-0001, version 0.25.1), et dossiers `docs/evol/` et `docs/fix/` pour la suite.
-- **Tâche en cours :** aucune.
-- **Tâche suivante :** améliorations de l'interface, à définir dans `docs/evol/`.
+- **Dernière tâche réalisée :** sept évolutions écrites dans `docs/evol/` (evol-0001 à evol-0007), au statut « proposé ».
+- **Tâche en cours :** aucune. Les évolutions attendent ma validation, dans l'ordre : evol-0001, 0002, 0003, 0004, 0005, 0006, puis 0007.
+- **Tâche suivante :** corrections fix-0002 (dates du JWT), fix-0003 (coupure du token) et fix-0004 (barre d'une citation).
