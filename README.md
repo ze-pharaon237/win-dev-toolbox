@@ -137,6 +137,7 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 - [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
 - [Trivy](docs/cadrage/04-trivy.md) : règles et critères de l'outil Trivy.
 - [Bloc-notes](docs/cadrage/05-bloc-notes.md) : règles et critères de l'outil Bloc-notes, et [ses syntaxes](docs/syntaxe-bloc-notes.md).
+- [Évolutions](docs/evol/README.md) et [corrections](docs/fix/README.md) : ce qui a changé depuis ces fiches.
 
 ## Licence
 

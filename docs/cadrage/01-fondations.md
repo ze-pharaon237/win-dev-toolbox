@@ -22,7 +22,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
 | **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
 | **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Fait |
-| **F-10** | Page Réglages | Première | En cours |
+| **F-10** | Page Réglages | Première | Fait |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Fait |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |

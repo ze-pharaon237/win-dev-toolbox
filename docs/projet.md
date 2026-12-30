@@ -2,7 +2,7 @@
 
 Appli Windows de bureau qui regroupe mes petits outils de dev et fonctionne en local.
 
-**État :** fondations en cours. La stack est choisie : Rust et egui, après comparaison de cinq démos.
+**État :** les quatre outils prévus sont faits. Reste à finir la v1 : améliorations de l'interface et derniers essais. Stack : Rust et egui, après comparaison de cinq démos.
 
 **Règle de base :** on avance étape par étape, et on ne code rien avant d'avoir défini et validé ce qu'on construit (voir [Méthode](#méthode--cadrer-avant-de-coder)).
 
@@ -32,7 +32,7 @@ Dans cet ordre, quand il faut choisir :
 
 ## Méthode : cadrer avant de coder
 
-Le développement se fait étape par étape, un module à la fois. Chaque module, et chaque fonctionnalité ajoutée ensuite, suit le même chemin :
+Le développement se fait étape par étape, un module à la fois. Chaque module suit le même chemin :
 
 1. **Cadrer.** On remplit ensemble une fiche `cadrage/<module>.md`.
 2. **Valider.** Je relis la fiche et je donne mon accord explicite. Sans accord, pas de code.
@@ -40,7 +40,23 @@ Le développement se fait étape par étape, un module à la fois. Chaque module
 4. **Coder et tester**, une livraison à la fois.
 5. **Utiliser** le module au quotidien quelques jours avant de cadrer le suivant.
 
-Si un besoin change en cours de route, on met à jour la fiche d'abord, le code ensuite.
+Tant que la fiche n'est pas validée, un besoin qui change la met à jour d'abord, le code ensuite.
+
+### Après le cadrage
+
+Les fiches et les ADR décrivent la base de l'appli. Ils ne bougent plus, sauf leurs statuts et leurs critères. Tout ce qui change ensuite a son propre fichier :
+
+| Ce qui change | Identifiant | Où |
+|---|---|---|
+| **Évolution** : l'appli fait quelque chose de nouveau, ou autrement | `evol-0001` | [evol/](evol/README.md) |
+| **Correction** : l'appli ne fait pas ce qui était prévu, ou s'affiche mal | `fix-0001` | [fix/](fix/README.md) |
+| **Architecture** : structure du code, bibliothèque importante, format de fichier, sécurité, publication | ADR 0001 | `adr/` |
+
+- Chaque dossier a sa propre numérotation. Un numéro ne change pas et n'est pas réutilisé.
+- Les numéros `F-` et `RG-` continuent ceux des fiches et des ADR.
+- Une règle remplacée est citée avec son numéro. L'ancien document n'est pas corrigé : le plus récent l'emporte.
+- Les ADR déjà écrits restent à leur place, même ceux qui seraient aujourd'hui des évolutions.
+- Un nouvel outil a toujours sa fiche dans `cadrage/`.
 
 ### Contenu d'une fiche
 
@@ -136,7 +152,7 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 |---|---|---|---|
 | **0** | Démos jetables et choix de la stack | Fort | Fait |
 | **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
-| **2** | JWT | Fort | En cours |
+| **2** | JWT | Fort | Fait |
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
@@ -195,9 +211,9 @@ Premières idées, qui servent de point de départ aux fiches. **Elles ne suffis
 
 Critères clés :
 - [ ] Les exemples officiels des RFC 7515 (signature) et 7516 (chiffrement) passent.
-- [ ] « Lu » et « signature vérifiée » ne peuvent pas être confondus à l'écran.
-- [ ] Un token sans signature (`alg: none`) n'est jamais présenté comme valide.
-- [ ] Un token mal formé affiche une erreur claire, sans plantage.
+- [x] « Lu » et « signature vérifiée » ne peuvent pas être confondus à l'écran.
+- [x] Un token sans signature (`alg: none`) n'est jamais présenté comme valide.
+- [x] Un token mal formé affiche une erreur claire, sans plantage.
 
 ### Ansible Vault
 
@@ -291,3 +307,5 @@ Critères clés :
 | 2026-12-30 | Le bloc-notes suit d'abord le Markdown, ses propres marques viennent en plus | Un `.md` ne doit jamais être cassé ([ADR 0043](adr/0043-markdown-d-abord.md)) |
 | 2026-12-30 | Un fichier `.md` ou `.txt` peut être modifié sur place, hors du dossier de l'appli | Seulement si je le choisis, fichier par fichier ([ADR 0044](adr/0044-ouvrir-un-fichier-externe.md)) |
 | 2026-12-30 | Couleurs du code avec `syntect` | Plus de langages, sans listes de mots à tenir ([ADR 0042](adr/0042-couleurs-du-code-avec-syntect.md)) |
+| 2026-12-30 | Évolutions dans `docs/evol/`, corrections dans `docs/fix/`. Les ADR sont réservés à l'architecture | Les fiches et les ADR restent ceux du cadrage de base |
+| 2026-12-30 | Après la v1 : `yarn.lock` dans Trivy, thème réglable, échanges avec Teams | Finir d'abord l'interface |

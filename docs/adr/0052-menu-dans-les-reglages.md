@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Complète :** l'[ADR 0014](0014-reglages-des-outils.md), qui reportait ce menu. La fiche [01-fondations](../cadrage/01-fondations.md) (F-10).
-**Statut :** fait (0.25.0), essayé sous Windows. Le dernier critère reste à confirmer point par point.
+**Statut :** fait (0.25.0), essayé sous Windows.
 
 ## Pourquoi
 
@@ -29,7 +29,7 @@ Avec quatre outils, la page Réglages compte huit groupes à la suite. Il faut b
 - [x] Rubrique retrouvée après être passé sur un outil (RG-494).
 - [x] Notification lue dans la bonne rubrique seulement (RG-495).
 - [x] Blocs de Trivy et du bloc-notes : titres dans l'ordre, et tous les réglages d'avant présents (RG-496).
-- [ ] À la main : aspect dans les deux thèmes et les deux langues, et fenêtre à 900 × 600.
+- [x] À la main : aspect dans les deux thèmes et les deux langues, et fenêtre à 900 × 600.
 
 ## Conséquences
 
