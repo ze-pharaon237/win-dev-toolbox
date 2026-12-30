@@ -54,8 +54,10 @@ impl VaultTool {
             ui,
             area,
             &texts.encrypted,
-            |ui| toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true),
-            |ui| clicks.copy_and_paste(ui, texts.fields(), &texts.encrypted, can_copy),
+            |ui| {
+                toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.encrypted, can_copy);
+            },
             |ui, title| {
                 // RG-228
                 if self.list.is_none() {
@@ -65,13 +67,11 @@ impl VaultTool {
                     self.encrypted_messages(ui, texts, actions);
                 });
                 large_warning(ui, &self.encrypted, MEMORY_PER_BYTE, texts.fields());
-                let options = Options::new(
-                    id(),
-                    title,
-                    &texts.encrypted,
-                    texts.fields(),
-                    self.settings.encrypted_limit(),
-                );
+                let limit = self.settings.encrypted_limit();
+                let options = Options {
+                    is_bare: true,
+                    ..Options::new(id(), title, &texts.encrypted, texts.fields(), limit)
+                };
                 let size = self.encrypted.text().len();
                 let (change, copied) =
                     private_copy::catch(ui, |ui| self.encrypted.show(ui, &options));

@@ -1,12 +1,10 @@
 //! Une ligne de la page Réglages (F-10).
 
 use eframe::egui::{
-    Align, Button, ComboBox, Frame, Layout, Margin, TextStyle, Ui, WidgetInfo, accesskit::Role,
-    vec2,
+    Align, Button, ComboBox, Layout, Margin, TextStyle, Ui, WidgetInfo, accesskit::Role, vec2,
 };
 
-use super::{first_letter, setting_block};
-use crate::ui::style;
+use super::{card, first_letter, setting_block};
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
 const LINE_GAP: f32 = 2.0;
@@ -19,12 +17,8 @@ pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
         line(ui, name, help, content);
         return;
     }
-    Frame::new()
-        .fill(ui.visuals().window_fill)
-        .stroke(ui.visuals().window_stroke)
-        .corner_radius(style::CARD_RADIUS)
-        .inner_margin(ROW_PADDING)
-        .show(ui, |ui| line(ui, name, help, content));
+    let card = card::frame(ui).inner_margin(ROW_PADDING);
+    card.show(ui, |ui| line(ui, name, help, content));
 }
 
 fn line(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {

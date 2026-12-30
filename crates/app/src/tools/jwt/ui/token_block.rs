@@ -50,8 +50,8 @@ impl JwtTool {
             ui,
             area,
             &texts.token,
-            |ui| toggles = lock_button(ui, texts.fields(), &texts.token, is_locked, true),
             |ui| {
+                toggles = lock_button(ui, texts.fields(), &texts.token, is_locked, true);
                 clicks.copy_and_paste(ui, texts.fields(), &texts.token, can_copy);
                 // RG-127
                 let icon = icons::IDENTIFICATION_CARD;
@@ -68,6 +68,7 @@ impl JwtTool {
                 let options = Options {
                     keeps_previous: true,
                     cuts_anywhere: true,
+                    is_bare: true,
                     ..Options::new(id(), title, &texts.token, texts.fields(), limit)
                 };
                 actions.extend(self.token.show(ui, &options).map(Action::Token));

@@ -3,6 +3,7 @@
 pub mod block;
 pub mod block_buttons;
 pub mod brief_message;
+pub mod card;
 pub mod close_dialog;
 pub mod dialog;
 pub mod field_messages;

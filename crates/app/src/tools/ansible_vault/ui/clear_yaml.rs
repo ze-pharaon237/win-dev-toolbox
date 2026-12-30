@@ -34,6 +34,7 @@ impl VaultTool {
     ) {
         let options = Options {
             access: Access::ReadOnly,
+            is_bare: true,
             has_numbers: true,
             ..Options::new(id(), title, &texts.clear_text, texts.fields(), usize::MAX)
         };

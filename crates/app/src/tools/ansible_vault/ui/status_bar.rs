@@ -7,14 +7,14 @@ use super::actions::Action;
 use crate::{
     tools::ansible_vault::{VaultTool, domain::linked::State, texts::Texts},
     ui::components::{
-        icon_button,
+        card, icon_button,
         state_badge::{self, Tone},
     },
 };
 
 impl VaultTool {
     pub(super) fn show_status_bar(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        ui.horizontal(|ui| {
+        let line = |ui: &mut Ui| {
             // Le bouton d'abord : l'état a la place qui reste.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 // Des espaces dans le mot de passe s'effacent aussi.
@@ -35,7 +35,9 @@ impl VaultTool {
                     self.show_state(ui, texts);
                 });
             });
-        });
+        };
+        // RG-500
+        card::bar(ui, |ui| ui.horizontal(line));
     }
 
     /// RG-201 : en toutes lettres, avec une couleur et une icône.

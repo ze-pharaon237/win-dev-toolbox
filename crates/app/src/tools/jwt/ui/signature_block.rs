@@ -30,9 +30,6 @@ use crate::{
 mod key_messages;
 mod secret_messages;
 
-/// Entre deux boutons de la ligne de titre.
-const BUTTON_GAP: f32 = 4.0;
-
 pub(super) fn secret_id() -> Id {
     Id::unique("jwt_secret")
 }
@@ -89,25 +86,21 @@ impl JwtTool {
             area,
             &texts.signature,
             |ui| {
-                // Colonne au plus étroit, tout doit tenir à côté du titre (RG-138).
-                ui.spacing_mut().item_spacing.x = BUTTON_GAP;
                 chosen = algorithm_list::show(ui, texts, algorithm, can_choose);
                 if summary.is_some() {
                     removes_key = icon_button::show(ui, icons::X, &texts.remove_key, None, true);
-                } else if has_field {
+                } else {
+                    // RG-498 : grisés sans rien à saisir, jamais cachés.
                     let (icon, text) = match (is_shown, is_key) {
                         (true, false) => (icons::EYE_SLASH, &texts.hide_secret),
                         (false, false) => (icons::EYE, &texts.show_secret),
                         (true, true) => (icons::EYE_SLASH, &texts.hide_key),
                         (false, true) => (icons::EYE, &texts.show_key),
                     };
-                    toggles = icon_button::show(ui, icon, text, None, true);
+                    toggles = icon_button::show(ui, icon, text, None, has_field);
                 }
-            },
-            |ui| {
-                if has_field {
-                    clicks.copy_and_paste(ui, texts.fields(), &texts.signature, can_copy);
-                }
+                let name = &texts.signature;
+                clicks.show(ui, texts.fields(), name, can_copy, has_field);
             },
             |ui, title| {
                 if !has_field {

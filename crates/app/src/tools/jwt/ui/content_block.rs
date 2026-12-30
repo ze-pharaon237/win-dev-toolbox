@@ -54,8 +54,8 @@ impl JwtTool {
             ui,
             area,
             &texts.content,
-            |ui| toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json),
             |ui| {
+                toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json);
                 clicks.copy_and_paste(ui, texts.fields(), &texts.content, can_copy);
                 formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
                 lifetime = dates_menu::show(ui, texts, can_date);
@@ -80,6 +80,7 @@ impl JwtTool {
                     } else {
                         Access::Replaceable
                     },
+                    is_bare: true,
                     has_numbers: true,
                     has_icons: true,
                     bubbles: &|text| bubbles(text, &report.dates, &describe),

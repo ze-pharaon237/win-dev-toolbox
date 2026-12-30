@@ -419,3 +419,38 @@ fn a_huge_list_only_draws_what_is_visible() {
         .count();
     assert!((5..60).contains(&rows), "{rows}");
 }
+
+// RG-540 : un nom très long est coupé, sans passer sous les boutons, et se lit en entier au survol.
+#[test]
+fn a_long_name_leaves_room_for_the_buttons() {
+    let mut bench = Bench::new();
+    let name = "nom_".repeat(30);
+    let text =
+        value(&format!("{name}: "), "", "un", PASSWORD) + &value("b: ", "", "deux", PASSWORD);
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste("Chiffré", &text);
+    bench.open_value(&name);
+    let whole = format!("{name}, ligne 1");
+    let titles = |bench: &Bench| {
+        let shapes = &bench.harness.output().shapes;
+        let titles = shapes.iter().filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == whole => {
+                Some((text.galley.elided, text.visual_bounding_rect()))
+            }
+            _ => None,
+        });
+        titles.collect::<Vec<_>>()
+    };
+    let [(is_cut, title)] = titles(&bench)[..] else {
+        panic!("one title");
+    };
+    let paste = format!("Coller à la place du texte : {whole}");
+    let button = bench.harness.get_by_label(&paste).rect();
+    assert!(
+        is_cut && title.right() <= button.left(),
+        "{title:?} {button:?}"
+    );
+    bench.harness.hover_at(title.center());
+    bench.harness.run_steps(20);
+    assert!(titles(&bench).iter().any(|(is_cut, _)| !is_cut));
+}

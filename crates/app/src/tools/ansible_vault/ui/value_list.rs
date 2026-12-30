@@ -56,7 +56,6 @@ impl VaultTool {
             ui,
             list_area,
             &texts.clear_text,
-            |_| {},
             |ui| {
                 copies_all = icon_button::show(ui, icons::COPY, &texts.copy_all, None, can_copy);
             },

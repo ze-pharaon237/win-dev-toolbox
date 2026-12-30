@@ -1,7 +1,8 @@
 //! Un bloc de réglages : un titre, puis ses lignes dans une même carte (ADR 0052, RG-496).
 
-use eframe::egui::{Frame, Margin, RichText, Ui, UiBuilder, UiStackInfo};
+use eframe::egui::{Margin, RichText, Ui, UiBuilder, UiStackInfo};
 
+use super::card;
 use crate::ui::style;
 
 const PADDING: Margin = Margin::symmetric(16, 12);
@@ -10,11 +11,7 @@ const TAG: &str = "setting_block";
 
 pub fn show<R>(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui) -> R) -> R {
     ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-    let card = Frame::new()
-        .fill(ui.visuals().window_fill)
-        .stroke(ui.visuals().window_stroke)
-        .corner_radius(style::CARD_RADIUS)
-        .inner_margin(PADDING);
+    let card = card::frame(ui).inner_margin(PADDING);
     let shown = card.show(ui, |ui| {
         ui.set_width(ui.available_width());
         let tagged = UiBuilder::new().ui_stack_info(UiStackInfo::default().with_tag(TAG));

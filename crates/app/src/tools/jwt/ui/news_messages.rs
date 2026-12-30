@@ -6,7 +6,7 @@ use egui_phosphor::regular as icons;
 
 use crate::{
     tools::jwt::{JwtTool, domain::session::News, texts::Texts},
-    ui::components::{icon_button, message},
+    ui::components::{card, icon_button, message},
 };
 
 impl JwtTool {
@@ -33,13 +33,14 @@ impl JwtTool {
 
 /// Un message, avec une croix en face de sa première ligne. Rend vrai si elle est cliquée.
 fn closable(ui: &mut Ui, texts: &Texts, text: &str, show: fn(&mut Ui, &str)) -> bool {
-    ui.horizontal(|ui| {
+    let line = |ui: &mut Ui| {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             let is_clicked = icon_button::discreet(ui, icons::X, &texts.dismiss);
             ui.with_layout(Layout::top_down(Align::Min), |ui| show(ui, text));
             is_clicked
         })
         .inner
-    })
-    .inner
+    };
+    // RG-499
+    card::bar(ui, |ui| ui.horizontal(line).inner)
 }

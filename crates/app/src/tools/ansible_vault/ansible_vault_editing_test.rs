@@ -390,18 +390,24 @@ fn every_message_leaves_room_for_the_fields() {
             assert!(bench.shows(message), "{message}");
         }
         let window = Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0));
-        for name in [
-            &texts.encrypted,
-            &texts.clear_text,
-            &texts.vault_id,
-            &texts.value_name,
-        ] {
+        for name in [&texts.vault_id, &texts.value_name] {
             let area = bench.area(name);
             assert!(window.contains_rect(area), "{name} {area:?}");
             assert!(area.width() > 100.0, "{name} {area:?}");
         }
-        for name in [&texts.encrypted, &texts.clear_text] {
-            assert!(bench.area(name).height() > 100.0, "{name}");
+        // Un long vault défile : ce qui s'en voit s'arrête au message placé dessous.
+        for (name, below) in [
+            (&texts.encrypted, &texts.forbidden_name),
+            (&texts.clear_text, &texts.final_line_break),
+        ] {
+            let area = bench.area(name);
+            let below = bench.harness.get_by_label_contains(below).rect();
+            assert!(window.contains_rect(below), "{name} {below:?}");
+            assert!(
+                below.top() - area.top() > 100.0,
+                "{name} {area:?} {below:?}"
+            );
+            assert!(area.width() > 100.0, "{name} {area:?}");
         }
     }
 }

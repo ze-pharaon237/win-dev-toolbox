@@ -61,6 +61,14 @@ impl Bench {
     }
 
     fn with(worker: Worker<Request, Report>, folder: &AppFolder) -> Self {
+        Self::in_language(worker, folder, Language::French)
+    }
+
+    fn in_language(
+        worker: Worker<Request, Report>,
+        folder: &AppFolder,
+        language: Language,
+    ) -> Self {
         let now = Rc::new(Cell::new(EXPIRY - 48 * 60));
         let is_shown = Rc::new(Cell::new(true));
         let clock = Rc::clone(&now);
@@ -80,7 +88,7 @@ impl Bench {
             .build_ui_state(
                 move |ui, tool: &mut JwtTool| {
                     if shown.get() {
-                        tool.ui(ui, Language::French);
+                        tool.ui(ui, language);
                     }
                 },
                 tool,
@@ -864,37 +872,40 @@ fn selecting_past_the_edge_scrolls() {
     assert_eq!(selected(&bench), end);
 }
 
-// RG-139 : cachés, puis visibles au survol ou au clavier, sans aucun déplacement.
+// RG-497, RG-498 : visibles sans souris ni clavier, et rien ne bouge ensuite. La bordure de la carte
+// montre où est le clavier.
 #[test]
-fn block_buttons_show_on_hover_or_with_the_keyboard() {
-    let copies = |bench: &Bench| {
+fn block_buttons_are_always_visible() {
+    let count = |bench: &Bench, icon: &str| {
         let texts = bench.painted();
-        texts.iter().filter(|text| *text == icons::COPY).count()
+        texts.iter().filter(|text| *text == icon).count()
+    };
+    let marked_cards = |bench: &Bench| {
+        let edge = bench.harness.ctx.global_style().visuals.widgets.active;
+        let shapes = &bench.harness.output().shapes;
+        let is_marked = |shape: &Shape| match shape {
+            Shape::Rect(card) => card.stroke == edge.bg_stroke && card.rect.height() > 90.0,
+            _ => false,
+        };
+        let cards = shapes.iter().filter(|clipped| is_marked(&clipped.shape));
+        cards.count()
     };
     let mut bench = Bench::new();
     bench.paste("Token", &token_with("{}"));
-    // Le clavier est dans le token, la souris nulle part.
+    assert_eq!(marked_cards(&bench), 1);
+    bench.harness.key_press(Key::Escape);
     bench.harness.remove_cursor();
     bench.harness.run();
-    assert_eq!(copies(&bench), 1);
+    assert_eq!(marked_cards(&bench), 0);
+    assert_eq!(count(&bench, icons::COPY), 4);
+    assert_eq!(count(&bench, icons::CLIPBOARD_TEXT), 4);
+    assert_eq!(count(&bench, icons::LOCK_SIMPLE_OPEN), 3);
     let place = bench.harness.get_by_label("Copier : En-tête").rect();
     let field = bench.area("En-tête");
-
-    bench.harness.key_press(Key::Escape);
-    bench.harness.run();
-    assert_eq!(copies(&bench), 0);
-
     bench.harness.hover_at(field.center());
     bench.harness.run();
-    assert_eq!(copies(&bench), 1);
     assert_eq!(bench.harness.get_by_label("Copier : En-tête").rect(), place);
     assert_eq!(bench.area("En-tête"), field);
-
-    // La touche Tab les trouve, même invisibles.
-    bench.harness.remove_cursor();
-    bench.harness.get_by_label("Copier : Contenu").focus();
-    bench.harness.run();
-    assert_eq!(copies(&bench), 1);
 }
 
 // RG-138 : tirée à l'extrême, une séparation laisse tout visible. Un double-clic la remet en place.

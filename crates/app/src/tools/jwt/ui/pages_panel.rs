@@ -1,7 +1,7 @@
 //! Le panneau des pages, à gauche (RG-116, RG-117, RG-137).
 
 use eframe::egui::{
-    Align, Button, Context, Frame, Layout, Margin, Rect, ScrollArea, Ui, UiBuilder, WidgetInfo,
+    Align, Button, Context, Layout, Margin, Rect, ScrollArea, Ui, UiBuilder, WidgetInfo,
     accesskit::Role,
 };
 use egui_phosphor::regular as icons;
@@ -9,7 +9,7 @@ use egui_phosphor::regular as icons;
 use super::{confirmation::Confirmation, page_row, page_row::Renaming};
 use crate::{
     tools::jwt::{JwtTool, domain::page_list::PageId, texts::Texts},
-    ui::{components::icon_button, style},
+    ui::components::{card, icon_button},
 };
 
 const PADDING: Margin = Margin::same(8);
@@ -38,37 +38,32 @@ impl JwtTool {
         actions: &mut Vec<PageAction>,
     ) {
         ui.scope_builder(UiBuilder::new().max_rect(area).id_salt("pages"), |ui| {
-            Frame::new()
-                .fill(ui.visuals().window_fill)
-                .stroke(ui.visuals().window_stroke)
-                .corner_radius(style::CARD_RADIUS)
-                .inner_margin(PADDING)
-                .show(ui, |ui| {
-                    ui.set_min_size(ui.available_size());
-                    ui.horizontal(|ui| {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let icon = icons::CARET_DOUBLE_LEFT;
-                            if icon_button::discreet(ui, icon, &texts.hide_pages) {
-                                actions.push(PageAction::TogglePanel);
-                            }
-                            let text = format!("{} {}", icons::PLUS, texts.new_page);
-                            let size = [ui.available_width(), ui.spacing().interact_size.y];
-                            let button = ui.add_sized(size, Button::new(text).truncate());
-                            // Un lecteur d'écran ne lit pas l'icône.
-                            button.widget_info(|| {
-                                WidgetInfo::labeled(Role::Button, true, &texts.new_page)
-                            });
-                            if button.clicked() {
-                                actions.push(PageAction::New);
-                            }
+            card::frame(ui).inner_margin(PADDING).show(ui, |ui| {
+                ui.set_min_size(ui.available_size());
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let icon = icons::CARET_DOUBLE_LEFT;
+                        if icon_button::discreet(ui, icon, &texts.hide_pages) {
+                            actions.push(PageAction::TogglePanel);
+                        }
+                        let text = format!("{} {}", icons::PLUS, texts.new_page);
+                        let size = [ui.available_width(), ui.spacing().interact_size.y];
+                        let button = ui.add_sized(size, Button::new(text).truncate());
+                        // Un lecteur d'écran ne lit pas l'icône.
+                        button.widget_info(|| {
+                            WidgetInfo::labeled(Role::Button, true, &texts.new_page)
                         });
+                        if button.clicked() {
+                            actions.push(PageAction::New);
+                        }
                     });
-                    ScrollArea::vertical()
-                        .id_salt("pages_list")
-                        .auto_shrink(false)
-                        .min_scrolled_height(0.0)
-                        .show(ui, |ui| self.show_rows_of_pages(ui, texts, now, actions));
                 });
+                ScrollArea::vertical()
+                    .id_salt("pages_list")
+                    .auto_shrink(false)
+                    .min_scrolled_height(0.0)
+                    .show(ui, |ui| self.show_rows_of_pages(ui, texts, now, actions));
+            });
         });
     }
 

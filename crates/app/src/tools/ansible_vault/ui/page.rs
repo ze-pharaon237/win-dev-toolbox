@@ -17,7 +17,7 @@ pub fn columns(sizes: &Sizes) -> Splitter {
 /// RG-226 : la séparation entre la liste des valeurs et celle qui est ouverte.
 pub fn value_rows(sizes: &Sizes) -> Splitter {
     Splitter::new(Direction::Rows, 0.5)
-        .with_minimums([80.0, 110.0])
+        .with_minimums([120.0, 130.0])
         .with_size(sizes.values)
 }
 

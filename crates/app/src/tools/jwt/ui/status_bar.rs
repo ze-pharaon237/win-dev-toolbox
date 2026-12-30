@@ -12,7 +12,7 @@ use crate::{
         texts::Texts,
     },
     ui::components::{
-        icon_button,
+        card, icon_button,
         state_badge::{self, Tone},
     },
 };
@@ -32,7 +32,7 @@ impl JwtTool {
         actions: &mut Vec<Action>,
         page_actions: &mut Vec<PageAction>,
     ) {
-        ui.horizontal(|ui| {
+        let line = |ui: &mut Ui| {
             // RG-137 : à gauche des états, là où le panneau reviendra.
             if self.settings.has_history
                 && !self.settings.is_panel_open
@@ -58,7 +58,9 @@ impl JwtTool {
                     self.show_states(ui, texts, now);
                 });
             });
-        });
+        };
+        // RG-500
+        card::bar(ui, |ui| ui.horizontal(line));
     }
 
     /// RG-76, RG-78 : la signature et la validité dans le temps, chacune en toutes lettres.

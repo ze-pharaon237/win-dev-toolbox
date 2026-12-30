@@ -12,7 +12,7 @@ use crate::{
 /// Le plus étroit : le panneau, puis les deux colonnes de blocs.
 const PANEL_MINIMUMS: [f32; 2] = [150.0, 570.0];
 /// Le plus bas : le token, puis sa signature sur une ligne.
-const TOKEN_MINIMUMS: [f32; 2] = [120.0, 100.0];
+const TOKEN_MINIMUMS: [f32; 2] = [120.0, 130.0];
 
 /// Les séparations à tirer.
 pub struct Splitters {

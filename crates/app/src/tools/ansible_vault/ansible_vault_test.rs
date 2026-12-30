@@ -642,7 +642,8 @@ fn only_the_sizes_are_kept() {
     let mut bench = Bench::new();
     bench.open();
     assert_eq!(bench.harness.state_mut().changed_settings(), None);
-    let edge = bench.area("Clair").left_center() - vec2(5.0, 0.0);
+    // La marge de la carte, puis la moitié de la séparation.
+    let edge = bench.area("Clair").left_center() - vec2(15.0, 0.0);
     bench.harness.drag_at(edge);
     bench.harness.run();
     for x in [20.0, 80.0] {

@@ -296,7 +296,15 @@ fn the_list_and_the_header_agree() {
     assert!(bench.shows("Non signé"));
     assert!(bench.token().ends_with('.'));
     assert!(bench.shows("aucun secret n'est demandé"));
-    assert!(bench.harness.query_by_label("Copier : Signature").is_none());
+    // RG-498 : grisés, jamais cachés.
+    for name in [
+        "Copier : Signature",
+        "Coller à la place du texte : Signature",
+        "Afficher le secret",
+    ] {
+        let button = bench.harness.get_by_label(name);
+        assert!(button.accesskit_node().is_disabled(), "{name}");
+    }
     bench.pick("Algorithme", "HS256");
     assert_eq!(bench.tool().secret.text(), SECRET);
     assert_eq!(bench.token(), token);
@@ -467,36 +475,45 @@ fn clearing_the_page_forgets_the_secret() {
     assert!(bench.tool().secret.text().is_empty());
 }
 
-// RG-138 : à la taille minimale, le titre et les boutons de la signature tiennent sur leur ligne.
+// RG-138, RG-497, RG-498 : à la taille minimale, colonnes au plus étroit, chaque titre est entier et ses
+// boutons tiennent à côté, dans les deux langues.
 #[test]
-fn the_signature_title_has_room_for_its_buttons() {
-    let mut bench = Bench::new();
-    // La colonne de gauche au plus étroit.
-    let x = (bench.area("Token").right() + bench.area("Contenu").left()) / 2.0;
-    bench.harness.drag_at(egui::pos2(x, 200.0));
-    bench.harness.run();
-    for x in [x - 20.0, 0.0] {
-        bench.harness.hover_at(egui::pos2(x, 200.0));
-        bench.harness.run();
-    }
-    bench.harness.drop_at(egui::pos2(0.0, 200.0));
-    bench.harness.run();
-    for (block, first) in [
-        ("Signature", "Coller à la place du texte : Signature"),
-        ("Token", "Copier avec « Bearer » devant"),
-    ] {
-        let shapes = &bench.harness.output().shapes;
-        let title = shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                Shape::Text(text) if text.galley.text() == block => {
-                    Some(text.visual_bounding_rect())
-                }
-                _ => None,
-            })
-            .expect("a title");
-        let button = bench.harness.get_by_label(first).rect();
-        assert!(title.right() <= button.left(), "{title:?} {button:?}");
+fn every_title_has_room_for_its_buttons() {
+    for language in Language::ALL {
+        let texts = Texts::of(language);
+        let worker = Worker::new(analysis::run);
+        let mut bench = Bench::in_language(worker, &AppFolder::new(None), language);
+        let paste = |block: &str| format!("{} : {block}", texts.fields().replace);
+        // Le premier bouton de chaque bloc : c'est lui qui toucherait le titre.
+        let first_buttons = [
+            (&texts.token, texts.original.clone()),
+            (&texts.signature, paste(&texts.signature)),
+            (&texts.header, paste(&texts.header)),
+            (&texts.content, texts.dates.clone()),
+        ];
+        for target in [0.0, 850.0] {
+            let x = (bench.area(&texts.token).right() + bench.area(&texts.content).left()) / 2.0;
+            bench.harness.drag_at(egui::pos2(x, 200.0));
+            bench.harness.run();
+            for x in [x - 20.0, target] {
+                bench.harness.hover_at(egui::pos2(x, 200.0));
+                bench.harness.run();
+            }
+            bench.harness.drop_at(egui::pos2(target, 200.0));
+            bench.harness.run();
+            for (block, first) in &first_buttons {
+                let shapes = &bench.harness.output().shapes;
+                let title = shapes.iter().find_map(|clipped| match &clipped.shape {
+                    Shape::Text(text) if text.galley.text() == *block => Some(text),
+                    _ => None,
+                });
+                let title = title.expect("a title");
+                assert!(!title.galley.elided, "{block}");
+                let title = title.visual_bounding_rect();
+                let button = bench.harness.get_by_label(first).rect();
+                assert!(title.right() <= button.left(), "{title:?} {button:?}");
+            }
+        }
     }
 }
 

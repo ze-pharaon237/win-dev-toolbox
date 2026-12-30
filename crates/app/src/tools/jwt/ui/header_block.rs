@@ -39,12 +39,15 @@ impl JwtTool {
             ui,
             area,
             &texts.header,
-            |ui| toggles = lock_button(ui, texts.fields(), &texts.header, is_locked, true),
-            |ui| clicks.copy_and_paste(ui, texts.fields(), &texts.header, can_copy),
+            |ui| {
+                toggles = lock_button(ui, texts.fields(), &texts.header, is_locked, true);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.header, can_copy);
+            },
             |ui, title| {
                 json_messages(ui, field, report, limit, texts);
                 large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields());
                 let options = Options {
+                    is_bare: true,
                     has_numbers: true,
                     ..Options::new(id(), title, &texts.header, texts.fields(), limit)
                 };

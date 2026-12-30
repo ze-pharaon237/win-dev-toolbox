@@ -87,6 +87,8 @@ pub struct Options<'a> {
     /// fix-0003 : une ligne pleine se coupe à n'importe quel caractère. Sinon, egui préfère couper après un
     /// signe, comme le point d'un token.
     pub cuts_anywhere: bool,
+    /// RG-497 : sans cadre, le texte est directement sur la carte de son bloc.
+    pub is_bare: bool,
     /// RG-155 : numéros de ligne à gauche.
     pub has_numbers: bool,
     /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
@@ -119,6 +121,7 @@ impl<'a> Options<'a> {
             limit,
             is_single_line: false,
             cuts_anywhere: false,
+            is_bare: false,
             has_numbers: false,
             has_icons: false,
             is_masked: false,
@@ -249,12 +252,16 @@ impl TextField {
             widgets.inactive.bg_stroke
         };
         let area = ui.available_rect_before_wrap();
-        ui.painter()
-            .rect_filled(area, RADIUS, ui.visuals().extreme_bg_color);
-        ui.painter()
-            .rect_stroke(area, RADIUS, stroke, StrokeKind::Inside);
+        let padding = if options.is_bare {
+            Margin::ZERO
+        } else {
+            let fill = ui.visuals().extreme_bg_color;
+            ui.painter()
+                .rect(area, RADIUS, fill, stroke, StrokeKind::Inside);
+            PADDING
+        };
         let changed = Frame::new()
-            .inner_margin(PADDING)
+            .inner_margin(padding)
             .show(ui, |ui| {
                 if is_read_only(self) {
                     self.show_rows(ui, options);
