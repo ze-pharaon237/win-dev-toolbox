@@ -1,6 +1,11 @@
 //! Le champ quand il est modifiable : celui d'egui, avec ce qui lui manque.
 
-use eframe::egui::{Frame, ScrollArea, TextEdit, TextStyle, Ui, text::CCursor};
+use std::sync::Arc;
+
+use eframe::egui::{
+    Frame, Galley, ScrollArea, TextBuffer, TextEdit, TextStyle, Ui,
+    text::{CCursor, LayoutJob},
+};
 
 use super::{Options, TextField, line_numbers::show_number};
 use crate::ui::components::selection_scroll::{Axes, follow_selection};
@@ -23,6 +28,12 @@ impl TextField {
                     TextEdit::singleline(&mut self.text)
                 } else {
                     TextEdit::multiline(&mut self.text)
+                };
+                let mut layouter = cut_anywhere;
+                let editor = if options.cuts_anywhere {
+                    editor.layouter(&mut layouter)
+                } else {
+                    editor
                 };
                 let output = editor
                     .id(options.id)
@@ -65,4 +76,14 @@ impl TextField {
             })
             .inner
     }
+}
+
+/// fix-0003 : la mise en page d'egui, sans sa préférence pour les signes et les espaces.
+fn cut_anywhere(ui: &Ui, text: &dyn TextBuffer, width: f32) -> Arc<Galley> {
+    let font = TextStyle::Monospace.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    let mut job = LayoutJob::simple(text.as_str().to_owned(), font, color, width);
+    job.wrap.break_anywhere = true;
+    job.keep_trailing_whitespace = true;
+    ui.fonts_mut(|fonts| fonts.layout_job(job))
 }

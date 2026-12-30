@@ -449,3 +449,39 @@ fn a_quote_is_written_with_the_keyboard() {
     bench.click("Citation");
     assert_eq!(bench.body(), "> un\n> deux\n> suite\n");
 }
+
+// fix-0004 : la barre d'une citation s'arrête à son texte, et ne sort pas du cadre de l'accordéon.
+#[test]
+fn the_bar_of_a_quote_ends_with_its_text() {
+    for depth in 1..=3 {
+        let open = "<details open><summary>a</summary>\n".repeat(depth);
+        let close = "</details>\n".repeat(depth);
+        let bench = Bench::of(&format!("{open}> un\n> deux\n{close}suite\n"));
+        let shapes = &bench.harness.output().shapes;
+        let bars: Vec<Rect> = shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                Shape::Rect(RectShape { rect, .. }) if (rect.width() - 3.0).abs() < 0.1 => {
+                    Some(*rect)
+                }
+                _ => None,
+            })
+            .collect();
+        let text = shapes.iter().find_map(|shape| match &shape.shape {
+            Shape::Text(text) if text.galley.text() == "deux" => {
+                Some(Rect::from_min_size(text.pos, text.galley.size()))
+            }
+            _ => None,
+        });
+        let text = text.expect("a painted quote");
+        let [first, last] = bars[..] else {
+            panic!("{depth} {bars:?}");
+        };
+        // RG-438 : toujours sans coupure entre deux lignes.
+        assert!((first.bottom() - last.top()).abs() < 0.1, "{bars:?}");
+        assert!(
+            (last.bottom() - text.bottom()).abs() < 0.1,
+            "{last:?} {text:?}"
+        );
+    }
+}

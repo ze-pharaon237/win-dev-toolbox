@@ -495,12 +495,21 @@ pub fn paint_marks(
     let weak = visuals.weak_text_color();
     let small = TextStyle::Small.resolve(ui.style());
     // RG-438 : une barre à gauche, sans coupure entre deux lignes d'une même citation.
+    let is_quote = |line: usize| lines.get(line).map(|line| line.kind()) == Some(&LineKind::Quote);
     for piece in shown {
-        if *lines[piece.piece.line].kind() == LineKind::Quote {
+        let line = piece.piece.line;
+        if is_quote(line) {
             let origin = frame.text.min;
             let left = origin.x + piece.text.x - super::line_room::QUOTE_MARGIN;
+            // fix-0004 : sous la dernière ligne, la place d'un cadre qui se ferme n'est pas à la citation.
+            let continues = is_quote(line + 1) && editor.layout.room(line).below == 0.0;
+            let bottom = if continues {
+                piece.bottom
+            } else {
+                piece.bottom.min(piece.text.y + piece.galley.size().y)
+            };
             let min = pos2(left, origin.y + piece.top);
-            let max = pos2(left + QUOTE_BAR, origin.y + piece.bottom);
+            let max = pos2(left + QUOTE_BAR, origin.y + bottom);
             painter.rect_filled(
                 Rect::from_min_max(min, max),
                 0.0,

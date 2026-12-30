@@ -67,6 +67,7 @@ impl JwtTool {
                 large_warning(ui, &self.token, MEMORY_PER_BYTE, texts.fields());
                 let options = Options {
                     keeps_previous: true,
+                    cuts_anywhere: true,
                     ..Options::new(id(), title, &texts.token, texts.fields(), limit)
                 };
                 actions.extend(self.token.show(ui, &options).map(Action::Token));

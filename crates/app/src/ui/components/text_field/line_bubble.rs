@@ -8,6 +8,8 @@ use super::RADIUS;
 
 const BUBBLE_GAP: f32 = 12.0;
 const BUBBLE_PADDING: f32 = 6.0;
+/// Entre les bulles de deux lignes qui se suivent (fix-0002).
+const BUBBLE_SPACE: f32 = 1.0;
 /// RG-128 : la place de l'icône devant une ligne, dans un champ qui en a.
 pub const ICON_WIDTH: f32 = 18.0;
 
@@ -44,11 +46,15 @@ impl Bubble {
         };
         let visuals = ui.visuals();
         let color = visuals.weak_text_color();
-        let font = TextStyle::Small.resolve(ui.style());
+        let mut font = TextStyle::Small.resolve(ui.style());
+        // fix-0002 : plus haute que sa ligne, la bulle passerait sur celle du dessus.
+        let height = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        font.size *= (end.height() / height).min(1.0);
         let painter = ui.painter().with_clip_rect(visible);
         let galley = painter.layout_no_wrap(text.clone(), font.clone(), color);
         let left = end.right() + BUBBLE_GAP;
-        let size = galley.size() + vec2(2.0 * BUBBLE_PADDING, 2.0);
+        let width = galley.size().x + 2.0 * BUBBLE_PADDING;
+        let size = vec2(width, end.height() - BUBBLE_SPACE);
         if left + size.x <= visible.right() {
             let place = Rect::from_min_size(pos2(left, end.center().y - size.y / 2.0), size);
             painter.rect_filled(place, RADIUS, visuals.faint_bg_color);

@@ -303,6 +303,46 @@ fn a_date_bubble_is_never_part_of_the_text() {
     assert!(bench.shows("Pas une date valable"));
 }
 
+// fix-0002 : la bulle d'une ligne ne passe pas sur le texte de celle du dessus.
+#[test]
+fn the_bubbles_of_two_lines_do_not_overlap() {
+    let mut bench = Bench::without_panel();
+    bench.paste(
+        "Token",
+        &token_with(&format!("{{\"iat\":{EXPIRY},\"exp\":{EXPIRY}}}")),
+    );
+    for is_locked in [false, true] {
+        if is_locked {
+            bench.click(&format!("{UNLOCKED} : Contenu"));
+        }
+        let shapes = &bench.harness.output().shapes;
+        let texts: Vec<Rect> = shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                Shape::Text(text) if text.galley.text().contains(", dans 48 min") => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .collect();
+        let [above, below] = texts[..] else {
+            panic!("{texts:?}");
+        };
+        // Le fond d'une bulle : le plus petit rectangle peint autour de son texte.
+        let fill = |text: Rect| {
+            let around = shapes.iter().filter_map(|clipped| match &clipped.shape {
+                Shape::Rect(shape) if shape.rect.contains(text.center()) => Some(shape.rect),
+                _ => None,
+            });
+            around
+                .min_by(|a, b| a.area().total_cmp(&b.area()))
+                .expect("a painted bubble")
+        };
+        assert!(fill(above).bottom() <= fill(below).top(), "{texts:?}");
+        assert!(above.bottom() <= fill(below).top(), "{texts:?}");
+    }
+}
+
 // RG-128 : l'icône est devant la bonne ligne, y compris en lecture seule.
 #[test]
 fn the_red_icon_is_in_front_of_its_line() {

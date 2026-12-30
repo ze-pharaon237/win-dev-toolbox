@@ -84,6 +84,9 @@ pub struct Options<'a> {
     pub limit: usize,
     /// Une seule ligne : un retour à la ligne collé devient une espace.
     pub is_single_line: bool,
+    /// fix-0003 : une ligne pleine se coupe à n'importe quel caractère. Sinon, egui préfère couper après un
+    /// signe, comme le point d'un token.
+    pub cuts_anywhere: bool,
     /// RG-155 : numéros de ligne à gauche.
     pub has_numbers: bool,
     /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
@@ -115,6 +118,7 @@ impl<'a> Options<'a> {
             texts,
             limit,
             is_single_line: false,
+            cuts_anywhere: false,
             has_numbers: false,
             has_icons: false,
             is_masked: false,

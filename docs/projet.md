@@ -151,12 +151,12 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | Étape | Contenu | Risque | Statut |
 |---|---|---|---|
 | **0** | Démos jetables et choix de la stack | Fort | Fait |
-| **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
+| **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | Fait |
 | **2** | JWT | Fort | Fait |
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
-| **6** | Bloc-notes | Moyen | En cours |
+| **6** | Bloc-notes | Moyen | Fait |
 
 Chaque étape commence par sa fiche de cadrage, fondations comprises.
 
@@ -187,10 +187,10 @@ Points faibles d'egui à traiter : l'aspect, seulement passable dans la démo, e
 - [x] `make build` produit l'exe Windows.
 - [x] La CI lance les mêmes contrôles.
 - [x] Un contrôle automatique échoue si une bibliothèque réseau entre dans les dépendances.
-- [ ] La fenêtre s'ouvre sur un accueil, avec la liste des outils.
-- [ ] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
-- [ ] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
-- [ ] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
+- [x] La fenêtre s'ouvre sur un accueil, avec la liste des outils.
+- [x] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
+- [x] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
+- [x] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
 - [ ] Le budget de performance est de nouveau mesuré.
 - [ ] Je comprends le code produit et je peux y faire une petite modification seul.
 
