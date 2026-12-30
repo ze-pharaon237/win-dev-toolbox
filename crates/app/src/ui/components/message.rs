@@ -1,7 +1,7 @@
 //! Les messages affichés dans un outil (F-04) : ce qui s'est passé et quoi faire (RG-16).
 //! RG-15 : un message ne cite jamais le texte saisi.
 
-use eframe::egui::{Label, RichText, Ui};
+use eframe::egui::{CursorIcon, Label, RichText, Sense, Ui, WidgetInfo, accesskit::Role};
 use egui_phosphor::regular as icons;
 
 use crate::ui::theme;
@@ -14,6 +14,19 @@ pub fn error(ui: &mut Ui, text: &str) {
         RichText::new(icons::X_CIRCLE).color(color),
         RichText::new(text).color(color),
     );
+}
+
+/// Une erreur qui mène à l'endroit où la corriger. Rend vrai si on a cliqué.
+pub fn error_link(ui: &mut Ui, text: &str) -> bool {
+    let color = ui.visuals().error_fg_color;
+    let is_clicked = ui.horizontal_top(|ui| {
+        ui.label(RichText::new(icons::X_CIRCLE).color(color));
+        let shown = RichText::new(text).color(color).underline();
+        let response = ui.add(Label::new(shown).wrap().sense(Sense::click()));
+        response.widget_info(|| WidgetInfo::labeled(Role::Link, true, text));
+        response.on_hover_cursor(CursorIcon::PointingHand).clicked()
+    });
+    is_clicked.inner
 }
 
 pub fn warning(ui: &mut Ui, text: &str) {

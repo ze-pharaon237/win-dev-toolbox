@@ -272,6 +272,19 @@ fn a_key_only_signs_a_pasted_token_when_asked() {
     assert_eq!(bench.token(), damaged);
 }
 
+// RG-449 : dans la liste ouverte, « R » va au premier `RS`, puis au suivant.
+#[test]
+fn a_letter_finds_an_algorithm() {
+    let mut bench = Bench::new();
+    bench.paste("Contenu", "{}");
+    bench.click("Algorithme");
+    for key in [Key::R, Key::R, Key::Enter] {
+        bench.harness.key_press(key);
+        bench.settle();
+    }
+    assert_eq!(bench.tool().algorithm, Named::Known(Algorithm::Rs384));
+}
+
 // RG-90, RG-91, RG-112 : la liste et `alg` se suivent, et le secret survit à `none`.
 #[test]
 fn the_list_and_the_header_agree() {

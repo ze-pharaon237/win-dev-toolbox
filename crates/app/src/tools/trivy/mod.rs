@@ -12,23 +12,24 @@ use eframe::egui::{Context, Ui};
 
 use self::{
     domain::{
-        bases::Folders,
+        bases::{Base, Folders},
         folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        job::{self, Job, JobEnd},
         kept_scans::{KeptScans, Opening},
         scan::{FreeSpace, Scanner},
         scan_list::{EntryId, ScanList},
-        series::{self, Live, Series, SeriesEnd},
+        series::{Live, SeriesEnd},
         settings::TrivySettings,
     },
     texts::Texts,
     ui::{
-        export_dialog::Exported, files_to_scan::FilesToScan, questions::Question,
-        result_block::OpenedResult, space_panel::Space,
+        base_row::BaseEnd, export_dialog::Exported, files_to_scan::FilesToScan,
+        questions::Question, result_block::OpenedResult, space_panel::Space,
     },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
-    core::{i18n::Language, logger::Logger, worker::Worker},
+    core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
     system::{
         file_dialog,
         folder::{self, CACHE, SESSION},
@@ -53,6 +54,8 @@ mod trivy_test;
 const NAME: &str = "trivy";
 /// RG-261 : livré à côté de l'appli.
 const TRIVY_EXE: &str = "trivy.exe";
+/// RG-280 : la même que dans `scripts/get-trivy.sh`, ce qu'un test vérifie.
+const TRIVY_VERSION: &str = "0.77.0";
 
 /// Ce que la fenêtre de Windows doit me faire choisir.
 enum Wanted {
@@ -73,18 +76,20 @@ struct Search {
     current: Arc<CurrentFolder>,
 }
 
-/// La série en cours, ou la dernière : ses messages restent lisibles après sa fin.
+/// La série ou la base en cours, ou la dernière : ses messages restent lisibles après sa fin.
 struct Followed {
-    /// Ses lignes, dans l'ordre.
+    /// Ses lignes, dans l'ordre. Vide pour une base.
     ids: Vec<EntryId>,
     live: Arc<Live>,
 }
 
-/// Comment la dernière série s'est terminée.
+/// Comment la dernière série, ou la dernière base, s'est terminée.
 enum End {
     Cancelled,
     Crashed,
     Done(SeriesEnd),
+    /// RG-318
+    Base(BaseEnd),
 }
 
 /// Pourquoi rien n'a été proposé ou scanné.
@@ -95,6 +100,7 @@ enum Refusal {
     OwnFile,
     OneFile,
     Busy,
+    BusyWithBase,
     FolderReadOnly,
     /// Avec son chemin, affiché ici seulement.
     Unreachable(PathBuf),
@@ -102,7 +108,8 @@ enum Refusal {
 }
 
 pub struct TrivyTool {
-    worker: Worker<Series, SeriesEnd>,
+    /// Un seul thread : jamais un scan et une base en même temps (RG-318).
+    worker: Worker<Job, JobEnd>,
     /// RG-41 : vide si le dossier de l'appli n'est pas modifiable.
     folders: Option<Folders>,
     /// RG-277 : où garder la liste. Vide comme `folders`.
@@ -129,6 +136,8 @@ pub struct TrivyTool {
     question: Option<Question>,
     followed: Option<Followed>,
     is_scanning: bool,
+    /// RG-318 : la base en cours de téléchargement, hors d'une série.
+    downloading: Option<Base>,
     end: Option<End>,
     /// RG-284 : un seul résultat ouvert à la fois.
     opened: Option<OpenedResult>,
@@ -143,6 +152,8 @@ pub struct TrivyTool {
     /// RG-287 : une suppression est en cours.
     cleaning: Option<Receiver<io::Result<()>>>,
     was_shown: bool,
+    /// La dernière image où ses réglages étaient affichés.
+    settings_frame: Option<u64>,
     settings: TrivySettings,
     /// Les réglages tels que l'appli les connaît.
     known_settings: TrivySettings,
@@ -178,7 +189,7 @@ impl TrivyTool {
             tool: NAME,
         };
         let mut worker =
-            Worker::new(move |series: Series, cancel: &_| series::run(&scanner, &series, cancel));
+            Worker::new(move |wanted: Job, cancel: &_| job::run(&scanner, &wanted, cancel));
         // RG-305
         let own = [SESSION, CACHE].map(|folder| root.join(folder));
         let searcher = Worker::new(move |search: Search, cancel: &_| {
@@ -207,6 +218,7 @@ impl TrivyTool {
             question: None,
             followed: None,
             is_scanning: false,
+            downloading: None,
             end: None,
             opened: None,
             exporting: None,
@@ -216,12 +228,27 @@ impl TrivyTool {
             space: Space::default(),
             cleaning: None,
             was_shown: false,
+            settings_frame: None,
             settings: TrivySettings::default(),
             known_settings: TrivySettings::default(),
         }
     }
 
-    /// RG-277 : au premier affichage seulement, pour ne pas ralentir l'ouverture de l'appli.
+    /// Au premier affichage de l'outil ou de ses réglages, pour ne pas ralentir l'ouverture de l'appli.
+    fn open_once(&mut self) {
+        if !self.was_shown {
+            self.was_shown = true;
+            self.open_list();
+            self.measure_space();
+        }
+    }
+
+    /// RG-09, RG-318 : une série ou une base.
+    fn is_busy(&self) -> bool {
+        self.is_scanning || self.downloading.is_some()
+    }
+
+    /// RG-277
     fn open_list(&mut self) {
         let Some(session) = &self.session else { return };
         let (scans, opening) = KeptScans::open(session.clone());
@@ -253,15 +280,9 @@ impl Tool for TrivyTool {
     /// Un scan continue quand l'outil n'est plus affiché.
     fn ui(&mut self, ui: &mut Ui, language: Language) {
         let texts = Texts::of(language);
-        if !self.was_shown {
-            self.was_shown = true;
-            self.open_list();
-            self.measure_space();
-        }
-        self.follow_scan(ui);
+        self.open_once();
         self.follow_choice(ui);
         self.follow_search(ui);
-        self.follow_cleaning();
         self.follow_opened(ui);
         self.follow_export();
         let actions = self.show(ui, texts);
@@ -270,6 +291,15 @@ impl Tool for TrivyTool {
         }
         self.show_question(ui, texts);
         self.brief.take_if(|brief| !brief.show(ui.ctx()));
+    }
+
+    fn follow(&mut self, _ctx: &Context) -> Option<News> {
+        self.follow_cleaning();
+        self.follow_job()
+    }
+
+    fn is_working(&self) -> bool {
+        self.is_busy()
     }
 
     fn settings_name(&self) -> Option<&'static str> {
@@ -297,16 +327,21 @@ impl Tool for TrivyTool {
 
     /// RG-06, RG-53 : un scan sera perdu. RG-301 : le reste est gardé, sans question.
     fn closing(&mut self, language: Language) -> Closing {
+        let texts = Texts::of(language);
+        let warning = match self.downloading {
+            Some(_) => &texts.closing_base,
+            None => &texts.closing,
+        };
         Closing {
             asks: false,
-            warning: (self.worker.waiting_for().is_some())
-                .then(|| Texts::of(language).closing.clone()),
+            warning: (self.worker.waiting_for().is_some()).then(|| warning.clone()),
+            ..Closing::default()
         }
     }
 
     /// RG-257, RG-258 : Trivy est arrêté et ses restes supprimés avant la fermeture.
-    fn close(&mut self, _ctx: &Context, _answer: Option<Answer>) -> bool {
-        self.cancel_scan();
+    fn close(&mut self, ctx: &Context, _answer: Option<Answer>) -> bool {
+        self.cancel_job(ctx);
         self.searcher.cancel();
         self.worker.finish();
         let Some(scans) = &self.scans else {

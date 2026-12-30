@@ -3,6 +3,8 @@ language_name = "English"
 
 [bar]
 home = "Home"
+working = "{name}, running"
+unseen = "{name}, result to see"
 settings = "Settings"
 minimize = "Minimize"
 maximize = "Maximize"
@@ -67,7 +69,19 @@ content_not_saved = "Some content to keep could not be saved. The app stays open
 update_available = "Version {version} is available. Install it from the settings."
 update_not_installed = "The update could not be installed. The previous version was put back."
 
+[notifications]
+title = "Notifications"
+one_unread = "Notifications: 1 unread"
+many_unread = "Notifications: {count} unread"
+none = "No notifications."
+unread = "Unread"
+see_result = "See the result"
+
 [closing]
+save_title = "Save the changes?"
+unsaved = "Unsaved changes in:"
+save = "Save"
+do_not_save = "Do not save"
 keep_title = "Keep this content for next time?"
 tools = "Unpinned content in: {tools}"
 remember = "Do not ask again"

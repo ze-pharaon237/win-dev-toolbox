@@ -100,7 +100,7 @@ pub type Keep<'a> = dyn FnMut(&Staged<'_>) -> io::Result<()> + 'a;
 pub struct FailedDownloads(Vec<(Base, Failure)>);
 
 impl FailedDownloads {
-    fn get(&self, base: Base) -> Option<Failure> {
+    pub fn get(&self, base: Base) -> Option<Failure> {
         let mut failures = self.0.iter();
         let (_, failure) = failures.find(|(failed, _)| *failed == base)?;
         Some(*failure)
@@ -138,7 +138,7 @@ struct Plan {
 }
 
 /// Une étape peut échouer, ou être annulée.
-enum Stop {
+pub enum Stop {
     Failed(Failure),
     Cancelled,
 }
@@ -163,10 +163,18 @@ impl Scanner {
         keep: &mut Keep<'_>,
         cancel: &Cancel,
     ) -> Result<Outcome, Cancelled> {
+        self.track(|| self.scan(request, failed, keep, cancel))
+    }
+
+    /// Ce qui entoure chaque passage de Trivy : les restes, et le journal.
+    pub(super) fn track<T>(
+        &self,
+        work: impl FnOnce() -> Result<T, Stop>,
+    ) -> Result<Result<T, Failure>, Cancelled> {
         let start = Instant::now();
-        // RG-258 : les restes d'un arrêt brutal, puis ceux de ce scan, quelle que soit sa fin.
+        // RG-258 : les restes d'un arrêt brutal, puis ceux de ce passage, quelle que soit sa fin.
         self.folders.remove_leftovers();
-        let result = self.scan(request, failed, keep, cancel);
+        let result = work();
         self.folders.remove_leftovers();
         let end = match result {
             Ok(_) => TaskEnd::Done,
@@ -200,16 +208,10 @@ impl Scanner {
             mut old_bases,
         } = self.plan_downloads(request, failed)?;
         // RG-291 : avant de commencer, pour toute l'opération.
-        self.check_space(request, &downloads, files)?;
+        self.check_space(request.preserved_space, &downloads, files)?;
 
         request.progress.start(Stage::Copying);
-        for folder in [
-            &self.folders.temporary,
-            &self.folders.home,
-            &self.folders.scan,
-        ] {
-            std::fs::create_dir_all(folder).map_err(|error| copy_failure(error.kind()))?;
-        }
+        self.create_folders()?;
         let folder = self.folders.scan.join("file");
         // RG-266 : une copie gardée ne change plus, elle est scannée là où elle est.
         let place = if request.is_kept {
@@ -228,7 +230,7 @@ impl Scanner {
 
         for (index, &(base, _)) in downloads.iter().enumerate() {
             // De nouveau : un autre programme a pu remplir le disque entre-temps.
-            self.check_space(request, &downloads[index..], files)?;
+            self.check_space(request.preserved_space, &downloads[index..], files)?;
             old_bases.extend(self.download(base, failed, &request.progress, cancel)?);
         }
 
@@ -293,19 +295,31 @@ impl Scanner {
         })
     }
 
-    fn check_space(
+    pub(super) fn create_folders(&self) -> Result<(), Failure> {
+        for folder in [
+            &self.folders.temporary,
+            &self.folders.home,
+            &self.folders.scan,
+        ] {
+            std::fs::create_dir_all(folder).map_err(|error| copy_failure(error.kind()))?;
+        }
+        Ok(())
+    }
+
+    /// RG-291 : `preserved` est ce qui doit rester libre.
+    pub(super) fn check_space(
         &self,
-        request: &Request,
+        preserved: u64,
         downloads: &[(Base, u64)],
         files: u64,
     ) -> Result<(), Failure> {
         let free = (self.free_space)(&self.folders.cache);
         let operation = disk_space::operation_size(downloads, files);
-        disk_space::check(free, operation, request.preserved_space).map_err(Failure::NotEnoughSpace)
+        disk_space::check(free, operation, preserved).map_err(Failure::NotEnoughSpace)
     }
 
     /// RG-254 : après un échec, l'ancienne base sert encore, si Trivy ne l'a pas déjà remplacée.
-    fn download(
+    pub(super) fn download(
         &self,
         base: Base,
         failed: &mut FailedDownloads,
@@ -360,7 +374,7 @@ fn find_sources(request: &Request) -> Result<Sources, Failure> {
     opened.map_err(|_| Failure::CopyUnreadable)
 }
 
-fn copy_failure(kind: io::ErrorKind) -> Failure {
+pub(super) fn copy_failure(kind: io::ErrorKind) -> Failure {
     match kind {
         io::ErrorKind::StorageFull => Failure::DiskFull,
         _ => Failure::CopyFailed,

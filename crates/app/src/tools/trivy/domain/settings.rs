@@ -51,6 +51,8 @@ pub struct TrivySettings {
     pub gradle_test_dependencies: bool,
     /// RG-309
     pub proposed_version: FixScope,
+    /// RG-67
+    pub notifications: bool,
     /// RG-274 : celles du dernier export.
     pub export_columns: Vec<Column>,
     /// RG-308
@@ -66,6 +68,7 @@ impl Default for TrivySettings {
             dev_dependencies: true,
             gradle_test_dependencies: true,
             proposed_version: FixScope::default(),
+            notifications: true,
             export_columns: Column::DEFAULT.to_vec(),
             export_separator: Separator::default(),
         }

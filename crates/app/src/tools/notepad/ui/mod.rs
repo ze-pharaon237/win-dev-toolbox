@@ -1,0 +1,37 @@
+//! L'affichage de l'outil. Chaque élément a son fichier, qui porte son nom.
+
+pub mod actions;
+mod bar_menu;
+pub mod confirmation;
+mod day_picker;
+pub mod dropped_file;
+pub mod enlarged_block;
+pub mod export_dialog;
+mod formatted_text;
+mod formatting_bar;
+mod help_bubble;
+mod language_menu;
+pub mod link_bubble;
+pub mod loading;
+mod memory_band;
+pub mod note_actions;
+pub mod note_editor;
+mod note_menu;
+mod note_messages;
+mod note_tabs;
+pub mod notes_panel;
+pub mod open_dialog;
+mod page;
+pub mod removing;
+pub mod renaming;
+mod save_button;
+mod saving;
+pub mod search_bar;
+pub mod search_everywhere;
+mod settings_group;
+pub mod shortcut_keys;
+pub mod source_view;
+mod state_bar;
+pub mod task_view;
+mod trash_view;
+pub mod unsaved_question;

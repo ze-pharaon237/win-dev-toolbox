@@ -2,9 +2,12 @@
 
 use eframe::egui::{ComboBox, Grid, Ui, WidgetInfo, accesskit::Role};
 
-use crate::tools::jwt::{
-    domain::algorithm::{Algorithm, Named},
-    texts::Texts,
+use crate::{
+    tools::jwt::{
+        domain::algorithm::{Algorithm, Named},
+        texts::Texts,
+    },
+    ui::components::first_letter,
 };
 
 /// La place du plus long nom, pour que rien ne bouge.
@@ -24,6 +27,7 @@ pub fn show(ui: &mut Ui, texts: &Texts, current: Named, is_enabled: bool) -> Opt
             .selected_text(text)
             .width(WIDTH);
         let response = list.show_ui(ui, |ui| {
+            let mut shown = Vec::new();
             Grid::new("algorithms").show(ui, |ui| {
                 for family in Algorithm::ALL.chunks(COLUMNS) {
                     for algorithm in family {
@@ -33,10 +37,12 @@ pub fn show(ui: &mut Ui, texts: &Texts, current: Named, is_enabled: bool) -> Opt
                             chosen = Some(*algorithm);
                             ui.close();
                         }
+                        shown.push((choice, algorithm.name()));
                     }
                     ui.end_row();
                 }
             });
+            first_letter::follow(ui, &shown);
         });
         let response = response.response;
         response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, is_enabled, &texts.algorithm));

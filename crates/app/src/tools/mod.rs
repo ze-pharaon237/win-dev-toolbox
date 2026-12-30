@@ -6,12 +6,13 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::{
-    core::{i18n::Language, logger::Logger},
+    core::{i18n::Language, logger::Logger, notifications::News},
     system::folder::AppFolder,
 };
 
 pub mod ansible_vault;
 pub mod jwt;
+pub mod notepad;
 pub mod trivy;
 
 /// Ce que l'appli demande à un outil. Ses textes sont dans son dossier, dans les deux langues.
@@ -26,6 +27,16 @@ pub trait Tool {
     fn tick(&mut self, _ctx: &egui::Context) {}
     /// Appelé quand une autre page remplace l'outil à l'écran.
     fn hidden(&mut self, _ctx: &egui::Context) {}
+
+    /// F-12 : appelé avant chaque image, outil affiché ou non, et aussi quand la fenêtre est réduite.
+    /// Rend ce qui vient de se terminer, une seule fois. RG-35 : jamais une annulation.
+    fn follow(&mut self, _ctx: &egui::Context) -> Option<News> {
+        None
+    }
+    /// RG-33 : un traitement est en cours, à signaler sur l'onglet.
+    fn is_working(&self) -> bool {
+        false
+    }
 
     /// ADR 0014 : le nom de sa section dans `settings.toml`. `None` : l'outil n'a pas de réglage.
     fn settings_name(&self) -> Option<&'static str> {
@@ -51,6 +62,8 @@ pub trait Tool {
     fn closing(&mut self, _language: Language) -> Closing {
         Closing::default()
     }
+    /// RG-457 : ma réponse pour ce que `closing` a donné dans `unsaved`. Elle ne s'applique que dans `close`.
+    fn answer_unsaved(&mut self, _saves: bool) {}
     /// Enregistre et range avant la fermeture. `answer` est vide si rien n'a été demandé.
     /// RG-161 : rend faux si un contenu à garder n'est pas en sûreté.
     fn close(&mut self, _ctx: &egui::Context, _answer: Option<Answer>) -> bool {
@@ -68,6 +81,8 @@ pub struct Closing {
     pub asks: bool,
     /// RG-06 : ce qui sera perdu dans tous les cas.
     pub warning: Option<String>,
+    /// RG-457 : le nom de ce qui attend que je l'enregistre.
+    pub unsaved: Vec<String>,
 }
 
 /// Ma réponse à la question de RG-102.
@@ -85,5 +100,6 @@ pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {
         Box::new(jwt::JwtTool::new(Arc::clone(logger), root)),
         Box::new(ansible_vault::VaultTool::new(Arc::clone(logger), root)),
         Box::new(trivy::TrivyTool::new(Arc::clone(logger), root)),
+        Box::new(notepad::NotepadTool::new(Arc::clone(logger), root)),
     ]
 }

@@ -20,7 +20,7 @@ impl TrivyTool {
             // Une seule fenêtre de choix, et un seul scan à la fois.
             let is_busy = self.picking.is_some()
                 || self.exporting.is_some()
-                || self.is_scanning
+                || self.is_busy()
                 || self.question.is_some();
             let can_pick = !is_busy && !self.is_on_network;
             for (icon, text, action) in [

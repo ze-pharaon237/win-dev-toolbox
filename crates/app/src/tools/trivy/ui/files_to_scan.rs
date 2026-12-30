@@ -114,8 +114,11 @@ impl TrivyTool {
             return;
         }
         self.refusal = None;
-        if self.is_scanning {
-            self.refusal = Some(Refusal::Busy);
+        if self.is_busy() {
+            self.refusal = Some(match self.downloading {
+                Some(_) => Refusal::BusyWithBase,
+                None => Refusal::Busy,
+            });
             return;
         }
         if self.scans.is_none() {
@@ -226,7 +229,7 @@ impl TrivyTool {
         texts: &Texts,
         actions: &mut Vec<Action>,
     ) {
-        let can_scan = !self.is_scanning && self.question.is_none() && self.cleaning.is_none();
+        let can_scan = !self.is_busy() && self.question.is_none() && self.cleaning.is_none();
         let tag = tag::parse(&self.tag);
         let Some(choice) = &mut self.choice else {
             return;
@@ -295,7 +298,7 @@ fn show_file(ui: &mut Ui, file: &mut FileToScan, tag: &str) {
         .add(Label::new(RichText::new(text).weak()).truncate());
 }
 
-fn card(ui: &Ui) -> Frame {
+pub fn card(ui: &Ui) -> Frame {
     Frame::new()
         .fill(ui.visuals().window_fill)
         .stroke(ui.visuals().window_stroke)

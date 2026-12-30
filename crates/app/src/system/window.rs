@@ -1,7 +1,8 @@
 //! Ce que Windows ne fait plus sans sa barre de titre : bords et ombre (RG-64).
 
 use eframe::egui::{
-    self, CursorIcon, Id, Pos2, Rect, ResizeDirection, Sense, Ui, ViewportCommand, pos2,
+    self, CursorIcon, Id, Pos2, Rect, ResizeDirection, Sense, Ui, UserAttentionType,
+    ViewportCommand, pos2,
 };
 
 #[cfg(test)]
@@ -21,6 +22,20 @@ pub fn bring_to_front(ctx: &egui::Context) {
     // Dans cet ordre : Windows ignore la demande pour une fenêtre encore réduite.
     ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
     ctx.send_viewport_cmd(ViewportCommand::Focus);
+}
+
+/// RG-31, RG-321 : ni réduite, ni derrière une autre. Vrai si Windows ne le dit pas.
+pub fn is_in_front(ctx: &egui::Context) -> bool {
+    ctx.input(|input| {
+        let window = input.viewport();
+        window.focused != Some(false) && window.minimized != Some(true)
+    })
+}
+
+/// RG-34 : l'icône de la barre des tâches clignote, jusqu'au retour de la fenêtre au premier plan.
+pub fn ask_for_attention(ctx: &egui::Context) {
+    let attention = UserAttentionType::Informational;
+    ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(attention));
 }
 
 /// RG-64 : tirer un bord ou un coin redimensionne la fenêtre. À appeler en dernier, pour passer

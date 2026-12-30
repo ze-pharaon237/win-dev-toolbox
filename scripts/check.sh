@@ -15,7 +15,7 @@ echo "== Tests"
 if [ "${1:-}" = ci ]; then
     cargo test --locked --workspace -- --skip app::app_test:: --skip app::app_updates_test:: \
         --skip tools::jwt::jwt_test:: --skip tools::ansible_vault::ansible_vault_test:: \
-        --skip tools::trivy::trivy_test::
+        --skip tools::trivy::trivy_test:: --skip tools::notepad::notepad_test::
 else
     cargo test --locked --workspace
     echo "== Confidentialité"

@@ -27,6 +27,8 @@ struct Script {
     /// RG-161 : le disque refuse d'enregistrer.
     is_stuck: bool,
     answers: Vec<Option<Answer>>,
+    /// RG-457
+    saves: Option<bool>,
     /// Le réglage lu, et celui à enregistrer.
     loaded: Option<toml::Value>,
     changed: Option<toml::Value>,
@@ -60,6 +62,9 @@ impl Tool for AskingTool {
     }
     fn closing(&mut self, _language: Language) -> Closing {
         self.0.borrow().closing.clone()
+    }
+    fn answer_unsaved(&mut self, saves: bool) {
+        self.0.borrow_mut().saves = Some(saves);
     }
     fn close(&mut self, _ctx: &egui::Context, answer: Option<Answer>) -> bool {
         let mut script = self.0.borrow_mut();
@@ -140,7 +145,7 @@ impl Bench {
 fn asking() -> Closing {
     Closing {
         asks: true,
-        warning: None,
+        ..Closing::default()
     }
 }
 
@@ -208,7 +213,14 @@ fn a_loss_is_announced_in_the_same_window() {
     for asks in [false, true] {
         let folder = TestFolder::new();
         let warning = warning.clone();
-        let mut bench = Bench::new(&folder, Closing { asks, warning });
+        let mut bench = Bench::new(
+            &folder,
+            Closing {
+                asks,
+                warning,
+                ..Closing::default()
+            },
+        );
         assert!(!bench.ask_to_close());
         bench.harness.get_by_label("Une clé sera perdue.");
         assert_eq!(bench.is_asking(), asks);
@@ -387,5 +399,39 @@ fn the_settings_of_the_tools_fit_at_minimum_size() {
             }
         }
         assert!(places.len() > 40);
+    }
+}
+
+// RG-457 : enregistrer ou non d'abord, puis la question des autres outils. « Annuler » arrête tout.
+#[test]
+fn unsaved_notes_are_asked_about_first() {
+    const UNSAVED: &str = "Enregistrer les changements ?";
+    for asks in [false, true] {
+        for (label, saves) in [("Enregistrer", true), ("Ne pas enregistrer", false)] {
+            let folder = TestFolder::new();
+            let closing = Closing {
+                asks,
+                warning: None,
+                unsaved: vec!["Note 1".to_owned(), "a.md".to_owned()],
+            };
+            let mut bench = Bench::new(&folder, closing);
+            assert!(!bench.ask_to_close());
+            bench.harness.get_by_label(UNSAVED);
+            bench.harness.get_by_label("a.md");
+            assert!(!bench.is_asking());
+            assert!(!bench.answer("Annuler"));
+            assert!(bench.script.borrow().saves.is_none());
+
+            assert!(!bench.ask_to_close());
+            assert_eq!(bench.answer(label), !asks);
+            assert_eq!(bench.script.borrow().saves, Some(saves));
+            assert!(bench.harness.query_by_label(UNSAVED).is_none());
+            assert_eq!(bench.is_asking(), asks);
+            if asks {
+                assert!(bench.script.borrow().answers.is_empty());
+                assert!(bench.answer("Garder"));
+            }
+            assert_eq!(bench.script.borrow().answers.len(), 1);
+        }
     }
 }

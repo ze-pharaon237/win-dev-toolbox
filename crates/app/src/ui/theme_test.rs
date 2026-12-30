@@ -71,6 +71,49 @@ fn text_is_readable_in_both_themes() {
     }
 }
 
+// RG-331, RG-40 : chaque couleur sur les fonds de l'appli, puis chaque texte sur chaque surlignage
+// et sur le fond du code.
+#[test]
+fn formatted_text_is_readable_in_both_themes() {
+    for source in [LIGHT_SOURCE, DARK_SOURCE] {
+        let theme = parse(source).expect("built-in theme");
+        let (c, t, h) = (&theme.colors, &theme.text_colors, &theme.highlights);
+        let backgrounds = [c.background, c.surface, c.surface_hover];
+        let highlights = [h.yellow, h.green, h.blue, h.red, theme.code.fill];
+        for text in [c.text, t.red, t.orange, t.green, t.blue, t.gray] {
+            for background in backgrounds.into_iter().chain(highlights) {
+                let ratio = contrast(text, background);
+                let pair = format!("{}: {text:?} / {background:?}", theme.name);
+                assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
+            }
+        }
+    }
+}
+
+// RG-343, RG-40 : le code, sur les fonds de l'appli et sur un résultat de recherche.
+#[test]
+fn code_is_readable_in_both_themes() {
+    for source in [LIGHT_SOURCE, DARK_SOURCE] {
+        let theme = parse(source).expect("built-in theme");
+        let (c, s) = (&theme.colors, &theme.syntax);
+        for text in [
+            s.keyword, s.text, s.number, s.comment, s.key, s.function, s.kind,
+        ] {
+            for background in [
+                c.background,
+                c.surface,
+                c.surface_hover,
+                theme.highlights.yellow,
+                theme.code.fill,
+            ] {
+                let ratio = contrast(text, background);
+                let pair = format!("{}: {text:?} / {background:?}", theme.name);
+                assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
+            }
+        }
+    }
+}
+
 // RG-38 : sans choix, le thème est celui de Windows. Un choix l'emporte ensuite.
 #[test]
 fn theme_follows_the_system_until_one_is_chosen() {

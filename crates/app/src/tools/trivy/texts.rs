@@ -3,7 +3,6 @@
 use std::{sync::LazyLock, time::Duration};
 
 use chrono::{DateTime, Local, NaiveDate, Utc};
-use serde::Deserialize;
 
 use super::domain::{
     bases::Base,
@@ -15,6 +14,9 @@ use super::domain::{
 };
 use crate::core::i18n::Language;
 
+mod base_texts;
+mod news_texts;
+
 #[cfg(test)]
 #[path = "texts_test.rs"]
 mod texts_test;
@@ -25,9 +27,8 @@ const ENGLISH_SOURCE: &str = include_str!("locales/en.toml");
 static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
 
+crate::locale_texts! {
 /// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Texts {
     /// Celle du fichier : elle donne aussi les textes communs.
     pub language: Language,
@@ -227,6 +228,44 @@ pub struct Texts {
     pub modified_column: String,
     pub path_column: String,
     pub references_column: String,
+    pub closing_base: String,
+    pub busy_base: String,
+    pub update_base: String,
+    pub base_valid: String,
+    pub base_outdated: String,
+    pub still_valid_title: String,
+    pub still_valid: String,
+    pub base_download_help: String,
+    pub base_updated: String,
+    pub base_cancelled: String,
+    pub base_crashed: String,
+    pub base_not_downloaded: String,
+    pub base_not_installed: String,
+    pub base_folder_failed: String,
+    pub base_no_space: String,
+    pub base_disk_full: String,
+    pub old_base_stays: String,
+    pub yes: String,
+    pub no: String,
+    pub notifications: String,
+    pub notifications_help: String,
+    pub trivy_version: String,
+    pub trivy_version_help: String,
+    pub news_scan_done: String,
+    pub news_scan_failed: String,
+    pub news_scan_crashed: String,
+    pub news_one_failure: String,
+    pub news_many_failures: String,
+    pub news_base_done: String,
+    pub news_base_failed: String,
+    pub one_scanned: String,
+    pub many_scanned: String,
+    pub one_critical: String,
+    pub many_critical: String,
+    pub one_high: String,
+    pub many_high: String,
+    pub none_serious: String,
+}
 }
 
 impl Texts {
@@ -452,10 +491,6 @@ fn counted(count: usize, one: &str, many: &str) -> String {
     } else {
         many.replace("{count}", &count.to_string())
     }
-}
-
-fn parse(source: &str) -> Result<Texts, toml::de::Error> {
-    toml::from_str(source)
 }
 
 /// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.

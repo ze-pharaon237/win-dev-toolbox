@@ -1,9 +1,9 @@
-//! Le scan en cours : l'étape, le temps écoulé, l'avancement et « Annuler » (RG-250, RG-256).
+//! Le scan ou la base en cours : l'étape, le temps écoulé, l'avancement et « Annuler » (RG-250, RG-256).
 
 use eframe::egui::{Align, Frame, Label, Layout, Margin, ProgressBar, Ui};
 use egui_phosphor::regular as icons;
 
-use super::actions::Action;
+use super::{actions::Action, scan_follow::REFRESH};
 use crate::{
     tools::trivy::{TrivyTool, texts::Texts},
     ui::style,
@@ -15,6 +15,7 @@ const BAR_HEIGHT: f32 = 6.0;
 impl TrivyTool {
     pub(super) fn show_progress(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
         let Some(scan) = &self.followed else { return };
+        ui.ctx().request_repaint_after(REFRESH);
         let now = scan.live.progress.snapshot();
         // RG-249 : le rang du fichier, puis son nom.
         let current = scan.live.current();
@@ -45,7 +46,11 @@ impl TrivyTool {
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         let (stage, elapsed) =
                             (texts.stage(now.stage), Texts::elapsed(now.elapsed));
-                        let text = format!("{rank}{stage} · {elapsed} · {name}");
+                        let mut text = format!("{rank}{stage} · {elapsed}");
+                        // Une base téléchargée seule n'a pas de fichier (RG-318).
+                        if !name.is_empty() {
+                            text += &format!(" · {name}");
+                        }
                         ui.add(Label::new(text).truncate());
                     });
                 });

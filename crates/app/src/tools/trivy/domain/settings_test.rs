@@ -10,8 +10,9 @@ fn a_missing_setting_has_its_default_value() {
         maven_access: MavenAccess::Never,
         dev_dependencies: true,
         gradle_test_dependencies: true,
-        // RG-309, RG-274, RG-308
+        // RG-309, RG-67, RG-274, RG-308
         proposed_version: FixScope::Visible,
+        notifications: true,
         export_columns: Column::DEFAULT.to_vec(),
         export_separator: Separator::Semicolon,
     };
@@ -27,6 +28,7 @@ fn settings_survive_a_round_trip() {
         dev_dependencies: false,
         gradle_test_dependencies: true,
         proposed_version: FixScope::All,
+        notifications: false,
         export_columns: vec![Column::Id, Column::CvssScore],
         export_separator: Separator::Comma,
     };

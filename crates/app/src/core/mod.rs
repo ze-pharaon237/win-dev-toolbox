@@ -3,6 +3,7 @@
 pub mod gap;
 pub mod i18n;
 pub mod logger;
+pub mod notifications;
 pub mod settings;
 pub mod updates;
 pub mod worker;

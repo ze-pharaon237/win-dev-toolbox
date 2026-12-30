@@ -239,6 +239,7 @@ impl Tool for VaultTool {
             warning: self
                 .loses_a_change()
                 .then(|| Texts::of(language).unsaved.clone()),
+            ..Closing::default()
         }
     }
 

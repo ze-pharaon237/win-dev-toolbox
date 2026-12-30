@@ -2,10 +2,6 @@
 //! RG-315).
 
 use std::{
-    ffi::OsString,
-    io,
-    path::Path,
-    process,
     sync::{Arc, mpsc},
     thread,
 };
@@ -14,7 +10,7 @@ use eframe::egui::{Grid, Ui};
 
 use super::questions::Question;
 use crate::{
-    system::safe_file,
+    system::{file_dialog, safe_file},
     tools::trivy::{
         TrivyTool, Wanted,
         domain::{
@@ -95,7 +91,7 @@ impl TrivyTool {
             let file = pick(&wanted);
             let end = file.map(|file| {
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
-                match write(&file, export.text(texts).as_bytes()) {
+                match safe_file::export(&file, export.text(texts).as_bytes()) {
                     Ok(()) => Exported::Done(name.into_owned()),
                     Err(_) => Exported::Failed,
                 }
@@ -155,19 +151,7 @@ fn show_choices(ui: &mut Ui, texts: &Texts, export: &mut Export) {
     }
 }
 
-/// RG-276 : écrit à côté, puis renommé. Après un échec, il ne reste rien, et un ancien fichier du même
-/// nom est toujours entier.
-fn write(file: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut temporary = file.file_name().map_or(OsString::new(), OsString::from);
-    temporary.push(format!(".{}.tmp", process::id()));
-    safe_file::replace(&file.with_file_name(temporary), file, bytes)
-}
-
 /// Le nom proposé. Un dossier de WSL peut contenir des caractères que Windows refuse.
 pub fn file_name(project_and_tag: &str, file: &str) -> String {
-    let name = format!("{project_and_tag}-{file}");
-    name.replace(
-        |letter: char| letter.is_control() || r#"<>:"/\|?*"#.contains(letter),
-        "-",
-    )
+    file_dialog::allowed_name(&format!("{project_and_tag}-{file}"))
 }

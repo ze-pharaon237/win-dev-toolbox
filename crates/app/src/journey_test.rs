@@ -51,6 +51,10 @@ const VAULT_BIG_LINE: &str = "faux-gros-contenu\n";
 /// que reçoit Trivy. Seule la liste des scans le garde.
 const PROJECT: &str = "faux-projet-repere";
 
+/// RG-43 : écrit dans la note. Elle est gardée en clair (RG-354), et son texte n'arrive nulle part
+/// ailleurs.
+const NOTE: &str = "faux-memo-repere";
+
 /// Le contenu de tous les fichiers du dossier, sous-dossiers compris.
 fn all_contents(folder: &Path) -> String {
     let mut text = String::new();
@@ -240,6 +244,27 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
     assert!(left.iter().all(|folder| !root.join(folder).exists()));
 }
 
+/// Bloc-notes : une note écrite, enregistrée en quittant l'outil.
+fn write_a_note(harness: &mut Harness<'_, App>, root: &Path) {
+    click_tab(harness, "Bloc-notes");
+    // La lecture du dossier se fait dans un thread.
+    wait_for_state(harness, "Nouvelle");
+    click(harness, "Nouvelle");
+    wait_for_state(harness, "0 caractère");
+    harness.event(egui::Event::Text(NOTE.to_owned()));
+    harness.run_steps(8);
+    click(harness, "Accueil");
+    let file = root.join(SESSION).join("notes").join("1.note");
+    for _ in 0..2000 {
+        if file.exists() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    let content = fs::read_to_string(file).expect("a saved note");
+    assert!(content.contains(NOTE));
+}
+
 // RG-15, RG-28, RG-43, RG-44 : un texte saisi, suivi d'une erreur et d'un plantage, n'arrive jamais
 // dans le journal ni dans les réglages. RG-134 : non gardé, il disparaît à la fermeture. Lancé à
 // part : le relevé des plantages vaut pour tout le programme de test.
@@ -282,6 +307,7 @@ fn the_full_journey_keeps_the_text_private() {
     read_a_vault(&mut harness);
     read_a_big_yaml(&mut harness, root);
     scan_a_file(&mut harness, root);
+    write_a_note(&mut harness, root);
     click(&mut harness, "Accueil");
     click(&mut harness, "Réglages");
 
@@ -291,14 +317,19 @@ fn the_full_journey_keeps_the_text_private() {
     click(&mut harness, "Débogage");
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
-    for label in [
-        "Au démarrage",
-        "Chercher maintenant",
-        "Clair",
-        "7 jours",
-        "Ouvrir le dossier",
-    ] {
+    for label in ["Au démarrage", "Chercher maintenant", "Clair"] {
         click(&mut harness, label);
+    }
+    // Le bloc-notes a les mêmes boutons, plus bas : les premiers sont ceux du journal.
+    for label in ["7 jours", "Ouvrir le dossier"] {
+        let first = |harness: &Harness<'_, App>, act: fn(&Node<'_>)| {
+            let mut nodes = harness.get_all_by_label(label);
+            act(&nodes.next().expect("the log setting"));
+        };
+        first(&harness, |node| node.scroll_to_me());
+        harness.run();
+        first(&harness, |node| node.click());
+        harness.run();
     }
     click(&mut harness, "English");
 
@@ -335,6 +366,9 @@ fn the_full_journey_keeps_the_text_private() {
     let session = root.join(SESSION).join("trivy");
     assert!(all_contents(&session).contains(PROJECT));
     fs::remove_dir_all(&session).expect("fake list removed");
+    let notes = root.join(SESSION).join("notes");
+    assert!(all_contents(&notes).contains(NOTE));
+    fs::remove_dir_all(&notes).expect("fake note removed");
     let contents = all_contents(root);
     for expected in [
         "INFO  started",
@@ -355,6 +389,7 @@ fn the_full_journey_keeps_the_text_private() {
         VAULT_DIGITS,
         VAULT_TYPED,
         PROJECT,
+        NOTE,
     ] {
         assert!(!contents.contains(text), "{contents}");
     }

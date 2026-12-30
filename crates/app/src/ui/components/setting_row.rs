@@ -5,6 +5,7 @@ use eframe::egui::{
     accesskit::Role, vec2,
 };
 
+use super::first_letter;
 use crate::ui::style;
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
@@ -72,11 +73,15 @@ pub fn list<T: Copy + PartialEq>(
     row(ui, name, help, |ui| {
         let list = ComboBox::from_id_salt(name).selected_text(current.1);
         let response = list.show_ui(ui, |ui| {
-            for (value, label) in choices {
-                if ui.selectable_label(*value == current.0, label).clicked() {
+            let shown = choices.iter().map(|(value, label)| {
+                let choice = ui.selectable_label(*value == current.0, label);
+                if choice.clicked() {
                     clicked = Some(*value);
                 }
-            }
+                (choice, label.as_str())
+            });
+            let shown: Vec<_> = shown.collect();
+            first_letter::follow(ui, &shown);
         });
         let response = response.response;
         response.widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, name));

@@ -1,43 +1,53 @@
-//! Le suivi d'une série : quoi faire de sa fin (RG-256, RG-292).
+//! Le suivi d'une série ou d'une base : quoi faire de sa fin (RG-256, RG-279, RG-292, RG-318).
 
 use std::time::Duration;
 
-use eframe::egui::{Popup, Ui};
-
-use super::space_panel;
+use super::base_row::BaseEnd;
 use crate::{
-    core::worker::Outcome,
+    core::{notifications::News, worker::Outcome},
     tools::trivy::{
         End, TrivyTool,
-        domain::{scan::Failure, scan_list::Problem},
+        domain::{job::JobEnd, scan::Failure, scan_list::Problem},
     },
 };
 
 /// Entre deux affichages de l'avancement et du temps écoulé.
-const REFRESH: Duration = Duration::from_millis(200);
+pub const REFRESH: Duration = Duration::from_millis(200);
 
 impl TrivyTool {
-    pub(in crate::tools::trivy) fn follow_scan(&mut self, ui: &Ui) {
-        if let Some((outcome, _)) = self.worker.poll() {
-            match outcome {
-                Outcome::Done(end) => {
-                    self.is_scanning = false;
-                    let mut failures = end.failures.iter();
-                    // RG-292 : ce qui prend de la place est montré tout de suite.
-                    if failures.any(|(_, failure)| matches!(failure, Failure::NotEnoughSpace(_))) {
-                        Popup::open_id(ui.ctx(), space_panel::id());
-                    }
-                    self.end = Some(End::Done(end));
-                }
-                Outcome::Crashed => {
+    /// Rend de quoi prévenir. Rien après une annulation (RG-35) : le thread ne rend alors rien.
+    pub(in crate::tools::trivy) fn follow_job(&mut self) -> Option<News> {
+        let (outcome, _) = self.worker.poll()?;
+        let downloading = self.downloading.take();
+        let news = match outcome {
+            Outcome::Done(JobEnd::Series(end)) => {
+                self.is_scanning = false;
+                let mut failures = end.failures.iter();
+                // RG-292 : ce qui prend de la place est montré tout de suite, ou à mon retour.
+                self.space.is_to_open =
+                    failures.any(|(_, failure)| matches!(failure, Failure::NotEnoughSpace(_)));
+                self.end = Some(End::Done(end));
+                self.series_news()
+            }
+            Outcome::Done(JobEnd::Base(base, result)) => {
+                self.end = Some(End::Base(match result {
+                    Ok(()) => BaseEnd::Done(base),
+                    Err(failure) => BaseEnd::Failed(base, failure),
+                }));
+                Some(self.base_news(base, result.is_ok()))
+            }
+            Outcome::Crashed => {
+                if let Some(base) = downloading {
+                    self.end = Some(End::Base(BaseEnd::Crashed));
+                    Some(self.base_news(base, false))
+                } else {
                     self.stop(End::Crashed, Problem::Crashed);
                     self.save_soon();
+                    Some(self.crash_news())
                 }
             }
-            self.measure_space();
-        }
-        if self.is_scanning {
-            ui.ctx().request_repaint_after(REFRESH);
-        }
+        };
+        self.measure_space();
+        news
     }
 }

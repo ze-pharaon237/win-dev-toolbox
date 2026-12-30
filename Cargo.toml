@@ -4,7 +4,7 @@ members = ["crates/app", "crates/update-protocol", "crates/updater"]
 
 [workspace.package]
 # Seul endroit où la version est écrite (ADR 0003). Après un changement : make lock.
-version = "0.16.0"
+version = "0.23.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -20,3 +20,14 @@ unwrap_used = "deny"
 lto = true
 codegen-units = 1
 strip = true
+
+# L'exe d'un essai (`make build-app`) : les mêmes options, sans les optimisations les plus lentes.
+[profile.trial]
+inherits = "release"
+lto = false
+codegen-units = 256
+incremental = true
+
+# Les bibliothèques restent optimisées en entier : ce sont elles qui dessinent.
+[profile.trial.package.ngblays-devtoolbox]
+opt-level = 1

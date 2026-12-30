@@ -56,6 +56,10 @@ pub enum Event<'a> {
     ContentSetAside {
         tool: &'static str,
     },
+    /// RG-359 : un contenu gardé est illisible, et son fichier reste tel quel.
+    ContentUnreadable {
+        tool: &'static str,
+    },
     /// RG-43 : le nom de l'outil est écrit dans le code, jamais saisi.
     Task {
         tool: &'static str,
@@ -87,9 +91,10 @@ impl Event<'_> {
                 end: TaskEnd::Failed,
                 ..
             } => LogLevel::Error,
-            Self::SettingsSetAside | Self::ContentSetAside { .. } | Self::UpdateSearchFailed(_) => {
-                LogLevel::Warning
-            }
+            Self::SettingsSetAside
+            | Self::ContentSetAside { .. }
+            | Self::ContentUnreadable { .. }
+            | Self::UpdateSearchFailed(_) => LogLevel::Warning,
             Self::Started
             | Self::Stopped
             | Self::UpdateFound(_)
@@ -126,6 +131,7 @@ impl fmt::Display for Event<'_> {
             Self::ContentSetAside { tool } => {
                 write!(f, "content unreadable, set aside tool={tool}")
             }
+            Self::ContentUnreadable { tool } => write!(f, "content unreadable tool={tool}"),
             Self::Task { tool, end, elapsed } => {
                 let end = match end {
                     TaskEnd::Done => "done",
