@@ -102,7 +102,7 @@ fn each_shortcut_works_with_the_chosen_key_only() {
             let mut bench = Bench::of("mot\n");
             bench.harness.state_mut().settings.shortcut_key = chosen;
             bench.press(CTRL, Key::A);
-            let shift = if shortcut.has_shift() {
+            let shift = if shortcut.has_shift(chosen) {
                 Modifiers::SHIFT
             } else {
                 Modifiers::NONE
@@ -123,7 +123,7 @@ fn a_shortcut_works_after_the_letters_appear() {
     for shortcut in Shortcut::ALL.into_iter().filter(|s| *s != Shortcut::Today) {
         let mut bench = Bench::of("mot\n");
         bench.press(CTRL, Key::A);
-        let held = if shortcut.has_shift() {
+        let held = if shortcut.has_shift(HeldKey::Alt) {
             ALT | Modifiers::SHIFT
         } else {
             ALT
@@ -335,7 +335,7 @@ fn the_keys_are_chosen_in_the_settings() {
     let logger = Arc::new(Logger::new(&AppFolder::new(None), &Settings::default()));
     let tool = NotepadTool::new(logger, None);
     let mut harness = Harness::builder()
-        .with_size(vec2(852.0, 508.0))
+        .with_size(vec2(852.0, 1300.0))
         .build_ui_state(
             |ui, tool: &mut NotepadTool| tool.show_settings(ui, Language::French),
             tool,

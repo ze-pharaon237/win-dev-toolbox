@@ -32,12 +32,18 @@ use crate::{
 
 #[path = "notepad_code_test.rs"]
 mod notepad_code_test;
+#[path = "notepad_drop_test.rs"]
+mod notepad_drop_test;
 #[path = "notepad_export_test.rs"]
 mod notepad_export_test;
 #[path = "notepad_lines_test.rs"]
 mod notepad_lines_test;
 #[path = "notepad_links_test.rs"]
 mod notepad_links_test;
+#[path = "notepad_manual_saving_test.rs"]
+mod notepad_manual_saving_test;
+#[path = "notepad_memory_test.rs"]
+mod notepad_memory_test;
 #[path = "notepad_notes_test.rs"]
 mod notepad_notes_test;
 #[path = "notepad_open_test.rs"]

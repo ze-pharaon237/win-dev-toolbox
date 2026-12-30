@@ -1,4 +1,4 @@
-//! Enregistrer les notes et l'index, dans le thread de l'outil (F-71, RG-355 à RG-358, RG-360).
+//! Enregistrer les notes et l'index, dans le thread de l'outil (F-71, RG-355 à RG-358, RG-360, RG-450 à RG-458).
 //! L'interface n'attend jamais, sauf à la fermeture.
 
 use std::time::Duration;
@@ -11,7 +11,7 @@ use crate::{
     tools::notepad::{
         NAME, NotepadTool, OpenNote, SLOW,
         domain::{
-            keeping::Failure,
+            keeping::{Failure, Keeping},
             note_format::Note,
             note_index::{Index, NoteId, Position},
         },
@@ -37,18 +37,28 @@ impl NotepadTool {
         }
         let now = ctx.input(|input| input.time);
         self.notice_changes(now);
-        let mut due_notes = Vec::new();
+        let is_due = |due: Option<f64>| match due {
+            Some(due) if now >= due => true,
+            Some(due) => {
+                ctx.request_repaint_after(Duration::from_secs_f64(due - now + MARGIN));
+                false
+            }
+            None => false,
+        };
+        let (mut due_notes, mut due_backups) = (Vec::new(), Vec::new());
         for note in self.loaded() {
-            match note.keeping.due(note.editing.text().bytes()) {
-                Some(due) if now >= due => due_notes.push(note.id),
-                Some(due) => {
-                    ctx.request_repaint_after(Duration::from_secs_f64(due - now + MARGIN));
-                }
-                None => {}
+            let bytes = note.editing.text().bytes();
+            if is_due(note.keeping.due(bytes)) {
+                due_notes.push(note.id);
+            } else if is_due(note.keeping.backup_due(bytes)) {
+                due_backups.push(note.id);
             }
         }
         for id in due_notes {
             self.save(ctx, id);
+        }
+        for id in due_backups {
+            self.back_up(ctx, id);
         }
         self.forget_closed_notes();
         self.free_memory(ctx);
@@ -57,7 +67,14 @@ impl NotepadTool {
 
     pub(super) fn notice_changes(&mut self, now: f64) {
         let has_folder = self.files.is_some();
+        let (saves_notes, saves_files) = (self.settings.saves_notes, self.settings.saves_files);
         for note in self.loaded_mut() {
+            // RG-450
+            let is_automatic = match note.outside {
+                None => saves_notes,
+                Some(_) => saves_files,
+            };
+            note.keeping.set_manual(!is_automatic);
             if note.seen_revision != note.editing.revision() {
                 note.seen_revision = note.editing.revision();
                 note.changed(now, has_folder);
@@ -85,6 +102,21 @@ impl NotepadTool {
         };
         self.queue(ctx, move |files| {
             DiskEnd::Saved(id, files.save(id, &content))
+        });
+    }
+
+    /// RG-458 : la note attend toujours que je l'enregistre.
+    pub(super) fn back_up(&mut self, ctx: &Context, id: NoteId) {
+        let Some(note) = self.loaded_note(id) else {
+            return;
+        };
+        note.keeping.backup_started();
+        let content = self.loaded().find(|note| note.id == id);
+        let Some(content) = content.map(|note| self.content(note)) else {
+            return;
+        };
+        self.queue(ctx, move |files| {
+            DiskEnd::BackedUp(id, files.back_up(id, &content).is_ok())
         });
     }
 
@@ -122,6 +154,13 @@ impl NotepadTool {
                 is_import,
             } => return self.was_copied(ctx, id, *result, is_import),
             DiskEnd::Saved(id, result) => return self.was_saved(ctx, id, result),
+            DiskEnd::BackedUp(id, is_written) => return self.was_backed_up(id, is_written),
+            DiskEnd::BackupForgotten(id) => {
+                if let Some(list) = &mut self.list {
+                    list.set_backup(id, false);
+                }
+                self.is_index_touched = true;
+            }
             DiskEnd::Renamed { id, names, result } => return self.was_renamed(id, &names, result),
             DiskEnd::Taken(id, result) => match *result {
                 Ok(stored) => {
@@ -129,11 +168,13 @@ impl NotepadTool {
                         && note.id == id
                     {
                         list.rename(id, &stored.note.name);
+                        list.set_backup(id, false);
                         let shown_at = note.shown_at;
                         let outside = note.outside;
                         let position = Position::default();
                         *note = OpenNote::stored(id, stored.note.lines, position, outside);
                         note.shown_at = shown_at;
+                        note.keeping = Keeping::loaded(stored.saved_at, false);
                     }
                 }
                 Err(problem) => {
@@ -163,22 +204,45 @@ impl NotepadTool {
         self.is_index_touched = true;
         if let Some(note) = self.loaded_note(id) {
             note.keeping.finished(result.map(drop));
+            if let Ok(modified) = result {
+                note.keeping.saved_on(modified);
+            }
         }
         let Some(list) = &mut self.list else {
             return false;
         };
-        let has_tab = list.has_tab(id);
+        let (has_tab, has_backup) = (list.has_tab(id), list.has_backup(id));
         match result {
-            Ok(modified) => list.saved(id, modified),
+            Ok(modified) => {
+                list.saved(id, modified);
+                list.set_backup(id, false);
+            }
             Err(_) => {
                 self.write_failure();
-                // RG-419 : la raison est dans la barre du bas de la note.
-                if !has_tab && self.loaded_note(id).is_some() {
+                let is_loaded = self.loaded_note(id).is_some();
+                // RG-419 : la raison est dans la barre du bas de la note. RG-457 : une note qui n'était pas
+                // en mémoire revient à l'écran avec sa copie de secours.
+                if (is_loaded && !has_tab) || (!is_loaded && has_backup) {
                     self.show_note(ctx, id);
                 }
             }
         }
         result.is_err()
+    }
+
+    fn was_backed_up(&mut self, id: NoteId, is_written: bool) -> bool {
+        if let Some(note) = self.loaded_note(id) {
+            note.keeping.backup_finished(is_written);
+        }
+        if is_written {
+            if let Some(list) = &mut self.list {
+                list.set_backup(id, true);
+            }
+            self.is_index_touched = true;
+        } else {
+            self.write_failure();
+        }
+        !is_written
     }
 
     pub(super) fn write_failure(&self) {
@@ -212,19 +276,26 @@ impl NotepadTool {
         note.keeping.started();
         let id = note.id;
         self.queue(ctx, move |files| {
-            DiskEnd::Taken(id, Box::new(files.read(id)))
+            DiskEnd::Taken(id, Box::new(files.take(id)))
         });
     }
 
     /// Sans attendre le délai : je quitte une note, l'outil ou l'appli.
     pub(in crate::tools::notepad) fn save_now(&mut self, ctx: &Context) {
         self.notice_changes(ctx.input(|input| input.time));
-        let unsaved = self
+        let notes: Vec<_> = self
             .loaded()
-            .filter(|note| note.keeping.due(0).is_some())
-            .map(|note| note.id);
-        for id in unsaved.collect::<Vec<_>>() {
-            self.save(ctx, id);
+            .map(|note| {
+                let keeping = &note.keeping;
+                (note.id, keeping.due(0), keeping.backup_due(0))
+            })
+            .collect();
+        for (id, due, backup_due) in notes {
+            if due.is_some() {
+                self.save(ctx, id);
+            } else if backup_due.is_some() {
+                self.back_up(ctx, id);
+            }
         }
         self.is_index_touched = true;
     }
@@ -234,9 +305,10 @@ impl NotepadTool {
         // Un enregistrement est peut-être en cours, et une note a pu changer depuis.
         self.worker.finish();
         self.follow_disk(ctx);
+        self.apply_closing_answer(ctx);
         // RG-357 : un dernier essai, même après un échec.
         for note in self.loaded_mut() {
-            if note.keeping.is_unsaved() {
+            if note.keeping.is_unsaved() && !note.keeping.is_manual() {
                 note.keeping.changed(0.0);
             }
         }
@@ -246,6 +318,26 @@ impl NotepadTool {
         // L'index vient d'être confié au thread.
         self.worker.finish();
         !self.loaded().any(|note| note.keeping.is_unsaved())
+    }
+
+    /// RG-457. Sans réponse, une note qui m'attend empêche de fermer.
+    fn apply_closing_answer(&mut self, ctx: &Context) {
+        let answer = self.saves_at_closing.take();
+        let mut has_discarded = false;
+        for id in self.waiting_notes() {
+            match answer.filter(|_| self.is_question_needed(id)) {
+                Some(true) => self.save_waiting(ctx, id),
+                None if self.is_question_needed(id) => {}
+                _ => {
+                    self.discard(ctx, id);
+                    has_discarded = true;
+                }
+            }
+        }
+        if has_discarded {
+            // Un autre outil peut encore garder l'appli ouverte.
+            self.show_current_tab(ctx);
+        }
     }
 }
 

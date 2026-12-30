@@ -69,6 +69,8 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 | Bouton de couleur ou de surlignage | Remettre le dernier choix, ou l'enlever s'il y est déjà |
 | Clic sur un lien | Copier son adresse |
 | Ctrl + Maj + V | Coller en texte brut |
+| Ctrl + S | Enregistrer la note tout de suite |
+| Fichier .md ou .txt déposé sur la note | L'ouvrir, comme avec le bouton « Ouvrir » |
 | Clic sur « à faire » | Voir seulement les tâches. Un clic sur l'une d'elles y mène |
 | Échap | Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille |
 | Double-clic sur le nom d'une note | La renommer, dans la liste ou dans son onglet |

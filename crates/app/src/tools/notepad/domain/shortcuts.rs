@@ -109,16 +109,18 @@ impl Shortcut {
         }
     }
 
-    /// RG-387 : `Maj` en plus ouvre le menu du même bouton.
-    pub fn has_shift(self) -> bool {
-        matches!(
-            self,
-            Self::DayMenu | Self::ColorMenu | Self::HighlightMenu | Self::CodeMenu
-        )
+    /// RG-387 : `Maj` en plus ouvre le menu du même bouton. RG-456 : `Ctrl` + `S` enregistre, « Exporter »
+    /// prend donc `Maj` quand la touche est `Ctrl`.
+    pub fn has_shift(self, key: HeldKey) -> bool {
+        match self {
+            Self::DayMenu | Self::ColorMenu | Self::HighlightMenu | Self::CodeMenu => true,
+            Self::Export => key == HeldKey::Ctrl,
+            _ => false,
+        }
     }
 
-    pub fn find(letter: char, has_shift: bool) -> Option<Self> {
+    pub fn find(letter: char, has_shift: bool, key: HeldKey) -> Option<Self> {
         let mut all = Self::ALL.into_iter();
-        all.find(|each| each.letter() == letter && each.has_shift() == has_shift)
+        all.find(|each| each.letter() == letter && each.has_shift(key) == has_shift)
     }
 }

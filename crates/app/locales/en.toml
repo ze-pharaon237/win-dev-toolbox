@@ -78,6 +78,10 @@ unread = "Unread"
 see_result = "See the result"
 
 [closing]
+save_title = "Save the changes?"
+unsaved = "Unsaved changes in:"
+save = "Save"
+do_not_save = "Do not save"
 keep_title = "Keep this content for next time?"
 tools = "Unpinned content in: {tools}"
 remember = "Do not ask again"

@@ -1,4 +1,5 @@
-//! Les onglets des notes ouvertes, puis les tâches restantes (RG-351, RG-373, RG-419).
+//! Les onglets des notes ouvertes, puis les tâches restantes et « Enregistrer » (RG-351, RG-373, RG-419,
+//! RG-451).
 
 use eframe::egui::{
     Align, Align2, Button, CursorIcon, FontId, Layout, Rect, Response, RichText, ScrollArea, Sense,
@@ -46,6 +47,7 @@ impl NotepadTool {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     self.show_tasks_left(ui, texts, actions);
+                    self.show_save_button(ui, texts, actions);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         self.show_row_of_tabs(ui, texts, actions);
                     });

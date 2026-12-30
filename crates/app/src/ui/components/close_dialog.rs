@@ -1,13 +1,22 @@
-//! La question posée avant de fermer l'appli (RG-102, RG-103, RG-140, ADR 0015).
+//! La question posée avant de fermer l'appli (RG-102, RG-103, RG-140, ADR 0015), après celle
+//! de ce qui n'est pas enregistré (RG-457).
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::{Context, Label, ScrollArea, Ui};
 
 use super::{dialog, message};
-use crate::{core::i18n::Language, tools::Answer};
+use crate::{
+    core::i18n::{ClosingTexts, Language},
+    tools::Answer,
+};
+
+/// Beaucoup de noms défilent, et les boutons restent visibles.
+const NAMES_HEIGHT: f32 = 160.0;
 
 /// Ce qui est demandé, et ma réponse en cours.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Question {
+    /// RG-457 : ce qui attend que je l'enregistre. Demandé d'abord, à part.
+    pub unsaved: Vec<String>,
     /// Les outils qui ont un contenu à garder ou non. Vide : il n'y a que des avertissements.
     pub tools: Vec<String>,
     pub warnings: Vec<String>,
@@ -15,8 +24,9 @@ pub struct Question {
 }
 
 impl Question {
-    pub fn new(tools: Vec<String>, warnings: Vec<String>) -> Self {
+    pub fn new(unsaved: Vec<String>, tools: Vec<String>, warnings: Vec<String>) -> Self {
         Self {
+            unsaved,
             tools,
             warnings,
             is_remembered: false,
@@ -24,7 +34,7 @@ impl Question {
     }
 
     pub fn is_needed(&self) -> bool {
-        !self.tools.is_empty() || !self.warnings.is_empty()
+        !self.unsaved.is_empty() || !self.tools.is_empty() || !self.warnings.is_empty()
     }
 }
 
@@ -32,11 +42,16 @@ impl Question {
 pub enum Decision {
     /// « Annuler » : l'appli reste ouverte.
     Stay,
+    /// RG-457 : enregistrer ou non. La suite de la question vient ensuite, s'il y en a une.
+    Unsaved(bool),
     Close(Option<Answer>),
 }
 
 pub fn show(ctx: &Context, question: &mut Question, language: Language) -> Option<Decision> {
     let texts = &language.texts().closing;
+    if !question.unsaved.is_empty() {
+        return show_unsaved(ctx, &question.unsaved, texts);
+    }
     let cancel = (Decision::Stay, texts.cancel.as_str());
     let show_warnings = |ui: &mut Ui, warnings: &[String]| {
         for warning in warnings {
@@ -72,5 +87,22 @@ pub fn show(ctx: &Context, question: &mut Question, language: Language) -> Optio
             ..answer
         })),
         other => other,
+    })
+}
+
+fn show_unsaved(ctx: &Context, names: &[String], texts: &ClosingTexts) -> Option<Decision> {
+    let buttons = [
+        (Decision::Unsaved(true), texts.save.as_str()),
+        (Decision::Unsaved(false), texts.do_not_save.as_str()),
+        (Decision::Stay, texts.cancel.as_str()),
+    ];
+    dialog::show(ctx, &texts.save_title, buttons, Decision::Stay, |ui| {
+        ui.label(&texts.unsaved);
+        let names_list = ScrollArea::vertical().max_height(NAMES_HEIGHT);
+        names_list.show(ui, |ui| {
+            for name in names {
+                ui.add(Label::new(name).truncate());
+            }
+        });
     })
 }

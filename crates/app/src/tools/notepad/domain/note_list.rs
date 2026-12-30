@@ -15,7 +15,7 @@ use super::{
 #[path = "note_list_test.rs"]
 mod note_list_test;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
     pub id: NoteId,
     pub name: String,
@@ -27,6 +27,10 @@ pub struct Entry {
     pub is_readable: bool,
     /// RG-445 : un fichier modifié sur place, hors du dossier de l'appli.
     pub outside: Option<OutsideFile>,
+    /// RG-458 : une copie de secours l'attend sur le disque.
+    pub has_backup: bool,
+    /// RG-460 : sa taille quand elle n'est pas en mémoire, en octets.
+    pub bytes: usize,
 }
 
 impl Entry {
@@ -64,6 +68,15 @@ impl NoteList {
         let exists = |id: NoteId| entries.iter().any(|entry| entry.id == id);
         let mut tabs = index.tabs.clone();
         tabs.retain(|tab| exists(tab.id));
+        // RG-458 : après une coupure, une note non enregistrée retrouve toujours son onglet.
+        for entry in entries.iter().filter(|entry| entry.has_backup) {
+            if !tabs.iter().any(|tab| tab.id == entry.id) {
+                tabs.push(Tab {
+                    id: entry.id,
+                    position: Position::default(),
+                });
+            }
+        }
         let mut pins = index.pins.clone();
         pins.retain(|id| exists(*id));
         let shown = index
@@ -85,9 +98,12 @@ impl NoteList {
         list
     }
 
-    /// Ce qui sera retrouvé à l'ouverture suivante. RG-354 : pas une note sans fichier.
+    /// Ce qui sera retrouvé à l'ouverture suivante. RG-354 : pas une note sans fichier ni copie de secours.
     pub fn index(&self) -> Index {
-        let has_file = |id: NoteId| self.get(id).is_some_and(|entry| entry.has_file);
+        let has_file = |id: NoteId| {
+            let entry = self.get(id);
+            entry.is_some_and(|entry| entry.has_file || entry.has_backup)
+        };
         Index {
             shown: self.shown.filter(|id| has_file(*id)),
             tabs: self
@@ -179,9 +195,8 @@ impl NoteList {
             id,
             name,
             modified: now,
-            has_file: false,
             is_readable: true,
-            outside: None,
+            ..Entry::default()
         });
         id
     }
@@ -198,6 +213,24 @@ impl NoteList {
             entry.has_file = true;
         }
         self.sort();
+    }
+
+    /// RG-458
+    pub fn set_backup(&mut self, id: NoteId, has_backup: bool) {
+        if let Some(entry) = self.get_mut(id) {
+            entry.has_backup = has_backup;
+        }
+    }
+
+    pub fn has_backup(&self, id: NoteId) -> bool {
+        self.get(id).is_some_and(|entry| entry.has_backup)
+    }
+
+    /// RG-460 : elle quitte la mémoire.
+    pub fn set_bytes(&mut self, id: NoteId, bytes: usize) {
+        if let Some(entry) = self.get_mut(id) {
+            entry.bytes = bytes;
+        }
     }
 
     /// Le nom tient sur une ligne : c'est aussi une ligne du fichier. Rend l'ancien.

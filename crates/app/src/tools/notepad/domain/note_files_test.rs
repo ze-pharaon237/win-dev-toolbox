@@ -40,6 +40,7 @@ fn every_note_is_listed_with_its_name_and_date() {
     assert!(folder.names().is_empty());
 
     let modified = files.save(1, &note("bonjour")).expect("saved");
+    let size = fs::metadata(files.path(1)).expect("a file").len();
     files.save(7, &note(&"é".repeat(5000))).expect("saved");
     let tab = Tab {
         id: 7,
@@ -68,7 +69,8 @@ fn every_note_is_listed_with_its_name_and_date() {
         modified,
         has_file: true,
         is_readable: true,
-        outside: None,
+        bytes: usize::try_from(size).expect("a small file"),
+        ..Entry::default()
     };
     assert_eq!(first, Some(&expected));
 }
@@ -151,10 +153,12 @@ fn a_closed_note_is_renamed_in_its_file() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("un")).expect("saved");
-    files.rename(1, "Courses".to_owned()).expect("renamed");
+    files
+        .rename(1, "Courses".to_owned(), false)
+        .expect("renamed");
     assert_eq!(files.open(day(1), Kept::Month).notes[0].name, "Courses");
     assert_eq!(text(&files, 1), "un");
-    assert_eq!(files.rename(5, "X".to_owned()), Err(Failure::Other));
+    assert_eq!(files.rename(5, "X".to_owned(), false), Err(Failure::Other));
 }
 
 // RG-359, RG-417 : jamais modifié, et dans la liste sous le nom de son fichier.
@@ -173,7 +177,7 @@ fn an_unreadable_file_is_left_alone() {
         assert_eq!((entry.name.as_str(), entry.is_readable), ("1.note", false));
         let problem_read = files.read(1).expect_err("unreadable");
         assert_eq!(problem_read, ReadProblem::Format(problem));
-        assert!(files.rename(1, "X".to_owned()).is_err());
+        assert!(files.rename(1, "X".to_owned(), false).is_err());
         let left = fs::read_to_string(files.path(1)).expect("still there");
         assert_eq!(left, content);
     }

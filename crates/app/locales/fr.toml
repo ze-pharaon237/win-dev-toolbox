@@ -78,6 +78,10 @@ unread = "Non lue"
 see_result = "Voir le résultat"
 
 [closing]
+save_title = "Enregistrer les changements ?"
+unsaved = "Changements non enregistrés dans :"
+save = "Enregistrer"
+do_not_save = "Ne pas enregistrer"
 keep_title = "Garder ce contenu pour la prochaine fois ?"
 tools = "Contenu non épinglé dans : {tools}"
 remember = "Ne plus demander"

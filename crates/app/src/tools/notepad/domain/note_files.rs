@@ -25,12 +25,15 @@ use crate::system::{
     safe_file,
 };
 
+mod backups;
+
 #[cfg(test)]
 #[path = "note_files_test.rs"]
 mod note_files_test;
 
 const NOTES: &str = "notes";
 const TRASH: &str = "trash";
+const UNSAVED: &str = "unsaved";
 const EXTENSION: &str = "note";
 const INDEX: &str = "index.json";
 const TOOL: &str = "notepad";
@@ -57,6 +60,10 @@ impl Stamp {
         let since = self.modified.duration_since(UNIX_EPOCH).unwrap_or_default();
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
     }
+
+    fn bytes(self) -> usize {
+        usize::try_from(self.size).unwrap_or(usize::MAX)
+    }
 }
 
 /// Une note lue sur le disque.
@@ -65,6 +72,10 @@ pub struct Stored {
     pub note: Note,
     /// Le fichier est tel que l'appli l'a laissé (RG-420).
     pub is_unchanged: bool,
+    /// RG-452 : la date de son fichier, en secondes. Vide si elle n'a jamais été enregistrée.
+    pub saved_at: Option<i64>,
+    /// RG-458 : ces lignes viennent de sa copie de secours.
+    pub is_backup: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +99,8 @@ pub struct Opening {
 pub struct NoteFiles {
     notes: PathBuf,
     trash: PathBuf,
+    /// RG-458
+    backups: PathBuf,
     temporary: PathBuf,
     /// RG-358 : les fichiers que l'appli a lus ou écrits. Partagé par les copies de `NoteFiles`.
     known: Arc<Mutex<BTreeMap<NoteId, Stamp>>>,
@@ -108,6 +121,7 @@ impl NoteFiles {
         let notes = root.join(SESSION).join(NOTES);
         Self {
             trash: notes.join(TRASH),
+            backups: notes.join(UNSAVED),
             notes,
             temporary: root.join(CACHE).join(TOOL).join(TEMPORARY),
             known: Arc::default(),
@@ -198,6 +212,7 @@ impl NoteFiles {
                 notes.push(outside_entry(*id, file));
             }
         }
+        self.list_backups(&mut notes, &trash);
         Opening {
             notes,
             trash,
@@ -239,19 +254,44 @@ impl NoteFiles {
         Ok(Stored {
             note,
             is_unchanged: before == Some(stamp),
+            saved_at: Some(stamp.seconds()),
+            is_backup: false,
         })
+    }
+
+    /// RG-358, « Prendre le fichier » : ma version disparaît, copie de secours comprise.
+    pub fn take(&self, id: NoteId) -> Result<Stored, ReadProblem> {
+        let stored = self.read(id)?;
+        self.forget_backup(id);
+        Ok(stored)
     }
 
     /// RG-352, « Dupliquer » : le contenu seul.
     pub fn read_copy(&self, id: NoteId) -> Result<Note, ReadProblem> {
-        match self.followed(id) {
+        let followed = self.followed(id);
+        // RG-458 : la version que je vois est dans la copie de secours.
+        if let Some(backup) = self.backup(id) {
+            let Note { name, lines } = backup.note;
+            let lines = match followed {
+                Some(followed) => followed.file.format.as_note(lines),
+                None => lines,
+            };
+            return Ok(Note { name, lines });
+        }
+        match followed {
             None => read_note(&self.path(id)),
             Some(followed) => self.import(followed.file.path()),
         }
     }
 
-    /// Rend la date du fichier, en secondes.
+    /// Rend la date du fichier, en secondes. La copie de secours ne sert plus (RG-458).
     pub fn save(&self, id: NoteId, note: &Note) -> Result<i64, Failure> {
+        let saved_at = self.write(id, note)?;
+        self.forget_backup(id);
+        Ok(saved_at)
+    }
+
+    fn write(&self, id: NoteId, note: &Note) -> Result<i64, Failure> {
         let path = self.path(id);
         let known = self.known().get(&id).copied();
         match Stamp::of(&path) {
@@ -285,11 +325,34 @@ impl NoteFiles {
         Ok(())
     }
 
-    /// Une note qui n'est pas en mémoire. Son nom est dans son fichier.
-    pub fn rename(&self, id: NoteId, name: String) -> Result<i64, Failure> {
-        let stored = self.read(id).map_err(|_| Failure::Other)?;
-        let lines = stored.note.lines;
-        self.save(id, &Note { name, lines })
+    /// Le nom est dans le fichier de la note, et change sans enregistrer le reste (RG-450). `is_open` : la
+    /// note est en mémoire. Rend la date du fichier, ou rien si elle n'a que sa copie de secours.
+    pub fn rename(&self, id: NoteId, name: String, is_open: bool) -> Result<Option<i64>, Failure> {
+        let backup = self.backup(id);
+        let found = Stamp::of(&self.path(id)).ok();
+        let expected = match &backup {
+            Some(backup) => Some(backup.base),
+            None => is_open.then(|| self.known().get(&id).copied()),
+        };
+        // RG-358 : mes changements partent d'une autre version du fichier.
+        if expected.is_some_and(|expected| expected != found) {
+            return Err(Failure::ChangedOutside);
+        }
+        let mut saved_at = None;
+        if found.is_some() || backup.is_none() {
+            let stored = self.read(id).map_err(|_| Failure::Other)?;
+            let note = Note {
+                name: name.clone(),
+                lines: stored.note.lines,
+            };
+            saved_at = Some(self.write(id, &note)?);
+        }
+        if let Some(backup) = backup {
+            let lines = backup.note.lines;
+            self.back_up(id, &Note { name, lines })
+                .map_err(|error| failure(&error))?;
+        }
+        Ok(saved_at)
     }
 
     /// RG-355. Sans gravité en cas d'échec : les notes seront toutes retrouvées.
@@ -334,10 +397,12 @@ impl NoteFiles {
 
     // --- Corbeille (RG-361 à RG-363) ---
 
-    /// `unsaved` : ce qui n'est pas encore dans son fichier.
+    /// `unsaved` : ce qui n'est pas encore dans son fichier. La corbeille garde ce que je voyais.
     pub fn remove(&self, id: NoteId, unsaved: Option<&Note>) -> Result<(), Failure> {
         if let Some(note) = unsaved {
             self.save(id, note)?;
+        } else if self.backup(id).is_some() {
+            self.save_backup(id)?;
         }
         fs::create_dir_all(&self.trash)
             .and_then(|()| fs::rename(self.path(id), self.trash_path(id)))
@@ -401,7 +466,8 @@ fn entry(path: &Path, id: NoteId) -> Option<Entry> {
         modified: stamp.seconds(),
         has_file: true,
         is_readable,
-        outside: None,
+        bytes: stamp.bytes(),
+        ..Entry::default()
     })
 }
 
@@ -414,7 +480,9 @@ fn outside_entry(id: NoteId, file: OutsideFile) -> Entry {
         modified: stamp.map_or(0, Stamp::seconds),
         has_file: true,
         is_readable: stamp.is_some(),
+        bytes: stamp.map_or(0, Stamp::bytes),
         outside: Some(file),
+        ..Entry::default()
     }
 }
 
@@ -424,11 +492,16 @@ fn read_original(path: &Path) -> Result<Original, ReadProblem> {
 }
 
 fn read_name(path: &Path) -> Option<String> {
+    note_format::read_name(&read_start(path)?).ok()
+}
+
+/// De quoi lire le nom, sans lire tout le fichier.
+fn read_start(path: &Path) -> Option<Vec<u8>> {
     let mut start = Vec::new();
     let file = File::open(path).ok()?;
     let limit = u64::try_from(LONGEST_HEADER).ok()?;
     file.take(limit).read_to_end(&mut start).ok()?;
-    note_format::read_name(&start).ok()
+    Some(start)
 }
 
 fn failure(error: &io::Error) -> Failure {

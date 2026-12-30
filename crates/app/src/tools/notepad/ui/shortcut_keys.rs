@@ -21,15 +21,18 @@ pub struct ShortcutKeys {
     /// RG-372 : une autre touche a été pressée en même temps, comme `Alt` + `Tab`.
     is_other_use: bool,
     is_shown: bool,
+    /// RG-456 : `Ctrl` + `S`, quelle que soit la touche choisie.
+    is_save_asked: bool,
 }
 
 impl ShortcutKeys {
     /// Rend les raccourcis demandés, et les retire de ce que la note va recevoir.
-    pub fn take(&mut self, ui: &Ui, key: HeldKey) -> Vec<Shortcut> {
+    pub fn take(&mut self, ui: &Ui, held: HeldKey) -> Vec<Shortcut> {
         let mut asked = Vec::new();
         let mut is_other_use = false;
         // `Alt` + une lettre arrive aussi comme une lettre tapée, juste après.
         let mut is_letter_ignored = false;
+        let mut is_save_asked = false;
         ui.input_mut(|input| {
             input.events.retain(|event| match event {
                 // Windows annonce aussi `Alt`, `Ctrl` et `Maj` elles-mêmes, et les répète.
@@ -42,9 +45,15 @@ impl ShortcutKeys {
                     ..
                 } => {
                     is_letter_ignored = HeldKey::Alt.is_held(modifiers.alt, modifiers.ctrl);
-                    let is_held = key.is_held(modifiers.alt, modifiers.ctrl);
+                    let is_ctrl = HeldKey::Ctrl.is_held(modifiers.alt, modifiers.ctrl);
+                    if *pressed == Key::S && is_ctrl && !modifiers.shift {
+                        is_save_asked = true;
+                        is_other_use = true;
+                        return false;
+                    }
+                    let is_held = held.is_held(modifiers.alt, modifiers.ctrl);
                     let shortcut = letter(*pressed)
-                        .and_then(|letter| Shortcut::find(letter, modifiers.shift))
+                        .and_then(|letter| Shortcut::find(letter, modifiers.shift, held))
                         .filter(|_| is_held);
                     let Some(shortcut) = shortcut else {
                         is_other_use = true;
@@ -63,8 +72,14 @@ impl ShortcutKeys {
                 _ => true,
             });
         });
-        self.follow(ui, key, is_other_use);
+        self.is_save_asked = is_save_asked;
+        self.follow(ui, held, is_other_use);
         asked
+    }
+
+    /// Dans l'image de `take`.
+    pub fn is_save_asked(&self) -> bool {
+        self.is_save_asked
     }
 
     fn follow(&mut self, ui: &Ui, key: HeldKey, is_other_use: bool) {
@@ -99,20 +114,20 @@ impl ShortcutKeys {
         name: &str,
         (key, shortcut): (HeldKey, Shortcut),
     ) -> bool {
-        self.paint(ui, response.rect, shortcut);
+        self.paint(ui, response.rect, (key, shortcut));
         let help = texts.with_shortcut(name, key, shortcut);
         response.on_hover_text(help).clicked()
     }
 
     /// La lettre d'un bouton, à cheval sur son bord du bas.
-    fn paint(&self, ui: &Ui, button: Rect, shortcut: Shortcut) {
+    fn paint(&self, ui: &Ui, button: Rect, (key, shortcut): (HeldKey, Shortcut)) {
         if !self.is_shown {
             return;
         }
         let layer = LayerId::new(Order::Foreground, Id::unique("shortcut_letters"));
         let painter = ui.ctx().layer_painter(layer);
         let visuals = ui.visuals();
-        let shift = if shortcut.has_shift() {
+        let shift = if shortcut.has_shift(key) {
             egui_phosphor::regular::ARROW_FAT_UP
         } else {
             ""

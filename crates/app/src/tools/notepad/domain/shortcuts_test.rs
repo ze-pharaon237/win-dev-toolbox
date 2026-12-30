@@ -3,15 +3,19 @@ use std::collections::HashSet;
 use super::*;
 
 // RG-370, RG-387 : deux boutons n'ont jamais le même raccourci, et les gestes habituels d'un texte
-// restent libres avec `Ctrl` (RG-397).
+// restent libres avec `Ctrl` (RG-397). RG-456 : `Ctrl` + `S` aussi, il enregistre.
 #[test]
 fn every_shortcut_is_unique_and_free() {
-    let mut seen = HashSet::new();
-    for shortcut in Shortcut::ALL {
-        let (letter, has_shift) = (shortcut.letter(), shortcut.has_shift());
-        assert!(seen.insert((letter, has_shift)), "{shortcut:?}");
-        assert!(!"ACXVZY".contains(letter), "{shortcut:?}");
-        assert_eq!(Shortcut::find(letter, has_shift), Some(shortcut));
+    for key in HeldKey::ALL {
+        let mut seen = HashSet::new();
+        for shortcut in Shortcut::ALL {
+            let (letter, has_shift) = (shortcut.letter(), shortcut.has_shift(key));
+            assert!(seen.insert((letter, has_shift)), "{key:?} {shortcut:?}");
+            assert!(!"ACXVZY".contains(letter), "{shortcut:?}");
+            assert_eq!(Shortcut::find(letter, has_shift, key), Some(shortcut));
+        }
+        let is_export = Shortcut::find('S', false, key) == Some(Shortcut::Export);
+        assert_eq!(is_export, key != HeldKey::Ctrl);
     }
 }
 

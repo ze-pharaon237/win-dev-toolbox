@@ -1,7 +1,7 @@
 //! Les notes en mémoire : lire le dossier, afficher la note d'un onglet, libérer les autres (RG-350,
 //! RG-353, RG-360, RG-420). Le disque se lit dans le thread de l'outil : l'interface n'attend jamais.
 
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use eframe::egui::Context;
 
@@ -14,7 +14,6 @@ use crate::{
             editing::{Editing, Selection},
             history::History,
             keeping::{Failure, Keeping},
-            line::Line,
             note_files::{NoteFiles, Opening, ReadProblem, Stored},
             note_format::Note,
             note_index::{NoteId, Position},
@@ -37,11 +36,15 @@ pub enum DiskEnd {
     },
     /// Avec la date du fichier.
     Saved(NoteId, Result<i64, Failure>),
+    /// RG-458 : vrai si la copie de secours est écrite.
+    BackedUp(NoteId, bool),
+    BackupForgotten(NoteId),
     Renamed {
         id: NoteId,
         /// L'ancien, puis le nouveau.
         names: [String; 2],
-        result: Result<i64, Failure>,
+        /// Sans date si elle n'a que sa copie de secours.
+        result: Result<Option<i64>, Failure>,
     },
     /// RG-358, « Prendre le fichier », puis « Garder ma version ».
     Taken(NoteId, Box<Result<Stored, ReadProblem>>),
@@ -194,7 +197,7 @@ impl NotepadTool {
     fn read(&mut self, ctx: &Context, id: NoteId) {
         if !self.unreadable.contains_key(&id) && self.reading.insert(id) {
             self.queue(ctx, move |files| {
-                DiskEnd::Read(id, Box::new(files.read(id)))
+                DiskEnd::Read(id, Box::new(files.load(id)))
             });
         }
     }
@@ -218,6 +221,8 @@ impl NotepadTool {
                 let resting = self.resting.remove(&id);
                 let format = list.format(id);
                 let mut note = OpenNote::stored(id, stored.note.lines, position, format);
+                note.keeping = Keeping::loaded(stored.saved_at, stored.is_backup);
+                list.set_backup(id, stored.is_backup);
                 if let Some(resting) = resting
                     && stored.is_unchanged
                     && resting.size == size(note.editing.text())
@@ -266,30 +271,46 @@ impl NotepadTool {
         self.forget_left_files();
     }
 
-    /// RG-353 : au-delà de la limite, celle affichée depuis le plus longtemps.
+    /// RG-353, RG-459 : au-delà de la limite, celle affichée depuis le plus longtemps.
     pub(super) fn free_memory(&mut self, ctx: &Context) {
+        let Some(limit) = self.memory_limit() else {
+            return;
+        };
+        let keeps_unsaved = self.settings.keeps_unsaved;
         while self
             .loaded()
             .map(|note| note.editing.text().bytes())
             .sum::<usize>()
-            > self.memory
+            > limit
         {
-            // Une note qui n'a pas pu être enregistrée reste en mémoire (RG-357).
-            let saved = self
-                .others
-                .values()
-                .filter(|note| note.keeping.failure().is_none() && !note.editing.text().is_empty());
-            let Some(id) = saved.min_by_key(|note| note.shown_at).map(|note| note.id) else {
+            let free = self.others.values().filter(|note| {
+                let keeping = &note.keeping;
+                // Une note qui n'a pas pu être enregistrée reste en mémoire (RG-357).
+                keeping.failure().is_none()
+                    && !note.editing.text().is_empty()
+                    // RG-461 : sans copie de secours, son texte serait perdu.
+                    && (!keeping.is_waiting_for_me()
+                        || (!keeps_unsaved && !keeping.has_failed_backup()))
+            });
+            let Some(id) = free.min_by_key(|note| note.shown_at).map(|note| note.id) else {
                 return;
             };
-            if self.others[&id].keeping.is_unsaved() {
-                // Elle sera libérée une fois enregistrée.
-                if self.others[&id].keeping.due(0).is_some() {
+            let keeping = &self.others[&id].keeping;
+            let can_leave =
+                !keeping.is_unsaved() || (keeping.is_waiting_for_me() && keeping.is_backed_up());
+            if !can_leave {
+                // Elle sera libérée une fois enregistrée, ou copiée.
+                if keeping.due(0).is_some() {
                     self.save(ctx, id);
+                } else if keeping.backup_due(0).is_some() {
+                    self.back_up(ctx, id);
                 }
                 return;
             }
             if let Some(note) = self.others.remove(&id) {
+                if let Some(list) = &mut self.list {
+                    list.set_bytes(id, note.editing.text().bytes());
+                }
                 self.resting.insert(id, Resting::new(note.editing));
             }
         }
@@ -340,13 +361,12 @@ impl OpenNote {
         note
     }
 
-    /// RG-444 : ce qui devient une note, ou un export. Un `.txt` y est un texte, pas un bloc de code.
+    /// RG-444 : ce qui devient une note, ou un export.
     pub(super) fn as_note(&self, lines: Lines) -> Lines {
-        if self.outside != Some(FileFormat::Text) {
-            return lines;
+        match self.outside {
+            Some(format) => format.as_note(lines),
+            None => lines,
         }
-        let lines = lines.iter().map(|line| Arc::new(Line::plain(line.text())));
-        lines.collect()
     }
 
     pub(super) fn position(&self) -> Position {

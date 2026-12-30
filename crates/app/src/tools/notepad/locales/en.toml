@@ -162,10 +162,16 @@ open_title = "Open “{name}”"
 import_copy = "Import a copy into my notes"
 import_copy_help = "The original file will never be changed."
 open_in_place = "Edit the file itself"
-open_in_place_markdown = "Saved automatically, in the same place. No colors, highlights, sizes or accordions: Markdown has none."
-open_in_place_text = "Saved automatically, in the same place. As plain text, with no formatting."
+open_in_place_markdown = "{saving}, in the same place. No colors, highlights, sizes or accordions: Markdown has none."
+open_in_place_text = "{saving}, in the same place. As plain text, with no formatting."
+saved_alone = "Saved automatically"
+saved_by_hand = "Saved when you ask for it"
 open_in_place_on_network = "Not possible on the network: import a copy."
 outside_file = "File, {age}"
+drop_here = "Drop the file here"
+drop_one_file = "Drop one file at a time."
+drop_not_accepted = "Only .md, .markdown and .txt files open in the notepad."
+drop_read_only = "This file cannot be opened: the app folder is read-only."
 leave_list = "Remove from the list"
 paste_refused = "Paste refused: the note would exceed {count} MB. This limit can be changed in the Notepad settings."
 
@@ -194,6 +200,14 @@ lines_shown = "{count}"
 all_lines = "All"
 megabytes = "{count} MB"
 no_limit = "No limit"
+saves_notes = "Save notes automatically"
+saves_notes_help = "Otherwise, a “Save” button appears. Ctrl + S always saves at once"
+saves_files = "Save files automatically"
+saves_files_help = "For .md and .txt files edited in place"
+memory_limit = "Size of the open tabs"
+memory_limit_help = "Beyond it, a banner suggests closing some, and saved notes are read again when needed"
+keeps_unsaved = "Keep unsaved notes in memory"
+keeps_unsaved_help = "Even beyond this size. Otherwise, they are read again from their backup copy"
 converts = "Format as you type"
 converts_help = "Such as **bold** or “[]” for a task. Buttons and shortcuts always work"
 trash_kept = "Keep deleted notes"
@@ -231,6 +245,8 @@ gestures = [
     ["Color or highlight button", "Apply the last choice, or remove it if already there"],
     ["Click on a link", "Copy its address"],
     ["Ctrl + Shift + V", "Paste as plain text"],
+    ["Ctrl + S", "Save the note at once"],
+    [".md or .txt file dropped on the note", "Open it, as with the “Open” button"],
     ["Click on “to do”", "See only the tasks. Click one to go to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
     ["Double-click on the name of a note", "Rename it, in the list or in its tab"],
@@ -252,6 +268,17 @@ undo_help = "Ctrl + Z right after brings back what you typed. After pasting, it 
 # Barre du bas
 saved = "Saved"
 saving = "Saving…"
+waiting = "Not saved"
+no_backup = "Not saved, and no backup copy: check the free space"
+last_saved = "Last saved: {date}"
+date_format = "%Y-%m-%d %H:%M"
+save = "Save"
+save_help = "Save the note (Ctrl + S)"
+do_not_save = "Do not save"
+unsaved_title = "Save the changes?"
+unsaved_text = "“{name}” has unsaved changes."
+heavy_tabs = "The open tabs take {size}, for a limit of {limit}. Close the ones you no longer need."
+close_band = "Hide this message"
 not_saved = "Not saved: {reason}"
 read_only_folder = "the app folder is read-only"
 disk_full = "the disk is full"

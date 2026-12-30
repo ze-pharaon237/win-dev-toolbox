@@ -4,11 +4,11 @@ use std::fs;
 
 use super::{notepad_notes_test::restart, notepad_saving_test::reopen, *};
 
-const COPY: &str = "Importer une copie dans mes notes";
-const IN_PLACE: &str = "Modifier le fichier lui-même";
+pub(super) const COPY: &str = "Importer une copie dans mes notes";
+pub(super) const IN_PLACE: &str = "Modifier le fichier lui-même";
 
 /// Un fichier dans un autre dossier que celui de l'appli.
-fn outside(folder: &TestFolder, name: &str, text: impl AsRef<[u8]>) -> PathBuf {
+pub(super) fn outside(folder: &TestFolder, name: &str, text: impl AsRef<[u8]>) -> PathBuf {
     let path = folder.path().join(name);
     fs::write(&path, text).expect("a file");
     path
@@ -24,7 +24,7 @@ impl Bench {
         self.harness.run_steps(3);
     }
 
-    fn open_as(&mut self, file: &Path, choice: &str) {
+    pub(super) fn open_as(&mut self, file: &Path, choice: &str) {
         self.pick(file);
         self.click(choice);
         self.click("Ouvrir");

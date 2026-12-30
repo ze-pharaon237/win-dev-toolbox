@@ -399,6 +399,7 @@ impl Tool for JwtTool {
         Closing {
             asks,
             warning: loses_secrets.then(|| Texts::of(language).secrets_lost.clone()),
+            ..Closing::default()
         }
     }
 

@@ -1,6 +1,6 @@
 # Bloc-notes
 
-**État :** fiche validée, livraisons 1 à 4 faites, avec F-78 (ADR 0044). Restent les essais à la main. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
+**État :** fiche validée, livraisons 1 à 4 faites, avec F-78 (ADR 0044). Essais à la main faits, sauf la journée de travail avec le journal. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
 
 Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -374,12 +374,12 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 **À la main, sous Windows**
 
 - [ ] Une journée de travail avec le journal, puis la reprise le lendemain.
-- [ ] Coller un log de 5 Mo : la fenêtre reste fluide. RAM avant, pendant et après.
-- [ ] Accents, `ê` et `ñ` compris, caractères spéciaux et emojis.
-- [ ] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
-- [ ] `Alt` + `Maj`, puis `Ctrl` + `Maj`, + une lettre, avec deux langues de clavier installées : la langue ne change pas.
-- [ ] `Alt` maintenue, relâchée, puis `Alt` + `Tab` : la frappe continue normalement. `{ [ | \ @ #` au clavier français.
-- [ ] Un export `.md` ouvert dans VS Code.
+- [x] Coller un log de 5 Mo : la fenêtre reste fluide. RAM avant, pendant et après.
+- [x] Accents, `ê` et `ñ` compris, caractères spéciaux et emojis.
+- [x] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
+- [x] `Alt` + `Maj`, puis `Ctrl` + `Maj`, + une lettre, avec deux langues de clavier installées : la langue ne change pas.
+- [x] `Alt` maintenue, relâchée, puis `Alt` + `Tab` : la frappe continue normalement. `{ [ | \ @ #` au clavier français.
+- [x] Un export `.md` ouvert dans VS Code.
 
 ## Découpage
 

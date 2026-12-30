@@ -43,6 +43,23 @@ impl FileFormat {
         }
     }
 
+    /// RG-453 : la fenêtre de Windows filtre d'elle-même, pas un fichier déposé.
+    pub fn is_accepted(path: &Path) -> bool {
+        let extension = path.extension().unwrap_or_default().to_string_lossy();
+        EXTENSIONS
+            .iter()
+            .any(|accepted| extension.eq_ignore_ascii_case(accepted))
+    }
+
+    /// RG-444 : ce qui devient une note, ou un export. Un `.txt` y est un texte, pas un bloc de code.
+    pub fn as_note(self, lines: Lines) -> Lines {
+        if self == Self::Markdown {
+            return lines;
+        }
+        let lines = lines.iter().map(|line| Arc::new(Line::plain(line.text())));
+        lines.collect()
+    }
+
     /// RG-446 : ce que ce format sait garder.
     pub fn allows(self, shortcut: Shortcut) -> bool {
         match shortcut {

@@ -51,6 +51,46 @@ impl SizeLimit {
     }
 }
 
+/// RG-459 : le texte des notes ouvertes gardé en mémoire (RG-353), en Mo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MemoryLimit {
+    #[serde(rename = "10_mb")]
+    Ten,
+    #[default]
+    #[serde(rename = "20_mb")]
+    Twenty,
+    #[serde(rename = "50_mb")]
+    Fifty,
+    #[serde(rename = "100_mb")]
+    Hundred,
+    #[serde(rename = "none")]
+    None,
+}
+
+impl MemoryLimit {
+    pub const ALL: [Self; 5] = [
+        Self::Ten,
+        Self::Twenty,
+        Self::Fifty,
+        Self::Hundred,
+        Self::None,
+    ];
+
+    pub fn megabytes(self) -> Option<usize> {
+        match self {
+            Self::Ten => Some(10),
+            Self::Twenty => Some(20),
+            Self::Fifty => Some(50),
+            Self::Hundred => Some(100),
+            Self::None => None,
+        }
+    }
+
+    pub fn bytes(self) -> Option<usize> {
+        self.megabytes().map(|megabytes| megabytes * MEGABYTE)
+    }
+}
+
 /// RG-434 : les lignes qu'un long bloc de code montre.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShortBlock {
@@ -94,6 +134,12 @@ pub struct NotepadSettings {
     /// RG-395 : la mise en forme pendant la frappe.
     pub converts_markdown: bool,
     pub trash_kept: Kept,
+    /// RG-450 : l'enregistrement automatique des notes, puis des fichiers modifiés sur place.
+    pub saves_notes: bool,
+    pub saves_files: bool,
+    pub memory_limit: MemoryLimit,
+    /// RG-461 : au-delà de cette limite, une note non enregistrée reste en mémoire.
+    pub keeps_unsaved: bool,
 }
 
 impl Default for NotepadSettings {
@@ -109,6 +155,10 @@ impl Default for NotepadSettings {
             short_block: ShortBlock::default(),
             converts_markdown: true,
             trash_kept: Kept::default(),
+            saves_notes: true,
+            saves_files: true,
+            memory_limit: MemoryLimit::default(),
+            keeps_unsaved: true,
         }
     }
 }

@@ -7,7 +7,7 @@ fn entry(id: NoteId, modified: i64) -> Entry {
         modified,
         has_file: true,
         is_readable: true,
-        outside: None,
+        ..Entry::default()
     }
 }
 

@@ -93,7 +93,7 @@ fn every_setting_is_chosen() {
     let Bench { harness } = bench;
     let tool = harness.into_state();
     let mut harness = Harness::builder()
-        .with_size(vec2(852.0, 900.0))
+        .with_size(vec2(852.0, 1300.0))
         .build_ui_state(
             |ui, tool: &mut NotepadTool| {
                 tool.follow(ui.ctx());
@@ -101,14 +101,22 @@ fn every_setting_is_chosen() {
             },
             tool,
         );
-    for name in ["5 Mo", "50", "Non", "90 jours"] {
+    for name in ["5 Mo", "100 Mo", "50", "90 jours"] {
         harness.get_by_label(name).click();
+        harness.run_steps(3);
+    }
+    // RG-450, RG-461, RG-395 : chacun sa ligne.
+    for row in 0..4 {
+        let buttons = harness.get_all_by_label("Non");
+        buttons.into_iter().nth(row).expect("a row").click();
         harness.run_steps(3);
     }
     let settings = &harness.state().settings;
     assert_eq!(settings.size_limit, SizeLimit::Five);
     assert_eq!(settings.short_block.lines(), Some(50));
-    assert!(!settings.converts_markdown);
+    assert!(!settings.converts_markdown && !settings.keeps_unsaved);
+    assert!(!settings.saves_notes && !settings.saves_files);
+    assert_eq!(settings.memory_limit.megabytes(), Some(100));
     assert_eq!(settings.trash_kept, Kept::Quarter);
     for _ in 0..1000 {
         if harness.state().measured.is_some() {

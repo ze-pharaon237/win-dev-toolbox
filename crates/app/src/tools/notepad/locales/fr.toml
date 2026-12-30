@@ -162,11 +162,17 @@ open_title = "Ouvrir « {name} »"
 import_copy = "Importer une copie dans mes notes"
 import_copy_help = "Le fichier d'origine ne sera jamais modifié."
 open_in_place = "Modifier le fichier lui-même"
-open_in_place_markdown = "Enregistré tout seul, au même endroit. Sans couleurs, surlignage, tailles ni accordéons : le Markdown n'en a pas."
-open_in_place_text = "Enregistré tout seul, au même endroit. En texte brut, sans mise en forme."
+open_in_place_markdown = "{saving}, au même endroit. Sans couleurs, surlignage, tailles ni accordéons : le Markdown n'en a pas."
+open_in_place_text = "{saving}, au même endroit. En texte brut, sans mise en forme."
+saved_alone = "Enregistré tout seul"
+saved_by_hand = "Enregistré quand tu le demandes"
 open_in_place_on_network = "Impossible sur le réseau : importe une copie."
 outside_file = "Fichier, {age}"
 leave_list = "Retirer de la liste"
+drop_here = "Dépose le fichier ici"
+drop_one_file = "Dépose un seul fichier à la fois."
+drop_not_accepted = "Seuls les fichiers .md, .markdown et .txt s'ouvrent dans le bloc-notes."
+drop_read_only = "Ce fichier ne peut pas être ouvert : le dossier de l'appli n'est pas modifiable."
 paste_refused = "Collage refusé : la note dépasserait {count} Mo. Cette limite se change dans les réglages du Bloc-notes."
 
 # Vue des tâches
@@ -194,6 +200,14 @@ lines_shown = "{count}"
 all_lines = "Toutes"
 megabytes = "{count} Mo"
 no_limit = "Sans limite"
+saves_notes = "Enregistrer les notes automatiquement"
+saves_notes_help = "Sinon, un bouton « Enregistrer » apparaît. Ctrl + S enregistre toujours tout de suite"
+saves_files = "Enregistrer les fichiers automatiquement"
+saves_files_help = "Pour les fichiers .md et .txt modifiés sur place"
+memory_limit = "Taille des onglets ouverts"
+memory_limit_help = "Au-delà, une bande conseille d'en fermer, et les notes enregistrées sont relues au besoin"
+keeps_unsaved = "Garder en mémoire les notes non enregistrées"
+keeps_unsaved_help = "Même au-delà de cette taille. Sinon, elles sont relues dans leur copie de secours"
 converts = "Mettre en forme en tapant"
 converts_help = "Comme **gras** ou « [] » pour une tâche. Les boutons et les raccourcis marchent toujours"
 trash_kept = "Garder les notes supprimées"
@@ -231,6 +245,8 @@ gestures = [
     ["Bouton de couleur ou de surlignage", "Remettre le dernier choix, ou l'enlever s'il y est déjà"],
     ["Clic sur un lien", "Copier son adresse"],
     ["Ctrl + Maj + V", "Coller en texte brut"],
+    ["Ctrl + S", "Enregistrer la note tout de suite"],
+    ["Fichier .md ou .txt déposé sur la note", "L'ouvrir, comme avec le bouton « Ouvrir »"],
     ["Clic sur « à faire »", "Voir seulement les tâches. Un clic sur l'une d'elles y mène"],
     ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],
     ["Double-clic sur le nom d'une note", "La renommer, dans la liste ou dans son onglet"],
@@ -252,6 +268,17 @@ undo_help = "Ctrl + Z juste après rend les caractères tapés. Au collage, il r
 # Barre du bas
 saved = "Enregistré"
 saving = "Enregistrement…"
+waiting = "Non enregistré"
+no_backup = "Non enregistré, et sans copie de secours : vérifie l'espace libre"
+last_saved = "Dernier enregistrement : {date}"
+date_format = "%d/%m/%Y %H:%M"
+save = "Enregistrer"
+save_help = "Enregistrer la note (Ctrl + S)"
+do_not_save = "Ne pas enregistrer"
+unsaved_title = "Enregistrer les changements ?"
+unsaved_text = "« {name} » a des changements non enregistrés."
+heavy_tabs = "Les onglets ouverts font {size}, pour une limite de {limit}. Ferme ceux dont tu n'as plus besoin."
+close_band = "Masquer ce message"
 not_saved = "Non enregistré : {reason}"
 read_only_folder = "le dossier de l'appli n'est pas modifiable"
 disk_full = "le disque est plein"

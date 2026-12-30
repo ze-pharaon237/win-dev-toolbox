@@ -66,8 +66,14 @@ impl NotepadTool {
             Ok(picked) => picked,
         };
         self.opening = None;
-        let Some(path) = picked else { return };
-        let Some(file) = OutsideFile::new(&path) else {
+        if let Some(path) = picked {
+            self.receive_file(ctx, &path);
+        }
+    }
+
+    /// Choisi dans la fenêtre de Windows, ou déposé (RG-453).
+    pub(super) fn receive_file(&mut self, ctx: &Context, path: &Path) {
+        let Some(file) = OutsideFile::new(path) else {
             self.has_failed_action = true;
             return;
         };
@@ -90,8 +96,9 @@ impl NotepadTool {
         };
         let title = texts.open_title(&to_open.file.name());
         let buttons = [(true, &*texts.open), (false, &*texts.cancel)];
+        let is_automatic = self.settings.saves_files;
         let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
-            show_choices(ui, texts, &mut to_open);
+            show_choices(ui, texts, &mut to_open, is_automatic);
         });
         match answer {
             None => self.to_open = Some(to_open),
@@ -135,21 +142,29 @@ impl NotepadTool {
             has_file: true,
             is_readable: true,
             outside: Some(file),
+            ..Entry::default()
         });
         self.show_note(ctx, id);
     }
 
     /// RG-447 : « Retirer de la liste ». Le fichier reste où il est.
     pub(super) fn leave(&mut self, ctx: &Context, id: NoteId) {
+        if !self.ask_before_closing_tab(ctx, id, true) {
+            self.leave_now(ctx, id);
+        }
+    }
+
+    pub(super) fn leave_now(&mut self, ctx: &Context, id: NoteId) {
         self.leaving.insert(id);
-        self.close_tab(ctx, id);
+        self.close_tab_now(ctx, id);
     }
 
     /// Une fois enregistrée. Si elle n'a pas pu l'être, son onglet est revenu, et elle reste.
     pub(super) fn forget_left_files(&mut self) {
         let Some(list) = &mut self.list else { return };
         for id in std::mem::take(&mut self.leaving) {
-            if self.others.contains_key(&id) {
+            // RG-457 : sa copie de secours est peut-être en train d'être enregistrée.
+            if self.others.contains_key(&id) || list.has_backup(id) {
                 if !list.has_tab(id) {
                     self.leaving.insert(id);
                 }
@@ -170,11 +185,12 @@ impl NotepadTool {
     }
 }
 
-fn show_choices(ui: &mut Ui, texts: &Texts, to_open: &mut FileToOpen) {
-    let help = match (to_open.is_on_network, to_open.file.format) {
-        (true, _) => &texts.open_in_place_on_network,
-        (_, FileFormat::Markdown) => &texts.open_in_place_markdown,
-        (_, FileFormat::Text) => &texts.open_in_place_text,
+/// `is_automatic` : le fichier s'enregistrera tout seul (RG-450).
+fn show_choices(ui: &mut Ui, texts: &Texts, to_open: &mut FileToOpen, is_automatic: bool) {
+    let help = if to_open.is_on_network {
+        &texts.open_in_place_on_network
+    } else {
+        &texts.open_in_place_help(to_open.file.format, is_automatic)
     };
     for (value, is_enabled, name, help) in [
         (false, true, &texts.import_copy, &texts.import_copy_help),

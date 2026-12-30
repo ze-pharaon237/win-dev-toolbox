@@ -353,7 +353,7 @@ fn every_tab_is_there_after_reopening() {
 fn the_oldest_note_leaves_the_memory() {
     let folder = TestFolder::new();
     let mut bench = reopen(&folder);
-    bench.harness.state_mut().memory = 25;
+    bench.harness.state_mut().memory = Some(25);
     for text in ["premiere", "deuxieme", "troisieme"] {
         bench.click("Nouvelle");
         bench.paste(text);

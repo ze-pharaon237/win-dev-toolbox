@@ -85,7 +85,7 @@ fn the_gestures_follow_the_settings() {
     settings.shortcut_key = HeldKey::Ctrl;
     assert_eq!(
         (starts(&settings, "Alt"), starts(&settings, "Ctrl")),
-        (1, 4)
+        (1, 5)
     );
     let all = texts.gestures(&settings).len();
     settings.shortcut_key = HeldKey::Off;

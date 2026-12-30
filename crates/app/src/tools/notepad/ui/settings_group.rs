@@ -1,4 +1,5 @@
-//! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434).
+//! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434,
+//! RG-450, RG-459, RG-461).
 
 use eframe::egui::{Context, Ui};
 
@@ -9,7 +10,7 @@ use crate::{
     tools::notepad::{
         NotepadTool,
         domain::{
-            settings::{ShortBlock, SizeLimit},
+            settings::{MemoryLimit, ShortBlock, SizeLimit},
             shortcuts::HeldKey,
             trash::Kept,
         },
@@ -22,6 +23,24 @@ impl NotepadTool {
     pub(in crate::tools::notepad) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
         self.measure_notes(ui.ctx());
         let settings = &mut self.settings;
+        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        for (name, help, value) in [
+            (
+                &texts.saves_notes,
+                &texts.saves_notes_help,
+                &mut settings.saves_notes,
+            ),
+            (
+                &texts.saves_files,
+                &texts.saves_files_help,
+                &mut settings.saves_files,
+            ),
+        ] {
+            if let Some(is_automatic) = choices(ui, name, help, *value, states) {
+                *value = is_automatic;
+            }
+        }
+
         let limits = SizeLimit::ALL.map(|limit| (limit, texts.limit_name(limit)));
         let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
         let (name, help) = (&texts.size_limit, &texts.size_limit_help);
@@ -33,6 +52,23 @@ impl NotepadTool {
             limits.collect::<Vec<_>>(),
         ) {
             settings.size_limit = limit;
+        }
+
+        let limits = MemoryLimit::ALL.map(|limit| (limit, texts.memory_name(limit)));
+        let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
+        let (name, help) = (&texts.memory_limit, &texts.memory_limit_help);
+        if let Some(limit) = choices(
+            ui,
+            name,
+            help,
+            settings.memory_limit,
+            limits.collect::<Vec<_>>(),
+        ) {
+            settings.memory_limit = limit;
+        }
+        let (name, help) = (&texts.keeps_unsaved, &texts.keeps_unsaved_help);
+        if let Some(keeps) = choices(ui, name, help, settings.keeps_unsaved, states) {
+            settings.keeps_unsaved = keeps;
         }
 
         let blocks = ShortBlock::ALL.map(|block| (block, texts.short_block_name(block)));
@@ -48,7 +84,6 @@ impl NotepadTool {
             settings.short_block = block;
         }
 
-        let states = [(true, &*texts.yes), (false, &*texts.no)];
         let (name, help) = (&texts.converts, &texts.converts_help);
         if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
             settings.converts_markdown = converts;

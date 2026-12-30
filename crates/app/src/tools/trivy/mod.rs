@@ -335,6 +335,7 @@ impl Tool for TrivyTool {
         Closing {
             asks: false,
             warning: (self.worker.waiting_for().is_some()).then(|| warning.clone()),
+            ..Closing::default()
         }
     }
 

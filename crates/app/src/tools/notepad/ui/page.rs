@@ -33,6 +33,7 @@ impl NotepadTool {
         }
         let asked = self.take_shortcuts(ui, &mut actions);
         let mut area = ui.available_rect_before_wrap();
+        self.follow_drop(ui, area, texts, &mut actions);
         ui.advance_cursor_after_rect(area);
         // RG-350 : masqué, il se rouvre depuis les onglets.
         if !self.is_panel_hidden {
@@ -50,6 +51,10 @@ impl NotepadTool {
                 // `Échap` ne quitte que le nom en cours de saisie.
                 ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
             }
+            if !self.is_trash_shown {
+                self.show_memory_band(ui, texts);
+            }
+            self.show_drop_refusal(ui, texts);
             if self.has_failed_action {
                 message::error(ui, &texts.action_failed);
             }
@@ -164,13 +169,16 @@ impl NotepadTool {
         ui.scope_builder(UiBuilder::new().max_rect(bottom), |ui| {
             let characters = note.editing.text().characters();
             let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
-            state_bar::show(ui, texts, note.keeping.state(), help, characters);
+            state_bar::show(ui, texts, &note.keeping, help, characters);
         });
     }
 
     /// Une question est posée au milieu de l'appli.
-    fn has_dialog(&self) -> bool {
-        self.confirmation.is_some() || self.export.is_some() || self.to_open.is_some()
+    pub(super) fn has_dialog(&self) -> bool {
+        self.confirmation.is_some()
+            || self.unsaved_question.is_some()
+            || self.export.is_some()
+            || self.to_open.is_some()
     }
 
     fn is_note_shown(&self) -> bool {
@@ -185,6 +193,9 @@ impl NotepadTool {
         let shortcuts = self.keys.take(ui, self.settings.shortcut_key);
         if self.has_dialog() {
             return None;
+        }
+        if self.keys.is_save_asked() && self.note.is_some() && !self.is_trash_shown {
+            actions.push(Action::Save);
         }
         for shortcut in shortcuts {
             if shortcut == Shortcut::NewNote {

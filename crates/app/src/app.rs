@@ -379,14 +379,16 @@ impl App {
         let language = self.language();
         let mut tools = Vec::new();
         let mut warnings = Vec::new();
+        let mut unsaved = Vec::new();
         for tool in &mut self.tools {
             let closing = tool.closing(language);
             if closing.asks {
                 tools.push(tool.name(language).to_owned());
             }
             warnings.extend(closing.warning);
+            unsaved.extend(closing.unsaved);
         }
-        let question = Question::new(tools, warnings);
+        let question = Question::new(unsaved, tools, warnings);
         if !question.is_needed() {
             return true;
         }
@@ -404,9 +406,21 @@ impl App {
         let Some(decision) = close_dialog::show(ctx, question, language) else {
             return;
         };
+        if let Decision::Unsaved(saves) = decision {
+            // RG-457 : la réponse attend la fermeture. « Annuler » ensuite ne perd donc rien.
+            for tool in &mut self.tools {
+                tool.answer_unsaved(saves);
+            }
+            question.unsaved.clear();
+            if question.is_needed() {
+                ctx.request_repaint();
+                return;
+            }
+        }
         self.question = None;
         match decision {
             Decision::Stay => self.stay_open(),
+            Decision::Unsaved(_) => self.close(ctx, None),
             Decision::Close(answer) => self.close(ctx, answer),
         }
     }

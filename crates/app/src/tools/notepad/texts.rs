@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use chrono::{Datelike as _, NaiveDate};
+use chrono::{DateTime, Datelike as _, Local, NaiveDate};
 
 use super::domain::{
     code_colors::CodeLanguage,
@@ -12,7 +12,8 @@ use super::domain::{
     line_kind::LineKind,
     note_files::ReadProblem,
     note_format::FormatError,
-    settings::{NotepadSettings, ShortBlock, SizeLimit},
+    outside_file::FileFormat,
+    settings::{MemoryLimit, NotepadSettings, ShortBlock, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
     style::{Formatting, Highlight, Size, TextColor},
     trash::Kept,
@@ -182,11 +183,17 @@ pub struct Texts {
     pub import_copy: String,
     pub import_copy_help: String,
     pub open_in_place: String,
-    pub open_in_place_markdown: String,
-    pub open_in_place_text: String,
+    open_in_place_markdown: String,
+    open_in_place_text: String,
+    saved_alone: String,
+    saved_by_hand: String,
     pub open_in_place_on_network: String,
     outside_file: String,
     pub leave_list: String,
+    pub drop_here: String,
+    pub drop_one_file: String,
+    pub drop_not_accepted: String,
+    pub drop_read_only: String,
     paste_refused: String,
     pub to_do: String,
     pub tasks_left: String,
@@ -210,6 +217,14 @@ pub struct Texts {
     all_lines: String,
     megabytes: String,
     no_limit: String,
+    pub saves_notes: String,
+    pub saves_notes_help: String,
+    pub saves_files: String,
+    pub saves_files_help: String,
+    pub memory_limit: String,
+    pub memory_limit_help: String,
+    pub keeps_unsaved: String,
+    pub keeps_unsaved_help: String,
     pub converts: String,
     pub converts_help: String,
     pub trash_kept: String,
@@ -241,6 +256,17 @@ pub struct Texts {
     pub undo_help: String,
     pub saved: String,
     pub saving: String,
+    pub waiting: String,
+    pub no_backup: String,
+    last_saved: String,
+    date_format: String,
+    pub save: String,
+    pub save_help: String,
+    pub do_not_save: String,
+    pub unsaved_title: String,
+    unsaved_text: String,
+    heavy_tabs: String,
+    pub close_band: String,
     pub not_saved: String,
     pub read_only_folder: String,
     pub disk_full: String,
@@ -484,6 +510,20 @@ impl Texts {
         self.open_title.replace("{name}", name)
     }
 
+    /// RG-445, RG-450 : ce que devient un fichier modifié sur place.
+    pub fn open_in_place_help(&self, format: FileFormat, is_automatic: bool) -> String {
+        let help = match format {
+            FileFormat::Markdown => &self.open_in_place_markdown,
+            FileFormat::Text => &self.open_in_place_text,
+        };
+        let saving = if is_automatic {
+            &self.saved_alone
+        } else {
+            &self.saved_by_hand
+        };
+        help.replace("{saving}", saving)
+    }
+
     /// RG-445 : dans la liste, avec son âge.
     pub fn outside_file(&self, age: &str) -> String {
         self.outside_file.replace("{age}", age)
@@ -518,7 +558,16 @@ impl Texts {
     }
 
     pub fn limit_name(&self, limit: SizeLimit) -> String {
-        match limit.megabytes() {
+        self.megabytes_name(limit.megabytes())
+    }
+
+    /// RG-459
+    pub fn memory_name(&self, limit: MemoryLimit) -> String {
+        self.megabytes_name(limit.megabytes())
+    }
+
+    fn megabytes_name(&self, megabytes: Option<usize>) -> String {
+        match megabytes {
             Some(count) => self.megabytes.replace("{count}", &count.to_string()),
             None => self.no_limit.clone(),
         }
@@ -560,11 +609,12 @@ impl Texts {
 
     /// L'info-bulle d'un bouton.
     pub fn with_shortcut(&self, name: &str, key: HeldKey, shortcut: Shortcut) -> String {
+        let has_shift = shortcut.has_shift(key);
         let Some(key) = self.key_name(key) else {
             return name.to_owned();
         };
         let letter = shortcut.letter();
-        if shortcut.has_shift() {
+        if has_shift {
             format!("{name} ({key} + {} + {letter})", self.shift)
         } else {
             format!("{name} ({key} + {letter})")
@@ -620,6 +670,26 @@ impl Texts {
     /// RG-356 : avec la raison.
     pub fn not_saved(&self, failure: Failure) -> String {
         self.not_saved.replace("{reason}", self.reason(failure))
+    }
+
+    /// RG-452 : à l'heure du PC.
+    pub fn last_saved(&self, at: i64) -> String {
+        let date = DateTime::from_timestamp(at, 0).unwrap_or_default();
+        let date = date.with_timezone(&Local).format(&self.date_format);
+        self.last_saved.replace("{date}", &date.to_string())
+    }
+
+    /// RG-457
+    pub fn unsaved_text(&self, name: &str) -> String {
+        self.unsaved_text.replace("{name}", name)
+    }
+
+    /// RG-460 : la taille des onglets, puis la limite.
+    pub fn heavy_tabs(&self, bytes: usize, limit: usize) -> String {
+        let text = self
+            .heavy_tabs
+            .replace("{size}", &self.fields().size(bytes));
+        text.replace("{limit}", &self.fields().size(limit))
     }
 
     /// RG-357 : la raison de chaque note qui serait perdue.

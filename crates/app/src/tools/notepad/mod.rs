@@ -1,5 +1,6 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
-//! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045).
+//! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045), puis l'enregistrement au choix
+//! et le dépôt d'un fichier (ADR 0046, ADR 0047).
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
@@ -31,6 +32,7 @@ use self::{
     texts::Texts,
     ui::{
         confirmation::Confirmation,
+        dropped_file::DropRefusal,
         enlarged_block::EnlargedBlock,
         export_dialog::{Export, Exported, NewFile},
         link_bubble::LinkBubble,
@@ -44,6 +46,7 @@ use self::{
         search_everywhere::{Everywhere, EverywhereSearch},
         shortcut_keys::ShortcutKeys,
         task_view::TaskView,
+        unsaved_question::UnsavedQuestion,
     },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
@@ -64,9 +67,6 @@ mod notepad_test;
 const NAME: &str = "notepad";
 /// RG-43 : un traitement plus court n'est pas noté au journal.
 const SLOW: Duration = Duration::from_secs(1);
-
-/// RG-353 : le texte des notes ouvertes gardé en mémoire, en octets.
-const MEMORY: usize = 20 * 1024 * 1024;
 
 /// Ce que le thread a terminé, et en combien de temps.
 type TimedEnd = (DiskEnd, Duration);
@@ -157,8 +157,10 @@ pub struct NotepadTool {
     unreadable: BTreeMap<NoteId, ReadProblem>,
     /// RG-361 : de quoi remettre en place une note supprimée.
     removing: BTreeMap<NoteId, Removing>,
-    /// RG-353 : un test le remplace.
-    memory: usize,
+    /// RG-353 : un test remplace ainsi la limite des réglages, en octets.
+    memory: Option<usize>,
+    /// RG-460
+    is_band_closed: bool,
     /// Compte les affichages, pour `OpenNote::shown_at`.
     showings: u64,
     /// L'index tel qu'il est sur le disque, et s'il faut le comparer.
@@ -171,6 +173,11 @@ pub struct NotepadTool {
     revealed_tab: Option<NoteId>,
     renaming: Option<Renaming>,
     confirmation: Option<Confirmation>,
+    /// RG-457 : en fermant un onglet, puis ma réponse à la fermeture de l'appli.
+    unsaved_question: Option<UnsavedQuestion>,
+    saves_at_closing: Option<bool>,
+    /// RG-454
+    drop_refusal: Option<DropRefusal>,
     /// Le dernier changement demandé sur un fichier a échoué.
     has_failed_action: bool,
     /// RG-448 : le fichier à importer n'a pas pu l'être.
@@ -260,7 +267,8 @@ impl NotepadTool {
             reading: BTreeSet::new(),
             unreadable: BTreeMap::new(),
             removing: BTreeMap::new(),
-            memory: MEMORY,
+            memory: None,
+            is_band_closed: false,
             showings: 0,
             written_index: Index::default(),
             is_index_touched: false,
@@ -270,6 +278,9 @@ impl NotepadTool {
             revealed_tab: None,
             renaming: None,
             confirmation: None,
+            unsaved_question: None,
+            saves_at_closing: None,
+            drop_refusal: None,
             has_failed_action: false,
             import_problem: None,
             was_shown: false,
@@ -309,8 +320,9 @@ impl NotepadTool {
 impl OpenNote {
     fn loss(&self) -> Option<Failure> {
         let failure = self.keeping.failure()?;
-        // Un texte tapé puis effacé, jamais enregistré : rien à perdre.
-        (self.keeping.has_file() || !self.editing.text().is_empty()).then_some(failure)
+        // RG-457 : celle qui m'attend a sa propre question.
+        let is_lost = self.is_worth_keeping() && !self.keeping.is_waiting_for_me();
+        is_lost.then_some(failure)
     }
 }
 
@@ -336,6 +348,7 @@ impl Tool for NotepadTool {
         }
         self.show_messages(ui, texts);
         self.show_confirmation(ui, texts);
+        self.show_unsaved_question(ui, texts);
         self.show_export(ui, texts);
         self.show_opening(ui, texts);
     }
@@ -378,16 +391,29 @@ impl Tool for NotepadTool {
     }
 
     /// RG-354 : aucune question, une note est toujours gardée. RG-357 : sauf si elle n'a pas pu l'être.
+    /// RG-457 : ou si elle attend que je l'enregistre.
     fn closing(&mut self, language: Language) -> Closing {
         let warning = Texts::of(language).closing(&self.losses());
         self.is_loss_announced = warning.is_some();
+        self.saves_at_closing = None;
+        let waiting = self.waiting_notes().into_iter();
+        let waiting = waiting.filter(|id| self.is_question_needed(*id));
+        let names = waiting.filter_map(|id| Some(self.list.as_ref()?.name(id).to_owned()));
         Closing {
             asks: false,
             warning,
+            unsaved: names.collect(),
         }
     }
 
+    fn answer_unsaved(&mut self, saves: bool) {
+        self.saves_at_closing = Some(saves);
+    }
+
     fn close(&mut self, ctx: &Context, _answer: Option<Answer>) -> bool {
-        self.save_before_closing(ctx) || self.losses().is_empty() || self.is_loss_announced
+        let is_saved = self.save_before_closing(ctx);
+        // RG-457 : jamais sans ma réponse, ni si « Enregistrer » a échoué.
+        self.waiting_notes().is_empty()
+            && (is_saved || self.losses().is_empty() || self.is_loss_announced)
     }
 }

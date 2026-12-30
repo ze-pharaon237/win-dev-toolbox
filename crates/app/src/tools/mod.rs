@@ -62,6 +62,8 @@ pub trait Tool {
     fn closing(&mut self, _language: Language) -> Closing {
         Closing::default()
     }
+    /// RG-457 : ma réponse pour ce que `closing` a donné dans `unsaved`. Elle ne s'applique que dans `close`.
+    fn answer_unsaved(&mut self, _saves: bool) {}
     /// Enregistre et range avant la fermeture. `answer` est vide si rien n'a été demandé.
     /// RG-161 : rend faux si un contenu à garder n'est pas en sûreté.
     fn close(&mut self, _ctx: &egui::Context, _answer: Option<Answer>) -> bool {
@@ -79,6 +81,8 @@ pub struct Closing {
     pub asks: bool,
     /// RG-06 : ce qui sera perdu dans tous les cas.
     pub warning: Option<String>,
+    /// RG-457 : le nom de ce qui attend que je l'enregistre.
+    pub unsaved: Vec<String>,
 }
 
 /// Ma réponse à la question de RG-102.

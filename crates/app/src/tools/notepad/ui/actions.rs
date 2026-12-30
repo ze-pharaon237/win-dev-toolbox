@@ -57,6 +57,8 @@ pub enum Action {
     Note(NoteRequest),
     /// RG-350 à RG-352 : la liste, les onglets et la corbeille.
     Notes(NoteAction),
+    /// RG-451, RG-456
+    Save,
     /// RG-358
     KeepMine,
     TakeFile,
@@ -94,6 +96,7 @@ impl NotepadTool {
             Action::Notes(action) => {
                 return self.act_on_notes(ui.ctx(), action.clone(), texts);
             }
+            Action::Save => return self.save_shown_note(ui.ctx()),
             Action::KeepMine => return self.keep_mine(ui.ctx()),
             Action::TakeFile => return self.take_file(ui.ctx()),
             Action::ChooseColor(color) => self.settings.last_color = *color,
@@ -206,6 +209,7 @@ impl NotepadTool {
             | Action::Search
             | Action::Export
             | Action::Notes(_)
+            | Action::Save
             | Action::KeepMine
             | Action::TakeFile => return,
         }

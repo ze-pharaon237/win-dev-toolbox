@@ -1,5 +1,6 @@
 //! Supprimer une note, l'annuler, la restaurer et l'effacer (F-72, RG-361 à RG-363, RG-418).
 
+use chrono::Local;
 use eframe::egui::Context;
 
 use super::{actions::UNDO_DURATION, loading::DiskEnd};
@@ -50,12 +51,24 @@ impl NotepadTool {
             .filter(|note| note.keeping.is_unsaved())
             .map(|note| self.content(note));
         let Some(list) = &mut self.list else { return };
-        let Some(taken) = list.take(id) else { return };
+        let Some(mut taken) = list.take(id) else {
+            return;
+        };
+        let has_file = taken.entry.has_file || taken.entry.has_backup || unsaved.is_some();
         if let Some(note) = &mut note {
             // Le thread enregistre tout avant de la déplacer.
+            let saved_at = match unsaved {
+                Some(_) => Some(Local::now().timestamp()),
+                None => note.keeping.saved_at(),
+            };
             note.keeping = Keeping::new(true);
+            if let Some(saved_at) = saved_at {
+                note.keeping.saved_on(saved_at);
+            }
         }
-        let has_file = taken.entry.has_file || unsaved.is_some();
+        // RG-458 : ce qu'elle contient va dans le fichier de la note.
+        taken.entry.has_file = has_file;
+        taken.entry.has_backup = false;
         self.resting.remove(&id);
         self.unreadable.remove(&id);
         // RG-354, RG-418 : jamais modifiée, ou sans corbeille.

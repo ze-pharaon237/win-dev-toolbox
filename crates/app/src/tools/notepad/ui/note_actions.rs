@@ -1,5 +1,7 @@
 //! Ce que je demande dans la liste, les onglets et la corbeille, et son effet (RG-350 à RG-352, RG-416).
 
+use std::path::PathBuf;
+
 use chrono::Local;
 use eframe::egui::Context;
 
@@ -23,6 +25,8 @@ pub enum NoteAction {
     New,
     /// RG-443
     Open,
+    /// RG-453
+    Drop(Vec<PathBuf>),
     Show(NoteId),
     /// RG-427 : trouvée par « Chercher partout ».
     ShowFound(NoteId),
@@ -45,10 +49,16 @@ pub enum NoteAction {
 }
 
 impl NotepadTool {
-    pub(super) fn act_on_notes(&mut self, ctx: &Context, action: NoteAction, texts: &Texts) {
+    pub(in crate::tools::notepad) fn act_on_notes(
+        &mut self,
+        ctx: &Context,
+        action: NoteAction,
+        texts: &Texts,
+    ) {
         self.has_failed_action = false;
         self.has_failed_export = false;
         self.import_problem = None;
+        self.drop_refusal = None;
         self.is_index_touched = true;
         match action {
             NoteAction::New => {
@@ -57,6 +67,7 @@ impl NotepadTool {
                 self.create_note(ctx, texts.note_name(number));
             }
             NoteAction::Open => self.ask_to_open(ctx, texts),
+            NoteAction::Drop(files) => self.receive_drop(ctx, files),
             NoteAction::Show(id) => self.show_note(ctx, id),
             NoteAction::ShowFound(id) => {
                 self.show_note(ctx, id);
@@ -138,6 +149,13 @@ impl NotepadTool {
 
     /// RG-351, RG-419
     pub(super) fn close_tab(&mut self, ctx: &Context, id: NoteId) {
+        if !self.ask_before_closing_tab(ctx, id, false) {
+            self.close_tab_now(ctx, id);
+        }
+    }
+
+    /// Sans question : elle a eu sa réponse.
+    pub(super) fn close_tab_now(&mut self, ctx: &Context, id: NoteId) {
         let Some(note) = self.loaded_note(id) else {
             if let Some(list) = &mut self.list {
                 list.close_tab(id);
@@ -149,7 +167,7 @@ impl NotepadTool {
             return self.show_note(ctx, id);
         }
         // Un dernier essai, si le précédent a échoué.
-        if note.keeping.failure().is_some() {
+        if note.keeping.failure().is_some() && !note.keeping.is_manual() {
             note.keeping.changed(0.0);
         }
         if let Some(list) = &mut self.list {
@@ -170,14 +188,19 @@ impl NotepadTool {
         let name = list.name(id).to_owned();
         let now = ctx.input(|input| input.time);
         let has_folder = self.files.is_some();
+        let mut is_open = false;
         if let Some(note) = self.loaded_note(id) {
-            note.changed(now, has_folder);
-            return;
+            // RG-450 : le nom n'attend pas le texte, sauf si la note n'a pas encore de fichier.
+            is_open = note.keeping.is_manual() && note.keeping.has_file() && has_folder;
+            if !is_open {
+                note.changed(now, has_folder);
+                return;
+            }
         }
         self.queue(ctx, move |files| DiskEnd::Renamed {
             id,
             names: [old_name, name.clone()],
-            result: files.rename(id, name),
+            result: files.rename(id, name, is_open),
         });
     }
 
@@ -185,7 +208,7 @@ impl NotepadTool {
         &mut self,
         id: NoteId,
         [old_name, name]: &[String; 2],
-        result: Result<i64, Failure>,
+        result: Result<Option<i64>, Failure>,
     ) -> bool {
         self.is_index_touched = true;
         let Some(list) = &mut self.list else {
@@ -194,7 +217,12 @@ impl NotepadTool {
         if let Ok(modified) = result {
             // La note a pu être lue juste avant, avec son ancien nom.
             list.rename(id, name);
-            list.saved(id, modified);
+            if let Some(modified) = modified {
+                list.saved(id, modified);
+                if let Some(note) = self.loaded_note(id) {
+                    note.keeping.saved_on(modified);
+                }
+            }
             return false;
         }
         list.rename(id, old_name);

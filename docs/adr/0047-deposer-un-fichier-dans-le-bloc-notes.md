@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Complète :** l'[ADR 0044](0044-ouvrir-un-fichier-externe.md) (F-78, RG-443 à RG-448).
-**Statut :** prévu, dans la livraison de l'[ADR 0046](0046-enregistrement-automatique-au-choix.md). Rien n'est codé.
+**Statut :** fait, dans la livraison de l'[ADR 0046](0046-enregistrement-automatique-au-choix.md) (0.22.0).
 
 ## Pourquoi
 

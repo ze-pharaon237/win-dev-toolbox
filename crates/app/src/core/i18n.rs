@@ -175,6 +175,11 @@ pub struct NotificationTexts {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClosingTexts {
+    /// RG-457
+    pub save_title: String,
+    pub unsaved: String,
+    pub save: String,
+    pub do_not_save: String,
     pub keep_title: String,
     /// `{tools}` est remplacé par les noms des outils.
     pub tools: String,
