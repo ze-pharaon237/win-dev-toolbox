@@ -140,7 +140,7 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
-| **6** | Bloc-notes | Moyen | Prévu |
+| **6** | Bloc-notes | Moyen | Cadrage |
 
 Chaque étape commence par sa fiche de cadrage, fondations comprises.
 
@@ -235,13 +235,13 @@ Alternative : un comparateur JSON/YAML entre deux environnements.
 
 ### Bloc-notes
 
-Un éditeur sur mesure, avec mise en forme directe du texte. Pas de Markdown : il limiterait les possibilités et m'obligerait à adapter mon besoin au format.
+Un éditeur sur mesure, avec mise en forme directe du texte ([fiche](cadrage/05-bloc-notes.md)). Le fichier est du Markdown complété par quelques balises, pour que le format ne limite pas la mise en forme.
 
 L'éditeur de la démo egui ne sert pas de base, ni pour le code ni pour l'ergonomie. Il est à repenser entièrement, avec l'optimisation en tête dès le cadrage.
 
 - Onglets, titre, date, cases à cocher, accordéons.
-- Texte personnalisable (taille, couleur…) : la liste exacte sera fixée au cadrage.
-- Notes enregistrées dans un dossier que je choisis, dans un format propre à l'appli, à définir au cadrage.
+- Texte personnalisable (taille, couleur…), au mot près.
+- Notes enregistrées dans le dossier de l'appli. Un export permet de les sortir.
 
 Critères clés :
 - [ ] Une coupure pendant l'enregistrement ne fait pas perdre la note.
@@ -262,7 +262,7 @@ Critères clés :
 - [x] Trivy : `trivy.exe` livré à côté de l'appli, ou installé à part ? Livré avec l'appli ([fiche](cadrage/04-trivy.md))
 - [x] JWT : quels algorithmes en premier ? `HS256`, les autres au choix ([fiche](cadrage/02-jwt.md))
 - [x] Ansible : faut-il gérer les vault IDs ? Oui ([fiche](cadrage/03-ansible-vault.md))
-- [ ] Bloc-notes : quel format de fichier, et faut-il un export en texte simple ?
+- [x] Bloc-notes : quel format de fichier, et faut-il un export en texte simple ? Markdown et quelques balises, export en `.md`, `.txt` ou `.json` ([fiche](cadrage/05-bloc-notes.md))
 - [x] Anonymiseur ou comparateur ? Aucun des deux, l'étape 5 est annulée
 
 ## Journal des décisions
@@ -286,3 +286,5 @@ Critères clés :
 | 2026-12-27 | Publication par GitHub Actions avec attestation, sans clé de signature | L'origine est vérifiable sans clé à gérer |
 | 2026-12-27 | Pas d'outil d'exemple. Traitements, notifications et contenu gardé arrivent avec le premier outil concerné | Pas de code inutilisé, et chaque élément est essayé pour de vrai ([ADR 0010](adr/0010-sans-outil-exemple.md)) |
 | 2026-12-29 | Étape 5 annulée : ni anonymiseur, ni comparateur. Le bloc-notes est l'étape suivante | Coder d'abord les outils obligatoires |
+| 2026-12-29 | Notes gardées dans `session/notes/`, et non dans un dossier choisi | L'appli n'écrit hors de son dossier que pour un export |
+| 2026-12-30 | Notes enregistrées en Markdown, avec quelques balises. Remplace la décision « sans Markdown » du 2026-12-27 | Lisible sans l'appli, et les balises gardent couleurs, surlignage et tailles |

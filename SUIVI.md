@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** livraison 4 de Trivy : notifications, bases et nettoyage dans les réglages (0.17.0).
+- **Dernière tâche réalisée :** fiche de cadrage du bloc-notes (étape 6) validée.
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** étape 6 : écrire la fiche de cadrage du bloc-notes.
+- **Tâche suivante :** livraison 1 du bloc-notes : une seule note, avec l'éditeur, la mise en forme, l'annulation et l'enregistrement.
