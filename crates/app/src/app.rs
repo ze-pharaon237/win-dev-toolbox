@@ -19,6 +19,7 @@ use crate::{
         notifications::Notifications,
         settings::{LoadProblem, Settings, SettingsStore},
         updates::{self, UpdateProgram, Updates},
+        window_place::WindowPlace,
     },
     system::{
         folder::{self, AppFolder, LOGS},
@@ -51,6 +52,9 @@ mod app_test;
 #[cfg(test)]
 #[path = "app_updates_test.rs"]
 mod app_updates_test;
+#[cfg(test)]
+#[path = "app_window_test.rs"]
+mod app_window_test;
 #[cfg(test)]
 #[path = "journey_test.rs"]
 mod journey_test;
@@ -95,6 +99,8 @@ pub struct App {
     install: Option<(Version, Digest)>,
     /// Tout est enregistré : plus rien ne retient la fenêtre.
     may_close: bool,
+    /// RG-486 : la place de la fenêtre, enregistrée à la fermeture.
+    place: Option<WindowPlace>,
 }
 
 impl App {
@@ -128,6 +134,7 @@ impl App {
             setup.logger.write(Event::UpdateRolledBack);
         }
         Self {
+            place: setup.store.values.window,
             tools,
             // RG-01 : l'appli s'ouvre sur l'accueil, sans outil choisi.
             view: View::Home,
@@ -363,6 +370,7 @@ impl App {
             tool.tick(ctx);
         }
         self.follow_tools(ctx);
+        self.place = window::current_place(ctx, self.place);
         let is_closing = ctx.input(|input| input.viewport().close_requested());
         if !is_closing || self.may_close {
             return;
@@ -454,11 +462,21 @@ impl App {
         self.may_close = failures.count() == 0;
         // RG-103 : la réponse retenue.
         self.save_tool_settings();
-        if !self.may_close {
+        if self.may_close {
+            self.save_place();
+        } else {
             notice_bar::add(&mut self.notices, Notice::ContentNotSaved);
             self.stay_open();
         }
         self.may_close
+    }
+
+    /// RG-486 : un échec est noté au journal, sans retenir la fenêtre.
+    fn save_place(&mut self) {
+        if self.store.values.window != self.place {
+            self.store.values.window = self.place;
+            self.save_settings();
+        }
     }
 
     /// La mise à jour attendra un autre clic sur « Installer ».

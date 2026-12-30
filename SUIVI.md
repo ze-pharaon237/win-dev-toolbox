@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** voir et modifier le code source d'une note (ADR 0048), version 0.23.0.
+- **Dernière tâche réalisée :** taille et position de la fenêtre retenues (F-09, ADR 0051), version 0.24.0.
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** aucune décidée.
+- **Tâche suivante :** thème réglable dans les réglages, et menu à gauche dans la page Réglages.

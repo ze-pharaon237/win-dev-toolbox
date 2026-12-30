@@ -10,7 +10,10 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    core::i18n::Language,
+    core::{
+        i18n::Language,
+        window_place::{self, WindowPlace},
+    },
     system::{
         folder::{AppFolder, CACHE, SETTINGS_FILE},
         safe_file,
@@ -57,6 +60,9 @@ pub struct Settings {
     pub auto_update: bool,
     /// RG-49 : une recherche automatique par jour au plus.
     pub last_update_check: Option<NaiveDate>,
+    /// RG-486 : vide avant la première fermeture.
+    #[serde(deserialize_with = "window_place::read_or_forget")]
+    pub window: Option<WindowPlace>,
     /// ADR 0014 : une section par outil, `[tools.jwt]`. Seul l'outil sait la lire. En dernier : le
     /// format TOML veut les sections après les valeurs simples.
     #[serde(skip_serializing_if = "toml::Table::is_empty")]
@@ -73,6 +79,7 @@ impl Default for Settings {
             log_days: DEFAULT_LOG_DAYS,
             auto_update: false,
             last_update_check: None,
+            window: None,
             tools: toml::Table::new(),
         }
     }

@@ -80,6 +80,9 @@ arboard = { version = "=3.7.0", default-features = false }
 rfd = { version = "=0.18.0", default-features = false }
 # RG-64 : ombre et coins arrondis d'une fenêtre sans barre Windows. Déjà utilisée par eframe, même version.
 winit = { version = "=0.30.13", default-features = false, features = ["rwh_06"] }
+# RG-487 : agrandir la fenêtre pendant qu'elle est cachée, sans éclair blanc ni code « unsafe » ici (ADR 0051).
+# Déjà utilisée par eframe, même version.
+egui-winit = { version = "=0.38.1", default-features = false }
 
 # F-17 : tests de l'interface sans fenêtre. Absente de l'exe.
 [dev-dependencies]

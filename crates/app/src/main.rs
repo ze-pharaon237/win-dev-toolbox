@@ -21,6 +21,7 @@ use crate::{
         logger::{self, Event, Logger},
         settings::SettingsStore,
         updates::Updater,
+        window_place::MIN_SIZE,
     },
     system::{folder::AppFolder, single_instance::Lock, startup_error, window},
 };
@@ -37,9 +38,8 @@ mod main_test;
 mod source_rules_test;
 
 pub const APP_NAME: &str = "NgBlays - Dev ToolBox";
-// RG-04 : taille à l'ouverture et taille minimale.
+// RG-04 : taille à la première ouverture.
 const INITIAL_SIZE: [f32; 2] = [1100.0, 720.0];
-const MIN_SIZE: [f32; 2] = [900.0, 600.0];
 
 /// RG-04 : taille de la fenêtre, redimensionnable par défaut. RG-64 : l'appli dessine sa barre.
 fn viewport() -> egui::ViewportBuilder {
@@ -77,6 +77,7 @@ fn main() -> ExitCode {
     // RG-59 : tant que je n'ai pas choisi, la langue est celle de Windows.
     let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
     let language = store.values.language.unwrap_or(system_language);
+    let place = store.values.window;
     let started = Arc::new(AtomicBool::new(false));
     let tools = tools::all(&logger, &folder);
     let setup = Setup {
@@ -101,6 +102,7 @@ fn main() -> ExitCode {
             options,
             Box::new(|cc| {
                 window::add_shadow(cc);
+                window::put_back(cc, place);
                 if let Some(lock) = &lock {
                     let ctx = cc.egui_ctx.clone();
                     let logger = Arc::clone(&logger);

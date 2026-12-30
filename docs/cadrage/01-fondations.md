@@ -32,7 +32,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
 | **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Fait |
-| **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
+| **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Fait |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
 Statuts : Prévu, En cours, Fait.
