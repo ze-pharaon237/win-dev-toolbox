@@ -7,12 +7,17 @@ use eframe::egui::{
 };
 
 use self::{
-    line_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste, read_only_view::Rows,
+    colors::ReadLines, line_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste,
+    read_only_view::Rows,
 };
 use crate::core::i18n::{FieldTexts, KILOBYTE};
 
-pub use self::line_bubble::Bubble;
+pub use self::{
+    colors::{Colors, Pieces},
+    line_bubble::Bubble,
+};
 
+mod colors;
 mod context_menu;
 mod editor;
 mod line_bubble;
@@ -43,6 +48,8 @@ pub struct TextField {
     /// Augmente à chaque changement : les lignes de la lecture seule sont alors recalculées.
     revision: u64,
     rows: Option<Rows>,
+    /// RG-505 : les couleurs déjà lues.
+    read_lines: ReadLines,
     /// RG-155 : le nombre de retours à la ligne.
     line_breaks: usize,
     /// RG-143, RG-150 : mon choix avec le cadenas. Sans choix, la taille décide (RG-125).
@@ -89,6 +96,8 @@ pub struct Options<'a> {
     pub cuts_anywhere: bool,
     /// RG-497 : sans cadre, le texte est directement sur la carte de son bloc.
     pub is_bare: bool,
+    /// RG-504, RG-505
+    pub colors: Colors<'a>,
     /// RG-155 : numéros de ligne à gauche.
     pub has_numbers: bool,
     /// RG-128 : garde une place devant chaque ligne pour l'icône d'une date non valable.
@@ -122,6 +131,7 @@ impl<'a> Options<'a> {
             is_single_line: false,
             cuts_anywhere: false,
             is_bare: false,
+            colors: Colors::None,
             has_numbers: false,
             has_icons: false,
             is_masked: false,
@@ -135,6 +145,24 @@ impl<'a> Options<'a> {
 /// La hauteur d'un champ qui montre une seule ligne.
 pub fn line_height(ui: &Ui) -> f32 {
     ui.text_style_height(&TextStyle::Monospace) + PADDING.sum().y
+}
+
+/// La hauteur du texte sans cadre, de une à `most` lignes, coupé à la largeur du champ (RG-502).
+pub fn text_height(ui: &Ui, text: &str, most: usize) -> f32 {
+    let columns = columns(ui, ui.available_width());
+    let rows = text
+        .split('\n')
+        .map(|line| line.len().div_ceil(columns).max(1));
+    let rows = rows.take(most).sum::<usize>().min(most);
+    rows as f32 * ui.text_style_height(&TextStyle::Monospace)
+}
+
+/// Combien de caractères tiennent sur une ligne, barre de défilement comprise.
+fn columns(ui: &Ui, width: f32) -> usize {
+    let font = TextStyle::Monospace.resolve(ui.style());
+    let letter = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')).max(1.0);
+    let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_inner_margin;
+    (((width - bar) / letter) as usize).max(1)
 }
 
 /// La place d'un champ d'une ligne, au milieu d'autres éléments. Un champ prend toute la place de son

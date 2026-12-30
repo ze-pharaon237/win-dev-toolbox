@@ -2,12 +2,9 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{
-    Frame, Galley, ScrollArea, TextBuffer, TextEdit, TextStyle, Ui,
-    text::{CCursor, LayoutJob},
-};
+use eframe::egui::{Frame, Galley, ScrollArea, TextBuffer, TextEdit, TextStyle, Ui, text::CCursor};
 
-use super::{Options, TextField, line_numbers::show_number};
+use super::{Colors, Options, Pieces, TextField, colors::job, line_numbers::show_number};
 use crate::ui::components::selection_scroll::{Axes, follow_selection};
 
 impl TextField {
@@ -24,13 +21,24 @@ impl TextField {
                 let visible = ui.clip_rect();
                 self.prepare_menu(ui, options.id);
                 let gutter = self.gutter(ui, options);
+                // RG-506 : egui remet tout le texte en page à chaque frappe. Des milliers de couleurs la
+                // ralentiraient.
+                let colors = match options.colors {
+                    Colors::Code(_) if self.is_large() => Colors::None,
+                    colors => colors,
+                };
                 let editor = if options.is_single_line {
                     TextEdit::singleline(&mut self.text)
                 } else {
                     TextEdit::multiline(&mut self.text)
                 };
-                let mut layouter = cut_anywhere;
-                let editor = if options.cuts_anywhere {
+                let read_lines = &mut self.read_lines;
+                let mut layouter = |ui: &Ui, text: &dyn TextBuffer, width: f32| {
+                    let pieces = read_lines.pieces(ui, colors, text.as_str());
+                    lay_out(ui, text.as_str(), &pieces, width, options.cuts_anywhere)
+                };
+                let has_colors = !matches!(options.colors, Colors::None);
+                let editor = if options.cuts_anywhere || has_colors {
                     editor.layouter(&mut layouter)
                 } else {
                     editor
@@ -78,12 +86,19 @@ impl TextField {
     }
 }
 
-/// fix-0003 : la mise en page d'egui, sans sa préférence pour les signes et les espaces.
-fn cut_anywhere(ui: &Ui, text: &dyn TextBuffer, width: f32) -> Arc<Galley> {
+/// La mise en page d'egui, avec des couleurs. fix-0003 : `cuts_anywhere` lui retire sa préférence pour les
+/// signes et les espaces.
+fn lay_out(ui: &Ui, text: &str, pieces: &Pieces, width: f32, cuts_anywhere: bool) -> Arc<Galley> {
     let font = TextStyle::Monospace.resolve(ui.style());
-    let color = ui.visuals().text_color();
-    let mut job = LayoutJob::simple(text.as_str().to_owned(), font, color, width);
-    job.wrap.break_anywhere = true;
+    let mut job = job(
+        text,
+        0..text.len(),
+        pieces,
+        &font,
+        ui.visuals().text_color(),
+    );
+    job.wrap.max_width = width;
+    job.wrap.break_anywhere = cuts_anywhere;
     job.keep_trailing_whitespace = true;
     ui.fonts_mut(|fonts| fonts.layout_job(job))
 }

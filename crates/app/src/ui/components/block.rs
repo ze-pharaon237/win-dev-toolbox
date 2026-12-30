@@ -14,14 +14,15 @@ const BUTTON_GAP: f32 = 4.0;
 
 /// Un bloc : son titre, ses boutons sur la même ligne, et son contenu dessous.
 /// `buttons` les ajoute de droite à gauche, en commençant par le cadenas (RG-150). `body` reçoit
-/// l'identifiant du titre, qui nomme le champ pour un lecteur d'écran.
+/// l'identifiant du titre, qui nomme le champ pour un lecteur d'écran. Le titre peut avoir une couleur.
 pub fn show(
     ui: &mut Ui,
     area: Rect,
-    title: &str,
+    title: impl Into<RichText>,
     buttons: impl FnOnce(&mut Ui),
     body: impl FnOnce(&mut Ui, Id),
 ) {
+    let title = title.into();
     // Le champ n'a pas de cadre : c'est la bordure de la carte qui montre où est le clavier.
     let has_keyboard = ui
         .memory(|memory| memory.focused())
@@ -39,7 +40,7 @@ pub fn show(
 
     let inside = UiBuilder::new()
         .max_rect(area.shrink(PADDING))
-        .id_salt(title);
+        .id_salt(title.text());
     ui.scope_builder(inside, |ui| {
         ui.shrink_clip_rect(area);
         let title = ui
@@ -52,7 +53,7 @@ pub fn show(
                     });
                     // RG-540 : le titre a la place qui reste.
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let text = RichText::new(title).size(style::SECTION_TITLE_SIZE);
+                        let text = title.size(style::SECTION_TITLE_SIZE);
                         ui.add(Label::new(text).selectable(false).truncate()).id
                     })
                     .inner

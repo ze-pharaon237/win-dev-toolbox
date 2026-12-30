@@ -1,7 +1,7 @@
 //! Le bloc « Signature » : l'algorithme, puis le secret ou la clé (RG-80 à RG-88, RG-107, RG-112).
 //! Les messages sous le champ sont dans `signature_block/`.
 
-use eframe::egui::{Id, Rect, Ui};
+use eframe::egui::{Id, Rect, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use super::{
@@ -25,6 +25,7 @@ use crate::{
         icon_button, message,
         text_field::{Options, TextField, line_height},
     },
+    ui::theme,
 };
 
 mod key_messages;
@@ -84,7 +85,7 @@ impl JwtTool {
         block::show(
             ui,
             area,
-            &texts.signature,
+            RichText::new(&texts.signature).color(theme::token(ui.visuals()).signature),
             |ui| {
                 chosen = algorithm_list::show(ui, texts, algorithm, can_choose);
                 if summary.is_some() {

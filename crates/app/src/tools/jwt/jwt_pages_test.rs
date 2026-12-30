@@ -54,7 +54,7 @@ impl Bench {
     }
 
     /// La place d'un texte dessiné, par exemple le titre d'un bloc.
-    fn title(&self, wanted: &str) -> Rect {
+    pub(super) fn title(&self, wanted: &str) -> Rect {
         let shapes = &self.harness.output().shapes;
         let title = shapes.iter().find_map(|clipped| match &clipped.shape {
             Shape::Text(text) if text.galley.text() == wanted => Some(text.visual_bounding_rect()),
@@ -668,7 +668,7 @@ fn the_chosen_limit_applies() {
 }
 
 // RG-137, RG-138, RG-165, RG-166 : à la taille minimale, rien ne disparaît ni ne sort, panneau
-// ouvert ou masqué. Token et En-tête sont à la même hauteur, quels que soient les états.
+// ouvert ou masqué. Le token ne bouge pas, quels que soient les états.
 #[test]
 fn everything_fits_at_minimum_size() {
     const BLOCKS: [&str; 4] = ["Token", "Signature", "En-tête", "Contenu"];
@@ -692,10 +692,10 @@ fn everything_fits_at_minimum_size() {
                 }
             }
             assert_eq!(bench.title("Token").top(), top, "{is_open} {text}");
-            assert_eq!(bench.title("En-tête").top(), top, "{is_open} {text}");
-            // RG-168 : rien entre le titre et le champ, et les boutons ne couvrent pas le titre.
-            let [token, _, header, _] = areas;
-            assert_eq!(token.top(), header.top(), "{is_open} {text}");
+            // RG-501 : le contenu et l'en-tête commencent à la même hauteur.
+            let [_, _, header, content] = areas;
+            assert_eq!(content.top(), header.top(), "{is_open} {text}");
+            // RG-168 : les boutons ne couvrent pas le titre.
             let original = "Original : reprendre le token collé, sans mes modifications";
             let original = bench.harness.get_by_label(original).rect();
             assert!(bench.title("Token").right() <= original.left(), "{is_open}");
@@ -726,20 +726,21 @@ fn the_panel_comes_back_from_the_line_of_states() {
     assert!((bench.title("Token").left() - button.left()).abs() <= 8.0);
 }
 
-// RG-166 : le secret tient sur une ligne, le token prend le reste, et un message ne le cache pas.
+// RG-166, RG-503 : le secret tient sur une ligne, l'en-tête prend le reste, et un message ne le cache
+// pas.
 #[test]
 fn the_secret_takes_one_line_by_default() {
     let mut bench = Bench::new();
     let line = bench.harness.ctx.global_style().text_styles[&egui::TextStyle::Monospace].size;
     let secret = bench.area("Signature").height();
     assert!((line..1.8 * line).contains(&secret), "{secret}");
-    let token_height = bench.area("Token").height();
-    assert!(token_height > 100.0, "{token_height}");
+    let header_height = bench.area("En-tête").height();
+    assert!(header_height > 100.0, "{header_height}");
     bench.paste("Token", &token(1));
     bench.paste("Signature", "court");
     assert!(bench.shows("Signer avec cette clé"));
     assert!((bench.area("Signature").height() - secret).abs() <= 1.0);
-    assert!(bench.area("Token").height() < token_height);
+    assert!(bench.area("En-tête").height() < header_height);
     let choice = bench.harness.get_by_label("Base64").rect();
     assert!(choice.bottom() < 508.0, "{choice:?}");
 }

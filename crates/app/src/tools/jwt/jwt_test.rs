@@ -37,6 +37,8 @@ use crate::{
 
 #[path = "jwt_key_test.rs"]
 mod key;
+#[path = "jwt_layout_test.rs"]
+mod layout;
 #[path = "jwt_linked_test.rs"]
 mod linked;
 #[path = "jwt_pages_test.rs"]
@@ -119,11 +121,12 @@ impl Bench {
         self.harness.state()
     }
 
-    /// Attend la fin du calcul, puis dessine son résultat.
+    /// Attend la fin du calcul, puis dessine son résultat. Les couleurs d'un gros JSON prennent beaucoup
+    /// d'images (RG-506).
     fn settle(&mut self) {
         for _ in 0..5000 {
-            self.harness.run();
-            if !self.tool().is_waiting() {
+            let is_still = self.harness.run_ok().is_some();
+            if is_still && !self.tool().is_waiting() {
                 return;
             }
             thread::sleep(Duration::from_millis(1));
@@ -488,9 +491,18 @@ fn json_is_formatted_when_pasted_or_asked() {
         bench.settle();
         assert_eq!(bench.tool().content.text(), "{\"a\":1}");
     };
-    type_over(&mut bench);
-    bench.click("Mettre en forme (Ctrl + Maj + F)");
-    assert_eq!(bench.tool().content.text(), FORMATTED);
+    // RG-545 : le bouton du contenu, puis celui de l'en-tête.
+    let name = "Mettre en forme (Ctrl + Maj + F)";
+    for index in 0..2 {
+        type_over(&mut bench);
+        let at = {
+            let mut buttons = bench.harness.get_all_by_label(name);
+            buttons.nth(index).expect("two buttons").rect().center()
+        };
+        bench.click_at(at);
+        bench.settle();
+        assert_eq!(bench.tool().content.text(), FORMATTED);
+    }
 
     type_over(&mut bench);
     let shortcut = Modifiers::COMMAND | Modifiers::CTRL | Modifiers::SHIFT;
@@ -741,17 +753,22 @@ fn numbers_follow_the_scrolling() {
 #[test]
 fn blocks_never_overlap() {
     let check = |bench: &Bench| {
-        let [token, header, content] = ["Token", "En-tête", "Contenu"].map(|name| bench.area(name));
-        let signature = bench.area("Signature");
-        assert!(token.bottom() + 16.0 < signature.top(), "{token:?}");
+        let [content, header] = ["Contenu", "En-tête"].map(|name| bench.area(name));
+        let (token, signature) = (bench.area("Token"), bench.area("Signature"));
+        // Un long texte dépasse de son champ : c'est ce qui s'en voit qui compte.
+        let token = token.top()..=token.top() + bench.tool().token_height.expect("measured") - 50.0;
+        assert!(*token.end() < content.top().min(header.top()), "{token:?}");
         assert!(signature.height() >= 14.0, "{signature:?}");
-        for right in [header, content] {
-            // Avec la marge intérieure des deux champs.
-            assert!(token.right() + 16.0 < right.left(), "{token:?} {right:?}");
+        for right in [header, signature] {
+            // Avec la marge intérieure des deux cartes.
+            assert!(
+                content.right() + 16.0 < right.left(),
+                "{content:?} {right:?}"
+            );
         }
         let clear = bench.harness.get_by_label("Effacer la page").rect();
-        // RG-165 : au-dessus des deux colonnes.
-        assert!(clear.bottom() < token.top().min(header.top()), "{clear:?}");
+        // RG-165 : au-dessus des blocs.
+        assert!(clear.bottom() < *token.start(), "{clear:?}");
     };
     let mut bench = Bench::new();
     check(&bench);
@@ -884,7 +901,7 @@ fn block_buttons_are_always_visible() {
         let edge = bench.harness.ctx.global_style().visuals.widgets.active;
         let shapes = &bench.harness.output().shapes;
         let is_marked = |shape: &Shape| match shape {
-            Shape::Rect(card) => card.stroke == edge.bg_stroke && card.rect.height() > 90.0,
+            Shape::Rect(card) => card.stroke == edge.bg_stroke && card.rect.height() > 60.0,
             _ => false,
         };
         let cards = shapes.iter().filter(|clipped| is_marked(&clipped.shape));
@@ -916,25 +933,30 @@ fn blocks_can_be_resized_but_never_hidden() {
     let before = names.map(|name| bench.area(name));
     let window = Rect::from_min_size(Pos2::ZERO, vec2(870.0, 530.0));
     let between_columns = |bench: &Bench| {
-        let x = (bench.area("Token").right() + bench.area("Contenu").left()) / 2.0;
-        egui::pos2(x, 200.0)
+        let x = (bench.area("Contenu").right() + bench.area("En-tête").left()) / 2.0;
+        egui::pos2(x, 300.0)
     };
     for target in [0.0, 860.0] {
         let from = between_columns(&bench);
         bench.harness.drag_at(from);
         bench.harness.run();
         for x in [from.x + 20.0, target] {
-            bench.harness.hover_at(egui::pos2(x, 200.0));
+            bench.harness.hover_at(egui::pos2(x, 300.0));
             bench.harness.run();
         }
-        bench.harness.drop_at(egui::pos2(target, 200.0));
+        bench.harness.drop_at(egui::pos2(target, 300.0));
         bench.harness.run();
         for name in names {
             let area = bench.area(name);
             assert!(area.width() > 200.0 && area.height() >= 14.0, "{name}");
             assert!(window.contains_rect(area), "{name}: {area:?}");
         }
-        assert_ne!(bench.area("Token"), before[0]);
+        // Le contenu a déjà la plus grande largeur possible au départ (RG-503).
+        assert_eq!(bench.area("Contenu") == before[3], target > 0.0);
+        // RG-502 : la hauteur du token ne se règle pas.
+        assert_eq!(bench.area("Token"), before[0]);
+        // RG-138 : retenue pour la prochaine ouverture.
+        assert!(bench.tool().settings.sizes.content.is_some());
     }
     let at = between_columns(&bench);
     bench.click_at(at);

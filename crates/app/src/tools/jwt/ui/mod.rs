@@ -19,3 +19,4 @@ mod settings_group;
 mod signature_block;
 mod status_bar;
 mod token_block;
+mod token_colors;

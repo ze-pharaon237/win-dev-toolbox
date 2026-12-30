@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use eframe::egui::{self, Color32, Stroke, Visuals};
 use serde::{Deserialize, Deserializer, de::Error as _};
 
-use crate::core::settings::ThemeChoice;
+use crate::core::{code_colors::CodeToken, settings::ThemeChoice};
 
 #[cfg(test)]
 #[path = "theme_test.rs"]
@@ -40,6 +40,7 @@ struct Theme {
     highlights: Highlights,
     code: Code,
     syntax: Syntax,
+    token: Token,
 }
 
 /// RG-331 : les couleurs d'un texte mis en forme.
@@ -101,6 +102,18 @@ pub struct Syntax {
     /// Un type ou une classe.
     #[serde(deserialize_with = "hex_color")]
     pub kind: Color32,
+}
+
+/// RG-504 : les trois parties d'un token.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Token {
+    #[serde(deserialize_with = "hex_color")]
+    pub header: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub content: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub signature: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -198,6 +211,26 @@ pub fn code(visuals: &Visuals) -> &'static Code {
 /// RG-343
 pub fn syntax(visuals: &Visuals) -> &'static Syntax {
     &shown(visuals).syntax
+}
+
+/// RG-343, RG-505
+pub fn syntax_color(visuals: &Visuals, token: CodeToken) -> Color32 {
+    let colors = syntax(visuals);
+    match token {
+        CodeToken::Plain => visuals.text_color(),
+        CodeToken::Keyword => colors.keyword,
+        CodeToken::Text => colors.text,
+        CodeToken::Number => colors.number,
+        CodeToken::Comment => colors.comment,
+        CodeToken::Key => colors.key,
+        CodeToken::Function => colors.function,
+        CodeToken::Type => colors.kind,
+    }
+}
+
+/// RG-504
+pub fn token(visuals: &Visuals) -> &'static Token {
+    &shown(visuals).token
 }
 
 fn shown(visuals: &Visuals) -> &'static Theme {

@@ -8,10 +8,10 @@ use super::{
     note_actions::NoteAction, note_editor::NoteRequest, task_view::TaskView,
 };
 use crate::{
+    core::code_colors::CodeLanguage,
     tools::notepad::{
         NotepadTool, Undo, View,
         domain::{
-            code_colors::CodeLanguage,
             line_kind::LineKind,
             shortcuts::Shortcut,
             style::{Formatting, Highlight, TextColor},

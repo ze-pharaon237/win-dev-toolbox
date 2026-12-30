@@ -14,17 +14,19 @@ use super::{
     formatted_text, help_bubble, language_menu,
     shortcut_keys::ShortcutKeys,
 };
-use crate::tools::notepad::{
-    domain::{
-        code_colors::CodeLanguage,
-        line_kind::LineKind,
-        outside_file::FileFormat,
-        settings::NotepadSettings,
-        shortcuts::{HeldKey, Shortcut},
-        source,
-        style::{Formatting, Highlight, Size, Style, TextColor},
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::{
+        domain::{
+            line_kind::LineKind,
+            outside_file::FileFormat,
+            settings::NotepadSettings,
+            shortcuts::{HeldKey, Shortcut},
+            source,
+            style::{Formatting, Highlight, Size, Style, TextColor},
+        },
+        texts::Texts,
     },
-    texts::Texts,
 };
 
 /// RG-392 : la plus petite zone à cliquer.

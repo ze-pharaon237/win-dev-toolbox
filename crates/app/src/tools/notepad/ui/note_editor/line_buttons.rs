@@ -16,16 +16,18 @@ use super::{
     },
     scroll::Shown,
 };
-use crate::tools::notepad::{
-    domain::{
-        code_colors::CodeLanguage,
-        code_indent::CodeIndent,
-        editing::{Direction, Editing},
-        line_kind::LineKind,
-        outline, visible_lines,
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::{
+        domain::{
+            code_indent::CodeIndent,
+            editing::{Direction, Editing},
+            line_kind::LineKind,
+            outline, visible_lines,
+        },
+        texts::Texts,
+        ui::language_menu,
     },
-    texts::Texts,
-    ui::language_menu,
 };
 
 /// RG-392 : la flèche prend 30 pixels sur les 36 de la marge.

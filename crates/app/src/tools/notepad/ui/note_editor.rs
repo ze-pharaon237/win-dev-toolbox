@@ -22,9 +22,9 @@ use self::{
     scroll::{Scroll, Shown},
 };
 use crate::{
+    core::code_colors::CodeLanguage,
     tools::notepad::{
         domain::{
-            code_colors::CodeLanguage,
             code_indent::CodeIndent,
             copied_text::CopiedText,
             editing::{Direction, Editing, Selection},

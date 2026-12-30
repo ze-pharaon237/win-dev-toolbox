@@ -11,6 +11,8 @@ signature = "Signature"
 
 # Boutons
 format = "Format (Ctrl + Shift + F)"
+enlarge = "Enlarge"
+reduce = "Reduce (Esc)"
 cancel = "Cancel"
 update = "Update"
 clear = "Clear the page"

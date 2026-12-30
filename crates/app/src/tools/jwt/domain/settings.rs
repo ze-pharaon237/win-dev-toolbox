@@ -37,15 +37,13 @@ pub struct Sizes {
     /// Le panneau des pages.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub panel: Option<u16>,
-    /// Entre les deux colonnes de blocs.
+    /// Entre le contenu et la colonne de droite. `columns`, `token` et `header` étaient ceux de
+    /// l'ancienne disposition : ces noms ne sont pas repris (RG-503).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub columns: Option<u16>,
-    /// Entre le token et sa signature.
+    pub content: Option<u16>,
+    /// Entre l'en-tête et la signature.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub token: Option<u16>,
-    /// Entre l'en-tête et le contenu.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub header: Option<u16>,
+    pub signature: Option<u16>,
 }
 
 /// Un réglage absent prend sa valeur par défaut. Ces noms sont ceux du fichier : ils ne changent plus.

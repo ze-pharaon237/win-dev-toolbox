@@ -45,3 +45,9 @@ comment = "#adb3be"
 key = "#82bcff"
 function = "#f2a7d0"
 kind = "#6fd3dc"
+
+# Les trois parties d'un token (RG-504).
+[token]
+header = "#ff9f5a"
+content = "#6fd3dc"
+signature = "#c4a5ff"

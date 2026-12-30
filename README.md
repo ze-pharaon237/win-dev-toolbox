@@ -108,7 +108,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Bloc-notes, dans la note : flèches, cases, barre d'une citation et boutons d'une ligne ou d'un bloc, cadres des accordéons et des blocs, retraits | `tools/notepad/ui/note_editor/line_buttons.rs`, `card_frames.rs`, `line_room.rs` |
 | Bloc-notes, dans la note : couleurs du code, clic sur un lien, résultats marqués | `tools/notepad/ui/note_editor/line_colors.rs`, `link_click.rs`, `found_marks.rs` |
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor.rs`, et le dossier `note_editor/` |
-| Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
+| Champ de texte, son menu du clic droit, ses numéros de ligne, ses couleurs | `ui/components/text_field.rs`, et le dossier `text_field/` |
 | Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter.rs` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
 | Texte à sélectionner d'une ligne à l'autre, message qui s'efface seul | `ui/components/selectable_text.rs`, `brief_message.rs` |
@@ -118,7 +118,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Police, tailles et espacements | `ui/style.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
-| Réglages, langues, journal, calculs, notifications, mises à jour | `core/` |
+| Réglages, langues, journal, calculs, notifications, mises à jour, lecture des couleurs du code | `core/` |
 | Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil

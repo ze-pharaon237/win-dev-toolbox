@@ -4,8 +4,8 @@
 use eframe::egui::{CornerRadius, FontFamily, FontId, Margin, Stroke, TextFormat, Visuals};
 
 use crate::{
+    core::code_colors::CodeToken,
     tools::notepad::domain::{
-        code_colors::CodeToken,
         line_kind::LineKind,
         style::{Highlight, Size, Style, TextColor},
     },
@@ -90,17 +90,7 @@ pub fn link_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFor
 
 /// RG-343
 pub fn code_format(visuals: &Visuals, token: CodeToken) -> TextFormat {
-    let colors = theme::syntax(visuals);
-    let color = match token {
-        CodeToken::Plain => visuals.text_color(),
-        CodeToken::Keyword => colors.keyword,
-        CodeToken::Text => colors.text,
-        CodeToken::Number => colors.number,
-        CodeToken::Comment => colors.comment,
-        CodeToken::Key => colors.key,
-        CodeToken::Function => colors.function,
-        CodeToken::Type => colors.kind,
-    };
+    let color = theme::syntax_color(visuals, token);
     let font = FontId::new(CODE_POINTS, FontFamily::Monospace);
     TextFormat::simple(font, color)
 }

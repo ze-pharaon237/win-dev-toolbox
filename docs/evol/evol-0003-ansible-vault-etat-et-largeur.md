@@ -18,7 +18,8 @@ Pendant que je tape, l'état passe à « Pas à jour », en orange, comme si que
 | **RG-510** | La colonne « Chiffré » ne se réduit pas en dessous de la largeur d'un vault, tant que « Clair » garde sa largeur minimale. Si la fenêtre est trop étroite pour les deux, RG-509 s'applique |
 | **RG-511** | L'état, « Effacer », le mot de passe et le vault ID sont dans une même barre, au-dessus des deux cartes |
 | **RG-541** | Dans « Chiffré », un YAML est coloré comme un bloc YAML du bloc-notes (RG-343). La première ligne d'un vault, `$ANSIBLE_VAULT;…`, a sa propre couleur, et ses lignes de chiffres sont plus pâles |
-| **RG-542** | Dans « Clair », la vue « YAML » a les couleurs d'un bloc YAML. Comme dans RG-506, les couleurs ne changent ni le texte, ni la copie, ni le chiffrement, et la frappe ne les attend jamais. Un vault seul déchiffré, ou une valeur ouverte sous la liste, reste sans couleur, même si son texte est du JSON ou du YAML |
+| **RG-542** | Dans « Clair », la vue « YAML » a les couleurs d'un bloc YAML. Comme dans RG-506, les couleurs ne changent ni le texte, ni la copie, ni le chiffrement, et la frappe ne les attend jamais. Un vault seul déchiffré a les mêmes couleurs si son texte est un YAML. Un simple mot de passe reste sans couleur |
+| **RG-546** | Dans la vue en liste, les noms ont une couleur et les valeurs une autre, toujours les mêmes. Une valeur ouverte sous la liste garde la couleur des valeurs |
 
 Un vault YAML a 90 caractères par ligne avec son retrait, soit environ 700 px. La fenêtre peut descendre à 900 px : le défilement en largeur reste donc nécessaire.
 

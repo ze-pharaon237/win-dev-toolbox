@@ -1,6 +1,6 @@
 //! Le bloc « Contenu ».
 
-use eframe::egui::{Id, Rect, Ui};
+use eframe::egui::{Id, Rect, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use super::{
@@ -20,8 +20,9 @@ use crate::{
         block_buttons::{Clicks, lock_button},
         field_messages::large_warning,
         icon_button, message,
-        text_field::{Access, Options},
+        text_field::{Access, Colors, Options},
     },
+    ui::theme,
 };
 
 pub(super) fn id() -> Id {
@@ -50,10 +51,12 @@ impl JwtTool {
         let can_date = is_json && self.report.content.error.is_none();
         let field = &mut self.content;
         let report = &self.report.content;
+        // RG-504 : la couleur de sa partie du token.
+        let color = theme::token(ui.visuals()).content;
         block::show(
             ui,
             area,
-            &texts.content,
+            RichText::new(&texts.content).color(color),
             |ui| {
                 toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json);
                 clicks.copy_and_paste(ui, texts.fields(), &texts.content, can_copy);
@@ -64,7 +67,7 @@ impl JwtTool {
                 json_messages(ui, field, report, limit, texts);
                 match kind {
                     ContentKind::Json => {
-                        large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields())
+                        large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields());
                     }
                     ContentKind::Text => message::info(ui, &texts.not_json),
                     ContentKind::Binary(size) => {
@@ -81,6 +84,12 @@ impl JwtTool {
                         Access::Replaceable
                     },
                     is_bare: true,
+                    // RG-505
+                    colors: if is_json {
+                        Colors::Code("json")
+                    } else {
+                        Colors::None
+                    },
                     has_numbers: true,
                     has_icons: true,
                     bubbles: &|text| bubbles(text, &report.dates, &describe),

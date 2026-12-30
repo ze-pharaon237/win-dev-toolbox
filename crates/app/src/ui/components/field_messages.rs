@@ -18,10 +18,16 @@ fn room_for_messages(ui: &Ui, gap: f32) -> f32 {
     (ui.available_height() - line_height(ui) - gap).max(0.0)
 }
 
-/// RG-125 : au-dessus d'un gros texte, ce que coûte sa modification. Le choix est au cadenas.
-pub fn large_warning(ui: &mut Ui, field: &TextField, memory_per_byte: usize, texts: &FieldTexts) {
+/// RG-125 : au-dessus d'un gros texte, ce que coûte sa modification. Le choix est au cadenas. Rend sa
+/// hauteur en entier, même s'il défile.
+pub fn large_warning(
+    ui: &mut Ui,
+    field: &TextField,
+    memory_per_byte: usize,
+    texts: &FieldTexts,
+) -> f32 {
     if !field.is_large() {
-        return;
+        return 0.0;
     }
     let size = field.text().len();
     // Arrondi à 10 Mo : ce n'est qu'une estimation.
@@ -29,8 +35,9 @@ pub fn large_warning(ui: &mut Ui, field: &TextField, memory_per_byte: usize, tex
     let memory = (size * memory_per_byte).div_ceil(step) * step;
     let text = texts.large.replace("{size}", &texts.size(size));
     // RG-138 : les messages du bas sont déjà placés.
-    let room = room_for_messages(ui, ui.spacing().item_spacing.y);
-    ScrollArea::vertical()
+    let gap = ui.spacing().item_spacing.y;
+    let room = room_for_messages(ui, gap);
+    let warning = ScrollArea::vertical()
         .id_salt("large_warning")
         .auto_shrink([false, true])
         .min_scrolled_height(0.0)
@@ -38,6 +45,7 @@ pub fn large_warning(ui: &mut Ui, field: &TextField, memory_per_byte: usize, tex
         .show(ui, |ui| {
             message::warning(ui, &text.replace("{memory}", &texts.size(memory)));
         });
+    warning.content_size.y + gap
 }
 
 /// Sous le champ, qui prend la place restante au-dessus. Rend la hauteur des messages en

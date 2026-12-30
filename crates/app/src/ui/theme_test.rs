@@ -97,7 +97,17 @@ fn code_is_readable_in_both_themes() {
         let theme = parse(source).expect("built-in theme");
         let (c, s) = (&theme.colors, &theme.syntax);
         for text in [
-            s.keyword, s.text, s.number, s.comment, s.key, s.function, s.kind,
+            s.keyword,
+            s.text,
+            s.number,
+            s.comment,
+            s.key,
+            s.function,
+            s.kind,
+            // RG-504
+            theme.token.header,
+            theme.token.content,
+            theme.token.signature,
         ] {
             for background in [
                 c.background,

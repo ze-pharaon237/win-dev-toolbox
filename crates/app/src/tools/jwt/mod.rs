@@ -134,6 +134,10 @@ pub struct JwtTool {
     splitters: Splitters,
     /// RG-166 : ce qu'il faut au bloc « Signature » avec un secret sur une ligne.
     signature_height: Option<f32>,
+    /// RG-502 : ce qu'il faut au bloc « Token » pour son texte et ses messages.
+    token_height: Option<f32>,
+    /// RG-544
+    is_token_enlarged: bool,
 }
 
 /// Ce que le prochain calcul doit faire en plus de suivre le texte.
@@ -197,6 +201,8 @@ impl JwtTool {
             renaming: None,
             confirmation: None,
             signature_height: None,
+            token_height: None,
+            is_token_enlarged: false,
             splitters: Splitters::new(&settings.sizes),
             known_settings: settings.clone(),
             settings,

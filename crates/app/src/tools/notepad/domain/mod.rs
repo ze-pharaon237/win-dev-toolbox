@@ -1,6 +1,5 @@
 //! Les règles de l'outil, sans affichage (RG-19).
 
-pub mod code_colors;
 pub mod code_indent;
 pub mod copied_text;
 pub mod editing;

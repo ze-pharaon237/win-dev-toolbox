@@ -1,12 +1,14 @@
 use super::*;
-use crate::tools::notepad::domain::{
-    code_colors::CodeLanguage,
-    copied_text::{CopiedText, whole},
-    history::LIMIT,
-    markdown::{LINE_KINDS, LINE_STARTS, MARKS},
-    random_test::{PIECES, Random},
-    style::{Formatting, Highlight, Size, TextColor},
-    written_test::{assert_levels, lines, written},
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::domain::{
+        copied_text::{CopiedText, whole},
+        history::LIMIT,
+        markdown::{LINE_KINDS, LINE_STARTS, MARKS},
+        random_test::{PIECES, Random},
+        style::{Formatting, Highlight, Size, TextColor},
+        written_test::{assert_levels, lines, written},
+    },
 };
 
 #[path = "editing/accordions_test.rs"]

@@ -5,7 +5,6 @@ use std::sync::LazyLock;
 use chrono::{DateTime, Datelike as _, Local, NaiveDate};
 
 use super::domain::{
-    code_colors::CodeLanguage,
     code_indent::CodeIndent,
     export::ExportFormat,
     keeping::Failure,
@@ -19,7 +18,10 @@ use super::domain::{
     style::{Formatting, Highlight, Size, TextColor},
     trash::Kept,
 };
-use crate::core::i18n::{FieldTexts, Language};
+use crate::core::{
+    code_colors::CodeLanguage,
+    i18n::{FieldTexts, Language},
+};
 
 #[cfg(test)]
 #[path = "texts_test.rs"]

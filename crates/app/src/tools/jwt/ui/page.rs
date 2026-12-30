@@ -1,7 +1,7 @@
 //! La page de l'outil : le panneau des pages, la ligne des états, puis les quatre blocs (RG-137,
 //! RG-138, RG-165). Elle ne fait que placer les éléments.
 
-use eframe::egui::{Id, Rect, Ui, UiBuilder};
+use eframe::egui::{Id, Key, Modifiers, Popup, Rect, Ui, UiBuilder};
 
 use super::{actions::Action, pages_panel::PageAction};
 use crate::{
@@ -11,15 +11,18 @@ use crate::{
 
 /// Le plus étroit : le panneau, puis les deux colonnes de blocs.
 const PANEL_MINIMUMS: [f32; 2] = [150.0, 570.0];
-/// Le plus bas : le token, puis sa signature sur une ligne.
-const TOKEN_MINIMUMS: [f32; 2] = [120.0, 130.0];
+/// Le plus bas : l'en-tête, puis la signature sur une ligne.
+const HEADER_MINIMUMS: [f32; 2] = [120.0, 130.0];
+/// Entre le token et les colonnes : l'épaisseur d'une séparation.
+const GAP: f32 = 10.0;
+/// RG-502 : le token avant sa première mesure.
+const TOKEN_HEIGHT: f32 = 80.0;
 
 /// Les séparations à tirer.
 pub struct Splitters {
     panel: Splitter,
-    columns: Splitter,
-    token: Splitter,
-    header: Splitter,
+    content: Splitter,
+    signature: Splitter,
 }
 
 impl Splitters {
@@ -28,11 +31,11 @@ impl Splitters {
             panel: Splitter::new(Direction::Columns, 0.2)
                 .with_minimums(PANEL_MINIMUMS)
                 .with_size(sizes.panel),
-            columns: Splitter::new(Direction::Columns, 0.45).with_size(sizes.columns),
-            token: Splitter::new(Direction::Rows, 0.7)
-                .with_minimums(TOKEN_MINIMUMS)
-                .with_size(sizes.token),
-            header: Splitter::new(Direction::Rows, 0.32).with_size(sizes.header),
+            // RG-503 : le contenu a la plus grande colonne.
+            content: Splitter::new(Direction::Columns, 0.6).with_size(sizes.content),
+            signature: Splitter::new(Direction::Rows, 0.7)
+                .with_minimums(HEADER_MINIMUMS)
+                .with_size(sizes.signature),
         }
     }
 }
@@ -45,9 +48,8 @@ impl JwtTool {
         }
         self.settings.sizes = Sizes {
             panel: self.splitters.panel.size(),
-            columns: self.splitters.columns.size(),
-            token: self.splitters.token.size(),
-            header: self.splitters.header.size(),
+            content: self.splitters.content.size(),
+            signature: self.splitters.signature.size(),
         };
     }
 
@@ -87,19 +89,34 @@ impl JwtTool {
         now: i64,
         actions: &mut Vec<Action>,
     ) {
-        let id = Id::unique("jwt_columns");
-        let [left, right] = self.splitters.columns.show(ui, id, area);
-        // RG-166
-        if let Some(height) = self.signature_height {
-            self.splitters.token.fit_second(height);
+        // RG-544 : `Échap` ferme d'abord un menu ouvert.
+        if self.is_token_enlarged
+            && !Popup::is_any_open(ui.ctx())
+            && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            self.is_token_enlarged = false;
         }
-        let id = Id::unique("jwt_left");
-        let [token, signature] = self.splitters.token.show(ui, id, left);
+        if self.is_token_enlarged {
+            self.show_token(ui, area, texts, actions);
+            return;
+        }
+        // RG-502 : les deux colonnes gardent leur hauteur minimale.
+        let room = area.height() - GAP - HEADER_MINIMUMS.iter().sum::<f32>() - GAP;
+        let height = self.token_height.unwrap_or(TOKEN_HEIGHT).min(room);
+        let (token, rest) = area.split_top_bottom_at_y(area.top() + height.round());
+        let columns = rest.with_min_y(rest.top() + GAP);
+        let id = Id::unique("jwt_columns");
+        let [content, right] = self.splitters.content.show(ui, id, columns);
+        // RG-166, RG-503
+        if let Some(height) = self.signature_height {
+            self.splitters.signature.fit_second(height);
+        }
         let id = Id::unique("jwt_right");
-        let [header, content] = self.splitters.header.show(ui, id, right);
+        let [header, signature] = self.splitters.signature.show(ui, id, right);
+        // RG-543 : la touche Tab suit cet ordre.
         self.show_token(ui, token, texts, actions);
-        self.show_signature(ui, signature, texts, actions);
-        self.show_header(ui, header, texts, actions);
         self.show_content(ui, content, texts, now, actions);
+        self.show_header(ui, header, texts, actions);
+        self.show_signature(ui, signature, texts, actions);
     }
 }

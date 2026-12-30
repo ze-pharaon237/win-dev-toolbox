@@ -4,14 +4,13 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    code_colors::CodeLanguage,
     code_indent::CodeIndent,
     shortcuts::HeldKey,
     style::{Highlight, TextColor},
     trash::Kept,
     visible_lines::SHORT_BLOCK,
 };
-use crate::core::i18n::MEGABYTE;
+use crate::core::{code_colors::CodeLanguage, i18n::MEGABYTE};
 
 #[cfg(test)]
 #[path = "settings_test.rs"]

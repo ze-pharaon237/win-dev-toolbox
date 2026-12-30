@@ -42,6 +42,8 @@ pub struct Texts {
     pub one_day: String,
     pub already_expired: String,
     pub format: String,
+    pub enlarge: String,
+    pub reduce: String,
     pub cancel: String,
     pub update: String,
     pub clear: String,

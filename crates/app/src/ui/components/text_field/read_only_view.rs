@@ -2,12 +2,13 @@
 //! reste fluide (ADR 0017).
 
 use eframe::egui::{
-    FontSelection, Frame, Label, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, WidgetInfo,
-    accesskit::Role,
+    Frame, Label, Rect, RichText, ScrollArea, Sense, TextStyle, Ui, WidgetInfo, accesskit::Role,
 };
 
 use super::{
     Options, TextField,
+    colors::job,
+    columns,
     line_numbers::{count_breaks, show_number},
 };
 
@@ -43,12 +44,10 @@ impl TextField {
             return;
         }
 
-        let font = FontSelection::from(TextStyle::Monospace).resolve(ui.style());
-        let letter = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')).max(1.0);
-        let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_inner_margin;
+        let font = TextStyle::Monospace.resolve(ui.style());
         let gutter = self.gutter(ui, options);
-        let room = area.width() - bar - gutter.leftf();
-        let columns = ((room / letter) as usize).max(1);
+        let columns = columns(ui, area.width() - gutter.leftf());
+        let pieces = self.read_lines.pieces(ui, options.colors, &self.text);
         let is_ready = self
             .rows
             .as_ref()
@@ -84,12 +83,14 @@ impl TextField {
                     let starts_line = start == 0 || self.text[..start].ends_with('\n');
                     let end = starts.get(row + 1).copied().unwrap_or(self.text.len());
                     let line = self.text[start..end].trim_end_matches(['\r', '\n']);
-                    let text = if options.is_masked {
-                        MASK.repeat(line.chars().count())
+                    let label = if options.is_masked {
+                        let text = MASK.repeat(line.chars().count());
+                        Label::new(RichText::new(text).monospace())
                     } else {
-                        line.to_owned()
+                        let color = ui.visuals().text_color();
+                        let range = start..start + line.len();
+                        Label::new(job(&self.text, range, &pieces, &font, color))
                     };
-                    let label = Label::new(RichText::new(text).monospace());
                     let frame = Frame::NONE.inner_margin(gutter);
                     let place = frame
                         .show(ui, |ui| ui.add(label.selectable(false).extend()).rect)

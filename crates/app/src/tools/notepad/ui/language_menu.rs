@@ -8,12 +8,14 @@ use super::{
     bar_menu::{self, Item},
     formatting_bar::formatted,
 };
-use crate::tools::notepad::{
-    domain::{
-        code_colors::CodeLanguage, code_indent::CodeIndent, line_kind::LineKind, note_text::Lines,
-        outline, style::Style,
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::{
+        domain::{
+            code_indent::CodeIndent, line_kind::LineKind, note_text::Lines, outline, style::Style,
+        },
+        texts::Texts,
     },
-    texts::Texts,
 };
 
 /// `button` ouvre le menu. `is_asked` : son raccourci vient d'être pressé.

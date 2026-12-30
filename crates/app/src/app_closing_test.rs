@@ -345,6 +345,8 @@ fn the_jwt_tool_asks_and_keeps_its_pages() {
     drop(fields);
     harness.run();
     harness.event(Input::Paste("fake.token.text".to_owned()));
+    // RG-502 : la carte du token s'agrandit pour son message, en quelques images de plus.
+    harness.run_steps(6);
     harness.run();
     let mut bench = Bench {
         script: Rc::default(),

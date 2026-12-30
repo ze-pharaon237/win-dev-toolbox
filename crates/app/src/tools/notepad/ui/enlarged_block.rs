@@ -9,12 +9,12 @@ use super::{
     language_menu,
     note_editor::{EditorOptions, NoteEditor, NoteRequest},
 };
-use crate::tools::notepad::{
-    domain::{
-        code_colors::CodeLanguage, copied_text::CopiedText, editing::Editing, outline,
-        shortcuts::HeldKey,
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::{
+        domain::{copied_text::CopiedText, editing::Editing, outline, shortcuts::HeldKey},
+        texts::Texts,
     },
-    texts::Texts,
 };
 
 pub struct EnlargedBlock {

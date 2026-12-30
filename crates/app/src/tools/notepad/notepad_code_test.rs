@@ -3,9 +3,10 @@
 use eframe::egui::{Color32, Shape};
 
 use super::{
-    domain::{code_colors::CodeLanguage, code_indent::CodeIndent, settings::ShortBlock},
+    domain::{code_indent::CodeIndent, settings::ShortBlock},
     *,
 };
+use crate::core::code_colors::CodeLanguage;
 
 const ALT: Modifiers = Modifiers::ALT;
 

@@ -3,16 +3,18 @@
 use std::{ops::Range, sync::Arc};
 
 use super::{Editing, Selection};
-use crate::tools::notepad::domain::{
-    code_colors::CodeLanguage,
-    code_indent::CodeIndent,
-    copied_text,
-    history::Group,
-    json_layout,
-    line::Line,
-    line_kind::{CodeLine, LineKind},
-    note_text::{Lines, Place},
-    outline,
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::domain::{
+        code_indent::CodeIndent,
+        copied_text,
+        history::Group,
+        json_layout,
+        line::Line,
+        line_kind::{CodeLine, LineKind},
+        note_text::{Lines, Place},
+        outline,
+    },
 };
 
 impl Editing {
