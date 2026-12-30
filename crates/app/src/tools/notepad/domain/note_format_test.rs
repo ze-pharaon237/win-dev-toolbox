@@ -21,7 +21,10 @@ fn body(written: &str) -> &str {
 
 fn random_note(random: &mut Random) -> Note {
     let count = 1 + random.below(8);
-    note((0..count).map(|_| random.line()))
+    Note {
+        name: "Journal".to_owned(),
+        lines: random.lines(count),
+    }
 }
 
 // RG-377 : relu à l'identique, même avec les fins de ligne et la marque de début de Windows.
@@ -129,6 +132,96 @@ fn a_file_that_is_not_a_note_is_refused() {
     assert_eq!(read(&[0xff, 0xfe, 0]), Err(FormatError::NotANote));
     let newer = read(b"ngblays-note: 2\nname: a\n---\n");
     assert_eq!(newer, Err(FormatError::Newer));
+}
+
+/// L'exemple de la fiche, avec un accordéon sous une tâche et du code qui contient du code.
+const EXAMPLE: &str = "\
+<details open date=2026-12-23><summary><c:blue>Mercredi 23</c> décembre 2026</summary>
+La version **1.4.2** est prête.
+- [ ] Vérifier la sauvegarde
+  - [x] Base de test
+    <details><summary>Détails</summary>
+    </details>
+  - puce
+```java
+return charger(cle, 600);
+```
+````
+```
+  </details>
+````
+</details>
+- 
+- [ ] 
+- \\[ ] une puce
+fin
+";
+
+// RG-333, RG-337, RG-341, RG-378 : chaque type de ligne, son niveau et ce qu'il retient.
+#[test]
+fn every_kind_of_line_is_written_and_read() {
+    let source = format!("ngblays-note: 1\nname: Journal\n---\n{EXAMPLE}");
+    let found = read(source.as_bytes()).expect("a note");
+    let date = NaiveDate::from_ymd_opt(2026, 12, 23);
+    let code = |language: Option<&str>, starts_block| {
+        LineKind::Code(CodeLine {
+            language: language.map(Arc::from),
+            starts_block,
+            is_expanded: false,
+        })
+    };
+    let accordion = |is_open, date| LineKind::Accordion(Accordion { is_open, date });
+    let done = LineKind::Task { is_done: true };
+    let expected = [
+        (0, accordion(true, date), "Mercredi 23 décembre 2026"),
+        (1, LineKind::Text, "La version 1.4.2 est prête."),
+        (1, LineKind::TASK, "Vérifier la sauvegarde"),
+        (2, done, "Base de test"),
+        (3, accordion(false, None), "Détails"),
+        (2, LineKind::Bullet, "puce"),
+        (1, code(Some("java"), true), "return charger(cle, 600);"),
+        (1, code(None, true), "```"),
+        (1, code(None, false), "  </details>"),
+        (0, LineKind::Bullet, ""),
+        (0, LineKind::TASK, ""),
+        (0, LineKind::Bullet, "[ ] une puce"),
+        (0, LineKind::Text, "fin"),
+    ];
+    let lines = found.lines.iter();
+    let lines: Vec<_> = lines
+        .map(|line| (line.level(), line.kind().clone(), line.text()))
+        .collect();
+    assert_eq!(lines, expected);
+    assert_eq!(write(&found), source);
+}
+
+// Un éditeur enlève souvent les espaces en fin de ligne. Et un fichier coupé garde ce qu'il a.
+#[test]
+fn a_file_changed_by_hand_is_understood() {
+    for (source, expected) in [
+        ("-\n- [ ]\n- [x]\n", "- \n- [ ] \n- [x] \n"),
+        ("```java\nun\n", "```java\nun\n```\n"),
+        ("```\n```\n", "```\n\n```\n"),
+        (
+            "<details><summary>a</summary>\nb\n",
+            "<details><summary>a</summary>\nb\n</details>\n",
+        ),
+        // Rien ne contient ces lignes.
+        ("    mot\n", "\\    mot\n"),
+        ("</details>\n", "\\</details>\n"),
+        (
+            "<details class=a><summary>b</summary>\n",
+            "\\<details class=a>\\<summary>b\\</summary>\n",
+        ),
+        (
+            "<details date=2026-13-45><summary>b</summary>\n",
+            "\\<details date=2026-13-45>\\<summary>b\\</summary>\n",
+        ),
+    ] {
+        let file = format!("ngblays-note: 1\nname: a\n---\n{source}");
+        let found = read(file.as_bytes()).expect("a note");
+        assert_eq!(body(&write(&found)), expected, "{source}");
+    }
 }
 
 #[test]

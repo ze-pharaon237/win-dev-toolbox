@@ -20,6 +20,7 @@ use super::{
         note_text::Place,
         random_test::Random,
         style::{Formatting, Highlight, Size, Style, TextColor},
+        written_test::{assert_levels, lines, written},
     },
     *,
 };
@@ -29,8 +30,14 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "notepad_lines_test.rs"]
+mod notepad_lines_test;
 #[path = "notepad_saving_test.rs"]
 mod notepad_saving_test;
+#[path = "notepad_shortcuts_test.rs"]
+mod notepad_shortcuts_test;
+#[path = "notepad_views_test.rs"]
+mod notepad_views_test;
 
 /// Le temps d'une image, en secondes.
 const STEP: f32 = 0.05;
@@ -89,6 +96,45 @@ impl Bench {
         bench
     }
 
+    /// Une note écrite comme dans son fichier.
+    fn of(body: &str) -> Self {
+        let mut bench = Self::new("");
+        bench.note().editing = Editing::new(lines(body));
+        bench.note().editor = NoteEditor::at_line(0);
+        bench.note().tasks_left = TasksLeft::default();
+        bench.harness.run_steps(4);
+        bench
+    }
+
+    /// La note, comme dans son fichier.
+    fn body(&mut self) -> String {
+        written(self.note().editing.text().lines())
+    }
+
+    fn cursor(&mut self) -> Place {
+        self.note().editing.selection().cursor
+    }
+
+    fn put_cursor(&mut self, line: usize, at: usize) {
+        self.note().editing.move_to(Place::new(line, at), false);
+        self.harness.run_steps(2);
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.harness.query_all_by_label(name).next().is_some()
+    }
+
+    fn rect(&self, name: &str) -> Rect {
+        self.harness.get_by_label(name).rect()
+    }
+
+    /// Les lignes affichées.
+    fn shown(&self) -> Vec<String> {
+        let editor = self.harness.get_by_role(Role::MultilineTextInput);
+        let text = editor.value().unwrap_or_default();
+        text.split('\n').map(str::to_owned).collect()
+    }
+
     /// Le thread de l'outil répond quand il veut.
     fn wait(&mut self, is_done: impl Fn(&NotepadTool) -> bool) {
         for _ in 0..5000 {
@@ -133,8 +179,28 @@ impl Bench {
         self.harness.run_steps(3);
     }
 
+    /// Comme Windows : la touche, puis son caractère, dans la même image.
     fn type_text(&mut self, text: &str) {
-        self.event(Input::Text(text.to_owned()));
+        for letter in text.chars() {
+            let name = match letter {
+                ' ' => "Space".to_owned(),
+                _ => letter.to_uppercase().to_string(),
+            };
+            let press = |pressed| {
+                Key::from_name(&name).map(|key| Input::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers: Modifiers::NONE,
+                })
+            };
+            let events = &mut self.harness.input_mut().events;
+            events.extend(press(true));
+            events.push(Input::Text(letter.to_string()));
+            events.extend(press(false));
+        }
+        self.harness.run_steps(3);
     }
 
     fn paste(&mut self, text: &str) {
@@ -356,6 +422,15 @@ fn any_sequence_of_actions_is_safe() {
         Key::Backspace,
         Key::Delete,
         Key::Enter,
+        Key::Tab,
+    ];
+    let buttons = [
+        "Gras",
+        "Aujourd'hui",
+        "Accordéon",
+        "Tâche",
+        "Puce",
+        "Bloc de code",
     ];
     for _ in 0..500 {
         let area = bench.editor();
@@ -369,11 +444,12 @@ fn any_sequence_of_actions_is_safe() {
             3 => bench.type_text(&random.text()),
             4 | 5 => bench.click_with(place, PointerButton::Primary, modifiers),
             6 => bench.scroll(place, 900.0 - 20.0 * y),
-            7 => bench.click("Gras"),
+            7 => bench.click(random.pick(&buttons)),
             _ => bench.press(modifiers, random.pick(&keys)),
         }
         let note = bench.note();
         assert!(note.editor.top_line() < note.editing.text().lines().len());
+        assert_levels(note.editing.text().lines());
     }
 }
 
@@ -549,7 +625,14 @@ fn every_button_is_large_enough() {
         "Choisir la couleur",
         "Surlignage : Jaune",
         "Choisir le surlignage",
-        "Mettre en forme en tapant",
+        "Aide",
+        "Aujourd'hui",
+        "Un autre jour",
+        "Accordéon",
+        "Tâche",
+        "Puce",
+        "Bloc de code",
+        "0 à faire",
     ] {
         let rect = bench.harness.get_by_label(name).rect();
         assert!(rect.height() >= 28.0 && rect.width() >= 24.0, "{name}");
@@ -558,6 +641,66 @@ fn every_button_is_large_enough() {
     let rect = bench.harness.get_by_label("Gras").rect();
     bench.click_at(rect.left_top() + vec2(1.0, 1.0));
     assert_eq!(bench.formatted(bold()), ["un deux"]);
+}
+
+// RG-392 : chaque bord d'un bouton agit. Au-dessus et en dessous, rien ne change, après les 5 pixels
+// de tolérance d'egui.
+#[test]
+fn a_bar_button_acts_up_to_its_edge_only() {
+    for name in [
+        "Gras",
+        "Italique",
+        "Souligné",
+        "Barré",
+        "Code dans le texte",
+        "Couleur : Rouge",
+        "Surlignage : Jaune",
+        "Aujourd'hui",
+        "Accordéon",
+        "Tâche",
+        "Puce",
+        "Bloc de code",
+    ] {
+        let mut bench = Bench::of("mot\n");
+        bench.press(CTRL, Key::A);
+        let rect = bench.rect(name);
+        for outside in [
+            rect.center_top() - vec2(0.0, 6.0),
+            rect.center_bottom() + vec2(0.0, 6.0),
+        ] {
+            bench.click_at(outside);
+            assert_eq!(bench.body(), "mot\n", "{name}");
+        }
+        for inside in [
+            rect.left_top() + vec2(1.0, 1.0),
+            rect.right_bottom() - vec2(1.0, 1.0),
+        ] {
+            let mut bench = Bench::of("mot\n");
+            bench.press(CTRL, Key::A);
+            bench.click_at(inside);
+            assert_ne!(bench.body(), "mot\n", "{name}");
+        }
+    }
+    // Ceux qui ouvrent quelque chose, et ce qui apparaît.
+    for (name, opened) in [
+        ("Taille : Normal", "Petit"),
+        ("Choisir la couleur", "Orange"),
+        ("Choisir le surlignage", "Jaune"),
+        ("Un autre jour", "Choisir une date…"),
+        ("Aide", "**texte**"),
+        ("0 à faire", "Aucune tâche à faire dans cette note."),
+    ] {
+        let mut bench = Bench::of("mot\n");
+        let rect = bench.rect(name);
+        bench.click_at(rect.center_top() - vec2(0.0, 6.0));
+        bench.click_at(rect.center_bottom() + vec2(0.0, 6.0));
+        assert!(!bench.has(opened), "{name}");
+        bench.click_at(rect.left_top() + vec2(1.0, 1.0));
+        assert!(bench.has(opened), "{name}");
+        let mut bench = Bench::of("mot\n");
+        bench.click_at(rect.right_bottom() - vec2(1.0, 1.0));
+        assert!(bench.has(opened), "{name}");
+    }
 }
 
 // RG-325 : au clavier.
@@ -634,7 +777,7 @@ fn the_help_shows_every_syntax() {
     let mut bench = Bench::new("");
     let first = "**texte**";
     assert!(bench.harness.query_by_label(first).is_none());
-    bench.click("Mettre en forme en tapant");
+    bench.click("Aide");
     for (mark, _) in markdown::MARKS {
         let typed = format!("{mark}texte{mark}");
         let mut found = bench.harness.get_all_by_label(&typed);
@@ -642,6 +785,10 @@ fn the_help_shows_every_syntax() {
     }
     for (mark, _) in markdown::LINE_STARTS {
         bench.harness.get_by_label(&format!("{mark}texte"));
+    }
+    for (mark, _) in &markdown::LINE_KINDS {
+        let typed = [format!("{mark}texte"), (*mark).to_owned()];
+        assert!(typed.iter().any(|typed| bench.has(typed)), "{mark}");
     }
     for name in ["Souligné", "Barré", "Taille : Titre"] {
         assert!(bench.harness.query_all_by_label(name).next().is_some());
@@ -654,6 +801,33 @@ fn the_help_shows_every_syntax() {
     let place = bench.row(5, 10.0);
     bench.click_at(place);
     assert!(bench.harness.query_by_label(first).is_none());
+}
+
+// RG-413 : tous les gestes, dans les deux langues, entiers à la taille minimale de la fenêtre.
+#[test]
+fn the_help_shows_what_cannot_be_guessed() {
+    for (language, help, page) in [
+        (Language::French, "Aide", "Clavier et souris"),
+        (Language::English, "Help", "Keyboard and mouse"),
+    ] {
+        let folder = AppFolder::new(None);
+        let mut bench = Bench::with(&folder, language, Arc::new(|| {}));
+        bench.click(help);
+        bench.click(page);
+        let texts = Texts::of(language);
+        let gestures = texts.gestures(&NotepadSettings::default());
+        let effects = gestures.iter().map(|(_, effect)| *effect);
+        let window = Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0));
+        for text in effects.chain(texts.gesture_notes.iter().map(String::as_str)) {
+            let place = bench.rect(text);
+            assert!(window.contains_rect(place), "{text} {place:?}");
+        }
+        // Rouverte, elle montre la même page.
+        bench.press(Modifiers::NONE, Key::Escape);
+        assert!(!bench.has(page));
+        bench.click(help);
+        assert!(bench.has(gestures[0].1));
+    }
 }
 
 // Une ligne de 1 Mo sans retour à la ligne reste modifiable, au début comme à la fin.
@@ -689,7 +863,7 @@ fn composed_input_is_accepted() {
 fn the_tool_speaks_english_too() {
     let folder = AppFolder::new(None);
     let bench = Bench::with(&folder, Language::English, Arc::new(|| {}));
-    for name in ["Bold", "Underline", "Inline code", "Format as you type"] {
+    for name in ["Bold", "Underline", "Inline code", "Help"] {
         bench.harness.get_by_label(name);
     }
 }

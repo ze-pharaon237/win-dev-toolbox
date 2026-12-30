@@ -3,14 +3,16 @@
 
 use std::{ops::Range, sync::Arc};
 
-use eframe::egui::{Galley, Ui, text::LayoutJob};
+use eframe::egui::{Galley, Ui, Vec2, text::LayoutJob, vec2};
 
-use super::super::formatted_text;
+use super::{
+    super::formatted_text,
+    line_room::{Room, rooms},
+};
 use crate::tools::notepad::domain::{
     history::Splice,
     line::Line,
     note_text::{NoteText, Place},
-    style::Style,
 };
 
 #[cfg(test)]
@@ -22,6 +24,8 @@ const LONG_LINE: usize = 10 * 1024;
 const SLICE: usize = 2000;
 /// Où chercher un espace avant de couper n'importe où.
 const SEARCH: usize = 200;
+/// Même au dixième niveau, dans une fenêtre étroite.
+const LEAST_WIDTH: f32 = 80.0;
 /// Entre deux lignes de la note.
 const GAP: f32 = 4.0;
 /// Pour estimer la hauteur d'une ligne jamais affichée.
@@ -42,39 +46,47 @@ struct Slice {
 
 struct LaidLine {
     line: Arc<Line>,
+    room: Room,
+    /// Celle du texte.
+    width: f32,
+    /// Celle du texte et de l'écart qui suit.
     height: f32,
     /// Vide pour une ligne ordinaire.
     slices: Vec<Slice>,
 }
 
 impl LaidLine {
-    fn new(line: &Arc<Line>, width: f32) -> Self {
+    /// Sa place n'est connue qu'ensuite (`refresh_rooms`).
+    fn new(line: &Arc<Line>, room: Room, width: f32) -> Self {
         let mut laid = Self {
             line: Arc::clone(line),
+            room,
+            width,
             height: 0.0,
             slices: Vec::new(),
         };
         if line.text().len() > LONG_LINE {
             laid.slices = cut(line.text(), 0..line.text().len(), width);
         }
-        laid.add_heights(width);
+        laid.add_heights();
         laid
     }
 
-    fn add_heights(&mut self, width: f32) {
+    fn add_heights(&mut self) {
         self.height = if self.slices.is_empty() {
-            estimate(self.line.text().len(), width) + GAP
+            estimate(self.line.text().len(), self.width) + GAP
         } else {
             self.slices.iter().map(|slice| slice.height).sum::<f32>() + GAP
         };
     }
 
     /// La ligne a changé. D'une ligne très longue, seules les tranches touchées sont refaites.
-    fn update(&mut self, line: &Arc<Line>, width: f32) {
+    fn update(&mut self, line: &Arc<Line>) {
+        let (room, width) = (self.room, self.width);
         if self.slices.is_empty() || line.text().len() <= LONG_LINE {
             let height = self.height;
             let was_ordinary = self.slices.is_empty();
-            *self = Self::new(line, width);
+            *self = Self::new(line, room, width);
             if was_ordinary && self.slices.is_empty() {
                 // Plus juste que l'estimation, en attendant la mise en page.
                 self.height = height;
@@ -102,7 +114,15 @@ impl LaidLine {
         self.slices
             .splice(first..last, cut(line.text(), middle, width));
         self.line = Arc::clone(line);
-        self.add_heights(width);
+        self.add_heights();
+    }
+
+    /// Avec ce qui l'entoure. Rien pour une ligne cachée.
+    fn whole_height(&self) -> f32 {
+        if self.room.is_hidden {
+            return 0.0;
+        }
+        self.room.above + self.height + self.room.below
     }
 }
 
@@ -146,12 +166,23 @@ pub struct LineLayout {
     /// Où commence chaque ligne, en points depuis le début de la note.
     tops: Vec<f64>,
     is_stale: bool,
+    /// Un type, un niveau ou le nombre de lignes a changé.
+    is_moved: bool,
+    /// RG-345 : un bloc de code agrandi, sans cadre ni ligne cachée.
+    is_bare: bool,
     width: f32,
     /// Une autre densité d'écran change légèrement les hauteurs.
     pixels_per_point: f32,
 }
 
 impl LineLayout {
+    pub fn bare() -> Self {
+        Self {
+            is_bare: true,
+            ..Self::default()
+        }
+    }
+
     pub fn set_width(&mut self, width: f32, pixels_per_point: f32) {
         if self.width == width && self.pixels_per_point == pixels_per_point {
             return;
@@ -159,7 +190,27 @@ impl LineLayout {
         self.width = width;
         self.pixels_per_point = pixels_per_point;
         for laid in &mut self.lines {
-            *laid = LaidLine::new(&laid.line, width);
+            laid.width = 0.0;
+        }
+        self.is_moved = true;
+    }
+
+    /// Redonne sa place à chaque ligne. Seules celles dont la largeur change sont à remettre en page.
+    fn refresh_rooms(&mut self, text: &NoteText) {
+        if !std::mem::take(&mut self.is_moved) {
+            return;
+        }
+        let rooms = if self.is_bare {
+            vec![Room::default(); self.lines.len()]
+        } else {
+            rooms(text.lines())
+        };
+        for (laid, room) in self.lines.iter_mut().zip(rooms) {
+            laid.room = room;
+            let width = (self.width - room.left - room.right).max(LEAST_WIDTH);
+            if laid.width != width {
+                *laid = LaidLine::new(&laid.line, room, width);
+            }
         }
         self.is_stale = true;
     }
@@ -168,12 +219,12 @@ impl LineLayout {
     pub fn follow(&mut self, text: &NoteText, splices: &[Splice]) {
         if self.lines.is_empty() {
             let lines = text.lines().iter();
-            self.lines = lines.map(|line| LaidLine::new(line, self.width)).collect();
-            self.is_stale = true;
-            return;
+            let lines = lines.map(|line| LaidLine::new(line, Room::default(), 0.0));
+            self.lines = lines.collect();
+            self.is_moved = true;
         }
         let Some(first) = splices.iter().map(|splice| splice.start).min() else {
-            return;
+            return self.refresh_rooms(text);
         };
         let empty = Arc::default();
         let mut untouched_end = usize::MAX;
@@ -185,7 +236,8 @@ impl LineLayout {
             } = *splice;
             let common = removed.min(added);
             if removed != added {
-                let new = (common..added).map(|_| LaidLine::new(&empty, self.width));
+                let new = (common..added).map(|_| LaidLine::new(&empty, Room::default(), 0.0));
+                self.is_moved = true;
                 self.lines.splice(start + common..start + removed, new);
             }
             untouched_end = untouched_end.min(self.lines.len() - start - added);
@@ -193,11 +245,15 @@ impl LineLayout {
         // Plusieurs modifications peuvent se suivre : seul l'état final compte.
         for index in first..self.lines.len() - untouched_end {
             let line = text.line(index);
-            if !Arc::ptr_eq(&self.lines[index].line, line) {
-                self.lines[index].update(line, self.width);
+            let laid = &mut self.lines[index];
+            if !Arc::ptr_eq(&laid.line, line) {
+                let old = &laid.line;
+                self.is_moved |= old.kind() != line.kind() || old.level() != line.level();
+                laid.update(line);
             }
         }
         self.is_stale = true;
+        self.refresh_rooms(text);
     }
 
     fn range(&self, piece: Piece) -> Range<usize> {
@@ -210,19 +266,34 @@ impl LineLayout {
         start..start + laid.slices[piece.slice].length
     }
 
-    /// Faux pour un morceau d'avant, que la dernière modification a fait disparaître.
+    /// Faux pour un morceau d'avant, que la dernière modification a fait disparaître ou a caché.
     pub fn contains(&self, piece: Piece) -> bool {
         let laid = self.lines.get(piece.line);
-        laid.is_some_and(|laid| piece.slice < laid.slices.len().max(1))
+        laid.is_some_and(|laid| !laid.room.is_hidden && piece.slice < laid.slices.len().max(1))
     }
 
-    pub fn last(&self) -> Piece {
-        let line = self.lines.len().saturating_sub(1);
+    /// Le dernier morceau visible de cette ligne ou d'une ligne plus haut.
+    pub fn nearest(&self, line: usize) -> Piece {
+        let mut line = line.min(self.lines.len().saturating_sub(1));
+        // La première ligne n'est jamais cachée.
+        while line > 0 && self.lines[line].room.is_hidden {
+            line -= 1;
+        }
         let slices = self.lines.get(line).map_or(0, |laid| laid.slices.len());
         Piece {
             line,
             slice: slices.saturating_sub(1),
         }
+    }
+
+    /// La place du texte de ce morceau, depuis son coin en haut à gauche.
+    pub fn text_place(&self, piece: Piece) -> Vec2 {
+        let room = &self.lines[piece.line].room;
+        vec2(room.left, if piece.slice == 0 { room.above } else { 0.0 })
+    }
+
+    pub fn room(&self, line: usize) -> Room {
+        self.lines[line].room
     }
 
     pub fn is_last_of_line(&self, piece: Piece) -> bool {
@@ -236,10 +307,9 @@ impl LineLayout {
                 ..piece
             });
         }
-        (piece.line + 1 < self.lines.len()).then_some(Piece {
-            line: piece.line + 1,
-            slice: 0,
-        })
+        let mut below = piece.line + 1..self.lines.len();
+        let line = below.find(|line| !self.lines[*line].room.is_hidden)?;
+        Some(Piece { line, slice: 0 })
     }
 
     pub fn previous(&self, piece: Piece) -> Option<Piece> {
@@ -249,11 +319,7 @@ impl LineLayout {
                 ..piece
             });
         }
-        let line = piece.line.checked_sub(1)?;
-        Some(Piece {
-            line,
-            slice: self.lines[line].slices.len().saturating_sub(1),
-        })
+        piece.line.checked_sub(1).map(|line| self.nearest(line))
     }
 
     /// Le morceau qui contient cet endroit, et la place dans ce morceau, en octets.
@@ -290,15 +356,17 @@ impl LineLayout {
         let laid = &mut self.lines[piece.line];
         let visuals = ui.visuals();
         let mut job = LayoutJob::default();
-        job.wrap.max_width = self.width;
+        job.wrap.max_width = laid.width;
         // Sinon, l'espace que je viens de taper en fin de ligne ne se verrait pas.
         job.keep_trailing_whitespace = true;
         for (part, style) in laid.line.runs_in(range) {
-            let format = formatted_text::format(visuals, style);
+            let format = formatted_text::line_format(visuals, laid.line.kind(), style);
             job.append(&laid.line.text()[part], 0.0, format);
         }
         if job.is_empty() {
-            job.append("", 0.0, formatted_text::format(visuals, Style::default()));
+            let style = laid.line.style_before(0);
+            let format = formatted_text::line_format(visuals, laid.line.kind(), style);
+            job.append("", 0.0, format);
         }
         let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
         let gap = if is_last { GAP } else { 0.0 };
@@ -314,14 +382,18 @@ impl LineLayout {
         galley
     }
 
-    /// Avec l'écart qui le sépare du suivant.
+    /// Avec ce qui l'entoure, et l'écart qui le sépare du suivant.
     pub fn height(&self, piece: Piece) -> f32 {
         let laid = &self.lines[piece.line];
-        match laid.slices.get(piece.slice) {
-            Some(slice) if self.is_last_of_line(piece) => slice.height + GAP,
-            Some(slice) => slice.height,
-            None => laid.height,
-        }
+        let Some(slice) = laid.slices.get(piece.slice) else {
+            return laid.whole_height();
+        };
+        let below = if self.is_last_of_line(piece) {
+            GAP + laid.room.below
+        } else {
+            0.0
+        };
+        self.text_place(piece).y + slice.height + below
     }
 
     fn refresh(&mut self) {
@@ -333,7 +405,7 @@ impl LineLayout {
         let mut top = 0.0;
         for laid in &self.lines {
             self.tops.push(top);
-            top += f64::from(laid.height);
+            top += f64::from(laid.whole_height());
         }
         self.tops.push(top);
     }
@@ -347,7 +419,10 @@ impl LineLayout {
     pub fn top(&mut self, piece: Piece) -> f64 {
         self.refresh();
         let before = self.lines[piece.line].slices.iter().take(piece.slice);
-        let inside: f32 = before.map(|slice| slice.height).sum();
+        let mut inside: f32 = before.map(|slice| slice.height).sum();
+        if piece.slice > 0 {
+            inside += self.lines[piece.line].room.above;
+        }
         self.tops[piece.line] + f64::from(inside)
     }
 
@@ -356,14 +431,11 @@ impl LineLayout {
         self.refresh();
         let height = height.max(0.0);
         let line = self.tops.partition_point(|top| *top <= height);
-        let line = line.saturating_sub(1).min(self.lines.len() - 1);
+        let line = self.nearest(line.saturating_sub(1)).line;
         let mut rest = (height - self.tops[line]) as f32;
         let mut piece = Piece { line, slice: 0 };
-        for slice in &self.lines[line].slices {
-            if rest < slice.height || self.is_last_of_line(piece) {
-                break;
-            }
-            rest -= slice.height;
+        while !self.is_last_of_line(piece) && rest >= self.height(piece) {
+            rest -= self.height(piece);
             piece.slice += 1;
         }
         (piece, rest)

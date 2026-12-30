@@ -1,12 +1,18 @@
 //! Le fichier d'une note : du Markdown et quelques balises (RG-359, RG-377, RG-381). Sans egui (RG-19).
-//! La lecture et l'écriture sont ici, et seulement ici. L'échappement est celui du format entier : les
-//! lignes des prochaines livraisons (`- `, `<details>`…) sont déjà protégées.
+//! La lecture et l'écriture sont ici, et seulement ici.
+//!
+//! Ce qui est placé sous une tâche ou une puce a deux espaces de retrait par niveau. Ce qui est dans un
+//! accordéon est entre `<details>` et `</details>`, et son retrait repart de zéro.
 
 use std::{str, sync::Arc};
 
+use chrono::NaiveDate;
+
 use super::{
     line::Line,
+    line_kind::{Accordion, CodeLine, LineKind},
     note_text::Lines,
+    outline::{self, DEEPEST},
     style::{Highlight, Size, Style, TextColor},
 };
 
@@ -21,7 +27,20 @@ const HEADER_END: &str = "---";
 /// La plus longue balise connue est bien plus courte. Évite de parcourir toute une ligne pour chaque `<`.
 const LONGEST_TAG: usize = 24;
 /// Les balises des accordéons.
-const LINE_TAGS: [&str; 4] = ["<details", "</details>", "<summary>", "</summary>"];
+const LINE_TAGS: [&str; 4] = [DETAILS, DETAILS_END, SUMMARY, SUMMARY_END];
+const DETAILS: &str = "<details";
+const DETAILS_END: &str = "</details>";
+const SUMMARY: &str = "<summary>";
+const SUMMARY_END: &str = "</summary>";
+const OPEN: &str = "open";
+const DATE: &str = "date=";
+const DATE_FORMAT: &str = "%Y-%m-%d";
+const TASK: &str = "- [ ] ";
+const DONE_TASK: &str = "- [x] ";
+const BULLET: &str = "- ";
+const INDENT: &str = "  ";
+/// Entoure un bloc de code. Plus long si le code en contient déjà un.
+const SHORTEST_FENCE: usize = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Note {
@@ -44,10 +63,7 @@ pub fn write(note: &Note) -> String {
         "{HEADER}{VERSION}\n{NAME}{}\n{HEADER_END}\n",
         note.name
     ));
-    for line in &note.lines {
-        write_line(&mut out, line);
-        out.push('\n');
-    }
+    write_lines(&mut out, &note.lines);
     out
 }
 
@@ -78,16 +94,110 @@ pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
             name = written.to_owned();
         }
     }
-    let mut lines: Lines = lines.map(|line| Arc::new(read_line(line))).collect();
-    if lines.is_empty() {
-        lines.push(Arc::default());
-    }
-    Ok(Note { name, lines })
+    Ok(Note {
+        name,
+        lines: Reader::read(lines),
+    })
 }
 
 // --- Écrire ---
 
-fn write_line(out: &mut String, line: &Line) {
+fn write_lines(out: &mut String, lines: &Lines) {
+    // Le niveau des accordéons pas encore fermés.
+    let mut open: Vec<u8> = Vec::new();
+    let mut fence = String::new();
+    for (at, line) in lines.iter().enumerate() {
+        while open.last().is_some_and(|level| *level >= line.level()) {
+            close_accordion(out, &mut open);
+        }
+        let indent = INDENT.repeat(usize::from(line.level() - base(&open)));
+        match line.kind() {
+            LineKind::Code(code) => {
+                let end = outline::block_end(lines, at);
+                if outline::starts_block(lines, at) {
+                    fence = format!("{indent}{}", fence_of(&lines[at..end]));
+                    out.push_str(&fence);
+                    out.push_str(code.language.as_deref().unwrap_or_default());
+                    out.push('\n');
+                }
+                // Tel quel, sans retrait ni échappement.
+                out.push_str(line.text());
+                out.push('\n');
+                if end == at + 1 {
+                    out.push_str(&fence);
+                    out.push('\n');
+                }
+                continue;
+            }
+            LineKind::Accordion(accordion) => {
+                out.push_str(&indent);
+                out.push_str(DETAILS);
+                if accordion.is_open {
+                    out.push(' ');
+                    out.push_str(OPEN);
+                }
+                if let Some(date) = accordion.date {
+                    out.push_str(&format!(" {DATE}{}", date.format(DATE_FORMAT)));
+                }
+                out.push('>');
+                out.push_str(SUMMARY);
+                write_text(out, line);
+                out.push_str(SUMMARY_END);
+                open.push(line.level());
+            }
+            kind => {
+                out.push_str(&indent);
+                out.push_str(match kind {
+                    LineKind::Task { is_done: false } => TASK,
+                    LineKind::Task { is_done: true } => DONE_TASK,
+                    LineKind::Bullet => BULLET,
+                    _ => "",
+                });
+                write_text(out, line);
+            }
+        }
+        out.push('\n');
+    }
+    while !open.is_empty() {
+        close_accordion(out, &mut open);
+    }
+}
+
+/// Le niveau qui n'a pas de retrait.
+fn base(open: &[u8]) -> u8 {
+    open.last().map_or(0, |level| level + 1)
+}
+
+fn close_accordion(out: &mut String, open: &mut Vec<u8>) {
+    if let Some(level) = open.pop() {
+        out.push_str(&INDENT.repeat(usize::from(level - base(open))));
+        out.push_str(DETAILS_END);
+        out.push('\n');
+    }
+}
+
+/// Un accent grave de plus que le plus long début de ligne du code, comme en Markdown.
+fn fence_of(block: &[Arc<Line>]) -> String {
+    let marks = block.iter().map(|line| fence_length(line.text()) + 1);
+    let length = marks.max().unwrap_or_default().max(SHORTEST_FENCE);
+    "`".repeat(length)
+}
+
+fn fence_length(line: &str) -> usize {
+    let line = line.trim_start().bytes();
+    line.take_while(|byte| *byte == b'`').count()
+}
+
+/// Sinon, une puce serait relue comme une tâche.
+fn looks_like_task(bullet: &str) -> bool {
+    [TASK, DONE_TASK].iter().any(|task| {
+        let rest = bullet.strip_prefix(task[BULLET.len()..].trim_end());
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+    })
+}
+
+fn write_text(out: &mut String, line: &Line) {
+    let hides_task = *line.kind() == LineKind::Bullet && looks_like_task(line.text());
     let mut style = Style::default();
     for (range, next_style) in line.runs() {
         write_change(out, style, next_style);
@@ -100,7 +210,8 @@ fn write_line(out: &mut String, line: &Line) {
             // La plupart des caractères n'ont jamais de sens dans le format.
             if letter.is_ascii_punctuation() || letter == ' ' {
                 let rest = &part[at..];
-                if must_escape(letter, rest, is_line_start && at == 0) {
+                let is_first = is_line_start && at == 0;
+                if must_escape(letter, rest, is_first) || (is_first && hides_task) {
                     out.push_str(&part[copied..at]);
                     out.push('\\');
                     copied = at;
@@ -166,6 +277,136 @@ fn write_change(out: &mut String, from: Style, to: Style) {
 }
 
 // --- Lire ---
+
+struct Fence {
+    /// Ce qui le ferme.
+    marks: String,
+    code: CodeLine,
+    level: u8,
+}
+
+/// Les lignes déjà lues, et ce qui n'est pas encore fermé.
+#[derive(Default)]
+struct Reader {
+    lines: Lines,
+    open: Vec<u8>,
+    fence: Option<Fence>,
+}
+
+impl Reader {
+    fn read<'a>(sources: impl Iterator<Item = &'a str>) -> Lines {
+        let mut reader = Self::default();
+        for source in sources {
+            reader.add(source);
+        }
+        // Un fichier coupé : son dernier bloc n'est pas fermé.
+        reader.close_fence();
+        let mut lines = reader.lines;
+        if lines.is_empty() {
+            lines.push(Arc::default());
+        }
+        outline::settle(None, &mut lines);
+        lines
+    }
+
+    fn push(&mut self, line: Line) {
+        self.lines.push(Arc::new(line));
+    }
+
+    fn close_fence(&mut self) {
+        // Un bloc écrit à la main peut n'avoir aucune ligne.
+        if let Some(fence) = self.fence.take()
+            && fence.code.starts_block
+        {
+            self.push(Line::empty(LineKind::Code(fence.code), fence.level));
+        }
+    }
+
+    fn add(&mut self, source: &str) {
+        if let Some(fence) = &mut self.fence {
+            if source.trim_start_matches(' ') == fence.marks {
+                return self.close_fence();
+            }
+            let kind = LineKind::Code(fence.code.clone());
+            fence.code.starts_block = false;
+            let line = Line::plain(source).with(kind, fence.level);
+            return self.push(line);
+        }
+        if source.trim() == DETAILS_END && self.open.pop().is_some() {
+            return;
+        }
+        let base = base(&self.open);
+        let previous = self.lines.last().map(|line| &**line);
+        let deepest = outline::allowed_after(previous).saturating_sub(base);
+        let spaces = source.bytes().take_while(|byte| *byte == b' ').count();
+        let depth = deepest.min(u8::try_from(spaces / INDENT.len()).unwrap_or(u8::MAX));
+        let source = &source[usize::from(depth) * INDENT.len()..];
+        let level = (base + depth).min(DEEPEST);
+
+        if let Some((accordion, title)) = read_accordion(source) {
+            self.push(read_line(title).with(LineKind::Accordion(accordion), level));
+            self.open.push(level);
+        } else if let Some((marks, language)) = read_fence(source) {
+            self.fence = Some(Fence {
+                marks: marks.to_owned(),
+                code: CodeLine {
+                    language: (!language.is_empty()).then(|| language.into()),
+                    starts_block: true,
+                    is_expanded: false,
+                },
+                level,
+            });
+        } else {
+            let (kind, text) = read_kind(source);
+            self.push(read_line(text).with(kind, level));
+        }
+    }
+}
+
+/// RG-359 : un attribut inconnu fait de la ligne un simple texte.
+fn read_accordion(source: &str) -> Option<(Accordion, &str)> {
+    let (attributes, title) = source.strip_prefix(DETAILS)?.split_once('>')?;
+    let title = title.strip_prefix(SUMMARY)?.strip_suffix(SUMMARY_END)?;
+    let mut accordion = Accordion {
+        is_open: false,
+        date: None,
+    };
+    if !attributes.is_empty() && !attributes.starts_with(' ') {
+        return None;
+    }
+    for attribute in attributes.split_ascii_whitespace() {
+        if attribute == OPEN {
+            accordion.is_open = true;
+        } else {
+            let date = attribute.strip_prefix(DATE)?;
+            accordion.date = Some(NaiveDate::parse_from_str(date, DATE_FORMAT).ok()?);
+        }
+    }
+    Some((accordion, title))
+}
+
+/// Les accents graves qui ouvrent un bloc, et son langage.
+fn read_fence(source: &str) -> Option<(&str, &str)> {
+    let (marks, language) = source.split_at(source.bytes().take_while(|b| *b == b'`').count());
+    (marks.len() >= SHORTEST_FENCE && !language.contains('`')).then_some((marks, language))
+}
+
+/// Un éditeur a pu enlever l'espace d'une tâche ou d'une puce vide.
+fn read_kind(source: &str) -> (LineKind, &str) {
+    for (mark, kind) in [
+        (TASK, LineKind::TASK),
+        (DONE_TASK, LineKind::Task { is_done: true }),
+        (BULLET, LineKind::Bullet),
+    ] {
+        if let Some(text) = source.strip_prefix(mark) {
+            return (kind, text);
+        }
+        if source == mark.trim_end() {
+            return (kind, "");
+        }
+    }
+    (LineKind::Text, source)
+}
 
 fn read_line(source: &str) -> Line {
     let mut line = Line::default();

@@ -2,7 +2,7 @@
 
 use eframe::egui::{CursorIcon, PointerButton, Pos2, Response, Ui};
 
-use super::{Frame, NoteEditor, scroll::Shown};
+use super::{Frame, NoteEditor, line_buttons::LineButtons, scroll::Shown};
 use crate::tools::notepad::domain::{editing::Editing, note_text::Place};
 
 /// Au bord, la note défile d'autant plus vite que la souris est loin.
@@ -15,6 +15,7 @@ impl NoteEditor {
         response: &Response,
         frame: &Frame<'_>,
         shown: &[Shown],
+        buttons: &LineButtons,
         editing: &mut Editing,
     ) {
         if response.hovered() {
@@ -31,7 +32,14 @@ impl NoteEditor {
                 input.modifiers.shift,
             )
         });
-        let is_over = response.contains_pointer();
+        // RG-396 : un clic sans bouger la souris continue de déplacer, quoi qu'il y ait dessous.
+        let is_button = buttons.contains(pointer) || self.held_move.is_some();
+        let is_over = response.contains_pointer() && !is_button;
+        // Pas `clicked()` : pour egui, `Espace` et `Entrée` valent un clic sur ce qui a le clavier.
+        let is_clicked = response.clicked_by(PointerButton::Primary);
+        if is_over && is_clicked && !shift && self.is_below(frame, shown, pointer) {
+            self.writes_below = !editing.is_code_only();
+        }
         if is_over && (pressed || right_pressed) {
             ui.memory_mut(|memory| memory.request_focus(frame.id));
             self.acted_at = ui.input(|input| input.time);
@@ -43,6 +51,8 @@ impl NoteEditor {
             if place < selection.start() || selection.end() < place {
                 editing.move_to(place, false);
             }
+        } else if self.held_move.is_some() {
+            // RG-396 : un double-clic déplace deux fois, il ne sélectionne rien.
         } else if response.triple_clicked() {
             editing.select_line(self.place_at(frame, shown, pointer).line);
             self.is_selecting = false;
@@ -74,6 +84,13 @@ impl NoteEditor {
             self.scroll.move_by((above + below) * SCROLL_SHARE);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// RG-383 : dans le vide, sous la dernière ligne de la note.
+    fn is_below(&self, frame: &Frame<'_>, shown: &[Shown], pointer: Pos2) -> bool {
+        shown.last().is_some_and(|last| {
+            self.layout.next(last.piece).is_none() && pointer.y - frame.text.top() > last.bottom
+        })
     }
 
     /// L'endroit du texte le plus proche de la souris.

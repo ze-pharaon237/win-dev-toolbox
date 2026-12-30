@@ -1,45 +1,29 @@
-//! Le bouton « ? » et sa bulle : toutes les syntaxes comprises pendant la frappe (F-83, RG-401).
+//! La page « Mettre en forme en tapant » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
 
-use eframe::egui::{
-    Button, Grid, Label, Popup, PopupCloseBehavior, RichText, Ui, WidgetInfo, accesskit::Role,
-};
+use eframe::egui::{Grid, Label, RichText, Ui};
 use egui_phosphor::regular as icons;
 
-use super::formatting_bar::{LEAST_BUTTON, formatted};
-use crate::{
-    tools::notepad::{
-        domain::{
-            markdown::{self, ESCAPE, LINE_STARTS, MARKS},
-            style::{Formatting, Style},
-        },
-        texts::Texts,
+use crate::tools::notepad::{
+    domain::{
+        line_kind::LineKind,
+        markdown::{self, ESCAPE, LINE_KINDS, LINE_STARTS, MARKS},
+        style::{Formatting, Style},
     },
-    ui::style,
+    texts::Texts,
+    ui::formatting_bar::formatted,
 };
 
-const WIDTH: f32 = 430.0;
-const ROW_HEIGHT: f32 = 22.0;
-const COLUMN_SPACING: f32 = 28.0;
+pub const ROW_HEIGHT: f32 = 20.0;
+pub const COLUMN_SPACING: f32 = 28.0;
 
 pub fn show(ui: &mut Ui, texts: &Texts) {
-    let response = ui.add(Button::new(icons::QUESTION).min_size(LEAST_BUTTON));
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &texts.syntax_help));
-    let response = response.on_hover_text(&texts.syntax_help);
-    Popup::from_toggle_button_response(&response)
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .width(WIDTH)
-        .show(|ui| show_syntaxes(ui, texts));
-}
-
-fn show_syntaxes(ui: &mut Ui, texts: &Texts) {
-    ui.label(RichText::new(&texts.syntax_help).size(style::SECTION_TITLE_SIZE));
     let word = &texts.sample;
     Grid::new("syntaxes")
         .num_columns(3)
         .striped(true)
         // Sinon, chaque ligne a la hauteur d'un bouton, et la bulle dépasse d'une petite fenêtre.
         .min_row_height(ROW_HEIGHT)
-        .spacing([COLUMN_SPACING, 6.0])
+        .spacing([COLUMN_SPACING, 2.0])
         .show(ui, |ui| {
             ui.weak(&texts.typed);
             ui.weak(&texts.obtained);
@@ -50,6 +34,18 @@ fn show_syntaxes(ui: &mut Ui, texts: &Texts) {
             for (mark, formatting) in LINE_STARTS {
                 row(ui, texts, &format!("{mark}{word}"), &[formatting]);
             }
+            // RG-336
+            for (mark, kind) in &LINE_KINDS {
+                let is_block = kind.is_code();
+                ui.monospace(if is_block {
+                    (*mark).to_owned()
+                } else {
+                    format!("{mark}{word}")
+                });
+                ui.label(format!("{} {word}", icon(kind)));
+                ui.label(texts.kind_name(kind));
+                ui.end_row();
+            }
             // RG-394
             let (mark, _) = MARKS[0];
             ui.monospace(format!("{ESCAPE}{mark}{word}{mark}"));
@@ -59,6 +55,16 @@ fn show_syntaxes(ui: &mut Ui, texts: &Texts) {
         });
     for text in [&texts.line_start_help, &texts.mark_help, &texts.undo_help] {
         ui.add(Label::new(RichText::new(text).weak()).wrap());
+    }
+}
+
+/// Ce que la ligne montrera devant son texte.
+fn icon(kind: &LineKind) -> &'static str {
+    match kind {
+        LineKind::Task { .. } => icons::SQUARE,
+        LineKind::Bullet => icons::DOT_OUTLINE,
+        LineKind::Accordion(_) => icons::CARET_DOWN,
+        LineKind::Text | LineKind::Code(_) => icons::BRACKETS_CURLY,
     }
 }
 

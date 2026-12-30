@@ -6,7 +6,7 @@ description = "Écrire vite et retrouver plus tard : mémos, commandes et extrai
 # Note
 note = "Note"
 first_note = "Note 1"
-empty_note = "Écris ici. Le bouton « ? » montre comment mettre en forme en tapant."
+empty_note = "Écris ici. Tape « [] » puis un espace pour une tâche, « > » pour un accordéon. Le bouton « ? » montre le reste."
 opening = "Ouverture…"
 paste_plain = "Coller en texte brut"
 
@@ -38,13 +38,94 @@ green = "Vert"
 blue = "Bleu"
 gray = "Gris"
 
+# Aujourd'hui
+today = "Aujourd'hui"
+today_help = "Ouvrir l'accordéon du jour"
+other_day = "Un autre jour"
+yesterday = "Hier"
+tomorrow = "Demain"
+pick_day = "Choisir une date…"
+previous_month = "Mois précédent"
+next_month = "Mois suivant"
+day_title = "{weekday} {day} {month} {year}"
+first_day = "1er"
+weekdays = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
+months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+
+# Accordéons, tâches et blocs de code
+accordion = "Accordéon"
+task = "Tâche"
+bullet = "Puce"
+code_block = "Bloc de code"
+empty_title = "Titre"
+fold = "Replier : {title}"
+unfold = "Déplier : {title}"
+move_up = "Monter"
+move_down = "Descendre"
+remove = "Supprimer l'accordéon"
+removed = "Accordéon supprimé"
+undo = "Annuler"
+one_line = "{count} ligne"
+lines = "{count} lignes"
+plain_text = "Texte brut"
+copy_code = "Copier"
+code_copied = "Code copié"
+enlarge = "Agrandir"
+reduce = "Réduire (Échap)"
+show_lines = "Afficher les {count} lignes"
+show_fewer = "N'afficher que {count} lignes"
+
+# Vue des tâches
+to_do = "{count} à faire"
+tasks_left = "Voir les tâches de la note"
+tasks_of = "Tâches de « {name} »"
+tasks_to_do = "À faire"
+all_tasks = "Toutes"
+back_to_note = "Retour à la note (Échap)"
+no_task = "Aucune tâche à faire dans cette note."
+out_of_accordions = "Hors des accordéons"
+
+# Raccourcis et réglages
+alt = "Alt"
+ctrl = "Ctrl"
+shift = "Maj"
+held_key = "{key} + la lettre affichée"
+shortcut_key = "Touche des raccourcis"
+shortcut_key_help = "À tenir avec une lettre, comme J pour « Aujourd'hui ». Maintenue seule, elle affiche les lettres"
+shortcuts_off = "Désactivés"
+move_key = "Déplacer avec les flèches haut et bas"
+move_key_help = "À tenir pour déplacer la ligne ou l'accordéon du curseur"
+move_off = "Désactivé"
+
 # Aide
-syntax_help = "Mettre en forme en tapant"
+help = "Aide"
+typing_page = "Mettre en forme en tapant"
+gesture_page = "Clavier et souris"
+gestures = [
+    ["Tab", "Ranger la ligne dans celle du dessus"],
+    ["Maj + Tab", "Remonter d'un niveau, par exemple pour sortir d'un accordéon"],
+    ["Entrée, deux fois de suite", "Arrêter une liste, ou sortir d'un bloc de code"],
+    ["Retour arrière, au début d'une ligne", "Enlever sa case, sa puce ou sa flèche"],
+    ["{move_key} + flèche du haut ou du bas", "Déplacer la ligne ou l'accordéon du curseur"],
+    ["Clic sous la note", "Écrire sous le dernier accordéon"],
+    ["Souris sur le titre d'un accordéon", "Afficher ses boutons : monter, descendre, supprimer"],
+    ["{key}, maintenue", "Afficher la lettre de chaque bouton"],
+    ["{key} + Maj + la lettre", "Ouvrir le menu à côté du bouton"],
+    ["Flèches, Entrée ou Échap, dans un menu", "Parcourir, choisir ou fermer"],
+    ["Bouton de couleur ou de surlignage", "Remettre le dernier choix, ou l'enlever s'il y est déjà"],
+    ["Ctrl + Maj + V", "Coller en texte brut"],
+    ["Clic sur « à faire »", "Voir seulement les tâches. Un clic sur l'une d'elles y mène"],
+    ["Échap", "Revenir à la note, depuis les tâches ou un bloc agrandi"],
+]
+gesture_notes = [
+    "Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.",
+    "Ctrl + Z n'annule pas le repli d'un accordéon. Les touches des raccourcis se changent dans les réglages.",
+]
 typed = "Je tape"
 obtained = "J'obtiens"
 sample = "texte"
 unchanged = "Rien ne change"
-line_start_help = "« # » et « ## » se tapent au début d'une ligne, suivis d'un espace."
+line_start_help = "« # », « [] », « - » et « > » se tapent au début d'une ligne, suivis d'un espace."
 mark_help = "Une marque doit toucher le mot. Un « \\ » juste avant elle l'empêche d'agir."
 undo_help = "Ctrl + Z juste après rend les caractères tapés. Un texte collé n'est jamais converti."
 

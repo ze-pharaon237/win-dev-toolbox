@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    EventFilter, Galley, IMEPurpose, Id, Painter, Rect, Sense, Stroke, StrokeKind, TextStyle, Ui,
-    WidgetInfo,
+    EventFilter, Galley, IMEPurpose, Id, Painter, Rect, Response, Sense, Stroke, StrokeKind,
+    TextStyle, Ui, WidgetInfo,
     accesskit::Role,
     output::IMEOutput,
     pos2,
@@ -16,6 +16,7 @@ use eframe::egui::{
 };
 
 use self::{
+    line_buttons::{HeldMove, LineAction, LineButtons},
     line_layout::{LineLayout, Piece},
     scroll::{Scroll, Shown},
 };
@@ -23,17 +24,22 @@ use crate::{
     tools::notepad::{
         domain::{
             copied_text::CopiedText,
-            editing::{Editing, Selection},
+            editing::{Direction, Editing, Selection},
             note_text::Place,
+            outline,
+            shortcuts::HeldKey,
         },
         texts::Texts,
     },
     ui::style,
 };
 
+mod card_frames;
 mod context_menu;
 mod keyboard;
+mod line_buttons;
 mod line_layout;
+mod line_room;
 mod mouse;
 mod scroll;
 mod scroll_bar;
@@ -62,6 +68,29 @@ pub struct NoteEditor {
     acted_at: f64,
     /// Le deuxième clic d'un double-clic ne doit pas déplacer le curseur en tremblant.
     is_selecting: bool,
+    /// RG-383 : un clic sous la note, à traiter à la fin de l'image.
+    writes_below: bool,
+    /// RG-396
+    held_move: Option<HeldMove>,
+    moved: Option<Moved>,
+}
+
+/// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
+struct Moved {
+    line: usize,
+    revision: u64,
+    selection: Selection,
+}
+
+/// Ce que la page doit faire après un clic dans la note.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteRequest {
+    /// RG-345 : le bloc de code qui commence à cette ligne.
+    Enlarge(usize),
+    /// RG-386 : un accordéon vient de disparaître.
+    Removed,
+    /// RG-346
+    CodeCopied,
 }
 
 /// Ce qui ne change pas pendant une image.
@@ -82,6 +111,15 @@ impl NoteEditor {
         }
     }
 
+    /// RG-345 : pour un bloc de code agrandi.
+    pub fn bare() -> Self {
+        Self {
+            layout: LineLayout::bare(),
+            takes_focus: true,
+            ..Self::default()
+        }
+    }
+
     pub fn top_line(&self) -> usize {
         self.scroll.line()
     }
@@ -90,6 +128,13 @@ impl NoteEditor {
         self.takes_focus = true;
     }
 
+    /// Le curseur vient d'être placé par un bouton : il faut l'amener à l'écran.
+    pub fn show_cursor(&mut self) {
+        self.follows_cursor = true;
+        self.takes_focus = true;
+    }
+
+    /// `move_key` : RG-398.
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -97,7 +142,8 @@ impl NoteEditor {
         editing: &mut Editing,
         copied: &mut CopiedText,
         texts: &Texts,
-    ) {
+        move_key: HeldKey,
+    ) -> Option<NoteRequest> {
         let id = Id::unique("note_editor");
         let inside = area.shrink(1.0);
         let text = Rect::from_min_max(
@@ -139,7 +185,7 @@ impl NoteEditor {
                 escape: false,
             };
             ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
-            self.handle_keyboard(ui, &filter, view, editing, copied);
+            self.handle_keyboard(ui, &filter, view, editing, copied, move_key);
         }
         // Avant de choisir les lignes à afficher : « Couper » peut en faire disparaître.
         response.context_menu(|ui| self.show_menu(ui, editing, copied, texts));
@@ -148,10 +194,13 @@ impl NoteEditor {
             self.scroll.reveal(ui, &mut self.layout, piece, caret, view);
         }
         let shown = self.scroll.settle(ui, &mut self.layout, view + PADDING);
-        self.handle_mouse(ui, &response, &frame, &shown, editing);
+        self.follow_held_move(ui);
+        let buttons = LineButtons::new(ui, field, &frame, &shown, self, editing);
+        self.handle_mouse(ui, &response, &frame, &shown, &buttons, editing);
+        let action = self.clicked_action(ui, &response, &buttons);
 
         let has_focus = ui.memory(|memory| memory.has_focus(id));
-        self.paint(ui, area, &frame, &shown, editing, has_focus);
+        self.paint(ui, area, &frame, &shown, &buttons, editing, has_focus);
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::MultilineTextInput, true, &texts.note);
             // Ce qui est affiché, et non toute la note : elle peut faire plusieurs Mo.
@@ -159,6 +208,96 @@ impl NoteEditor {
             info.current_text_value = Some(pieces.collect::<Vec<_>>().join("\n"));
             info
         });
+        // En dernier : ce qui vient d'être dessiné suivait encore l'ancien texte.
+        if std::mem::take(&mut self.writes_below) {
+            editing.write_below();
+            self.acted(ui);
+            ui.ctx().request_repaint();
+        }
+        self.apply(ui, action?, editing)
+    }
+
+    /// RG-396 : dès que la souris bouge, un clic revient à ce qui est dessous.
+    fn follow_held_move(&mut self, ui: &Ui) {
+        let pointer = ui.input(|input| input.pointer.latest_pos());
+        self.held_move.take_if(|held| pointer != Some(held.pointer));
+    }
+
+    fn clicked_action(
+        &self,
+        ui: &Ui,
+        response: &Response,
+        buttons: &LineButtons,
+    ) -> Option<LineAction> {
+        let Some(held) = self.held_move else {
+            return buttons.clicked();
+        };
+        let is_clicked =
+            response.contains_pointer() && ui.input(|input| input.pointer.primary_clicked());
+        is_clicked.then_some(LineAction::Move(held.line, held.direction))
+    }
+
+    fn apply(&mut self, ui: &Ui, action: LineAction, editing: &mut Editing) -> Option<NoteRequest> {
+        ui.ctx().request_repaint();
+        self.takes_focus = true;
+        match action {
+            LineAction::Fold(line) => editing.toggle_fold(line),
+            LineAction::ToggleDone(line) => editing.toggle_done(line),
+            LineAction::Expand(line) => editing.toggle_expanded(line),
+            LineAction::Move(line, direction) => {
+                // RG-396 : au premier ou au dernier rang, ce clic ne fait rien.
+                if !editing.can_move(line, direction) {
+                    return None;
+                }
+                if editing.selection().cursor.line != line {
+                    let at = editing.text().line(line).text().len();
+                    editing.move_to(Place::new(line, at), false);
+                }
+                let line = self.move_element(ui, line, direction, editing)?;
+                let pointer = ui.input(|input| input.pointer.latest_pos())?;
+                self.held_move = Some(HeldMove {
+                    line,
+                    direction,
+                    pointer,
+                });
+            }
+            LineAction::Remove(line) => {
+                editing.remove_element(line);
+                self.acted(ui);
+                return Some(NoteRequest::Removed);
+            }
+            LineAction::CopyCode(line) => {
+                ui.copy_text(editing.code(line));
+                return Some(NoteRequest::CodeCopied);
+            }
+            LineAction::Enlarge(line) => return Some(NoteRequest::Enlarge(line)),
+        }
+        None
+    }
+
+    /// RG-385, RG-396
+    fn move_element(
+        &mut self,
+        ui: &Ui,
+        line: usize,
+        direction: Direction,
+        editing: &mut Editing,
+    ) -> Option<usize> {
+        let line = editing.move_element(line, direction)?;
+        self.moved = Some(Moved {
+            line,
+            revision: editing.revision(),
+            selection: editing.selection(),
+        });
+        self.acted(ui);
+        Some(line)
+    }
+
+    fn moved_line(&self, editing: &Editing) -> Option<usize> {
+        let moved = self.moved.as_ref()?;
+        let is_current =
+            moved.revision == editing.revision() && moved.selection == editing.selection();
+        is_current.then(|| outline::element(editing.text().lines(), moved.line).start)
     }
 
     /// À appeler après chaque modification de la note.
@@ -178,13 +317,14 @@ impl NoteEditor {
         self.acted_at = ui.input(|input| input.time);
     }
 
-    /// Le curseur, depuis le haut de son morceau.
+    /// Le curseur, depuis le coin en haut à gauche de son morceau.
     fn caret(&mut self, ui: &Ui, place: Place) -> (Piece, Rect) {
         let (piece, at) = self.layout.piece_at(place);
         let galley = self.layout.galley(ui, piece);
         let letters = self.layout.text(piece)[..at].chars().count();
         let cursor = self.cursor(place, letters);
-        (piece, galley.pos_from_cursor(cursor))
+        let caret = galley.pos_from_cursor(cursor);
+        (piece, caret.translate(self.layout.text_place(piece)))
     }
 
     fn cursor(&self, place: Place, letters: usize) -> CCursor {
@@ -196,7 +336,7 @@ impl NoteEditor {
 
     /// L'endroit du texte à cette place du morceau.
     fn place_in(&mut self, piece: Piece, galley: &Galley, x: f32, y: f32) -> Place {
-        let cursor = galley.cursor_from_pos(vec2(x, y));
+        let cursor = galley.cursor_from_pos(vec2(x, y) - self.layout.text_place(piece));
         self.place_of(piece, cursor)
     }
 
@@ -209,12 +349,14 @@ impl NoteEditor {
         place
     }
 
+    #[expect(clippy::too_many_arguments, reason = "tout ce qui est affiché")]
     fn paint(
         &self,
         ui: &Ui,
         area: Rect,
         frame: &Frame<'_>,
         shown: &[Shown],
+        buttons: &LineButtons,
         editing: &Editing,
         has_focus: bool,
     ) {
@@ -231,9 +373,15 @@ impl NoteEditor {
             pos2(area.left() + 1.0, area.top() + 1.0),
             pos2(area.right() - scroll_bar::WIDTH, area.bottom() - 1.0),
         ));
+        if !editing.is_code_only() {
+            let (layout, text) = (&self.layout, editing.text());
+            let moved = self.moved_line(editing);
+            card_frames::paint(&painter, visuals, frame, layout, text, shown, moved);
+            line_buttons::paint_marks(ui, &painter, frame, shown, self, editing);
+        }
         let selection = editing.selection();
         for piece in shown {
-            let origin = frame.text.min + vec2(0.0, piece.top);
+            let origin = frame.text.min + piece.text;
             let mut galley = Arc::clone(&piece.galley);
             if let Some((start, end, takes_break)) = self.selected_part(piece.piece, selection) {
                 let range = CCursorRange::two(CCursor::new(start), CCursor::new(end));
@@ -255,6 +403,7 @@ impl NoteEditor {
             let hint = painter.layout(hint, font, color, frame.text.width());
             painter.galley(frame.text.min, hint, color);
         }
+        buttons.paint(ui, &painter);
         if has_focus && ui.input(|input| input.focused) {
             self.paint_cursor(ui, &painter, frame, shown, selection.cursor);
         }
@@ -276,7 +425,7 @@ impl NoteEditor {
         let caret = shown
             .galley
             .pos_from_cursor(self.cursor(place, letters))
-            .translate(frame.text.min.to_vec2() + vec2(0.0, shown.top));
+            .translate(frame.text.min.to_vec2() + shown.text);
         let elapsed = ui.input(|input| input.time) - self.acted_at;
         paint_text_cursor(ui, painter, caret, elapsed);
         // Sans cela, Windows n'envoie ni les emojis de son panneau, ni les autres saisies composées.

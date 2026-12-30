@@ -1,6 +1,6 @@
 # Bloc-notes
 
-**État :** fiche validée, livraison 1 faite. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
+**État :** fiche validée, livraisons 1 et 2 faites. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
 
 Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -18,9 +18,9 @@ Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles 
 |---|---|---|---|
 | **F-64** | Éditeur de texte continu : sélection à la souris d'un bout à l'autre, annuler et rétablir | Première | Fait |
 | **F-65** | Mise en forme au mot près, partout : texte, titre d'accordéon, tâche | Première | En cours |
-| **F-66** | Accordéons, tâches et puces, imbriqués les uns dans les autres | Première | Prévu |
-| **F-67** | Bouton « Aujourd'hui » | Première | Prévu |
-| **F-68** | Blocs de code colorés et blocs de texte brut, avec « Copier » et « Agrandir » | Première | Prévu |
+| **F-66** | Accordéons, tâches et puces, imbriqués les uns dans les autres | Première | Fait |
+| **F-67** | Bouton « Aujourd'hui » | Première | Fait |
+| **F-68** | Blocs de code colorés et blocs de texte brut, avec « Copier » et « Agrandir » | Première | En cours |
 | **F-69** | Liens | Première | Prévu |
 | **F-70** | Liste de toutes les notes à gauche, onglets des notes ouvertes, épingles | Première | Prévu |
 | **F-71** | Enregistrement automatique et reprise à l'ouverture suivante | Première | Fait |
@@ -28,9 +28,9 @@ Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles 
 | **F-73** | Recherche dans la note, et dans toutes les notes | Première | Prévu |
 | **F-74** | Export en `.md`, `.txt` ou `.json` | Première | Prévu |
 | **F-75** | Réglages de l'outil | Première | Prévu |
-| **F-79** | Raccourcis clavier, affichés quand `Alt` est maintenue | Première | Prévu |
-| **F-80** | Vue des tâches de la note, avec accès direct à leur emplacement | Première | Prévu |
-| **F-76** | Déplacer une ligne ou un accordéon, supprimer un accordéon en un clic | Première | Prévu |
+| **F-79** | Raccourcis clavier, affichés quand `Alt` est maintenue | Première | Fait |
+| **F-80** | Vue des tâches de la note, avec accès direct à leur emplacement | Première | Fait |
+| **F-76** | Déplacer une ligne ou un accordéon, supprimer un accordéon en un clic | Première | Fait |
 | **F-81** | Coller en texte brut | Première | Fait |
 | **F-77** | Copier vers Teams ou Word avec la mise en forme | Plus tard | Prévu |
 | **F-78** | Ouvrir un fichier `.md` ou `.txt` existant | Plus tard | Prévu |
@@ -341,21 +341,21 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 
 **Automatiques, dans `make check`**
 
-- [ ] Sélection à la souris de la première à la dernière ligne, à travers tous les types et trois niveaux. Mot, ligne et tout (RG-323, RG-324).
+- [x] Sélection à la souris de la première à la dernière ligne, à travers tous les types et trois niveaux. Mot, ligne et tout (RG-323, RG-324).
 - [x] Mille modifications au hasard, toutes annulées puis rétablies : note identique à chaque bout (RG-325). Historique borné (RG-326).
-- [ ] Copie d'une sélection mixte vers du texte, puis dans une note. Collage de texte qui ressemble à des tâches, puis dans un bloc de code (RG-327, RG-328).
-- [ ] Chaque mise en forme sur un mot, au milieu d'un mot, sur plusieurs lignes et sans sélection, dans chaque type de ligne (RG-329, RG-330). Boutons et raccourcis (RG-332).
+- [x] Copie d'une sélection mixte vers du texte, puis dans une note. Collage de texte qui ressemble à des tâches, puis dans un bloc de code (RG-327, RG-328).
+- [x] Chaque mise en forme sur un mot, au milieu d'un mot, sur plusieurs lignes et sans sélection, dans chaque type de ligne (RG-329, RG-330). Boutons et raccourcis (RG-332).
 - [ ] Chaque marque Markdown tapée, puis annulée. Les exemples de RG-391, un bloc de code et un collage : rien n'est converti (RG-390, RG-391).
 - [ ] `\` devant chaque marque, puis dans `C:\temp`. Réglage désactivé : rien n'est converti (RG-394, RG-395). Coller en texte brut un contenu mis en forme, au clavier et au clic droit (RG-393).
 - [x] Contraste de chaque couleur et de chaque surlignage dans les deux thèmes (RG-331).
-- [ ] Imbrication de chaque type dans chaque autre, dix niveaux, puis un onzième refusé (RG-333). `Tab`, `Maj` + `Tab` et `Entrée` dans chaque type (RG-334, RG-335). Raccourcis de début de ligne, puis annulation (RG-336).
+- [x] Imbrication de chaque type dans chaque autre, dix niveaux, puis un onzième refusé (RG-333). `Tab`, `Maj` + `Tab` et `Entrée` dans chaque type (RG-334, RG-335). Raccourcis de début de ligne, puis annulation (RG-336).
 - [ ] Chaque menu au clavier : ouvrir, parcourir, choisir, fermer. Curseur et sélection identiques avant et après (RG-389). Dernier choix refait, retenu à la fermeture, puis enlevé (RG-387, RG-388).
-- [ ] Clic au bord de la zone de la flèche, de la case et de chaque bouton de la barre : l'action a lieu. Juste à côté, elle n'a pas lieu (RG-392).
-- [ ] Accordéon replié : nombre de lignes, copie, suppression, effacement au bord (RG-337, RG-338). Tâche cochée puis décochée : mise en forme retrouvée (RG-339).
-- [ ] « Accordéon » depuis une ligne vide, un texte, un titre ouvert et un titre replié (RG-382). Clic sous la note, qui finit par un accordéon replié, puis deux fois de suite : une seule ligne vide (RG-383).
-- [ ] Monter, descendre et supprimer, au bouton puis au clavier, à chaque rang, replié ou non, puis annulation (RG-384, RG-385, RG-386). Trois déplacements de suite, au clavier puis au bouton sans bouger la souris : c'est toujours le même élément, encadré et visible (RG-396).
-- [ ] « Aujourd'hui » deux fois, avec un titre renommé, puis après minuit, horloge remplacée (RG-340, RG-341). Hier, demain et une date, dans le bon ordre (RG-380).
-- [ ] Vue des tâches : nombre, ordre, accordéon replié, sous-tâche d'une tâche cochée, « Toutes », vide (RG-373, RG-374). Clic, `Échap`, case cochée puis annulée (RG-375, RG-376).
+- [x] Clic au bord de la zone de la flèche, de la case et de chaque bouton de la barre : l'action a lieu. Juste à côté, elle n'a pas lieu (RG-392).
+- [x] Accordéon replié : nombre de lignes, copie, suppression, effacement au bord (RG-337, RG-338). Tâche cochée puis décochée : mise en forme retrouvée (RG-339).
+- [x] « Accordéon » depuis une ligne vide, un texte, un titre ouvert et un titre replié (RG-382). Clic sous la note, qui finit par un accordéon replié, puis deux fois de suite : une seule ligne vide (RG-383).
+- [x] Monter, descendre et supprimer, au bouton puis au clavier, à chaque rang, replié ou non, puis annulation (RG-384, RG-385, RG-386). Trois déplacements de suite, au clavier puis au bouton sans bouger la souris : c'est toujours le même élément, encadré et visible (RG-396).
+- [x] « Aujourd'hui » deux fois, avec un titre renommé, puis après minuit, horloge remplacée (RG-340, RG-341). Hier, demain et une date, dans le bon ordre (RG-380).
+- [x] Vue des tâches : nombre, ordre, accordéon replié, sous-tâche d'une tâche cochée, « Toutes », vide (RG-373, RG-374). Clic, `Échap`, case cochée puis annulée (RG-375, RG-376).
 - [ ] Chaque raccourci avec `Alt`, avec et sans attente. `Ctrl` avec les mêmes lettres ne fait rien (RG-370, RG-371). `Alt Gr`, `Alt` + chiffres et perte de la fenêtre : rien ne s'affiche ni ne se déclenche (RG-372). Chaque choix de touche, désactivé compris (RG-397, RG-398).
 - [ ] Chaque langage, avec un exemple correct et un exemple coupé n'importe où : aucun caractère perdu (RG-342, RG-343). Bloc de 20, puis 21 lignes (RG-344). Agrandir, modifier, réduire (RG-345). Copie exacte (RG-346). Ligne longue (RG-347).
 - [ ] Langage inconnu gardé, code et fichier inchangés par la coloration (RG-378, RG-379).
@@ -386,7 +386,7 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 | Livraison | Contenu | Je peux vérifier | Statut |
 |---|---|---|---|
 | **1** | Une seule note : éditeur, sélection, mise en forme au mot près, au bouton ou en tapant du Markdown, annulation, coller en texte brut, format et enregistrement (F-64, F-65, F-71, F-81) | Écrire, mettre en forme, fermer, retrouver. Coller 5 Mo | Fait |
-| **2** | Accordéons, avec déplacement et suppression, tâches, puces, « Aujourd'hui » et sa flèche, vue des tâches, raccourcis et leurs réglages, blocs de texte brut et « Agrandir » (F-66, F-67, F-76, F-79, F-80, F-68 sans couleurs) | Tenir mon journal | Prévu |
+| **2** | Accordéons, avec déplacement et suppression, tâches, puces, « Aujourd'hui » et sa flèche, vue des tâches, raccourcis et leurs réglages, blocs de texte brut et « Agrandir » (F-66, F-67, F-76, F-79, F-80, F-68 sans couleurs) | Tenir mon journal | Fait |
 | **3** | Liste des notes, onglets, épingles, corbeille (F-70, F-72) | Travailler avec plusieurs notes, fermer, reprendre | Prévu |
 | **4** | Coloration du code, liens, recherche, export, réglages (F-68, F-69, F-73, F-74, F-75) | Coller du code, retrouver une note, exporter | Prévu |
 

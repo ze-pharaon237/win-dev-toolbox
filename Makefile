@@ -8,12 +8,13 @@ PACKAGING_IMAGE := ngblays-devtoolbox-packaging
 DOCKER_RUN := docker run --rm --init -e TINI_KILL_PROCESS_GROUP=1 --user $(shell id -u):$(shell id -g) -v "$(CURDIR)":/app
 RUN := $(DOCKER_RUN) $(IMAGE)
 
-.PHONY: help image packaging-image check check-ci build fmt lock clean
+.PHONY: help image packaging-image check check-ci build build-app fmt lock clean
 
 help:
 	@echo "make check  formatage, lint, tests et dépendances"
 	@echo "make check-ci  comme check, sans les tests d'interface et de confidentialité"
 	@echo "make build  les deux exe Windows, trivy.exe, installeur et .zip dans dist/"
+	@echo "make build-app  seulement l'exe de l'appli, plus vite, pour un essai"
 	@echo "make fmt    remet le code en forme"
 	@echo "make lock   met Cargo.lock à jour après un changement de version"
 	@echo "make clean  supprime target/ et dist/"
@@ -37,6 +38,9 @@ build: image packaging-image
 	$(RUN) sh scripts/get-trivy.sh
 	$(DOCKER_RUN) $(PACKAGING_IMAGE) sh scripts/package.sh
 	$(RUN) sh scripts/check-package.sh
+
+build-app: image
+	$(RUN) sh scripts/build-app.sh
 
 fmt: image
 	$(RUN) cargo fmt --all

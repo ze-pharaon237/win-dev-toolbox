@@ -3,12 +3,13 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{Galley, Rect, Ui};
+use eframe::egui::{Galley, Rect, Ui, Vec2, vec2};
 
 use super::line_layout::{LineLayout, Piece};
 
 /// Sous la dernière ligne, une fois tout en bas.
-const BOTTOM: f32 = 12.0;
+/// RG-383, RG-392 : assez haut pour y cliquer.
+const BOTTOM: f32 = 36.0;
 /// Entre le curseur et le bord, quand il faut défiler pour le montrer.
 const MARGIN: f32 = 6.0;
 
@@ -16,6 +17,9 @@ const MARGIN: f32 = 6.0;
 pub struct Shown {
     pub piece: Piece,
     pub top: f32,
+    pub bottom: f32,
+    /// Celle du texte, depuis le coin de la zone.
+    pub text: Vec2,
     pub galley: Arc<Galley>,
 }
 
@@ -41,7 +45,7 @@ impl Scroll {
     /// À appeler dès que la note ou sa largeur a changé : le morceau du haut a pu disparaître.
     pub fn stay_inside(&mut self, layout: &LineLayout) {
         if !layout.contains(self.piece) {
-            self.piece = layout.last();
+            self.piece = layout.nearest(self.piece.line);
             self.hidden = 0.0;
         }
     }
@@ -85,6 +89,9 @@ impl Scroll {
         self.piece = piece;
         self.hidden = if is_above {
             caret.top() - MARGIN
+        } else if layout.next(piece).is_none() {
+            // Tout en bas : de quoi cliquer sous la note (RG-383).
+            caret.bottom() + BOTTOM - view
         } else {
             caret.bottom() + MARGIN - view
         };
@@ -99,8 +106,15 @@ impl Scroll {
             let mut next = Some(self.piece);
             while let Some(piece) = next.filter(|_| top < view) {
                 let galley = layout.galley(ui, piece);
-                shown.push(Shown { piece, top, galley });
-                top += layout.height(piece);
+                let bottom = top + layout.height(piece);
+                shown.push(Shown {
+                    piece,
+                    top,
+                    bottom,
+                    text: layout.text_place(piece) + vec2(0.0, top),
+                    galley,
+                });
+                top = bottom;
                 next = layout.next(piece);
             }
             // La fin est affichée avec du vide dessous : tout descend.

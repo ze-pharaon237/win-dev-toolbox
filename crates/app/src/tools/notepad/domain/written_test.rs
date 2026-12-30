@@ -1,0 +1,35 @@
+//! Des notes écrites comme dans un fichier `.note` : un test se lit ainsi d'un coup d'œil.
+
+use super::{
+    note_format::{self, Note},
+    note_text::Lines,
+    outline,
+};
+
+const HEADER: &str = "ngblays-note: 1\nname: a\n---\n";
+
+pub fn lines(body: &str) -> Lines {
+    let note = note_format::read(format!("{HEADER}{body}").as_bytes());
+    note.expect("a valid note").lines
+}
+
+pub fn written(lines: &Lines) -> String {
+    let note = Note {
+        name: "a".to_owned(),
+        lines: lines.clone(),
+    };
+    let file = note_format::write(&note);
+    file.strip_prefix(HEADER).expect("a header").to_owned()
+}
+
+/// RG-333 : chaque ligne a un conteneur.
+pub fn assert_levels(lines: &Lines) {
+    let mut previous = None;
+    for line in lines {
+        assert!(
+            line.level() <= outline::allowed_after(previous),
+            "{lines:#?}"
+        );
+        previous = Some(line);
+    }
+}

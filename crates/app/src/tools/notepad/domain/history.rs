@@ -16,6 +16,8 @@ pub const LIMIT: usize = 10 * 1024 * 1024;
 pub enum Group {
     Typing,
     Erasing,
+    /// RG-345 : tout ce qui change dans un bloc agrandi.
+    Enlarged,
 }
 
 /// Une action, à défaire ou à refaire.

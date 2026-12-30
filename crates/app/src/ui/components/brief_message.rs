@@ -20,17 +20,31 @@ pub struct BriefMessage {
 
 impl BriefMessage {
     pub fn new(ctx: &Context, text: &str) -> Self {
+        Self::lasting(ctx, text, DURATION)
+    }
+
+    /// `duration` : en secondes.
+    pub fn lasting(ctx: &Context, text: &str, duration: f64) -> Self {
         Self {
             text: text.to_owned(),
-            end: ctx.input(|input| input.time) + DURATION,
+            end: ctx.input(|input| input.time) + duration,
         }
     }
 
     /// Rend faux quand le message a fini son temps.
     pub fn show(&self, ctx: &Context) -> bool {
+        self.show_content(ctx, None).is_some()
+    }
+
+    /// Avec un bouton. Rend vrai s'il est cliqué, et rien quand le message a fini son temps.
+    pub fn show_with_button(&self, ctx: &Context, button: &str) -> Option<bool> {
+        self.show_content(ctx, Some(button))
+    }
+
+    fn show_content(&self, ctx: &Context, button: Option<&str>) -> Option<bool> {
         let left = self.end - ctx.input(|input| input.time);
         if left <= 0.0 {
-            return false;
+            return None;
         }
         ctx.request_repaint_after(Duration::from_secs_f64(left));
         let visuals = ctx.global_style().visuals.clone();
@@ -40,19 +54,23 @@ impl BriefMessage {
             .stroke((1.0, color))
             .corner_radius(style::CARD_RADIUS)
             .inner_margin(PADDING);
+        let mut is_clicked = false;
         Area::new(Id::unique("brief_message"))
             .order(Order::Foreground)
             .anchor(Align2::RIGHT_BOTTOM, vec2(-GAP, -GAP))
-            // Il laisse passer les clics.
-            .interactable(false)
+            // Sans bouton, il laisse passer les clics.
+            .interactable(button.is_some())
             .show(ctx, |ui| {
                 frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(icons::CHECK).color(color));
                         ui.label(&self.text);
+                        if let Some(button) = button {
+                            is_clicked = ui.button(button).clicked();
+                        }
                     });
                 });
             });
-        true
+        Some(is_clicked)
     }
 }

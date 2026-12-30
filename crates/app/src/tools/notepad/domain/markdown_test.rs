@@ -117,6 +117,27 @@ fn a_backslash_stops_a_mark_then_disappears() {
     assert_eq!(styled, expected);
 }
 
+// RG-336 : au début d'une ligne, et seulement là. RG-394 : `\\` l'empêche.
+#[test]
+fn a_mark_at_the_start_of_a_line_sets_its_kind() {
+    for (mark, kind) in LINE_KINDS {
+        let line = type_all(&format!("{mark}mot"));
+        assert_eq!((line.kind(), line.text()), (&kind, "mot"), "{mark}");
+        for text in [format!("\\{mark}mot"), format!("a {mark}mot")] {
+            let line = type_all(&text);
+            let expected = text.trim_start_matches('\\');
+            assert_eq!((line.kind(), line.text()), (&LineKind::Text, expected));
+        }
+    }
+    let line = type_all("- [] mot");
+    assert_eq!((line.kind(), line.text()), (&LineKind::TASK, "mot"));
+    // Une tâche ou un titre reste ce qu'il est. RG-391 : du code aussi.
+    for (kind, typed) in [(LineKind::TASK, "- "), (LineKind::CODE, "# ")] {
+        let line = Line::plain(typed).with(kind, 0);
+        assert_eq!(convert(&line, typed.len()), None);
+    }
+}
+
 // RG-401 : la documentation cite les mêmes syntaxes que l'aide de l'outil.
 #[test]
 fn the_documentation_lists_every_syntax() {
@@ -127,7 +148,12 @@ fn the_documentation_lists_every_syntax() {
         let quoted = [format!("| `{code}` |"), format!("| `` {code} `` |")];
         assert!(quoted.iter().any(|row| docs.contains(row)), "{mark}");
     }
-    for (mark, _) in LINE_STARTS {
-        assert!(docs.contains(&format!("| `{mark}texte` |")), "{mark}");
+    let starts = LINE_STARTS.iter().map(|(mark, _)| mark);
+    for mark in starts.chain(LINE_KINDS.iter().map(|(mark, _)| mark)) {
+        let quoted = [
+            format!("| `{mark}texte` |"),
+            format!("| ```` {mark} ```` |"),
+        ];
+        assert!(quoted.iter().any(|row| docs.contains(row)), "{mark}");
     }
 }

@@ -3,7 +3,14 @@
 
 use std::sync::Arc;
 
-use super::{line::Line, note_text::Lines};
+use super::{line::Line, line_kind::LineKind, note_text::Lines};
+
+#[cfg(test)]
+#[path = "copied_text_test.rs"]
+mod copied_text_test;
+
+/// RG-327 : le retrait de chaque niveau.
+const INDENT: &str = "  ";
 
 #[derive(Default)]
 pub struct CopiedText {
@@ -12,8 +19,12 @@ pub struct CopiedText {
 
 impl CopiedText {
     /// Retient ces lignes, et rend le texte pour le presse-papiers.
-    pub fn keep(&mut self, lines: Lines) -> String {
-        let text = joined(&lines);
+    pub fn keep(&mut self, mut lines: Lines) -> String {
+        if let [only] = &mut lines[..] {
+            // Un morceau de ligne n'est que du texte.
+            *only = Arc::new(Line::clone(only).with(LineKind::Text, 0));
+        }
+        let text = texts(&lines).join("\n");
         self.lines = lines;
         text
     }
@@ -32,23 +43,45 @@ impl CopiedText {
 
     fn is_same(&self, text: &str) -> bool {
         let mut lines = text.split('\n');
+        let base = base(&self.lines);
         !self.lines.is_empty()
             && self.lines.iter().all(|mine| {
                 let line = lines.next();
-                line.map(|line| line.strip_suffix('\r').unwrap_or(line)) == Some(mine.text())
+                let line = line.map(|line| line.strip_suffix('\r').unwrap_or(line));
+                let rest = line.and_then(|line| line.strip_prefix(&*mark(mine, base)));
+                rest == Some(mine.text())
             })
             && lines.next().is_none()
     }
 }
 
-/// Le texte simple d'une sélection.
-fn joined(lines: &Lines) -> String {
-    let texts: Vec<&str> = lines.iter().map(|line| line.text()).collect();
-    texts.join("\n")
+/// Le plus petit niveau de ces lignes : il n'a pas de retrait.
+fn base(lines: &[Arc<Line>]) -> u8 {
+    let levels = lines.iter().map(|line| line.level());
+    levels.min().unwrap_or_default()
 }
 
-/// Pour les tests : tout le texte d'une note.
+/// Ce qui précède le texte d'une ligne copiée (RG-327).
+fn mark(line: &Line, base: u8) -> String {
+    let mark = match line.kind() {
+        LineKind::Task { is_done: false } => "- [ ] ",
+        LineKind::Task { is_done: true } => "- [x] ",
+        LineKind::Bullet => "- ",
+        LineKind::Text | LineKind::Accordion(_) | LineKind::Code(_) => "",
+    };
+    format!("{}{mark}", INDENT.repeat(usize::from(line.level() - base)))
+}
+
+/// Le texte simple de chaque ligne d'une sélection. RG-346 : un bloc de code seul n'a aucun retrait.
+pub fn texts(lines: &[Arc<Line>]) -> Vec<String> {
+    let base = base(lines);
+    let texts = lines.iter();
+    texts.map(|line| mark(line, base) + line.text()).collect()
+}
+
+/// Pour les tests : le texte de toute la note, sans les marques.
 #[cfg(test)]
 pub fn whole(text: &super::note_text::NoteText) -> String {
-    joined(text.lines())
+    let texts: Vec<&str> = text.lines().iter().map(|line| line.text()).collect();
+    texts.join("\n")
 }

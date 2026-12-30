@@ -6,7 +6,7 @@ description = "Write fast and find it later: memos, commands and log excerpts"
 # Note
 note = "Note"
 first_note = "Note 1"
-empty_note = "Write here. The “?” button shows how to format as you type."
+empty_note = "Write here. Type “[]” then a space for a task, “>” for an accordion. The “?” button shows the rest."
 opening = "Opening…"
 paste_plain = "Paste as plain text"
 
@@ -38,13 +38,94 @@ green = "Green"
 blue = "Blue"
 gray = "Gray"
 
+# Aujourd'hui
+today = "Today"
+today_help = "Open today's accordion"
+other_day = "Another day"
+yesterday = "Yesterday"
+tomorrow = "Tomorrow"
+pick_day = "Pick a date…"
+previous_month = "Previous month"
+next_month = "Next month"
+day_title = "{weekday}, {month} {day}, {year}"
+first_day = "1"
+weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+# Accordéons, tâches et blocs de code
+accordion = "Accordion"
+task = "Task"
+bullet = "Bullet"
+code_block = "Code block"
+empty_title = "Title"
+fold = "Collapse: {title}"
+unfold = "Expand: {title}"
+move_up = "Move up"
+move_down = "Move down"
+remove = "Delete the accordion"
+removed = "Accordion deleted"
+undo = "Undo"
+one_line = "{count} line"
+lines = "{count} lines"
+plain_text = "Plain text"
+copy_code = "Copy"
+code_copied = "Code copied"
+enlarge = "Enlarge"
+reduce = "Reduce (Esc)"
+show_lines = "Show all {count} lines"
+show_fewer = "Show only {count} lines"
+
+# Vue des tâches
+to_do = "{count} to do"
+tasks_left = "Show the tasks of this note"
+tasks_of = "Tasks of “{name}”"
+tasks_to_do = "To do"
+all_tasks = "All"
+back_to_note = "Back to the note (Esc)"
+no_task = "Nothing to do in this note."
+out_of_accordions = "Outside accordions"
+
+# Raccourcis et réglages
+alt = "Alt"
+ctrl = "Ctrl"
+shift = "Shift"
+held_key = "{key} + the letter shown"
+shortcut_key = "Shortcut key"
+shortcut_key_help = "Hold it with a letter, such as J for “Today”. Held alone, it shows the letters"
+shortcuts_off = "Off"
+move_key = "Move with the up and down arrows"
+move_key_help = "Hold it to move the line or accordion under the cursor"
+move_off = "Off"
+
 # Aide
-syntax_help = "Format as you type"
+help = "Help"
+typing_page = "Format as you type"
+gesture_page = "Keyboard and mouse"
+gestures = [
+    ["Tab", "Put the line inside the one above"],
+    ["Shift + Tab", "Go up one level, for example to leave an accordion"],
+    ["Enter, twice in a row", "End a list, or leave a code block"],
+    ["Backspace, at the start of a line", "Remove its checkbox, bullet or arrow"],
+    ["{move_key} + up or down arrow", "Move the line or accordion under the cursor"],
+    ["Click below the note", "Write below the last accordion"],
+    ["Mouse over an accordion title", "Show its buttons: move up, move down, delete"],
+    ["{key}, held", "Show the letter of each button"],
+    ["{key} + Shift + the letter", "Open the menu next to the button"],
+    ["Arrows, Enter or Escape, in a menu", "Browse, choose or close"],
+    ["Color or highlight button", "Apply the last choice, or remove it if already there"],
+    ["Ctrl + Shift + V", "Paste as plain text"],
+    ["Click on “to do”", "See only the tasks. Click one to go to it"],
+    ["Escape", "Return to the note, from the tasks or an enlarged block"],
+]
+gesture_notes = [
+    "A selection that starts above a folded accordion and reaches the end of its title also takes its hidden content.",
+    "Ctrl + Z does not undo folding an accordion. The shortcut keys can be changed in the settings.",
+]
 typed = "You type"
 obtained = "You get"
 sample = "text"
 unchanged = "Nothing changes"
-line_start_help = "“#” and “##” go at the start of a line, followed by a space."
+line_start_help = "“#”, “[]”, “-” and “>” go at the start of a line, followed by a space."
 mark_help = "A mark must touch the word. A “\\” right before it stops it."
 undo_help = "Ctrl + Z right after gives back the typed characters. Pasted text is never converted."
 

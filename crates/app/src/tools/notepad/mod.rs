@@ -1,5 +1,5 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
-//! Livraison 1 : une seule note (ADR 0037).
+//! Livraisons 1 et 2 : une seule note (ADR 0037, ADR 0038).
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
@@ -11,6 +11,7 @@ use std::{
     time::Duration,
 };
 
+use chrono::{Local, NaiveDate};
 use eframe::egui::{Context, Ui};
 
 use self::{
@@ -20,12 +21,19 @@ use self::{
         keeping::{Failure, Keeping},
         note_files::{NoteFiles, NoteId, ReadProblem, Stamp},
         settings::NotepadSettings,
+        task_list,
     },
     texts::Texts,
-    ui::{note_editor::NoteEditor, saving::DiskEnd},
+    ui::{
+        enlarged_block::EnlargedBlock, note_editor::NoteEditor, saving::DiskEnd,
+        shortcut_keys::ShortcutKeys, task_view::TaskView,
+    },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
-use crate::core::{i18n::Language, logger::Logger, notifications::News, worker::Worker};
+use crate::{
+    core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
+    ui::components::brief_message::BriefMessage,
+};
 
 mod domain;
 mod texts;
@@ -43,6 +51,33 @@ const SLOW: Duration = Duration::from_secs(1);
 /// Ce que le thread a terminé, et en combien de temps.
 type TimedEnd = (DiskEnd, Duration);
 
+/// Ce qui occupe la place de la note.
+enum View {
+    Note,
+    /// RG-373
+    Tasks(TaskView),
+    /// RG-345
+    Enlarged(Box<EnlargedBlock>),
+}
+
+/// RG-373 : le nombre de tâches non terminées, compté seulement quand la note change.
+#[derive(Default)]
+struct TasksLeft {
+    seen_revision: Option<u64>,
+    count: usize,
+}
+
+impl TasksLeft {
+    fn get(&mut self, editing: &Editing) -> usize {
+        let revision = Some(editing.revision());
+        if self.seen_revision != revision {
+            self.seen_revision = revision;
+            self.count = task_list::left(editing.text().lines());
+        }
+        self.count
+    }
+}
+
 /// La note affichée.
 struct OpenNote {
     id: NoteId,
@@ -56,6 +91,8 @@ struct OpenNote {
     seen_revision: u64,
     /// RG-359
     problem: Option<ReadProblem>,
+    view: View,
+    tasks_left: TasksLeft,
 }
 
 pub struct NotepadTool {
@@ -73,6 +110,14 @@ pub struct NotepadTool {
     first_name: String,
     was_shown: bool,
     copied: CopiedText,
+    keys: ShortcutKeys,
+    /// RG-340 : le jour, demandé à chaque fois. Un test le remplace.
+    today: Arc<dyn Fn() -> NaiveDate>,
+    /// RG-380 : le jour encadré dans le calendrier, tant qu'il est ouvert.
+    picked_day: Option<NaiveDate>,
+    message: Option<BriefMessage>,
+    /// RG-386 : le message d'une suppression, et la version de la note juste après.
+    removed: Option<(BriefMessage, u64)>,
     /// RG-357 : j'ai été prévenu que la note sera perdue.
     is_loss_announced: bool,
     settings: NotepadSettings,
@@ -97,6 +142,11 @@ impl NotepadTool {
             first_name: String::new(),
             was_shown: false,
             copied: CopiedText::default(),
+            keys: ShortcutKeys::default(),
+            today: Arc::new(|| Local::now().date_naive()),
+            picked_day: None,
+            message: None,
+            removed: None,
             is_loss_announced: false,
             settings: NotepadSettings::default(),
             known_settings: NotepadSettings::default(),
@@ -130,8 +180,9 @@ impl Tool for NotepadTool {
         self.open_once(ui.ctx(), texts);
         let actions = self.show(ui, texts);
         for action in actions {
-            self.act(ui, action);
+            self.act(ui, action, texts);
         }
+        self.show_messages(ui, texts);
     }
 
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
@@ -148,17 +199,15 @@ impl Tool for NotepadTool {
         Some(NAME)
     }
 
-    /// RG-388 : seulement les derniers choix faits dans l'outil. Ses vrais réglages viennent en
-    /// livraison 4.
-    fn has_settings_group(&self) -> bool {
-        false
-    }
-
     fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
         let settings: NotepadSettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
         self.known_settings = settings.clone();
         self.settings = settings;
         Ok(())
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
+        self.show_settings_group(ui, Texts::of(language));
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

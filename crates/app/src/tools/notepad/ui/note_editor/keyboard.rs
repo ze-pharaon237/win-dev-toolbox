@@ -1,12 +1,13 @@
-//! Le clavier dans la note. Les raccourcis de mise en forme viennent avec la livraison 2 (F-79).
+//! Le clavier dans la note. Les raccourcis de la barre sont dans `ui/shortcut_keys.rs` (F-79).
 
 use eframe::egui::{Event, EventFilter, ImeEvent, Key, Modifiers, Ui, ViewportCommand, vec2};
 
 use super::NoteEditor;
 use crate::tools::notepad::domain::{
     copied_text::CopiedText,
-    editing::{Editing, Reach},
+    editing::{self, Editing, Reach},
     note_text::Place,
+    shortcuts::HeldKey,
 };
 
 /// Le presse-papiers répond à l'image suivante. Passé ce délai, il était vide.
@@ -26,6 +27,7 @@ impl NoteEditor {
         view: f32,
         editing: &mut Editing,
         copied: &mut CopiedText,
+        move_key: HeldKey,
     ) {
         for event in ui.input(|input| input.filtered_events(filter)) {
             let is_handled = match event {
@@ -50,7 +52,17 @@ impl NoteEditor {
                     pressed: true,
                     modifiers,
                     ..
-                } => self.press(ui, key, modifiers, view, editing),
+                } => {
+                    let is_arrow = matches!(key, Key::ArrowUp | Key::ArrowDown);
+                    if is_arrow
+                        && !modifiers.shift
+                        && move_key.is_held(modifiers.alt, modifiers.ctrl)
+                    {
+                        self.move_cursor_element(ui, key, editing)
+                    } else {
+                        self.press(ui, key, modifiers, view, editing)
+                    }
+                }
                 _ => false,
             };
             if is_handled {
@@ -58,6 +70,20 @@ impl NoteEditor {
                 self.acted(ui);
             }
         }
+    }
+
+    /// RG-385 : la ligne ou l'accordéon du curseur, avec ce qu'il contient.
+    fn move_cursor_element(&mut self, ui: &Ui, key: Key, editing: &mut Editing) -> bool {
+        if editing.is_code_only() {
+            return false;
+        }
+        let direction = if key == Key::ArrowUp {
+            editing::Direction::Up
+        } else {
+            editing::Direction::Down
+        };
+        let line = editing.selection().cursor.line;
+        self.move_element(ui, line, direction, editing).is_some()
     }
 
     /// Rend faux si la touche ne fait rien ici.
@@ -77,6 +103,8 @@ impl NoteEditor {
         let next = step(Reach::NextLetter, Reach::NextWord);
         match key {
             Key::Enter if !ctrl => editing.start_line(),
+            // RG-334
+            Key::Tab if !ctrl => editing.change_level(!shift),
             Key::Backspace => editing.erase(previous),
             Key::Delete => editing.erase(next),
             Key::A if ctrl => {
@@ -129,9 +157,10 @@ impl NoteEditor {
             Direction::Up => caret.top() - 1.0,
             Direction::Down => caret.bottom() + 1.0,
         };
+        let top = self.layout.text_place(piece).y;
         let is_outside = match direction {
-            Direction::Up => y < 0.0,
-            Direction::Down => y > galley.size().y,
+            Direction::Up => y < top,
+            Direction::Down => y > top + galley.size().y,
         };
         if is_outside {
             let neighbor = match direction {
@@ -142,15 +171,17 @@ impl NoteEditor {
                 // Déjà sur la première ou la dernière : jusqu'au bout.
                 let place = match direction {
                     Direction::Up => Place::default(),
+                    // Tout en bas, ou au bout du dernier titre replié.
                     Direction::Down => editing.text().end(),
                 };
                 return self.move_to(editing, place, extends);
             };
             piece = neighbor;
             galley = self.layout.galley(ui, piece);
+            let top = self.layout.text_place(piece).y;
             y = match direction {
-                Direction::Up => galley.size().y - 1.0,
-                Direction::Down => 1.0,
+                Direction::Up => top + galley.size().y - 1.0,
+                Direction::Down => top + 1.0,
             };
         }
         let place = self.place_in(piece, &galley, x, y);
@@ -177,7 +208,8 @@ impl NoteEditor {
     fn move_in_row(&mut self, ui: &Ui, to_end: bool, extends: bool, editing: &mut Editing) {
         let (piece, caret) = self.caret(ui, editing.selection().cursor);
         let galley = self.layout.galley(ui, piece);
-        let cursor = galley.cursor_from_pos(vec2(caret.left(), caret.center().y));
+        let caret = vec2(caret.left(), caret.center().y) - self.layout.text_place(piece);
+        let cursor = galley.cursor_from_pos(caret);
         let cursor = if to_end {
             galley.cursor_end_of_row(&cursor)
         } else {
@@ -198,6 +230,8 @@ impl NoteEditor {
         let now = ui.ctx().cumulative_frame_nr();
         let asked = self.plain_paste.take();
         let is_plain = asked.is_some_and(|asked| now <= asked + PASTE_FRAMES);
+        // RG-328 : dans du code, les marques d'une copie restent du texte.
+        let is_plain = is_plain || editing.is_in_code();
         editing.paste(copied.paste(text, is_plain));
     }
 }

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::line::Line;
+use super::{line::Line, line_kind::LineKind};
 
 /// Un endroit du texte, en octets dans sa ligne.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -57,7 +57,8 @@ impl NoteText {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.lines.len() == 1 && self.lines[0].text().is_empty()
+        let first = &self.lines[0];
+        self.lines.len() == 1 && first.text().is_empty() && *first.kind() == LineKind::Text
     }
 
     pub fn end(&self) -> Place {

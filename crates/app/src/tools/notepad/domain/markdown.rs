@@ -1,9 +1,10 @@
-//! La mise en forme pendant la frappe (RG-390, RG-391, RG-394, RG-399). Sans egui (RG-19).
+//! La mise en forme pendant la frappe (RG-336, RG-390, RG-391, RG-394, RG-399). Sans egui (RG-19).
 //! La liste est la même dans l'aide de l'outil (RG-401) et dans `docs/syntaxe-bloc-notes.md`, ce qu'un
 //! test vérifie.
 
 use super::{
     line::Line,
+    line_kind::LineKind,
     style::{Formatting, Size, Style},
 };
 
@@ -25,6 +26,15 @@ pub const LINE_STARTS: [(&str, Formatting); 2] = [
     ("# ", Formatting::Size(Size::Title)),
     ("## ", Formatting::Size(Size::Large)),
 ];
+/// RG-336 : au début d'une ligne, ce qui en change le type.
+pub const LINE_KINDS: [(&str, LineKind); 4] = [
+    ("[] ", LineKind::TASK),
+    ("- ", LineKind::Bullet),
+    ("> ", LineKind::ACCORDION),
+    (CODE_BLOCK, LineKind::CODE),
+];
+/// Sans espace : il agit dès son dernier caractère.
+const CODE_BLOCK: &str = "```";
 /// RG-394
 pub const ESCAPE: &str = "\\";
 
@@ -48,15 +58,28 @@ pub struct Conversion {
 /// À appeler après chaque caractère tapé. `at` est juste après lui.
 pub fn convert(line: &Line, at: usize) -> Option<Conversion> {
     // Du code reste tel quel.
-    if line.style_before(at).code {
+    if line.kind().is_code() || line.style_before(at).code {
         return None;
     }
-    let typed = line.text()[..at].chars().next_back()?;
-    if typed == ' ' {
+    let start = &line.text()[..at];
+    let typed = start.chars().next_back()?;
+    if typed == ' ' || start == CODE_BLOCK || start.strip_prefix(ESCAPE) == Some(CODE_BLOCK) {
         convert_line_start(line, at)
     } else {
         convert_mark(line, at, typed)
     }
+}
+
+/// Le type que cette marque donne à la ligne. Un titre ou une tâche garde le sien, mais une puce peut
+/// devenir une tâche.
+fn kind_of(mark: &str, line: &Line) -> Option<LineKind> {
+    let (_, kind) = LINE_KINDS.iter().find(|(known, _)| *known == mark)?;
+    let is_changed = match line.kind() {
+        LineKind::Text => true,
+        LineKind::Bullet => *kind == LineKind::TASK,
+        _ => false,
+    };
+    is_changed.then(|| kind.clone())
 }
 
 fn convert_line_start(line: &Line, at: usize) -> Option<Conversion> {
@@ -64,7 +87,16 @@ fn convert_line_start(line: &Line, at: usize) -> Option<Conversion> {
     let style = line.style_before(at);
     if let Some(mark) = start.strip_prefix(ESCAPE) {
         let is_mark = LINE_STARTS.iter().any(|(known, _)| *known == mark);
+        let is_mark = is_mark || kind_of(mark, line).is_some();
         return is_mark.then(|| without_escape(line, 0, at, style));
+    }
+    if let Some(kind) = kind_of(start, line) {
+        let rest = line.slice(at..line.text().len());
+        return Some(Conversion {
+            line: rest.with(kind, line.level()),
+            at: 0,
+            style,
+        });
     }
     let (_, size) = LINE_STARTS.iter().find(|(known, _)| *known == start)?;
     let rest = line.slice(at..line.text().len());

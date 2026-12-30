@@ -6,12 +6,19 @@ pub mod history;
 pub mod keeping;
 mod letters;
 pub mod line;
+pub mod line_kind;
 pub mod markdown;
 pub mod note_files;
 pub mod note_format;
 pub mod note_text;
+pub mod outline;
 pub mod settings;
+pub mod shortcuts;
 pub mod style;
+pub mod task_list;
+pub mod visible_lines;
 
 #[cfg(test)]
 pub mod random_test;
+#[cfg(test)]
+pub mod written_test;

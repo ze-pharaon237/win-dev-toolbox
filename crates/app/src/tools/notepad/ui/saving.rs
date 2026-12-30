@@ -9,7 +9,7 @@ use super::note_editor::NoteEditor;
 use crate::{
     core::logger::{Event, TaskEnd},
     tools::notepad::{
-        NAME, NotepadTool, OpenNote, SLOW,
+        NAME, NotepadTool, OpenNote, SLOW, TasksLeft, View,
         domain::{
             editing::{Editing, Selection},
             keeping::{Failure, Keeping},
@@ -234,6 +234,8 @@ impl OpenNote {
             keeping: Keeping::new(false),
             seen_revision: 0,
             problem: None,
+            view: View::Note,
+            tasks_left: TasksLeft::default(),
         }
     }
 

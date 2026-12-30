@@ -4,7 +4,10 @@
 use eframe::egui::{CornerRadius, FontFamily, FontId, Margin, Stroke, TextFormat, Visuals};
 
 use crate::{
-    tools::notepad::domain::style::{Highlight, Size, Style, TextColor},
+    tools::notepad::domain::{
+        line_kind::LineKind,
+        style::{Highlight, Size, Style, TextColor},
+    },
     ui::{
         style,
         theme::{self, Color},
@@ -13,6 +16,8 @@ use crate::{
 
 /// La police à largeur fixe paraît plus grande que l'autre, à taille égale.
 const CODE_SCALE: f32 = 0.93;
+/// Dans un bloc de code.
+const CODE_POINTS: f32 = 14.0;
 const LINE_WIDTH: f32 = 1.0;
 
 pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
@@ -51,6 +56,21 @@ pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
     }
     if let Some(color) = wanted.highlight {
         format.background = highlight(visuals, color);
+    }
+    format
+}
+
+/// Celle d'une ligne de la note, selon son type.
+pub fn line_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFormat {
+    if kind.is_code() {
+        let font = FontId::new(CODE_POINTS, FontFamily::Monospace);
+        return TextFormat::simple(font, visuals.text_color());
+    }
+    let mut format = format(visuals, wanted);
+    // RG-339 : seulement à l'écran, pour retrouver la mise en forme en décochant.
+    if *kind == (LineKind::Task { is_done: true }) {
+        format.color = visuals.weak_text_color();
+        format.strikethrough = Stroke::new(LINE_WIDTH, format.color);
     }
     format
 }

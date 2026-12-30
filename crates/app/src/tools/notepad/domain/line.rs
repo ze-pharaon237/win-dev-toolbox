@@ -1,9 +1,10 @@
-//! Une ligne de la note : son texte et sa mise en forme, au caractère près (RG-323, RG-329).
+//! Une ligne de la note : son type, son niveau, son texte et sa mise en forme, au caractère près
+//! (RG-323, RG-329, RG-333).
 //! Sans egui (RG-19). Les places sont en octets, toujours entre deux caractères.
 
 use std::ops::Range;
 
-use super::style::Style;
+use super::{line_kind::LineKind, style::Style};
 
 #[cfg(test)]
 #[path = "line_test.rs"]
@@ -21,15 +22,46 @@ struct Run {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
     text: String,
+    /// Toujours vide pour du code (RG-330).
     runs: Vec<Run>,
+    kind: LineKind,
+    /// RG-333 : 0 pour le premier niveau.
+    level: u8,
 }
 
 impl Line {
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
-            runs: Vec::new(),
+            ..Self::default()
         }
+    }
+
+    /// Une ligne vide de ce type.
+    pub fn empty(kind: LineKind, level: u8) -> Self {
+        Self::default().with(kind, level)
+    }
+
+    /// Le même texte, dans une ligne de ce type. RG-330 : du code n'a pas de mise en forme.
+    pub fn with(mut self, kind: LineKind, level: u8) -> Self {
+        if kind.is_code() {
+            self.runs = Vec::new();
+        }
+        self.kind = kind;
+        self.level = level;
+        self
+    }
+
+    pub fn kind(&self) -> &LineKind {
+        &self.kind
+    }
+
+    pub fn level(&self) -> u8 {
+        self.level
+    }
+
+    pub fn set_level(&mut self, level: u8) {
+        self.level = level;
     }
 
     pub fn styled(text: &str, style: Style) -> Self {
@@ -52,6 +84,10 @@ impl Line {
         if text.is_empty() {
             return;
         }
+        if self.kind.is_code() {
+            self.text.push_str(text);
+            return;
+        }
         if self.runs.is_empty() && style != Style::default() && !self.text.is_empty() {
             self.runs.push(Run {
                 length: self.text.len(),
@@ -72,9 +108,11 @@ impl Line {
         }
     }
 
+    /// Ajoute le texte d'une autre ligne. Le type et le niveau ne changent pas.
     pub fn append(&mut self, other: &Self) {
-        if self.text.is_empty() {
-            self.clone_from(other);
+        if self.text.is_empty() && !self.kind.is_code() {
+            self.text.clone_from(&other.text);
+            self.runs.clone_from(&other.runs);
             return;
         }
         for (range, style) in other.runs() {
@@ -113,8 +151,9 @@ impl Line {
             })
     }
 
+    /// Une partie de la ligne, du même type.
     pub fn slice(&self, range: Range<usize>) -> Self {
-        let mut line = Self::default();
+        let mut line = Self::empty(self.kind.clone(), self.level);
         for (range, style) in self.runs_in(range) {
             line.push(&self.text[range], style);
         }

@@ -2,12 +2,16 @@
 
 use std::sync::LazyLock;
 
+use chrono::{Datelike as _, NaiveDate};
 use serde::Deserialize;
 
 use super::domain::{
     keeping::Failure,
+    line_kind::LineKind,
     note_files::ReadProblem,
     note_format::FormatError,
+    settings::NotepadSettings,
+    shortcuts::{HeldKey, Shortcut},
     style::{Formatting, Highlight, Size, TextColor},
 };
 use crate::core::i18n::{FieldTexts, Language};
@@ -61,7 +65,63 @@ pub struct Texts {
     pub green: String,
     pub blue: String,
     pub gray: String,
-    pub syntax_help: String,
+    pub today: String,
+    pub today_help: String,
+    pub other_day: String,
+    pub yesterday: String,
+    pub tomorrow: String,
+    pub pick_day: String,
+    pub previous_month: String,
+    pub next_month: String,
+    pub day_title: String,
+    pub first_day: String,
+    pub weekdays: [String; 7],
+    pub months: [String; 12],
+    pub accordion: String,
+    pub task: String,
+    pub bullet: String,
+    pub code_block: String,
+    pub empty_title: String,
+    pub fold: String,
+    pub unfold: String,
+    pub move_up: String,
+    pub move_down: String,
+    pub remove: String,
+    pub removed: String,
+    pub undo: String,
+    pub one_line: String,
+    pub lines: String,
+    pub plain_text: String,
+    pub copy_code: String,
+    pub code_copied: String,
+    pub enlarge: String,
+    pub reduce: String,
+    pub show_lines: String,
+    pub show_fewer: String,
+    pub to_do: String,
+    pub tasks_left: String,
+    pub tasks_of: String,
+    pub tasks_to_do: String,
+    pub all_tasks: String,
+    pub back_to_note: String,
+    pub no_task: String,
+    pub out_of_accordions: String,
+    pub alt: String,
+    pub ctrl: String,
+    pub shift: String,
+    pub held_key: String,
+    pub shortcut_key: String,
+    pub shortcut_key_help: String,
+    pub shortcuts_off: String,
+    pub move_key: String,
+    pub move_key_help: String,
+    pub move_off: String,
+    pub help: String,
+    pub typing_page: String,
+    pub gesture_page: String,
+    /// Le geste, puis son effet. `{key}` et `{move_key}` : les touches choisies dans les réglages.
+    gestures: Vec<[String; 2]>,
+    pub gesture_notes: Vec<String>,
     pub typed: String,
     pub obtained: String,
     pub sample: String,
@@ -130,6 +190,116 @@ impl Texts {
         }
     }
 
+    /// RG-401
+    pub fn kind_name(&self, kind: &LineKind) -> &str {
+        match kind {
+            LineKind::Accordion(_) => &self.accordion,
+            LineKind::Task { .. } => &self.task,
+            LineKind::Bullet => &self.bullet,
+            LineKind::Text | LineKind::Code(_) => &self.code_block,
+        }
+    }
+
+    // --- Dates (RG-340) ---
+
+    pub fn day_title(&self, date: NaiveDate) -> String {
+        let weekday = date.weekday().num_days_from_monday() as usize;
+        let day = match date.day() {
+            1 => self.first_day.clone(),
+            day => day.to_string(),
+        };
+        let title = self.day_title.replace("{weekday}", &self.weekdays[weekday]);
+        let title = title.replace("{month}", self.month(date));
+        let title = title.replace("{day}", &day);
+        title.replace("{year}", &date.year().to_string())
+    }
+
+    pub fn month_title(&self, date: NaiveDate) -> String {
+        format!("{} {}", self.month(date), date.year())
+    }
+
+    fn month(&self, date: NaiveDate) -> &str {
+        &self.months[date.month0() as usize]
+    }
+
+    // --- Accordéons et tâches ---
+
+    /// Le nom de la flèche d'un accordéon : ce que fait un clic.
+    pub fn fold(&self, is_open: bool, title: &str) -> String {
+        let name = if is_open { &self.fold } else { &self.unfold };
+        let title = if title.is_empty() {
+            &self.empty_title
+        } else {
+            title
+        };
+        name.replace("{title}", title)
+    }
+
+    /// RG-337
+    pub fn lines(&self, count: usize) -> String {
+        self.counted(count, &self.one_line, &self.lines)
+    }
+
+    /// RG-344
+    pub fn show_lines(&self, count: usize) -> String {
+        self.show_lines.replace("{count}", &count.to_string())
+    }
+
+    /// RG-373
+    pub fn to_do(&self, count: usize) -> String {
+        self.to_do.replace("{count}", &count.to_string())
+    }
+
+    pub fn tasks_of(&self, name: &str) -> String {
+        self.tasks_of.replace("{name}", name)
+    }
+
+    // --- Raccourcis (RG-370, RG-397) ---
+
+    fn key_name(&self, key: HeldKey) -> Option<&str> {
+        match key {
+            HeldKey::Alt => Some(&self.alt),
+            HeldKey::Ctrl => Some(&self.ctrl),
+            HeldKey::Off => None,
+        }
+    }
+
+    /// L'info-bulle d'un bouton.
+    pub fn with_shortcut(&self, name: &str, key: HeldKey, shortcut: Shortcut) -> String {
+        let Some(key) = self.key_name(key) else {
+            return name.to_owned();
+        };
+        let letter = shortcut.letter();
+        if shortcut.has_shift() {
+            format!("{name} ({key} + {} + {letter})", self.shift)
+        } else {
+            format!("{name} ({key} + {letter})")
+        }
+    }
+
+    /// RG-371 : dans la barre du bas.
+    pub fn held_key_help(&self, key: HeldKey) -> String {
+        let key = self.key_name(key).unwrap_or_default();
+        self.held_key.replace("{key}", key)
+    }
+
+    /// RG-413 : les gestes de l'aide, sans ceux que les réglages désactivent (RG-397, RG-398).
+    pub fn gestures(&self, settings: &NotepadSettings) -> Vec<(String, &str)> {
+        let keys = [
+            ("{key}", settings.shortcut_key),
+            ("{move_key}", settings.move_key),
+        ];
+        let gestures = self.gestures.iter().filter_map(|[gesture, effect]| {
+            let used = keys.iter().find(|(word, _)| gesture.contains(word));
+            let gesture = match used {
+                Some((word, key)) => gesture.replace(word, self.key_name(*key)?),
+                None => gesture.clone(),
+            };
+            Some((gesture, effect.as_str()))
+        });
+        gestures.collect()
+    }
+
     pub fn formatting_name(&self, formatting: Formatting) -> String {
         let name = match formatting {
             Formatting::Bold => &self.bold,
@@ -164,13 +334,13 @@ impl Texts {
     }
 
     pub fn characters(&self, count: usize) -> String {
+        self.counted(count, &self.one_character, &self.characters)
+    }
+
+    fn counted(&self, count: usize, one: &str, many: &str) -> String {
         // En français, zéro est au singulier. En anglais, il est au pluriel.
         let is_one = count == 1 || (count == 0 && self.language == Language::French);
-        let text = if is_one {
-            &self.one_character
-        } else {
-            &self.characters
-        };
+        let text = if is_one { one } else { many };
         text.replace("{count}", &count.to_string())
     }
 

@@ -2,9 +2,18 @@ use super::*;
 use crate::tools::notepad::domain::{
     copied_text::{CopiedText, whole},
     history::LIMIT,
+    markdown::LINE_KINDS,
     random_test::{PIECES, Random},
-    style::{Highlight, Size, TextColor},
+    style::{Formatting, Highlight, Size, TextColor},
+    written_test::{assert_levels, lines, written},
 };
+
+#[path = "editing/accordions_test.rs"]
+mod accordions_test;
+#[path = "editing/code_blocks_test.rs"]
+mod code_blocks_test;
+#[path = "editing/structure_test.rs"]
+mod structure_test;
 
 fn editing(text: &str) -> Editing {
     let lines = CopiedText::default().paste(text, false);
@@ -17,6 +26,22 @@ fn select(editing: &mut Editing, anchor: (usize, usize), cursor: (usize, usize))
         cursor: Place::new(cursor.0, cursor.1),
     });
 }
+
+/// Une note avec un peu de tout.
+const OPEN_NOTE: &str = "\
+<details open><summary>Jour</summary>
+- [ ] un
+  - [x] deux
+<details open><summary>Dedans</summary>
+- trois
+</details>
+```
+a = 1
+b = 2
+```
+</details>
+fin
+";
 
 /// Le texte mis en forme de toute la note, ligne par ligne.
 fn formatted(editing: &Editing, formatting: Formatting) -> Vec<String> {
@@ -101,7 +126,8 @@ fn letters_typed_in_a_row_are_undone_together() {
 #[test]
 fn a_thousand_random_changes_can_be_undone_and_redone() {
     let mut random = Random::new();
-    let mut editing = editing("un\ndeux");
+    // RG-412 : tout est ouvert, car replier ne s'annule pas.
+    let mut editing = Editing::new(lines(OPEN_NOTE));
     let before = editing.text().lines().clone();
     let mut done = 0;
     while done < 1000 {
@@ -118,7 +144,8 @@ fn a_thousand_random_changes_can_be_undone_and_redone() {
         };
         editing.select(Selection { anchor, cursor });
         let revision = editing.revision();
-        match random.below(7) {
+        let line = cursor.line;
+        match random.below(16) {
             0 | 1 => editing.type_text(random.pick(&PIECES)),
             2 => editing.start_line(),
             3 => editing.erase(Reach::PreviousWord),
@@ -127,10 +154,26 @@ fn a_thousand_random_changes_can_be_undone_and_redone() {
                 let pasted = [random.text(), random.text(), random.text()].join("\n");
                 editing.paste(CopiedText::default().paste(&pasted, false));
             }
+            6 => editing.change_level(random.below(2) == 0),
+            7 => editing.toggle_kind(&LINE_KINDS[random.below(2)].1),
+            8 => editing.add_accordion(),
+            9 => {
+                let direction = random.pick(&[Direction::Up, Direction::Down]);
+                editing.move_element(line, direction);
+            }
+            10 => editing.toggle_done(line),
+            11 => editing.toggle_code_block(),
+            12 if random.below(4) == 0 => editing.remove_element(line),
+            13 => {
+                let copied = editing.selected_lines();
+                editing.paste(copied);
+            }
+            14 => editing.write_below(),
             _ => editing.erase(Reach::NextLetter),
         }
         done += usize::from(editing.revision() != revision);
         assert_counts(&editing);
+        assert_levels(editing.text().lines());
     }
     let after = editing.text().lines().clone();
     assert_ne!(after, before);
@@ -202,6 +245,55 @@ fn each_formatting_applies_to_the_selection_only() {
         editing.undo();
         editing.undo();
         assert_eq!(formatted(&editing, formatting), ["eu", "", ""]);
+    }
+}
+
+// RG-329, RG-330 : la même chose dans chaque type de ligne, mais rien dans un bloc de code.
+#[test]
+fn each_formatting_works_in_every_kind_of_line() {
+    let bodies = [
+        ("un deux\n", ["e", "deux", "mot"]),
+        ("- un deux\n", ["e", "deux", "mot"]),
+        ("- [ ] un deux\n", ["e", "deux", "mot"]),
+        (
+            "<details open><summary>un deux</summary>\n</details>\n",
+            ["e", "deux", "mot"],
+        ),
+        ("```\nun deux\n```\n", [""; 3]),
+    ];
+    for (body, expected) in bodies {
+        for formatting in [
+            Formatting::Bold,
+            Formatting::Italic,
+            Formatting::Underline,
+            Formatting::Strike,
+            Formatting::Code,
+            Formatting::Color(Some(TextColor::Blue)),
+            Formatting::Highlight(Some(Highlight::Green)),
+            Formatting::Size(Size::Small),
+        ] {
+            let after = |change: &dyn Fn(&mut Editing)| {
+                let mut editing = Editing::new(lines(body));
+                change(&mut editing);
+                formatted(&editing, formatting).concat()
+            };
+            let found = [
+                after(&|editing| {
+                    select(editing, (0, 4), (0, 5));
+                    editing.toggle(formatting);
+                }),
+                after(&|editing| {
+                    editing.select_word(Place::new(0, 4));
+                    editing.toggle(formatting);
+                }),
+                after(&|editing| {
+                    editing.move_to(Place::new(0, 7), false);
+                    editing.toggle(formatting);
+                    editing.type_text("mot");
+                }),
+            ];
+            assert_eq!(found, expected, "{body} {formatting:?}");
+        }
     }
 }
 

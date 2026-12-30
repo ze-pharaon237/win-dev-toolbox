@@ -1,16 +1,27 @@
 //! La note en cours de modification : son texte, la sélection et l'historique (F-64, F-65).
-//! Sans egui (RG-19). Toute modification passe par `replace_lines`.
+//! Sans egui (RG-19). Toute modification passe par `replace_lines`, sauf replier et ouvrir (RG-412).
 
 use std::sync::Arc;
 
 use super::{
     history::{Group, History, Splice},
-    letters,
     line::Line,
+    line_kind::LineKind,
     markdown,
     note_text::{Lines, NoteText, Place},
-    style::{Formatting, Style},
+    outline,
+    style::Style,
+    visible_lines,
 };
+
+mod accordions;
+mod code_blocks;
+mod days;
+mod formatting;
+mod selecting;
+mod structure;
+
+pub use accordions::Direction;
 
 #[cfg(test)]
 #[path = "editing_test.rs"]
@@ -63,6 +74,8 @@ pub struct Editing {
     splices: Vec<Splice>,
     /// Change à chaque modification.
     revision: u64,
+    /// RG-345 : un bloc de code agrandi. Toutes ses lignes restent du code.
+    is_code_only: bool,
 }
 
 impl Editing {
@@ -74,6 +87,7 @@ impl Editing {
             history: History::default(),
             splices: Vec::new(),
             revision: 0,
+            is_code_only: false,
         }
     }
 
@@ -91,161 +105,6 @@ impl Editing {
 
     pub fn take_splices(&mut self) -> Vec<Splice> {
         std::mem::take(&mut self.splices)
-    }
-
-    // --- Sélection (RG-324) ---
-
-    pub fn select(&mut self, selection: Selection) {
-        if self.selection != selection {
-            self.selection = selection;
-            self.typing_style = None;
-        }
-        self.history.close_group();
-    }
-
-    /// `extends` : avec `Maj`, ou en tirant la souris.
-    pub fn move_to(&mut self, cursor: Place, extends: bool) {
-        let anchor = if extends {
-            self.selection.anchor
-        } else {
-            cursor
-        };
-        self.select(Selection { anchor, cursor });
-    }
-
-    pub fn select_all(&mut self) {
-        self.select(Selection {
-            anchor: Place::default(),
-            cursor: self.text.end(),
-        });
-    }
-
-    pub fn select_word(&mut self, place: Place) {
-        let word = letters::word_around(self.text.line(place.line).text(), place.at);
-        self.select(Selection {
-            anchor: Place::new(place.line, word.start),
-            cursor: Place::new(place.line, word.end),
-        });
-    }
-
-    pub fn select_line(&mut self, line: usize) {
-        self.select(Selection {
-            anchor: Place::new(line, 0),
-            cursor: Place::new(line, self.text.line(line).text().len()),
-        });
-    }
-
-    /// L'endroit atteint depuis le curseur, d'une ligne à l'autre.
-    pub fn reached(&self, reach: Reach) -> Place {
-        let Place { line, at } = self.selection.cursor;
-        let text = self.text.line(line).text();
-        let is_forward = matches!(reach, Reach::NextLetter | Reach::NextWord);
-        if is_forward && at == text.len() {
-            return if line + 1 < self.text.lines().len() {
-                Place::new(line + 1, 0)
-            } else {
-                self.selection.cursor
-            };
-        }
-        if !is_forward && at == 0 {
-            return match line.checked_sub(1) {
-                Some(line) => Place::new(line, self.text.line(line).text().len()),
-                None => self.selection.cursor,
-            };
-        }
-        let at = match reach {
-            Reach::PreviousLetter => letters::previous(text, at),
-            Reach::NextLetter => letters::next(text, at),
-            Reach::PreviousWord => letters::previous_word(text, at),
-            Reach::NextWord => letters::next_word(text, at),
-        };
-        Place::new(line, at)
-    }
-
-    /// Une flèche, à gauche ou à droite. Sans `Maj`, une sélection se referme d'abord de ce côté.
-    pub fn step(&mut self, reach: Reach, extends: bool) {
-        let place = match reach {
-            Reach::PreviousLetter if !extends && !self.selection.is_empty() => {
-                self.selection.start()
-            }
-            Reach::NextLetter if !extends && !self.selection.is_empty() => self.selection.end(),
-            _ => self.reached(reach),
-        };
-        self.move_to(place, extends);
-    }
-
-    // --- Mise en forme (RG-329, RG-332) ---
-
-    /// Celle de l'endroit où est le curseur, ou du début de la sélection.
-    pub fn style_here(&self) -> Style {
-        let Place { line, at } = self.selection.start();
-        let line = self.text.line(line);
-        if self.selection.is_empty() {
-            self.typing_style.unwrap_or_else(|| line.style_before(at))
-        } else {
-            let next = letters::next(line.text(), at);
-            line.style_before(next)
-        }
-    }
-
-    /// Met, ou enlève si tout ce qui est sélectionné l'a déjà.
-    pub fn toggle(&mut self, formatting: Formatting) {
-        let is_everywhere = if self.selection.is_empty() {
-            formatting.is_in(self.style_here())
-        } else {
-            self.selected_parts().all(|(line, range)| {
-                let mut runs = self.text.line(line).runs_in(range);
-                runs.all(|(_, style)| formatting.is_in(style))
-            })
-        };
-        if is_everywhere {
-            self.change_style(|style| formatting.remove(style));
-        } else {
-            self.put(formatting);
-        }
-    }
-
-    pub fn put(&mut self, formatting: Formatting) {
-        self.change_style(|style| formatting.put(style));
-    }
-
-    fn change_style(&mut self, change: impl Fn(Style) -> Style) {
-        self.history.close_group();
-        if self.selection.is_empty() {
-            self.typing_style = Some(change(self.style_here()));
-            return;
-        }
-        let new = self.selected_parts().map(|(index, range)| {
-            let line = self.text.line(index);
-            let restyled = line.restyled(range, &change);
-            // Une ligne inchangée reste partagée.
-            if restyled == **line {
-                Arc::clone(line)
-            } else {
-                Arc::new(restyled)
-            }
-        });
-        let new: Lines = new.collect();
-        let start = self.selection.start().line;
-        let old = &self.text.lines()[start..start + new.len()];
-        if old.iter().zip(&new).all(|(old, new)| Arc::ptr_eq(old, new)) {
-            return;
-        }
-        self.replace_lines(start, new.len(), new, None, self.selection);
-    }
-
-    /// La part de chaque ligne qui est sélectionnée.
-    fn selected_parts(&self) -> impl Iterator<Item = (usize, std::ops::Range<usize>)> + '_ {
-        let (start, end) = (self.selection.start(), self.selection.end());
-        (start.line..=end.line).map(move |line| {
-            let from = if line == start.line { start.at } else { 0 };
-            let to = if line == end.line {
-                end.at
-            } else {
-                self.text.line(line).text().len()
-            };
-            (line, from..to)
-        })
     }
 
     // --- Modifier le texte ---
@@ -273,23 +132,50 @@ impl Editing {
         self.typing_style = Some(conversion.style);
     }
 
-    /// RG-403 : la nouvelle ligne est sans mise en forme.
-    pub fn start_line(&mut self) {
-        self.replace_selection(vec![Arc::default(), Arc::default()], None);
-        self.typing_style = Some(Style::default());
-    }
-
     /// RG-327, RG-328 : `lines` arrive avec sa propre mise en forme, ou sans aucune.
-    pub fn paste(&mut self, lines: Lines) {
-        self.replace_selection(lines, None);
+    pub fn paste(&mut self, mut lines: Lines) {
+        let (mut first, rest) = self.around_selection();
+        if first.kind().is_code() {
+            let kind = first.kind().next();
+            for line in &mut lines {
+                *line = Arc::new(Line::plain(line.text()).with(kind.clone(), first.level()));
+            }
+        } else if lines.len() > 1 {
+            let is_empty = first.text().is_empty() && rest.text().is_empty();
+            if is_empty && *first.kind() == LineKind::Text {
+                // La première ligne collée garde son type.
+                let by = i16::from(first.level()) - i16::from(lines[0].level());
+                lines = outline::shifted(&lines, by);
+                first = Line::empty(lines[0].kind().clone(), lines[0].level());
+            } else {
+                if lines[0].kind().is_code() {
+                    lines.insert(0, Arc::default());
+                }
+                let level = self.level_below(self.selection.start().line);
+                let highest = lines[1..].iter().map(|line| line.level()).min();
+                let by = i16::from(level) - i16::from(highest.unwrap_or_default());
+                lines = outline::shifted(&lines, by);
+            }
+            // Ce qui suivait le curseur n'entre pas dans un bloc de code.
+            if lines.last().is_some_and(|last| last.kind().is_code()) && !rest.text().is_empty() {
+                let level = lines[lines.len() - 1].level();
+                lines.push(Arc::new(Line::empty(LineKind::Text, level)));
+            }
+        }
+        self.replace_around(first, &rest, lines, None);
     }
 
     /// `Retour arrière` et `Suppr`.
     pub fn erase(&mut self, reach: Reach) {
         let mut group = None;
         if self.selection.is_empty() {
+            let cursor = self.selection.cursor;
+            let is_backward = matches!(reach, Reach::PreviousLetter | Reach::PreviousWord);
+            if is_backward && cursor.at == 0 && self.leaves_kind(cursor.line) {
+                return;
+            }
             let reached = self.reached(reach);
-            if reached == self.selection.cursor {
+            if reached == cursor || (reached.line != cursor.line && !self.can_join(reached.line)) {
                 return;
             }
             // Le groupe se referme si le curseur a bougé entre-temps.
@@ -299,10 +185,62 @@ impl Editing {
         self.erase_selection(group);
     }
 
-    fn erase_selection(&mut self, group: Option<Group>) {
-        if !self.selection.is_empty() {
-            self.replace_selection(vec![Arc::default()], group);
+    /// RG-407, RG-410 : `Retour arrière` au début d'une ligne qui n'est pas un texte. Rend faux s'il doit
+    /// la joindre à celle du dessus.
+    fn leaves_kind(&mut self, line: usize) -> bool {
+        let lines = self.text.lines();
+        let kind = lines[line].kind();
+        if *kind == LineKind::Text {
+            return false;
         }
+        if kind.is_code() {
+            if !outline::starts_block(lines, line) {
+                return false;
+            }
+            let is_empty = lines[line].text().is_empty();
+            if !is_empty || outline::block_end(lines, line) > line + 1 || self.is_code_only {
+                return true;
+            }
+        }
+        self.set_kind(line, LineKind::Text);
+        true
+    }
+
+    /// Peut-on joindre la ligne du curseur et sa voisine `other` ? RG-338 : ce qui est caché s'ouvre
+    /// d'abord. Du code ne se mélange pas à du texte.
+    fn can_join(&mut self, other: usize) -> bool {
+        let line = self.selection.cursor.line;
+        let (upper, lower) = (line.min(other), line.max(other));
+        let lines = self.text.lines();
+        for edge in [upper, lower] {
+            let is_closed = lines[edge].kind().is_closed();
+            let is_cut =
+                edge == upper && !self.is_code_only && visible_lines::hides_content(lines, edge);
+            if is_closed || is_cut {
+                self.open_line(edge);
+                return false;
+            }
+        }
+        let (upper, lower) = (&lines[upper], &lines[lower]);
+        upper.kind().is_code() == lower.kind().is_code()
+            || upper.text().is_empty()
+            || lower.text().is_empty()
+    }
+
+    fn erase_selection(&mut self, group: Option<Group>) {
+        if self.selection.is_empty() {
+            return;
+        }
+        let (start, end) = self.covered();
+        if start.line < end.line && start.at == 0 && end.at == 0 {
+            // Des lignes entières : celle qui suit garde son type.
+            let kept = vec![Arc::clone(self.text.line(end.line))];
+            let removed = end.line - start.line + 1;
+            self.replace_lines(start.line, removed, kept, group, Selection::at(start));
+            return;
+        }
+        let (first, rest) = self.around_selection();
+        self.replace_around(first, &rest, vec![Arc::default()], group);
     }
 
     /// Ce que « Couper » enlève.
@@ -313,20 +251,58 @@ impl Editing {
     }
 
     pub fn selected_lines(&self) -> Lines {
-        self.text
-            .slice(self.selection.start(), self.selection.end())
+        let (start, end) = self.covered();
+        self.text.slice(start, end)
     }
 
-    fn replace_selection(&mut self, mut new: Lines, group: Option<Group>) {
+    /// La sélection, avec le contenu caché qu'elle couvre (RG-338, RG-411).
+    fn covered(&self) -> (Place, Place) {
         let (start, end) = (self.selection.start(), self.selection.end());
-        let mut first = self.text.line(start.line).slice(0..start.at);
+        let last = self.text.line(end.line);
+        let is_covered = start.line < end.line && end.at == last.text().len();
+        if !is_covered || !last.kind().is_closed() {
+            return (start, end);
+        }
+        let line = outline::element(self.text.lines(), end.line).end - 1;
+        let at = self.text.line(line).text().len();
+        (start, Place::new(line, at))
+    }
+
+    /// Ce qui reste des lignes sélectionnées, avant puis après la sélection.
+    fn around_selection(&self) -> (Line, Line) {
+        let (start, end) = self.covered();
+        let first = self.text.line(start.line);
         let last = self.text.line(end.line);
         let rest = last.slice(end.at..last.text().len());
+        let first_part = first.slice(0..start.at);
+        let is_whole = start.line < end.line && start.at == 0 && end.at == last.text().len();
+        let is_code = first.kind().is_code() && last.kind().is_code();
+        if is_whole && !is_code {
+            // Rien ne reste de ces lignes, pas même leur type.
+            return (first_part.with(LineKind::Text, first.level()), rest);
+        }
+        (first_part, rest)
+    }
+
+    fn replace_selection(&mut self, new: Lines, group: Option<Group>) {
+        let (first, rest) = self.around_selection();
+        self.replace_around(first, &rest, new, group);
+    }
+
+    /// Remplace la sélection. `first` et `rest` viennent de `around_selection`.
+    fn replace_around(
+        &mut self,
+        mut first: Line,
+        rest: &Line,
+        mut new: Lines,
+        group: Option<Group>,
+    ) {
+        let (start, end) = self.covered();
         let count = new.len();
         let cursor = if let [only] = &mut new[..] {
             first.append(only);
             let at = first.text().len();
-            first.append(&rest);
+            first.append(rest);
             *only = Arc::new(first);
             Place::new(start.line, at)
         } else {
@@ -334,7 +310,7 @@ impl Editing {
             new[0] = Arc::new(first);
             let mut end = (*new[count - 1]).clone();
             let at = end.text().len();
-            end.append(&rest);
+            end.append(rest);
             new[count - 1] = Arc::new(end);
             Place::new(start.line + count - 1, at)
         };
@@ -342,14 +318,32 @@ impl Editing {
         self.replace_lines(start.line, removed, new, group, Selection::at(cursor));
     }
 
+    /// `after` : la nouvelle sélection.
     fn replace_lines(
         &mut self,
         start: usize,
-        removed: usize,
-        new: Lines,
+        mut removed: usize,
+        mut new: Lines,
         group: Option<Group>,
         after: Selection,
     ) {
+        let lines = self.text.lines();
+        if new.is_empty() && removed == lines.len() {
+            new.push(Arc::default());
+        }
+        // RG-333 : chaque ligne a un conteneur, dans `new` comme juste après.
+        let above = start.checked_sub(1).map(|above| &*lines[above]);
+        outline::settle(above, &mut new);
+        let last = new.last().map(|last| &**last).or(above);
+        let below = &lines[start + removed..];
+        let orphans = outline::orphans(last, below);
+        if orphans > 0 {
+            let mut moved = below[..orphans].to_vec();
+            outline::settle(last, &mut moved);
+            removed += orphans;
+            new.extend(moved);
+        }
+
         let added = new.len();
         let old = self.text.splice(start, removed, new);
         // Un effacement élargit la sélection : à l'annulation, seul le curseur d'avant compte.
@@ -366,6 +360,7 @@ impl Editing {
             removed,
             added,
         });
+        self.show_cursor();
     }
 
     fn changed(&mut self, splice: Splice) {
@@ -390,6 +385,7 @@ impl Editing {
             self.selection = selection;
             self.typing_style = None;
             self.changed(splice);
+            self.show_cursor();
         }
     }
 }
