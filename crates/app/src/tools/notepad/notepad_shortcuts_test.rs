@@ -310,6 +310,26 @@ fn another_day_is_chosen_from_the_menu() {
     assert_eq!(bench.body().len(), before.len() + 1);
 }
 
+// RG-380 : le calendrier est aussi large que ses sept jours, quel que soit le mois.
+#[test]
+fn the_calendar_is_as_wide_as_a_week() {
+    let mut bench = Bench::of("mot\n");
+    let day = NaiveDate::from_ymd_opt(2026, 12, 23).expect("a date");
+    bench.harness.state_mut().today = Arc::new(move || day);
+    bench.click("Un autre jour");
+    bench.click("Choisir une date…");
+    let rect = |bench: &Bench, label: &str| bench.harness.get_by_label(label).rect();
+    let monday = rect(&bench, "Lundi 21 décembre 2026");
+    let sunday = rect(&bench, "Dimanche 27 décembre 2026");
+    assert_eq!(monday.width(), monday.height());
+    for _ in 0..12 {
+        let (left, right) = (rect(&bench, "Mois précédent"), rect(&bench, "Mois suivant"));
+        assert!((left.left() - monday.left()).abs() < 1.0, "{left:?}");
+        assert!((right.right() - sunday.right()).abs() < 1.0, "{right:?}");
+        bench.click("Mois suivant");
+    }
+}
+
 // RG-398 : à part de la touche des raccourcis.
 #[test]
 fn the_key_that_moves_a_line_is_chosen_apart() {
