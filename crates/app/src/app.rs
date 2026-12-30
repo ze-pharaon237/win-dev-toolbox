@@ -34,7 +34,7 @@ use crate::{
         },
         pages::{
             home_page,
-            settings_page::{self, Request},
+            settings_page::{self, Request, Section, settings_menu},
         },
         style, theme,
     },
@@ -46,6 +46,9 @@ mod app_closing_test;
 #[cfg(test)]
 #[path = "app_notifications_test.rs"]
 mod app_notifications_test;
+#[cfg(test)]
+#[path = "app_settings_test.rs"]
+mod app_settings_test;
 #[cfg(test)]
 #[path = "app_test.rs"]
 mod app_test;
@@ -85,6 +88,8 @@ pub struct Setup {
 pub struct App {
     tools: Vec<Box<dyn Tool>>,
     view: View,
+    /// RG-494 : la rubrique affichée dans les Réglages, retenue jusqu'à la fermeture.
+    section: Section,
     folder: AppFolder,
     store: SettingsStore,
     logger: Arc<Logger>,
@@ -138,6 +143,7 @@ impl App {
             tools,
             // RG-01 : l'appli s'ouvre sur l'accueil, sans outil choisi.
             view: View::Home,
+            section: Section::default(),
             folder: setup.folder,
             store: setup.store,
             logger: setup.logger,
@@ -162,18 +168,22 @@ impl App {
         let whole_window = ui.max_rect();
         let language = self.language();
         let before = self.view;
+        let section_before = self.section;
         let notifications = &self.notifications;
         title_bar::show(ui, &mut self.view, &self.tools, notifications, language);
         notice_bar::show(ui, &mut self.notices, language);
+        if self.view == View::Settings {
+            settings_menu::show(ui, &mut self.section, &self.tools, language);
+        }
         let frame = Frame::new()
             .fill(ui.visuals().panel_fill)
             .inner_margin(Margin::same(style::PAGE_MARGIN));
         CentralPanel::default().frame(frame).show(ui, |ui| {
-            // Chaque page a sa propre position de défilement.
+            // Chaque page a sa propre position de défilement, et chaque rubrique des Réglages (RG-492).
             ScrollArea::vertical()
                 .id_salt(match self.view {
                     View::Home => "home".to_owned(),
-                    View::Settings => "settings".to_owned(),
+                    View::Settings => format!("settings_{:?}", self.section),
                     View::Tool(index) => format!("tool_{index}"),
                 })
                 .auto_shrink(false)
@@ -183,7 +193,7 @@ impl App {
         if let Some(tool) = notification_message::show(ui, &mut self.notifications, language) {
             self.view = View::Tool(tool);
         }
-        if before != self.view {
+        if before != self.view || section_before != self.section {
             // RG-32 : la page ouverte peut rendre lue une notification, dès l'image suivante.
             ui.ctx().request_repaint();
         }
@@ -208,8 +218,9 @@ impl App {
                 let values = &mut self.store.values;
                 let updates = self.updates.state();
                 let tools = &mut self.tools;
+                let (section, folder) = (self.section, &self.folder);
                 let request =
-                    settings_page::show(ui, values, language, &self.folder, updates, tools);
+                    settings_page::show(ui, section, values, language, folder, updates, tools);
                 if self.store.values != before {
                     self.apply_settings(ui.ctx(), &before);
                 }
@@ -341,9 +352,11 @@ impl App {
     fn follow_tools(&mut self, ctx: &egui::Context) {
         let is_in_front = window::is_in_front(ctx);
         let view = self.view;
-        // RG-321 : ce que je peux voir en ce moment.
+        // RG-321, RG-495 : ce que je peux voir en ce moment, la rubrique de l'outil comprise.
+        let section = (view == View::Settings).then_some(self.section);
         let is_shown = |tool: usize, is_in_settings: bool| {
-            is_in_front && (view == View::Tool(tool) || is_in_settings && view == View::Settings)
+            let is_in_section = is_in_settings && section == Some(Section::Tool(tool));
+            is_in_front && (view == View::Tool(tool) || is_in_section)
         };
         for (index, tool) in self.tools.iter_mut().enumerate() {
             let Some(news) = tool.follow(ctx) else {

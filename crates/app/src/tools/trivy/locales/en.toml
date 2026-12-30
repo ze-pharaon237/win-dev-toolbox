@@ -157,6 +157,10 @@ scan_offline = "Scan without network"
 do_not_show = "Do not show again"
 
 # Réglages
+scan_block = "Scan"
+result_block = "Results"
+base_block = "Trivy and its databases"
+space_block = "Disk space"
 free_space_setting = "Free space to preserve"
 free_space_setting_help = "Trivy does not start if less would be left"
 base_updates = "Database updates"

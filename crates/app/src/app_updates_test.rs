@@ -11,7 +11,7 @@ use egui_kittest::{
 use update_protocol::{CHECK, DOWNLOAD};
 
 use super::{
-    app_test::{click, is_selected, log, open_with},
+    app_test::{click, is_selected, log, open_section, open_with},
     *,
 };
 use crate::{
@@ -75,7 +75,7 @@ fn nothing_is_searched_by_default() {
     let program = FakeUpdater::answering([available()]);
     let mut harness = open_after(&test, "", &program);
     assert!(program.calls().is_empty());
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Mises à jour");
     assert!(is_selected(&harness, "Jamais"));
     click(&mut harness, "Au démarrage");
     // Le choix vaut pour les prochains démarrages.
@@ -118,7 +118,7 @@ fn no_automatic_search_in_a_read_only_folder() {
     assert!(program.calls().is_empty());
 
     // RG-41 : chercher à la main reste possible, installer non.
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Mises à jour");
     click(&mut harness, "Chercher maintenant");
     wait_for_reply(&mut harness);
     assert!(is_disabled(&harness, "Installer"));
@@ -134,7 +134,7 @@ fn a_failed_search_is_announced() {
     assert!(log(&test).contains("WARN  update failed: network"));
 
     // À la main, le message du bandeau laisse la place au résultat dans les réglages.
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Mises à jour");
     click(&mut harness, "Chercher maintenant");
     wait_for_reply(&mut harness);
     assert!(harness.state().notices.is_empty());
@@ -151,7 +151,7 @@ fn installing_takes_a_second_click_then_closes_the_app() {
     let ready = Reply::Ready(version("9.9.9"), DIGEST);
     let program = FakeUpdater::answering([available(), ready]);
     let mut harness = open_with(test.app_folder(), 0, 900.0, Arc::clone(&program));
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Mises à jour");
     click(&mut harness, "Chercher maintenant");
     wait_for_reply(&mut harness);
     harness.get_by_label("La version 9.9.9 est disponible");
@@ -173,7 +173,7 @@ fn a_refused_file_is_not_installed() {
     let refused = Reply::Failed(Failure::Invalid);
     let program = FakeUpdater::answering([available(), refused]);
     let mut harness = open_with(test.app_folder(), 0, 900.0, Arc::clone(&program));
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Mises à jour");
     click(&mut harness, "Chercher maintenant");
     wait_for_reply(&mut harness);
     harness.get_by_label("Installer").click();

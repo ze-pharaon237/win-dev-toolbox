@@ -1,4 +1,5 @@
 //! Une ligne d'un panneau : un nom, un détail dessous, et une épingle (RG-116, RG-167, RG-350).
+//! Le menu des Réglages s'en sert aussi, sans détail ni épingle (RG-493).
 
 use eframe::egui::{
     Rect, Response, RichText, Sense, StrokeKind, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo,
@@ -16,6 +17,7 @@ const MARK_WIDTH: f32 = 3.0;
 
 pub struct ListRow<'a> {
     pub name: &'a str,
+    /// Vide : la ligne ne montre que le nom.
     pub details: &'a str,
     /// C'est ce qui est affiché à côté du panneau.
     pub is_current: bool,
@@ -24,7 +26,12 @@ pub struct ListRow<'a> {
 
 impl ListRow<'_> {
     pub fn show(self, ui: &mut Ui) -> Response {
-        let label = format!("{} : {}", self.name, self.details);
+        let has_details = !self.details.is_empty();
+        let label = if has_details {
+            format!("{} : {}", self.name, self.details)
+        } else {
+            self.name.to_owned()
+        };
         let width = ui.available_width();
         let room = width - 2.0 * PADDING.x;
         let galley = |text: RichText, style: TextStyle, room: f32| {
@@ -39,9 +46,14 @@ impl ListRow<'_> {
         let pin_width = pin.as_ref().map_or(0.0, |pin| pin.size().x + PIN_GAP);
         let name = RichText::new(self.name);
         let name = galley(name, TextStyle::Body, room - pin_width);
-        let details = RichText::new(self.details).weak();
-        let details = galley(details, TextStyle::Small, room);
-        let height = name.size().y + LINE_GAP + details.size().y + 2.0 * PADDING.y;
+        let details = has_details.then(|| {
+            let details = RichText::new(self.details).weak();
+            galley(details, TextStyle::Small, room)
+        });
+        let details_height = details
+            .as_ref()
+            .map_or(0.0, |text| LINE_GAP + text.size().y);
+        let height = name.size().y + details_height + 2.0 * PADDING.y;
 
         let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.is_current, &label));
@@ -64,7 +76,9 @@ impl ListRow<'_> {
             painter.galley(at, pin, visuals.selection.bg_fill);
         }
         painter.galley(at + vec2(pin_width, 0.0), name, visuals.text_color());
-        painter.galley(second, details, visuals.weak_text_color());
+        if let Some(details) = details {
+            painter.galley(second, details, visuals.weak_text_color());
+        }
         response
     }
 }

@@ -18,6 +18,7 @@ pub mod notification_text;
 pub mod private_copy;
 pub mod selectable_text;
 pub mod selection_scroll;
+pub mod setting_block;
 pub mod setting_row;
 pub mod splitter;
 pub mod state_badge;

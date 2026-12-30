@@ -149,6 +149,15 @@ pub fn click_tab(harness: &mut Harness<'_, App>, label: &str) {
     harness.run();
 }
 
+/// RG-490 : ouvre une rubrique des Réglages. L'onglet d'un outil a le même nom, mais il vient avant.
+pub fn open_section(harness: &mut Harness<'_, App>, label: &str) {
+    harness.state_mut().view = View::Settings;
+    harness.run_steps(2);
+    let rows = harness.get_all_by_role_and_label(Role::Button, label);
+    rows.last().expect("row in the menu").click();
+    harness.run_steps(3);
+}
+
 pub fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
     let node = harness
         .get_all_by_label(label)
@@ -433,20 +442,37 @@ fn nothing_is_cut_or_overlaps_at_minimum_size() {
                 check_layout(language, view, notices, State::Idle);
             }
         }
+        for section in Section::APP {
+            check_section(language, section, State::Idle);
+        }
     }
 }
 
 fn check_layout(language: Language, view: View, notices: &[Notice], updates: State) {
+    check_page(language, (view, Section::default()), notices, updates);
+}
+
+fn check_section(language: Language, section: Section, updates: State) {
+    check_page(language, (View::Settings, section), &[], updates);
+}
+
+fn check_page(
+    language: Language,
+    (view, section): (View, Section),
+    notices: &[Notice],
+    updates: State,
+) {
     let mut window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 600.0));
     let mut harness = harness(6);
     let app = harness.state_mut();
     app.store.values.language = Some(language);
     app.view = view;
+    app.section = section;
     app.notices = notices.to_vec();
     app.updates.show_in_tests(updates);
     harness.run();
     let place = format!(
-        "{language:?} {view:?} {updates:?}, {} messages",
+        "{language:?} {view:?} {section:?} {updates:?}, {} messages",
         notices.len()
     );
 
@@ -503,7 +529,7 @@ fn every_update_state_fits_at_minimum_size() {
     states.extend(failures.map(State::Failed));
     for language in Language::ALL {
         for state in &states {
-            check_layout(language, View::Settings, &[], *state);
+            check_section(language, Section::Updates, *state);
         }
         let version = [Notice::UpdateAvailable(long_version())];
         check_layout(language, View::Home, &version, State::Idle);
@@ -540,17 +566,19 @@ fn choices_are_kept_after_a_restart() {
     click(&mut harness, "Réglages");
     // Sans choix de ma part, rien n'est écrit.
     assert!(!test.names().contains(&SETTINGS_FILE.to_owned()));
-    for label in ["Clair", "30 jours", "English"] {
-        click(&mut harness, label);
-    }
+    click(&mut harness, "Clair");
+    open_section(&mut harness, "Journal");
+    click(&mut harness, "30 jours");
+    open_section(&mut harness, "Apparence");
+    click(&mut harness, "English");
     drop(harness);
 
     let mut harness = open(test.app_folder(), 0, 900.0);
     assert_eq!(harness.ctx.theme(), egui::Theme::Light);
     click(&mut harness, "Settings");
-    for label in ["Light", "30 days", "English"] {
-        assert!(is_selected(&harness, label), "{label}");
-    }
+    assert!(is_selected(&harness, "Light") && is_selected(&harness, "English"));
+    open_section(&mut harness, "Log");
+    assert!(is_selected(&harness, "30 days"));
 }
 
 // RG-65, RG-66 : le niveau et l'arrêt du journal s'appliquent tout de suite, et sont retrouvés.
@@ -558,7 +586,7 @@ fn choices_are_kept_after_a_restart() {
 fn the_log_can_be_configured_and_disabled() {
     let test = TestFolder::new();
     let mut harness = open(test.app_folder(), 0, 900.0);
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Journal");
     assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Infos"));
     assert!(!test.names().contains(&LOGS.to_owned()));
     click(&mut harness, "Débogage");
@@ -568,6 +596,7 @@ fn the_log_can_be_configured_and_disabled() {
     click(&mut harness, "Désactivé");
     let level = harness.get_by_label("Débogage");
     assert!(level.accesskit_node().is_disabled());
+    open_section(&mut harness, "Apparence");
     click(&mut harness, "Clair");
     harness.state().logger.write(Event::SettingsStuck);
     assert_eq!(log(&test), before);
@@ -576,7 +605,7 @@ fn the_log_can_be_configured_and_disabled() {
     let mut harness = open(test.app_folder(), 0, 900.0);
     harness.state().logger.write(Event::SettingsStuck);
     assert_eq!(log(&test), before);
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Journal");
     assert!(is_selected(&harness, "Désactivé") && is_selected(&harness, "Débogage"));
 }
 
@@ -589,7 +618,7 @@ fn a_shorter_duration_cleans_the_log_immediately() {
     let old = test.path().join(LOGS).join(format!("{ten_days_ago}.log"));
     fs::create_dir_all(test.path().join(LOGS)).expect("logs folder created");
     fs::write(&old, "fake").expect("fake log written");
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "Journal");
     click(&mut harness, "7 jours");
     // Le nettoyage se fait dans un autre fil.
     for _ in 0..200 {
@@ -611,6 +640,7 @@ fn a_read_only_folder_is_announced_and_stays_empty() {
     click(&mut harness, "Réglages");
     click(&mut harness, "Clair");
     assert_eq!(harness.ctx.theme(), egui::Theme::Light);
+    open_section(&mut harness, "Journal");
     let open_logs = harness.get_by_label("Ouvrir le dossier");
     assert!(open_logs.accesskit_node().is_disabled());
     assert!(test.names().is_empty());

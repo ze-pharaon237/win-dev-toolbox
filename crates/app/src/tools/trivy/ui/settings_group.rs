@@ -3,7 +3,6 @@
 
 use eframe::egui::Ui;
 
-use super::files_to_scan::card;
 use crate::{
     tools::trivy::{
         TRIVY_VERSION, TrivyTool,
@@ -14,28 +13,23 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::components::setting_row::{choices, row},
+    ui::components::{
+        setting_block,
+        setting_row::{choices, row},
+    },
 };
 
 impl TrivyTool {
+    /// RG-496 : un bloc par sujet.
     pub(in crate::tools::trivy) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
-        // RG-291
-        let sizes = FREE_SPACES.map(|size| (size, texts.size(u64::from(size) * GIGABYTE)));
-        let sizes = sizes.iter().map(|(size, text)| (*size, text.as_str()));
-        let (name, help) = (&texts.free_space_setting, &texts.free_space_setting_help);
-        if let Some(size) = choices(ui, name, help, self.settings.free_space_gb, sizes) {
-            self.settings.free_space_gb = size;
-        }
+        setting_block::show(ui, &texts.scan_block, |ui| self.show_scan_rows(ui, texts));
+        setting_block::show(ui, &texts.result_block, |ui| {
+            self.show_result_rows(ui, texts);
+        });
+        self.show_bases_and_space(ui, texts);
+    }
 
-        let moments = [
-            (BaseUpdates::WithScan, &*texts.with_scan),
-            (BaseUpdates::ByHand, &*texts.by_hand),
-        ];
-        let (name, help) = (&texts.base_updates, &texts.base_updates_help);
-        if let Some(moment) = choices(ui, name, help, self.settings.base_updates, moments) {
-            self.settings.base_updates = moment;
-        }
-
+    fn show_scan_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         // RG-285
         let answers = [
             (MavenAccess::Ask, &*texts.ask),
@@ -61,7 +55,9 @@ impl TrivyTool {
         if let Some(is_included) = choices(ui, name, help, current, states) {
             self.settings.gradle_test_dependencies = is_included;
         }
+    }
 
+    fn show_result_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         // RG-309
         let scopes = [
             (FixScope::Visible, &*texts.fixes_visible),
@@ -80,8 +76,27 @@ impl TrivyTool {
         if let Some(is_enabled) = choices(ui, name, help, current, states) {
             self.settings.notifications = is_enabled;
         }
+    }
 
-        self.show_bases_and_space(ui, texts);
+    fn show_base_updates_row(&mut self, ui: &mut Ui, texts: &Texts) {
+        let moments = [
+            (BaseUpdates::WithScan, &*texts.with_scan),
+            (BaseUpdates::ByHand, &*texts.by_hand),
+        ];
+        let (name, help) = (&texts.base_updates, &texts.base_updates_help);
+        if let Some(moment) = choices(ui, name, help, self.settings.base_updates, moments) {
+            self.settings.base_updates = moment;
+        }
+    }
+
+    fn show_free_space_row(&mut self, ui: &mut Ui, texts: &Texts) {
+        // RG-291
+        let sizes = FREE_SPACES.map(|size| (size, texts.size(u64::from(size) * GIGABYTE)));
+        let sizes = sizes.iter().map(|(size, text)| (*size, text.as_str()));
+        let (name, help) = (&texts.free_space_setting, &texts.free_space_setting_help);
+        if let Some(size) = choices(ui, name, help, self.settings.free_space_gb, sizes) {
+            self.settings.free_space_gb = size;
+        }
     }
 
     /// RG-280 : la version de Trivy, les bases, puis le même détail de l'espace que dans l'outil.
@@ -96,15 +111,19 @@ impl TrivyTool {
         }
 
         let mut actions = Vec::new();
-        row(ui, &texts.trivy_version, &texts.trivy_version_help, |ui| {
-            ui.label(TRIVY_VERSION);
+        setting_block::show(ui, &texts.base_block, |ui| {
+            row(ui, &texts.trivy_version, &texts.trivy_version_help, |ui| {
+                ui.label(TRIVY_VERSION);
+            });
+            self.show_base_updates_row(ui, texts);
+            for base in Base::ALL {
+                self.show_base_row(ui, texts, base, &mut actions);
+            }
+            self.show_base_end(ui, texts);
         });
-        for base in Base::ALL {
-            self.show_base_row(ui, texts, base, &mut actions);
-        }
-        self.show_base_end(ui, texts);
-        card(ui).show(ui, |ui| {
-            ui.set_width(ui.available_width());
+        setting_block::show(ui, &texts.space_block, |ui| {
+            self.show_free_space_row(ui, texts);
+            setting_block::separate(ui);
             self.show_space_title(ui, texts);
             self.show_space_items(ui, texts, &mut actions);
         });

@@ -6,7 +6,7 @@ use eframe::egui::{Event as Input, Key, ViewportEvent, ViewportId, accesskit::Ro
 use egui_kittest::{Harness, kittest::Queryable};
 
 use super::{
-    app_test::{click, click_tab, open_with_tools},
+    app_test::{click, click_tab, open_section, open_with_tools},
     *,
 };
 use crate::{
@@ -273,7 +273,7 @@ fn wait_for(bench: &mut Bench, wanted: impl Fn(&App) -> bool) {
 fn an_update_asks_the_same_question() {
     let folder = TestFolder::new();
     let mut bench = Bench::new(&folder, asking());
-    click(&mut bench.harness, "Réglages");
+    open_section(&mut bench.harness, "Mises à jour");
     click(&mut bench.harness, "Chercher maintenant");
     let is_available = |app: &App| matches!(app.updates.state(), State::Available(_));
     wait_for(&mut bench, is_available);
@@ -300,7 +300,7 @@ fn a_tool_has_its_own_settings() {
     let folder = TestFolder::new();
     let mut bench = Bench::new(&folder, Closing::default());
     assert_eq!(bench.script.borrow().loaded, None);
-    click(&mut bench.harness, "Réglages");
+    open_section(&mut bench.harness, "Bloc-notes");
     bench.harness.get_by_label("réglage du bloc-notes");
     let section: toml::Value = toml::from_str("size = 12").expect("valid section");
     bench.script.borrow_mut().changed = Some(section.clone());
@@ -337,7 +337,7 @@ fn the_jwt_tool_asks_and_keeps_its_pages() {
         open_with_tools(folder.app_folder(), tools, 900.0, Arc::default())
     };
     let mut harness = open();
-    click(&mut harness, "Réglages");
+    open_section(&mut harness, "JWT");
     harness.get_by_label("Historique des tokens");
     click_tab(&mut harness, "JWT");
     let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
@@ -377,28 +377,32 @@ fn the_settings_of_the_tools_fit_at_minimum_size() {
     let app_folder = folder.app_folder();
     let tools = |logger: &Arc<Logger>| tools::all(logger, &app_folder);
     let mut harness = open_with_tools(folder.app_folder(), tools, 900.0, Arc::default());
+    let count = harness.state().tools.len();
     for language in Language::ALL {
-        let app = harness.state_mut();
-        app.store.values.language = Some(language);
-        app.view = View::Settings;
-        harness.run();
-        let mut places: Vec<egui::Rect> = Vec::new();
-        for role in [Role::Label, Role::Button, Role::ComboBox] {
-            for node in harness.query_all_by_role(role) {
-                let rect = node.rect();
-                assert!(
-                    rect.left() >= 0.0 && rect.right() <= 900.0,
-                    "{language:?} {rect:?}"
-                );
-                for other in &places {
-                    let overlap = rect.intersect(*other);
-                    let is_apart = overlap.width() <= 0.5 || overlap.height() <= 0.5;
-                    assert!(is_apart, "{language:?} {rect:?} {other:?}");
+        for index in 0..count {
+            let app = harness.state_mut();
+            app.store.values.language = Some(language);
+            app.view = View::Settings;
+            app.section = Section::Tool(index);
+            harness.run();
+            let mut places: Vec<egui::Rect> = Vec::new();
+            for role in [Role::Label, Role::Button, Role::ComboBox] {
+                for node in harness.query_all_by_role(role) {
+                    let rect = node.rect();
+                    assert!(
+                        rect.left() >= 0.0 && rect.right() <= 900.0,
+                        "{language:?} {index} {rect:?}"
+                    );
+                    for other in &places {
+                        let overlap = rect.intersect(*other);
+                        let is_apart = overlap.width() <= 0.5 || overlap.height() <= 0.5;
+                        assert!(is_apart, "{language:?} {index} {rect:?} {other:?}");
+                    }
+                    places.push(rect);
                 }
-                places.push(rect);
             }
+            assert!(places.len() > 20, "{index}");
         }
-        assert!(places.len() > 40);
     }
 }
 

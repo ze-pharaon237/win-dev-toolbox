@@ -115,6 +115,11 @@ pub struct Texts {
     pub allow: String,
     pub scan_offline: String,
     pub do_not_show: String,
+    /// Les titres des blocs, dans les réglages.
+    pub scan_block: String,
+    pub result_block: String,
+    pub base_block: String,
+    pub space_block: String,
     pub free_space_setting: String,
     pub free_space_setting_help: String,
     pub base_updates: String,

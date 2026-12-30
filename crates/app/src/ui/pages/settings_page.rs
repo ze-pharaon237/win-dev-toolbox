@@ -1,4 +1,5 @@
-//! La page Réglages (F-10). Elle modifie les valeurs, c'est l'appli qui les applique et les enregistre.
+//! La page Réglages (F-10), une rubrique à la fois (ADR 0052). Elle modifie les valeurs, c'est l'appli
+//! qui les applique et les enregistre.
 
 use std::num::NonZeroU16;
 
@@ -12,8 +13,13 @@ use crate::{
     },
     system::folder::AppFolder,
     tools::Tool,
-    ui::components::setting_row::{choices, row, section},
+    ui::{
+        components::setting_row::{choices, row},
+        style,
+    },
 };
+
+pub mod settings_menu;
 
 const MAX_WIDTH: f32 = 720.0;
 
@@ -28,19 +34,65 @@ pub enum Request {
     InstallUpdate,
 }
 
+/// Une rubrique du menu. Un outil est désigné par sa place dans la liste.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Section {
+    /// RG-494 : celle de la première ouverture.
+    #[default]
+    Appearance,
+    Log,
+    Updates,
+    About,
+    Tool(usize),
+}
+
+impl Section {
+    /// RG-491 : les réglages de l'appli, dans l'ordre du menu.
+    pub const APP: [Self; 4] = [Self::Appearance, Self::Log, Self::Updates, Self::About];
+
+    pub fn name(self, tools: &[Box<dyn Tool>], language: Language) -> &str {
+        let texts = &language.texts().settings;
+        match self {
+            Self::Appearance => &texts.appearance,
+            Self::Log => &texts.log,
+            Self::Updates => &texts.updates,
+            Self::About => &texts.about,
+            Self::Tool(index) => tools.get(index).map_or("", |tool| tool.name(language)),
+        }
+    }
+}
+
+/// RG-490 : seule la rubrique choisie est affichée.
 pub fn show(
     ui: &mut Ui,
+    section: Section,
     settings: &mut Settings,
     language: Language,
     folder: &AppFolder,
     updates: State,
     tools: &mut [Box<dyn Tool>],
 ) -> Option<Request> {
-    let texts = &language.texts().settings;
-    ui.set_max_width(MAX_WIDTH);
-    ui.heading(&texts.title);
+    // RG-04 : à la taille minimale, le menu laisse moins que cette largeur.
+    ui.set_max_width(MAX_WIDTH.min(ui.available_width()));
+    ui.heading(section.name(tools, language));
+    ui.add_space(style::SECTION_SPACING / 2.0);
+    match section {
+        Section::Appearance => show_appearance(ui, settings, language),
+        Section::Log => return show_log(ui, settings, language, folder),
+        Section::Updates => return show_updates(ui, settings, language, folder, updates),
+        Section::About => show_about(ui, language, folder),
+        // RG-18 : cette page ne connaît aucun outil en particulier.
+        Section::Tool(index) => {
+            if let Some(tool) = tools.get_mut(index) {
+                tool.show_settings(ui, language);
+            }
+        }
+    }
+    None
+}
 
-    section(ui, &texts.appearance);
+fn show_appearance(ui: &mut Ui, settings: &mut Settings, language: Language) {
+    let texts = &language.texts().settings;
     // Sans choix de ma part, c'est le thème de Windows, donc celui qui est affiché.
     let current = match ui.ctx().theme() {
         Theme::Light => ThemeChoice::Light,
@@ -58,8 +110,15 @@ pub fn show(
     if let Some(choice) = choices(ui, name, help, language, languages) {
         settings.language = Some(choice);
     }
+}
 
-    section(ui, &texts.log);
+fn show_log(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    language: Language,
+    folder: &AppFolder,
+) -> Option<Request> {
+    let texts = &language.texts().settings;
     // RG-65, RG-66 : sans journal, le niveau n'a pas d'effet.
     let states = [(true, &*texts.enabled), (false, &*texts.disabled)];
     let (name, help) = (&texts.log_enabled, &texts.log_enabled_help);
@@ -94,9 +153,18 @@ pub fn show(
             request = Some(Request::OpenLogs);
         }
     });
+    request
+}
 
-    // RG-49, RG-50 : chercher ne fait qu'annoncer, installer demande un second clic.
-    section(ui, &texts.updates);
+/// RG-49, RG-50 : chercher ne fait qu'annoncer, installer demande un second clic.
+fn show_updates(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    language: Language,
+    folder: &AppFolder,
+    updates: State,
+) -> Option<Request> {
+    let texts = &language.texts().settings;
     let when = [(false, &*texts.never), (true, &*texts.at_startup)];
     let (name, help) = (&texts.auto_update, &texts.auto_update_help);
     if let Some(auto_update) = choices(ui, name, help, settings.auto_update, when) {
@@ -110,6 +178,7 @@ pub fn show(
         State::Downloading(version) => with_version(&texts.downloading, version),
         State::Failed(failure) => language.texts().update_failures.of(failure).to_owned(),
     };
+    let mut request = None;
     row(ui, &texts.check_update, &status, |ui| {
         let (label, enabled, wanted) = match updates {
             // RG-41 : sans dossier modifiable, rien ne peut être installé.
@@ -128,21 +197,14 @@ pub fn show(
             request = Some(wanted);
         }
     });
+    request
+}
 
-    // ADR 0014 : un groupe par outil. RG-18 : cette page n'en connaît aucun en particulier.
-    for tool in tools {
-        if tool.has_settings_group() {
-            section(ui, tool.name(language));
-            // Deux outils peuvent avoir un réglage du même nom.
-            ui.push_id(tool.settings_name(), |ui| tool.show_settings(ui, language));
-        }
-    }
-
-    section(ui, &texts.about);
+fn show_about(ui: &mut Ui, language: Language, folder: &AppFolder) {
+    let texts = &language.texts().settings;
     row(ui, &texts.version, env!("CARGO_PKG_VERSION"), |_ui| {});
     if let Some(root) = folder.root() {
         let path = root.display().to_string();
         row(ui, &texts.app_folder, &path, |_ui| {});
     }
-    request
 }

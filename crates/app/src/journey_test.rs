@@ -16,7 +16,7 @@ use egui_kittest::{
 use egui_phosphor::regular as icons;
 
 use super::{
-    app_test::{click, click_tab, fake_tools, open, open_with_tools},
+    app_test::{click, click_tab, fake_tools, open, open_section, open_with_tools},
     *,
 };
 use crate::{
@@ -293,16 +293,10 @@ fn the_full_journey_keeps_the_text_private() {
     let typed = harness.get_by_role(Role::TextInput).value();
     assert_eq!(typed.as_deref(), Some(MARKER));
     click(&mut harness, "Réglages");
-    // RG-123 : les secrets du JWT, premier outil de la page. Ansible Vault garde son réglage : son mot
-    // de passe ne doit pas être écrit pour autant avant la fermeture (RG-236).
-    let first_no = |harness: &Harness<'_, App>, act: fn(&Node<'_>)| {
-        let mut nodes = harness.get_all_by_label("Non");
-        act(&nodes.next().expect("the JWT setting"));
-    };
-    first_no(&harness, |node| node.scroll_to_me());
-    harness.run();
-    first_no(&harness, |node| node.click());
-    harness.run();
+    // RG-123 : les secrets du JWT. Ansible Vault garde son réglage : son mot de passe ne doit pas être
+    // écrit pour autant avant la fermeture (RG-236).
+    open_section(&mut harness, "JWT");
+    click(&mut harness, "Non");
     read_a_token(&mut harness);
     read_a_vault(&mut harness);
     read_a_big_yaml(&mut harness, root);
@@ -314,24 +308,20 @@ fn the_full_journey_keeps_the_text_private() {
     // Une erreur : l'enregistrement est impossible, puis il remarche.
     let blocker = root.join(CACHE).join(SETTINGS_FILE);
     fs::create_dir(&blocker).expect("fake folder created");
+    open_section(&mut harness, "Journal");
     click(&mut harness, "Débogage");
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
-    for label in ["Au démarrage", "Chercher maintenant", "Clair"] {
-        click(&mut harness, label);
+    for (section, labels) in [
+        ("Mises à jour", ["Au démarrage", "Chercher maintenant"]),
+        ("Journal", ["7 jours", "Ouvrir le dossier"]),
+        ("Apparence", ["Clair", "English"]),
+    ] {
+        open_section(&mut harness, section);
+        for label in labels {
+            click(&mut harness, label);
+        }
     }
-    // Le bloc-notes a les mêmes boutons, plus bas : les premiers sont ceux du journal.
-    for label in ["7 jours", "Ouvrir le dossier"] {
-        let first = |harness: &Harness<'_, App>, act: fn(&Node<'_>)| {
-            let mut nodes = harness.get_all_by_label(label);
-            act(&nodes.next().expect("the log setting"));
-        };
-        first(&harness, |node| node.scroll_to_me());
-        harness.run();
-        first(&harness, |node| node.click());
-        harness.run();
-    }
-    click(&mut harness, "English");
 
     // Un plantage dont le message cite le texte.
     let crash = panic::catch_unwind(|| panic!("cannot read {MARKER}"));

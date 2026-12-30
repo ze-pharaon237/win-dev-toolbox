@@ -231,6 +231,12 @@ pub struct Texts {
     all_lines: String,
     megabytes: String,
     no_limit: String,
+    /// Les titres des blocs, dans les réglages.
+    pub saving_block: String,
+    pub writing_block: String,
+    pub keyboard_block: String,
+    pub memory_block: String,
+    pub storage_block: String,
     pub saves_notes: String,
     pub saves_notes_help: String,
     pub saves_files: String,
