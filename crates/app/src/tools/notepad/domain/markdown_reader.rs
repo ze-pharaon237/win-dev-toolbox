@@ -7,7 +7,8 @@ use std::{ops::Range, sync::Arc};
 use super::{
     line::Line,
     line_kind::{CodeLine, LineKind},
-    outline::DEEPEST,
+    note_text::Lines,
+    outline::{self, DEEPEST},
     style::{Formatting, Size, Style},
 };
 
@@ -66,6 +67,14 @@ struct Read<'a> {
     style: Style,
     is_literal: bool,
     is_title: bool,
+}
+
+/// Les lignes de tout un fichier.
+pub fn read_lines(text: &str) -> Lines {
+    let lines = read(text).into_iter().flat_map(|element| element.lines);
+    let mut lines: Lines = lines.map(Arc::new).collect();
+    outline::settle(None, &mut lines);
+    lines
 }
 
 pub fn read(text: &str) -> Vec<Element> {

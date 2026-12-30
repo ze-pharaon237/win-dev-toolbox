@@ -1,7 +1,7 @@
 use super::*;
 use crate::tools::notepad::domain::{
     random_test::{PIECES, Random},
-    style::Formatting,
+    style::{Formatting, Highlight, Size, TextColor},
 };
 
 /// Assez pour tomber sur tous les cas, sans allonger `make check`.
@@ -11,6 +11,7 @@ fn note(lines: impl IntoIterator<Item = Line>) -> Note {
     Note {
         name: "Journal".to_owned(),
         lines: lines.into_iter().map(Arc::new).collect(),
+        ..Note::default()
     }
 }
 
@@ -24,6 +25,7 @@ fn random_note(random: &mut Random) -> Note {
     Note {
         name: "Journal".to_owned(),
         lines: random.lines(count),
+        ..Note::default()
     }
 }
 

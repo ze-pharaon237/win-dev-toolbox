@@ -97,6 +97,7 @@ impl EnlargedBlock {
             converts_markdown: false,
             size_limit: size_limit.map(|limit| limit.saturating_sub(rest)),
             found: &[],
+            marked_line: None,
         };
         let request = editor.show(ui, area, editing, copied, texts, options);
         // À chaque changement : la note est ainsi enregistrée comme d'habitude (RG-356).

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::{
     code_indent::CodeIndent,
-    history::{Group, History, Splice},
+    history::{Change, Group, History, Splice},
     line::Line,
     line_kind::{CodeLine, LineKind},
     markdown,
@@ -20,6 +20,7 @@ mod accordions;
 mod code_blocks;
 mod days;
 mod formatting;
+mod from_source;
 mod link;
 mod selecting;
 mod structure;
@@ -86,6 +87,8 @@ pub struct Editing {
     new_indent: CodeIndent,
     /// RG-446 : un fichier Markdown modifié sur place.
     is_markdown_only: bool,
+    /// RG-464 : le texte d'où viennent ces lignes, si le source d'un fichier Markdown l'a changé.
+    file_text: Option<Arc<str>>,
 }
 
 impl Editing {
@@ -101,6 +104,7 @@ impl Editing {
             opened_block: None,
             new_indent: CodeIndent::default(),
             is_markdown_only: false,
+            file_text: None,
         }
     }
 
@@ -551,11 +555,14 @@ impl Editing {
         self.follow_history(change);
     }
 
-    fn follow_history(&mut self, change: Option<(Splice, Selection)>) {
-        if let Some((splice, selection)) = change {
-            self.selection = selection;
+    fn follow_history(&mut self, change: Option<Change>) {
+        if let Some(change) = change {
+            self.selection = change.selection;
             self.typing_style = None;
-            self.changed(splice);
+            if change.file_text.is_some() {
+                self.file_text = change.file_text;
+            }
+            self.changed(change.splice);
             self.show_cursor();
         }
     }

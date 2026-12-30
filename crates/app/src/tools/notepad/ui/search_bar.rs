@@ -166,12 +166,12 @@ impl NotepadTool {
     /// RG-426 : le texte sélectionné, s'il tient sur une ligne.
     pub(super) fn open_search(&mut self) {
         let Some(note) = &mut self.note else { return };
-        let selected = note.editing.selected_lines();
+        let selected = note.shown_editing().selected_lines();
         let selected = match &selected[..] {
             [line] => line.text().to_owned(),
             _ => String::new(),
         };
-        note.editor.leave_focus();
+        note.view.editor_mut(&mut note.editor).leave_focus();
         match &mut note.search {
             Some(search) => {
                 if !selected.is_empty() {
@@ -189,8 +189,11 @@ impl NotepadTool {
         let Some((_, text)) = self.wanted_search.take_if(|(id, _)| *id == note.id) else {
             return;
         };
-        note.editor.leave_focus();
-        note.view = View::Note;
+        // RG-468 : le source reste affiché, et c'est là qu'elle cherche.
+        if !note.view.is_source() {
+            note.view = View::Note;
+        }
+        note.view.editor_mut(&mut note.editor).leave_focus();
         note.search = Some(SearchBar::new(text, Some(Step::First)));
     }
 
@@ -210,7 +213,8 @@ impl NotepadTool {
                 _ => Vec::new(),
             };
         }
-        let revision = note.editing.revision();
+        let editing = note.view.editing_mut(&mut note.editing);
+        let revision = editing.revision();
         let is_asked = search
             .asked
             .as_ref()
@@ -222,7 +226,7 @@ impl NotepadTool {
                     search.is_waiting = true;
                     let wanted = NoteSearch {
                         id: note.id,
-                        lines: note.editing.text().lines().clone(),
+                        lines: editing.text().lines().clone(),
                         query,
                     };
                     let ctx = ctx.clone();
@@ -237,10 +241,10 @@ impl NotepadTool {
         }
         if !search.is_waiting
             && let Some(step) = search.step.take()
-            && let Some(found) = search.target(step, &note.editing)
+            && let Some(found) = search.target(step, editing)
         {
-            note.editing.go_to_found(found);
-            note.editor.reveal_cursor();
+            editing.go_to_found(found);
+            note.view.editor_mut(&mut note.editor).reveal_cursor();
             ctx.request_repaint();
         }
     }
@@ -250,7 +254,7 @@ impl NotepadTool {
         let Some(search) = &mut note.search else {
             return;
         };
-        let (step, is_open) = search.show(ui, texts, &note.editing);
+        let (step, is_open) = search.show(ui, texts, note.view.editing(&note.editing));
         if step.is_some() {
             search.step = step;
             ui.ctx().request_repaint();
@@ -258,7 +262,7 @@ impl NotepadTool {
         if !is_open {
             self.searcher.cancel();
             note.search = None;
-            note.editor.take_focus();
+            note.take_focus();
         }
     }
 }

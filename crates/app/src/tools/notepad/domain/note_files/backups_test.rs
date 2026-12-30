@@ -14,6 +14,7 @@ fn note(text: &str) -> Note {
     Note {
         name: "Note 1".to_owned(),
         lines: vec![Arc::new(Line::plain(text))],
+        ..Note::default()
     }
 }
 

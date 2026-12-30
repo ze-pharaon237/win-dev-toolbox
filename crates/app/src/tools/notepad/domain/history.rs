@@ -1,7 +1,7 @@
 //! Annuler et rétablir (RG-325, RG-326, RG-402). Sans egui (RG-19).
 //! Chaque action retient les lignes d'avant, jamais toute la note.
 
-use std::{collections::VecDeque, mem};
+use std::{collections::VecDeque, mem, sync::Arc};
 
 use super::{
     editing::Selection,
@@ -29,7 +29,23 @@ struct Step {
     other: Lines,
     selection_before: Selection,
     selection_after: Selection,
+    /// RG-466 : le texte du fichier Markdown avant et après, si l'action vient du source.
+    file_texts: Option<[Arc<str>; 2]>,
     memory: usize,
+}
+
+impl Step {
+    fn measure(&mut self) {
+        let texts = self.file_texts.iter().flatten();
+        self.memory = memory(&self.other) + texts.map(|text| text.len()).sum::<usize>();
+    }
+}
+
+/// Ce qu'annuler ou rétablir vient de changer.
+pub struct Change {
+    pub splice: Splice,
+    pub selection: Selection,
+    pub file_text: Option<Arc<str>>,
 }
 
 /// Des lignes ont été remplacées. L'affichage en a besoin pour ne pas tout remettre en page.
@@ -82,9 +98,21 @@ impl History {
             other: old,
             selection_before: before,
             selection_after: after,
+            file_texts: None,
             memory,
         });
         self.trim(1);
+    }
+
+    /// RG-466 : l'action qui vient d'être retenue a aussi changé le texte du fichier.
+    pub fn add_file_texts(&mut self, texts: [Arc<str>; 2]) {
+        if let Some(last) = self.undo.back_mut() {
+            self.memory -= last.memory;
+            last.file_texts = Some(texts);
+            last.measure();
+            self.memory += last.memory;
+            self.trim(1);
+        }
     }
 
     /// Un clic ou une flèche : la frappe suivante sera une autre action.
@@ -92,23 +120,28 @@ impl History {
         self.open = None;
     }
 
-    /// Rend ce qui a changé et la sélection d'avant.
-    pub fn undo(&mut self, text: &mut NoteText) -> Option<(Splice, Selection)> {
+    pub fn undo(&mut self, text: &mut NoteText) -> Option<Change> {
         let mut step = self.undo.pop_back()?;
-        let splice = self.swap(&mut step, text);
-        let selection = step.selection_before;
+        let change = Change {
+            splice: self.swap(&mut step, text),
+            selection: step.selection_before,
+            file_text: step.file_texts.as_ref().map(|[before, _]| before.clone()),
+        };
         self.redo.push(step);
         self.trim(0);
-        Some((splice, selection))
+        Some(change)
     }
 
-    pub fn redo(&mut self, text: &mut NoteText) -> Option<(Splice, Selection)> {
+    pub fn redo(&mut self, text: &mut NoteText) -> Option<Change> {
         let mut step = self.redo.pop()?;
-        let splice = self.swap(&mut step, text);
-        let selection = step.selection_after;
+        let change = Change {
+            splice: self.swap(&mut step, text),
+            selection: step.selection_after,
+            file_text: step.file_texts.as_ref().map(|[_, after]| after.clone()),
+        };
         self.undo.push_back(step);
         self.trim(1);
-        Some((splice, selection))
+        Some(change)
     }
 
     /// Échange les lignes de l'action avec celles de la note.
@@ -118,7 +151,7 @@ impl History {
         let removed = mem::replace(&mut step.count, added);
         step.other = text.splice(step.start, removed, mem::take(&mut step.other));
         self.memory -= step.memory;
-        step.memory = memory(&step.other);
+        step.measure();
         self.memory += step.memory;
         Splice {
             start: step.start,

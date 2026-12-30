@@ -17,7 +17,9 @@ use super::{
     note_format::{self, FormatError, LONGEST_HEADER, Note},
     note_index::{Index, NoteId},
     note_list::Entry,
+    note_text::Lines,
     outside_file::{FileFormat, Original, OutsideFile},
+    source::Source,
     trash::{self, Kept, RemovedNote},
 };
 use crate::system::{
@@ -174,7 +176,15 @@ impl NoteFiles {
         Ok(Note {
             name: name.into_owned(),
             lines: original.copy(FileFormat::of(path)),
+            ..Note::default()
         })
+    }
+
+    /// RG-464 : le source d'un `.md` modifié sur place. `from` : le texte d'où viennent ces lignes, si ce
+    /// n'est pas celui du disque.
+    pub fn markdown_source(&self, id: NoteId, lines: &Lines, from: Option<&str>) -> Option<Source> {
+        let original = self.followed(id)?.original;
+        Some(Source::of_markdown(&original.markdown(lines, from)))
     }
 
     fn trash_path(&self, id: NoteId) -> PathBuf {
@@ -247,6 +257,7 @@ impl NoteFiles {
                 Note {
                     name: followed.file.name(),
                     lines,
+                    ..Note::default()
                 }
             }
         };
@@ -271,12 +282,14 @@ impl NoteFiles {
         let followed = self.followed(id);
         // RG-458 : la version que je vois est dans la copie de secours.
         if let Some(backup) = self.backup(id) {
-            let Note { name, lines } = backup.note;
-            let lines = match followed {
-                Some(followed) => followed.file.format.as_note(lines),
-                None => lines,
+            let Some(followed) = followed else {
+                return Ok(backup.note);
             };
-            return Ok(Note { name, lines });
+            return Ok(Note {
+                name: backup.note.name,
+                lines: followed.file.format.as_note(backup.note.lines),
+                ..Note::default()
+            });
         }
         match followed {
             None => read_note(&self.path(id)),
@@ -315,7 +328,11 @@ impl NoteFiles {
 
     fn save_outside(&self, id: NoteId, followed: &Followed, note: &Note) -> io::Result<()> {
         let Followed { file, original } = followed;
-        let written = original.write(&note.lines, file.format);
+        // RG-468 : ce que je vois dans le source, tel quel. Chaque ligne garde sa fin de ligne.
+        let written = match self.exact_source(id, note) {
+            Some(source) => original.write(&source.lines, FileFormat::Text),
+            None => original.write(&note.lines, file.format),
+        };
         // Un raccourci vers un autre fichier : c'est cet autre fichier qui change.
         let target = fs::canonicalize(file.path()).unwrap_or_else(|_| file.path().to_owned());
         safe_file::export(&target, &written)?;
@@ -323,6 +340,13 @@ impl NoteFiles {
             self.set_original(id, original);
         }
         Ok(())
+    }
+
+    /// RG-464 : le texte exact d'un `.md` ouvert dans le source, ou qui en revient. Rien sinon.
+    fn exact_source(&self, id: NoteId, note: &Note) -> Option<Source> {
+        let from = note.file_text.as_deref();
+        let returned = || self.markdown_source(id, &note.lines, Some(from?));
+        note.source.clone().or_else(returned)
     }
 
     /// Le nom est dans le fichier de la note, et change sans enregistrer le reste (RG-450). `is_open` : la
@@ -343,14 +367,16 @@ impl NoteFiles {
             let stored = self.read(id).map_err(|_| Failure::Other)?;
             let note = Note {
                 name: name.clone(),
-                lines: stored.note.lines,
+                ..stored.note
             };
             saved_at = Some(self.write(id, &note)?);
         }
         if let Some(backup) = backup {
-            let lines = backup.note.lines;
-            self.back_up(id, &Note { name, lines })
-                .map_err(|error| failure(&error))?;
+            let note = Note {
+                name,
+                ..backup.note
+            };
+            self.back_up(id, &note).map_err(|error| failure(&error))?;
         }
         Ok(saved_at)
     }

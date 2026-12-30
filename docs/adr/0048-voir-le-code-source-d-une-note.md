@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Change :** la fiche [05-bloc-notes](../cadrage/05-bloc-notes.md) : « affichage du source dans l'appli » n'est plus hors périmètre. L'aperçu à côté du texte le reste.
-**Statut :** prévu, dans une livraison à part. Rien n'est codé.
+**Statut :** fait, dans une livraison à part (0.23.0).
 
 ## Pourquoi
 
@@ -35,4 +35,6 @@ Une balise que l'appli ne connaît pas, comme `<div>`, reste du texte (RG-359). 
 ## Conséquences
 
 - Aucune dépendance nouvelle.
-- La lecture d'une note devient capable de dire ce qui ne va pas et où. Aujourd'hui, elle garde une balise mal écrite comme du texte, sans le signaler.
+- La lecture d'une note devient capable de dire ce qui ne va pas et où. Avant, elle gardait une balise mal écrite comme du texte, sans le signaler.
+- Une note enregistrée avec une erreur a une ligne de plus dans l'en-tête de son fichier, `source: note`. Elle disparaît une fois l'erreur corrigée. Une copie de secours d'un `.md` porte `source: markdown`. Les notes déjà enregistrées se lisent comme avant.
+- Une balise de l'appli à la valeur inconnue, déjà présente dans une note comme du texte, est protégée par un `\` dans le source : l'appli n'écrit jamais d'erreur elle-même.

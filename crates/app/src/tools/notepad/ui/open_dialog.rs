@@ -106,7 +106,7 @@ impl NotepadTool {
             Some(true) => self.import(ui.ctx(), &to_open.file),
             Some(false) => {
                 if let Some(note) = &mut self.note {
-                    note.editor.take_focus();
+                    note.take_focus();
                 }
             }
         }

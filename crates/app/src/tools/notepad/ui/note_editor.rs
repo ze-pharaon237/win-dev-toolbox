@@ -35,7 +35,7 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::style,
+    ui::{components::text_field::line_numbers, style},
 };
 
 mod card_frames;
@@ -86,6 +86,8 @@ pub struct NoteEditor {
     is_menu_open: bool,
     /// RG-432 : celui du dernier clic droit.
     menu_link: Option<ClickedLink>,
+    /// RG-463 : les numéros de ligne à gauche du texte.
+    has_numbers: bool,
 }
 
 /// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
@@ -127,6 +129,8 @@ pub struct EditorOptions<'a> {
     pub size_limit: Option<usize>,
     /// RG-426 : dans l'ordre de la note.
     pub found: &'a [Found],
+    /// RG-465 : la ligne dont le numéro est marqué.
+    pub marked_line: Option<usize>,
 }
 
 /// Ce qui ne change pas pendant une image.
@@ -153,6 +157,15 @@ impl NoteEditor {
             layout: LineLayout::bare(),
             takes_focus: true,
             ..Self::default()
+        }
+    }
+
+    /// RG-463 : pour le code source d'une note.
+    pub fn numbered(line: usize) -> Self {
+        Self {
+            scroll: Scroll::at_line(line),
+            has_numbers: true,
+            ..Self::bare()
         }
     }
 
@@ -191,8 +204,13 @@ impl NoteEditor {
     ) -> Option<NoteRequest> {
         let id = Id::unique("note_editor");
         let inside = area.shrink(1.0);
+        let numbers = if self.has_numbers {
+            line_numbers::width(ui, editing.text().lines().len())
+        } else {
+            0.0
+        };
         let text = Rect::from_min_max(
-            inside.min + vec2(PADDING, PADDING / 2.0),
+            inside.min + vec2(PADDING + numbers, PADDING / 2.0),
             inside.max - vec2(PADDING.max(scroll_bar::WIDTH), 0.0),
         );
         let field = Rect::from_min_max(
@@ -256,9 +274,8 @@ impl NoteEditor {
         let action = self.clicked_action(ui, &response, &buttons);
 
         let has_focus = ui.memory(|memory| memory.has_focus(id));
-        let found = options.found;
         self.paint(
-            ui, area, &frame, &shown, &buttons, editing, found, has_focus,
+            ui, area, &frame, &shown, &buttons, editing, options, has_focus,
         );
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::MultilineTextInput, true, &texts.note);
@@ -433,7 +450,7 @@ impl NoteEditor {
         shown: &[Shown],
         buttons: &LineButtons,
         editing: &Editing,
-        found: &[Found],
+        options: EditorOptions<'_>,
         has_focus: bool,
     ) {
         let visuals = ui.visuals();
@@ -455,7 +472,10 @@ impl NoteEditor {
             card_frames::paint(&painter, visuals, frame, layout, text, shown, moved);
             line_buttons::paint_marks(ui, &painter, frame, shown, self, editing);
         }
-        self.paint_found(&painter, visuals, frame, shown, found);
+        if self.has_numbers {
+            paint_numbers(ui, painter.clip_rect(), frame, shown, options.marked_line);
+        }
+        self.paint_found(&painter, visuals, frame, shown, options.found);
         let selection = editing.selection();
         for piece in shown {
             let origin = frame.text.min + piece.text;
@@ -532,5 +552,27 @@ impl NoteEditor {
             text[..at].chars().count()
         };
         Some((letters(start), letters(end), takes_break))
+    }
+}
+
+/// RG-463 : devant la première rangée de chaque ligne. Une ligne coupée à l'écran n'a qu'un numéro.
+fn paint_numbers(
+    ui: &Ui,
+    visible: Rect,
+    frame: &Frame<'_>,
+    shown: &[Shown],
+    marked_line: Option<usize>,
+) {
+    for piece in shown.iter().filter(|shown| shown.piece.slice == 0) {
+        let Some(row) = piece.galley.rows.first() else {
+            continue;
+        };
+        let row = row.rect().translate(frame.text.min.to_vec2() + piece.text);
+        let line = piece.piece.line;
+        if marked_line == Some(line) {
+            line_numbers::show_marked_number(ui, visible, row, line + 1);
+        } else {
+            line_numbers::show_number(ui, visible, row, line + 1);
+        }
     }
 }

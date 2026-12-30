@@ -1613,7 +1613,7 @@ dependencies = [
 
 [[package]]
 name = "ngblays-devtoolbox"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "aes",
  "arboard",
@@ -2997,11 +2997,11 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "update-protocol"
-version = "0.22.0"
+version = "0.23.0"
 
 [[package]]
 name = "updater"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "serde",
  "serde_json",

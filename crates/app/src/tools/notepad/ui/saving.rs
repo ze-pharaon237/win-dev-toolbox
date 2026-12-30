@@ -9,7 +9,7 @@ use super::loading::DiskEnd;
 use crate::{
     core::logger::{Event, TaskEnd},
     tools::notepad::{
-        NAME, NotepadTool, OpenNote, SLOW,
+        NAME, NotepadTool, OpenNote, SLOW, View,
         domain::{
             keeping::{Failure, Keeping},
             note_format::Note,
@@ -47,7 +47,7 @@ impl NotepadTool {
         };
         let (mut due_notes, mut due_backups) = (Vec::new(), Vec::new());
         for note in self.loaded() {
-            let bytes = note.editing.text().bytes();
+            let bytes = note.shown_editing().text().bytes();
             if is_due(note.keeping.due(bytes)) {
                 due_notes.push(note.id);
             } else if is_due(note.keeping.backup_due(bytes)) {
@@ -75,8 +75,8 @@ impl NotepadTool {
                 Some(_) => saves_files,
             };
             note.keeping.set_manual(!is_automatic);
-            if note.seen_revision != note.editing.revision() {
-                note.seen_revision = note.editing.revision();
+            if note.seen_revision != note.revision() {
+                note.seen_revision = note.revision();
                 note.changed(now, has_folder);
             }
         }
@@ -88,6 +88,11 @@ impl NotepadTool {
         Note {
             name: name.unwrap_or_default().to_owned(),
             lines: note.editing.text().lines().clone(),
+            source: match &note.view {
+                View::Source(view) => Some(view.source()),
+                _ => None,
+            },
+            file_text: note.editing.file_text().cloned(),
         }
     }
 
@@ -172,7 +177,7 @@ impl NotepadTool {
                         let shown_at = note.shown_at;
                         let outside = note.outside;
                         let position = Position::default();
-                        *note = OpenNote::stored(id, stored.note.lines, position, outside);
+                        *note = OpenNote::stored(id, stored.note, position, outside);
                         note.shown_at = shown_at;
                         note.keeping = Keeping::loaded(stored.saved_at, false);
                     }
@@ -256,7 +261,7 @@ impl NotepadTool {
         };
         note.keeping.started();
         note.problem = None;
-        note.editor.take_focus();
+        note.take_focus();
         let id = note.id;
         let new_id = list.new_id();
         let Some(content) = self.note.as_ref().map(|note| self.content(note)) else {

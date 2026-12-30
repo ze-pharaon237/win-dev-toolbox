@@ -4,8 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use super::{
-    line::Line, line_kind::LineKind, markdown_reader, note_text::Lines, outline,
-    shortcuts::Shortcut,
+    line::Line, line_kind::LineKind, markdown_reader, note_text::Lines, shortcuts::Shortcut,
 };
 
 mod markdown_lines;
@@ -149,18 +148,20 @@ impl Original {
     /// RG-444 : le contenu d'une nouvelle note.
     pub fn copy(&self, format: FileFormat) -> Lines {
         match format {
-            FileFormat::Markdown => {
-                let elements = markdown_reader::read(&self.text).into_iter();
-                let lines = elements.flat_map(|element| element.lines);
-                let mut lines: Lines = lines.map(Arc::new).collect();
-                outline::settle(None, &mut lines);
-                lines
-            }
+            FileFormat::Markdown => markdown_reader::read_lines(&self.text),
             FileFormat::Text => {
                 let lines = self.text.split('\n');
                 lines.map(|text| Arc::new(Line::plain(text))).collect()
             }
         }
+    }
+
+    /// RG-464 : le texte exact de ce fichier Markdown pour ces lignes, sans les `\r` de Windows. `from` : le
+    /// texte d'où elles viennent, si ce n'est pas celui du disque.
+    pub fn markdown(&self, lines: &Lines, from: Option<&str>) -> String {
+        let written = markdown_lines::write(from.unwrap_or(&self.text), lines);
+        let texts: Vec<String> = written.into_iter().map(|line| line.text).collect();
+        texts.join("\n")
     }
 
     /// RG-445 : le fichier à écrire pour ces lignes.

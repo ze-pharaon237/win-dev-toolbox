@@ -15,6 +15,7 @@ use super::domain::{
     outside_file::FileFormat,
     settings::{MemoryLimit, NotepadSettings, ShortBlock, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
+    source::{Problem, ProblemKind},
     style::{Formatting, Highlight, Size, TextColor},
     trash::Kept,
 };
@@ -152,6 +153,19 @@ pub struct Texts {
     pub reduce: String,
     pub show_lines: String,
     pub show_fewer: String,
+    pub show_source: String,
+    pub leave_source: String,
+    source_problem: String,
+    unclosed_accordion: String,
+    extra_accordion_end: String,
+    missing_title: String,
+    unclosed_title: String,
+    bad_date: String,
+    unknown_word: String,
+    unknown_value: String,
+    unclosed_tag: String,
+    extra_tag_end: String,
+    unclosed_code: String,
     pub search: String,
     pub previous_result: String,
     pub next_result: String,
@@ -465,6 +479,25 @@ impl Texts {
     pub fn language_name(&self, language: CodeLanguage) -> &str {
         let at = CodeLanguage::ALL.iter().position(|each| *each == language);
         &self.languages[at.unwrap_or_default()]
+    }
+
+    /// RG-465 : quelle erreur, et à quelle ligne.
+    pub fn source_problem(&self, problem: Problem) -> String {
+        let text = match problem.kind {
+            ProblemKind::OpenAccordion => &self.unclosed_accordion,
+            ProblemKind::ExtraAccordionEnd => &self.extra_accordion_end,
+            ProblemKind::NoTitle => &self.missing_title,
+            ProblemKind::OpenTitle => &self.unclosed_title,
+            ProblemKind::BadDate => &self.bad_date,
+            ProblemKind::UnknownWord => &self.unknown_word,
+            ProblemKind::UnknownValue => &self.unknown_value,
+            ProblemKind::OpenTag => &self.unclosed_tag,
+            ProblemKind::ExtraTagEnd => &self.extra_tag_end,
+            ProblemKind::OpenCode => &self.unclosed_code,
+        };
+        let line = (problem.line + 1).to_string();
+        let whole = self.source_problem.replace("{line}", &line);
+        whole.replace("{problem}", text)
     }
 
     // --- Recherche (RG-426, RG-427) ---

@@ -4,7 +4,7 @@ use eframe::egui::{Align, Frame, Label, Layout, Margin, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use crate::{
-    tools::notepad::{NotepadTool, texts::Texts},
+    tools::notepad::{NotepadTool, OpenNote, texts::Texts},
     ui::{components::icon_button, style},
 };
 
@@ -22,7 +22,7 @@ impl NotepadTool {
         let tabs = list.tabs().iter().map(|tab| {
             let note = self.loaded().find(|note| note.id == tab.id);
             let on_disk = || list.get(tab.id).map_or(0, |entry| entry.bytes);
-            note.map_or_else(on_disk, |note| note.editing.text().bytes())
+            note.map_or_else(on_disk, OpenNote::bytes)
         });
         tabs.sum()
     }
@@ -55,7 +55,7 @@ impl NotepadTool {
                         self.is_band_closed = true;
                         // La frappe continue dans la note.
                         if let Some(note) = &mut self.note {
-                            note.editor.take_focus();
+                            note.take_focus();
                         }
                     }
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {

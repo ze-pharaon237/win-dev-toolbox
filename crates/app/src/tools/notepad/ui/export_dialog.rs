@@ -12,12 +12,13 @@ use crate::{
     core::logger::Event,
     system::{file_dialog, safe_file},
     tools::notepad::{
-        NAME, NotepadTool,
+        NAME, NotepadTool, OpenNote, View,
         domain::{
             export::{self, ExportFormat},
             note_files::NoteFiles,
             note_index::NoteId,
             note_text::Lines,
+            source::Source,
         },
         texts::Texts,
     },
@@ -39,13 +40,29 @@ impl NewFile {
     }
 }
 
+/// Ce qui est à exporter.
+enum Content {
+    Lines(Lines),
+    /// RG-468 : lu dans le thread de l'export. Une erreur y reste du texte.
+    Source(Source),
+}
+
+impl Content {
+    fn read(&self) -> Lines {
+        match self {
+            Self::Lines(lines) => lines.clone(),
+            Self::Source(source) => source.read().0,
+        }
+    }
+}
+
 /// Ce que je règle avant de choisir l'emplacement.
 pub struct Export {
     id: NoteId,
     name: String,
     /// Rien si la note n'est pas en mémoire : elle sera lue sur le disque.
-    note: Option<Lines>,
-    selection: Option<Lines>,
+    note: Option<Content>,
+    selection: Option<Content>,
     takes_selection: bool,
     format: ExportFormat,
 }
@@ -61,11 +78,12 @@ impl Export {
     /// Ce qui est écrit, dans le thread de l'export.
     fn write(&self, file: &Path, files: Option<&NoteFiles>) -> Exported {
         let chosen = if self.takes_selection {
-            self.selection.clone()
+            &self.selection
         } else {
-            self.note.clone()
+            &self.note
         };
-        let lines = chosen.or_else(|| Some(files?.read_copy(self.id).ok()?.lines));
+        let lines = chosen.as_ref().map(Content::read);
+        let lines = lines.or_else(|| Some(files?.read_copy(self.id).ok()?.lines));
         let Some(lines) = lines else {
             return Exported::Failed;
         };
@@ -78,19 +96,36 @@ impl Export {
     }
 }
 
+impl OpenNote {
+    fn content_to_export(&self) -> Content {
+        match &self.view {
+            View::Source(view) => Content::Source(view.source()),
+            _ => Content::Lines(self.as_note(self.editing.text().lines().clone())),
+        }
+    }
+
+    fn selection_to_export(&self) -> Option<Content> {
+        if let View::Source(view) = &self.view {
+            return view.selection().map(Content::Source);
+        }
+        let is_empty = self.editing.selection().is_empty();
+        let lines = || self.as_note(self.editing.selected_lines());
+        (!is_empty).then(|| Content::Lines(lines()))
+    }
+}
+
 impl NotepadTool {
     /// La sélection n'est proposée que pour la note affichée.
     pub(super) fn ask_to_export(&mut self, id: NoteId) {
         let Some(list) = &self.list else { return };
         let name = list.name(id).to_owned();
         let shown = self.note.as_ref().filter(|note| note.id == id);
-        let selection = shown.filter(|note| !note.editing.selection().is_empty());
-        let selection = selection.map(|note| note.as_note(note.editing.selected_lines()));
+        let selection = shown.and_then(OpenNote::selection_to_export);
         let note = self.loaded().find(|note| note.id == id);
         self.export = Some(Export {
             id,
             name,
-            note: note.map(|note| note.as_note(note.editing.text().lines().clone())),
+            note: note.map(OpenNote::content_to_export),
             selection,
             takes_selection: false,
             format: ExportFormat::default(),
@@ -111,7 +146,7 @@ impl NotepadTool {
             return;
         };
         if let Some(note) = &mut self.note {
-            note.editor.take_focus();
+            note.take_focus();
         }
         if is_confirmed {
             self.start_export(ui.ctx(), texts, export);

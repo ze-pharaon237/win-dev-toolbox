@@ -116,13 +116,16 @@ impl NotepadTool {
             .problem
             .map(|problem| (problem, note.outside.is_some()));
         note_messages::show(ui, texts, problem, &note.keeping, actions);
-        if note.refused_paste == Some(note.editing.revision())
+        if note.refused_paste == Some(note.shown_editing().revision())
             && let Some(limit) = self.settings.size_limit.megabytes()
         {
             message::error(ui, &texts.paste_refused(limit));
         }
         if let View::Enlarged(block) = &mut note.view {
             block.show_header(ui, texts, actions);
+        }
+        if let View::Source(source) = &mut note.view {
+            source.show_problem(ui, texts);
         }
 
         let area = ui.available_rect_before_wrap();
@@ -152,6 +155,7 @@ impl NotepadTool {
                     converts_markdown: self.settings.converts_markdown,
                     size_limit,
                     found: search.as_ref().map_or(&[], SearchBar::found),
+                    marked_line: None,
                 };
                 let request = editor.show(ui, field, editing, copied, texts, options);
                 actions.extend(request.map(Action::Note));
@@ -160,6 +164,11 @@ impl NotepadTool {
                 let mut ui = ui.new_child(UiBuilder::new().max_rect(field));
                 view.show(&mut ui, texts, name, editing, actions);
             }
+            View::Source(source) => {
+                let found = search.as_ref().map_or(&[][..], SearchBar::found);
+                let request = source.show(ui, field, copied, texts, size_limit, found);
+                actions.extend(request.map(Action::Note));
+            }
             View::Enlarged(block) => {
                 let request = block.show(ui, field, editing, copied, texts, size_limit);
                 actions.extend(request.map(Action::Note));
@@ -167,7 +176,7 @@ impl NotepadTool {
         }
         let is_help_shown = self.keys.is_shown();
         ui.scope_builder(UiBuilder::new().max_rect(bottom), |ui| {
-            let characters = note.editing.text().characters();
+            let characters = note.shown_editing().text().characters();
             let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
             state_bar::show(ui, texts, &note.keeping, help, characters);
         });
@@ -181,9 +190,10 @@ impl NotepadTool {
             || self.to_open.is_some()
     }
 
+    /// Mise en forme, ou dans son source.
     fn is_note_shown(&self) -> bool {
         let view = self.note.as_ref().map(|note| &note.view);
-        !self.is_trash_shown && matches!(view, Some(View::Note))
+        !self.is_trash_shown && matches!(view, Some(View::Note | View::Source(_)))
     }
 
     /// RG-370 : rend le menu à ouvrir. « Nouvelle note » agit partout. Hors de la note, « Tâches
@@ -203,9 +213,11 @@ impl NotepadTool {
             } else if shortcut == Shortcut::Link && self.link_bubble.is_some() {
                 self.close_link(true);
             } else if self.is_note_shown() {
-                // RG-446 : un bouton grisé n'a pas de raccourci.
-                let outside = self.note.as_ref().and_then(|note| note.outside);
-                if outside.is_some_and(|format| !format.allows(shortcut)) {
+                // RG-446, RG-463 : un bouton grisé n'a pas de raccourci.
+                let note = self.note.as_ref();
+                let is_source = note.is_some_and(|note| note.view.is_source());
+                let outside = note.and_then(|note| note.outside);
+                if !formatting_bar::allows(outside, is_source, shortcut) {
                     continue;
                 }
                 self.close_link(false);
@@ -245,6 +257,7 @@ impl NotepadTool {
             kind: note.editing.kind_here(),
             language: note.editing.language(note.editing.selection().start().line),
             outside: note.outside,
+            is_source: note.view.is_source(),
             asked,
         };
         // RG-389 : même refermé dans cette image, par `Échap` par exemple.
@@ -259,7 +272,7 @@ impl NotepadTool {
         }
         // RG-389 : le clavier reste à la note, sinon les flèches iraient d'un bouton à l'autre.
         if was_open || Popup::is_any_open(ui.ctx()) {
-            note.editor.take_focus();
+            note.take_focus();
         }
         let bubble = self.link_bubble.as_mut();
         match bubble.and_then(|bubble| bubble.show(ui, &anchors.link, texts)) {
@@ -270,7 +283,7 @@ impl NotepadTool {
             }
             Some(LinkEnd::Removed) => {
                 note.editing.remove_link();
-                note.editor.take_focus();
+                note.take_focus();
                 self.close_link(false);
             }
             Some(LinkEnd::Closed(is_cancelled)) => self.close_link(is_cancelled),

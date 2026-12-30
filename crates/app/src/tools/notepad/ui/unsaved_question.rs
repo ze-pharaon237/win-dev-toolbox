@@ -5,7 +5,7 @@ use eframe::egui::{Context, Ui};
 
 use super::loading::DiskEnd;
 use crate::{
-    tools::notepad::{NotepadTool, OpenNote, domain::note_index::NoteId, texts::Texts},
+    tools::notepad::{NotepadTool, OpenNote, View, domain::note_index::NoteId, texts::Texts},
     ui::components::dialog,
 };
 
@@ -27,7 +27,11 @@ enum Choice {
 impl OpenNote {
     /// Un texte tapé puis effacé, jamais enregistré, ne vaut pas une question.
     pub(in crate::tools::notepad) fn is_worth_keeping(&self) -> bool {
-        self.keeping.has_file() || !self.editing.text().is_empty()
+        let is_empty = match &self.view {
+            View::Source(_) => self.shown_editing().text().size() == 0,
+            _ => self.editing.text().is_empty(),
+        };
+        self.keeping.has_file() || !is_empty
     }
 }
 
@@ -90,7 +94,7 @@ impl NotepadTool {
             Choice::Discard => self.discard(ctx, id),
             Choice::Cancel => {
                 if let Some(note) = &mut self.note {
-                    note.editor.take_focus();
+                    note.take_focus();
                 }
                 return;
             }

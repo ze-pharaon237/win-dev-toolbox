@@ -16,7 +16,7 @@ pub use self::line_bubble::Bubble;
 mod context_menu;
 mod editor;
 mod line_bubble;
-mod line_numbers;
+pub mod line_numbers;
 mod paste;
 mod read_only_view;
 

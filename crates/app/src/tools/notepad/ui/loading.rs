@@ -152,7 +152,7 @@ impl NotepadTool {
         if let Some(note) = &mut self.note
             && Some(note.id) == shown
         {
-            note.editor.take_focus();
+            note.take_focus();
             return;
         }
         self.put_away();
@@ -184,6 +184,9 @@ impl NotepadTool {
         note.refused_paste = None;
         if let Some(search) = &mut note.search {
             search.rest();
+        }
+        if let View::Source(source) = &mut note.view {
+            source.rest();
         }
         let position = note.position();
         // RG-353 : seule la note affichée est mise en page.
@@ -220,7 +223,7 @@ impl NotepadTool {
                 let position = list.position(id);
                 let resting = self.resting.remove(&id);
                 let format = list.format(id);
-                let mut note = OpenNote::stored(id, stored.note.lines, position, format);
+                let mut note = OpenNote::stored(id, stored.note, position, format);
                 note.keeping = Keeping::loaded(stored.saved_at, stored.is_backup);
                 list.set_backup(id, stored.is_backup);
                 if let Some(resting) = resting
@@ -277,17 +280,12 @@ impl NotepadTool {
             return;
         };
         let keeps_unsaved = self.settings.keeps_unsaved;
-        while self
-            .loaded()
-            .map(|note| note.editing.text().bytes())
-            .sum::<usize>()
-            > limit
-        {
+        while self.loaded().map(OpenNote::bytes).sum::<usize>() > limit {
             let free = self.others.values().filter(|note| {
                 let keeping = &note.keeping;
                 // Une note qui n'a pas pu être enregistrée reste en mémoire (RG-357).
                 keeping.failure().is_none()
-                    && !note.editing.text().is_empty()
+                    && note.bytes() > 0
                     // RG-461 : sans copie de secours, son texte serait perdu.
                     && (!keeping.is_waiting_for_me()
                         || (!keeps_unsaved && !keeping.has_failed_backup()))
@@ -307,11 +305,15 @@ impl NotepadTool {
                 }
                 return;
             }
-            if let Some(note) = self.others.remove(&id) {
+            if let Some(mut note) = self.others.remove(&id) {
                 if let Some(list) = &mut self.list {
-                    list.set_bytes(id, note.editing.text().bytes());
+                    list.set_bytes(id, note.shown_editing().text().bytes());
                 }
-                self.resting.insert(id, Resting::new(note.editing));
+                // RG-466 : ce que le source a changé reste annulable. RG-469 : avec une erreur, la note se
+                // rouvrira dans le source, et cet historique n'est plus le sien.
+                if note.leave_source() {
+                    self.resting.insert(id, Resting::new(note.editing));
+                }
             }
         }
     }
@@ -325,9 +327,10 @@ impl OpenNote {
             editing: Editing::new(lines),
             editor: NoteEditor::at_line(0),
             keeping: Keeping::new(false),
-            seen_revision: 0,
+            seen_revision: [0; 2],
             problem: None,
             view: View::Note,
+            last_source: None,
             tasks_left: TasksLeft::default(),
             search: None,
             refused_paste: None,
@@ -339,7 +342,7 @@ impl OpenNote {
     /// `outside` : un fichier modifié sur place (RG-445).
     pub(super) fn stored(
         id: NoteId,
-        lines: Lines,
+        stored: Note,
         position: Position,
         outside: Option<FileFormat>,
     ) -> Self {
@@ -350,14 +353,15 @@ impl OpenNote {
             ..Self::new(id, Lines::new())
         };
         note.editing = match outside {
-            Some(FileFormat::Text) => Editing::of_block(lines),
-            _ => Editing::new(lines),
+            Some(FileFormat::Text) => Editing::of_block(stored.lines),
+            _ => Editing::new(stored.lines),
         };
         if outside == Some(FileFormat::Markdown) {
             note.editing.keep_to_markdown();
         }
         let cursor = note.editing.text().nearest(position.cursor());
         note.editing.select(Selection::at(cursor));
+        note.open_source(stored.source);
         note
     }
 

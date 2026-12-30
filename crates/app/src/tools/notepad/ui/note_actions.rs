@@ -135,7 +135,7 @@ impl NotepadTool {
 
     fn focus_note(&mut self) {
         if let Some(note) = &mut self.note {
-            note.editor.take_focus();
+            note.take_focus();
         }
     }
 
@@ -233,14 +233,12 @@ impl NotepadTool {
 
     /// RG-352 : la copie s'ouvre dans un nouvel onglet, et s'enregistre comme une nouvelle note.
     fn duplicate_note(&mut self, ctx: &Context, id: NoteId, texts: &Texts) {
-        let lines = self
-            .loaded_note(id)
-            .map(|note| note.as_note(note.editing.text().lines().clone()));
         let Some(list) = &mut self.list else { return };
         let name = texts.note_copy(list.name(id));
         let copy = list.create(name, Local::now().timestamp());
-        if let Some(lines) = lines {
-            self.add_copy(ctx, copy, OpenNote::new(copy, lines));
+        let copied = self.loaded().find(|note| note.id == id);
+        if let Some(copied) = copied.map(|note| note.copy(copy)) {
+            self.add_copy(ctx, copy, copied);
             return self.show_note(ctx, copy);
         }
         // Avant de l'afficher : elle n'a pas de fichier à lire.
@@ -274,7 +272,7 @@ impl NotepadTool {
         match result {
             // Supprimée avant même d'être lue.
             Ok(_) if !is_listed => {}
-            Ok(note) => self.add_copy(ctx, id, OpenNote::new(id, note.lines)),
+            Ok(note) => self.add_copy(ctx, id, OpenNote::of(id, note)),
             Err(problem) => {
                 self.reading.remove(&id);
                 self.list.as_mut().and_then(|list| list.take(id));

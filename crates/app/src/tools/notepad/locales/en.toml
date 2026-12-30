@@ -129,6 +129,21 @@ link_put = "Apply"
 link_remove = "Remove the link"
 link_copied = "Link copied"
 
+# Code source (ADR 0048)
+show_source = "Show the source"
+leave_source = "Back to the formatted note"
+source_problem = "Line {line}: {problem}"
+unclosed_accordion = "this accordion is never closed. Add “</details>”, alone on a line, after its content."
+extra_accordion_end = "this “</details>” closes no accordion. Remove it, or write “\\</details>” to keep the text."
+missing_title = "this accordion has no title. Write “<details><summary>Title</summary>” on a single line."
+unclosed_title = "the title of this accordion is not closed. The line must end with “</summary>”."
+bad_date = "the date of this accordion does not exist. Write it like “date=2026-12-31”."
+unknown_word = "after “<details”, only “open” and “date=” have a meaning."
+unknown_value = "this tag has an unknown value. Colors “c”: red, orange, green, blue, gray. Highlights “m”: yellow, green, blue, red. Sizes “s”: small, large, title."
+unclosed_tag = "a tag is not closed. It must be, on the same line: “</c>”, “</m>”, “</s>” or “</u>”."
+extra_tag_end = "a tag is closed but was never opened. Remove it, or put a “\\” before it to keep the text."
+unclosed_code = "this code block is never closed. Add the same backticks, alone on a line, after the code."
+
 # Recherche
 search = "Search this note"
 previous_result = "Previous result (Shift + Enter)"

@@ -35,7 +35,8 @@ impl EverywhereSearch {
             let lines = lines.or_else(|| {
                 // RG-417 : une note illisible est ignorée.
                 let note = self.files.as_ref()?.read_copy(id).ok()?;
-                Some(note.lines)
+                // RG-469 : ce que je verrai en l'ouvrant.
+                Some(note.source.map_or(note.lines, |source| source.lines))
             });
             let count = match lines {
                 Some(lines) => search::find(&lines, &self.query, cancel)?.len(),
@@ -125,7 +126,7 @@ impl NotepadTool {
         };
         let notes = list.iter().map(|entry| {
             let note = self.loaded().find(|note| note.id == entry.id);
-            let lines = note.map(|note| note.editing.text().lines().clone());
+            let lines = note.map(|note| note.shown_editing().text().lines().clone());
             (entry.id, lines)
         });
         let search = EverywhereSearch {

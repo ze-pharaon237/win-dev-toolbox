@@ -56,6 +56,8 @@ mod notepad_search_test;
 mod notepad_settings_test;
 #[path = "notepad_shortcuts_test.rs"]
 mod notepad_shortcuts_test;
+#[path = "notepad_source_test.rs"]
+mod notepad_source_test;
 #[path = "notepad_views_test.rs"]
 mod notepad_views_test;
 

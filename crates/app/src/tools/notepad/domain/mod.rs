@@ -24,6 +24,7 @@ pub mod outside_file;
 pub mod search;
 pub mod settings;
 pub mod shortcuts;
+pub mod source;
 pub mod style;
 pub mod task_list;
 pub mod trash;

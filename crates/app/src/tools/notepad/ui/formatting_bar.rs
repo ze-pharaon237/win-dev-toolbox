@@ -1,5 +1,6 @@
 //! La barre au-dessus de la note : « Aujourd'hui », la mise en forme (RG-329, RG-332, RG-399, RG-400),
-//! le lien, les accordéons, tâches, puces et blocs de code, puis la recherche, l'export et l'aide.
+//! le lien, les accordéons, tâches, puces et blocs de code, puis le code source, la recherche, l'export et
+//! l'aide.
 
 use eframe::egui::{
     Button, Response, RichText, Stroke, Ui, Vec2, WidgetInfo, accesskit::Role, text::LayoutJob,
@@ -20,6 +21,7 @@ use crate::tools::notepad::{
         outside_file::FileFormat,
         settings::NotepadSettings,
         shortcuts::{HeldKey, Shortcut},
+        source,
         style::{Formatting, Highlight, Size, Style, TextColor},
     },
     texts::Texts,
@@ -49,6 +51,8 @@ pub struct Bar<'a> {
     pub language: Option<CodeLanguage>,
     /// RG-446 : un fichier modifié sur place. Ce qu'il ne peut pas garder est grisé.
     pub outside: Option<FileFormat>,
+    /// RG-463 : le source est affiché. Ce qui met en forme est grisé.
+    pub is_source: bool,
     /// Le menu dont le raccourci vient d'être pressé.
     pub asked: Option<Shortcut>,
 }
@@ -97,7 +101,8 @@ pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Anchors {
         ui.add_space(GROUP_SPACING);
         bar.show_line_kinds(ui, actions);
         // Tout à droite de leur ligne, et toujours ensemble : la bulle d'aide s'aligne sur ce bord.
-        let buttons = 3.0 * LEAST_BUTTON.x + 2.0 * SPACING;
+        let count = if bar.has_source() { 4.0 } else { 3.0 };
+        let buttons = count * LEAST_BUTTON.x + (count - 1.0) * SPACING;
         if ui.available_size_before_wrap().x < buttons {
             ui.end_row();
         }
@@ -105,6 +110,7 @@ pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Anchors {
         if room > 0.0 {
             ui.add_space(room);
         }
+        bar.show_source(ui, actions);
         bar.show_search_and_export(ui, actions);
         help_bubble::show(ui, texts, bar.settings);
         Anchors { day_menu, link }
@@ -153,10 +159,14 @@ pub fn formatted(ui: &Ui, text: &str, look: Style) -> LayoutJob {
     LayoutJob::single_section(text.to_owned(), formatted_text::format(ui.visuals(), look))
 }
 
+/// RG-446, RG-463 : ce bouton, ou son raccourci, a un sens dans ce qui est affiché.
+pub fn allows(outside: Option<FileFormat>, is_source: bool, shortcut: Shortcut) -> bool {
+    outside.is_none_or(|format| format.allows(shortcut)) && (!is_source || source::allows(shortcut))
+}
+
 impl Bar<'_> {
-    /// RG-446
     fn allows(&self, shortcut: Shortcut) -> bool {
-        self.outside.is_none_or(|format| format.allows(shortcut))
+        allows(self.outside, self.is_source, shortcut)
     }
 
     /// Rend vrai si on a cliqué.
@@ -371,12 +381,12 @@ impl Bar<'_> {
         actions.extend(chosen.map(Action::ChooseLanguage));
     }
 
-    // --- Lien, recherche et export ---
+    // --- Lien, code source, recherche et export ---
 
     /// RG-422 : grisé dans un bloc de code.
     fn show_link(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
         let name = &self.texts.link;
-        let is_enabled = !self.kind.is_code();
+        let is_enabled = !self.kind.is_code() && self.allows(Shortcut::Link);
         let button = Button::new(icons::LINK).min_size(LEAST_BUTTON);
         let response = ui.add_enabled(is_enabled, button);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
@@ -384,6 +394,28 @@ impl Bar<'_> {
             actions.push(Action::OpenLink);
         }
         response
+    }
+
+    /// RG-462 : un `.txt` n'a pas de mise en forme, ni donc de source.
+    fn has_source(&self) -> bool {
+        self.outside != Some(FileFormat::Text)
+    }
+
+    /// RG-462 : son icône et son nom disent où mène le clic. Il n'a pas de raccourci.
+    fn show_source(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        if !self.has_source() {
+            return;
+        }
+        let (icon, name) = if self.is_source {
+            (icons::TEXT_AA, &self.texts.leave_source)
+        } else {
+            (icons::CODE, &self.texts.show_source)
+        };
+        let response = ui.add(Button::new(icon).min_size(LEAST_BUTTON));
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        if response.on_hover_text(name).clicked() {
+            actions.push(Action::ToggleSource);
+        }
     }
 
     fn show_search_and_export(&self, ui: &mut Ui, actions: &mut Vec<Action>) {

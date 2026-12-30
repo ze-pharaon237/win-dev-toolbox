@@ -65,8 +65,10 @@ impl NotepadTool {
         let is_open = matches!(note.view, View::Tasks(_));
         let text = format!("{} {count}", icons::CHECK_SQUARE);
         let button = Button::selectable(is_open, text).frame_when_inactive(true);
-        let response = ui.add(button.min_size(LEAST_BUTTON));
-        response.widget_info(|| WidgetInfo::selected(Role::Button, true, is_open, &count));
+        // RG-463 : dans le source, les tâches ne sont que du texte.
+        let is_enabled = !note.view.is_source();
+        let response = ui.add_enabled(is_enabled, button.min_size(LEAST_BUTTON));
+        response.widget_info(|| WidgetInfo::selected(Role::Button, is_enabled, is_open, &count));
         let shortcut = (self.settings.shortcut_key, Shortcut::TasksLeft);
         let name = &texts.tasks_left;
         if self.keys.finish(ui, response, texts, name, shortcut) {

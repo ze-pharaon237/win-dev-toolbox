@@ -1,6 +1,6 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
 //! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045), puis l'enregistrement au choix
-//! et le dépôt d'un fichier (ADR 0046, ADR 0047).
+//! et le dépôt d'un fichier (ADR 0046, ADR 0047). Le code source d'une note : ADR 0048.
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
@@ -45,6 +45,7 @@ use self::{
         search_bar::{NoteSearch, SearchBar},
         search_everywhere::{Everywhere, EverywhereSearch},
         shortcut_keys::ShortcutKeys,
+        source_view::SourceView,
         task_view::TaskView,
         unsaved_question::UnsavedQuestion,
     },
@@ -84,6 +85,8 @@ enum View {
     Tasks(TaskView),
     /// RG-345
     Enlarged(Box<EnlargedBlock>),
+    /// RG-462
+    Source(Box<SourceView>),
 }
 
 /// RG-373 : le nombre de tâches non terminées, compté seulement quand la note change.
@@ -110,11 +113,13 @@ struct OpenNote {
     editing: Editing,
     editor: NoteEditor,
     keeping: Keeping,
-    /// La dernière modification vue par `keeping`.
-    seen_revision: u64,
+    /// La dernière modification vue par `keeping`, dans la note et dans son source.
+    seen_revision: [u64; 2],
     /// RG-358 : le fichier que je voulais prendre est illisible.
     problem: Option<ReadProblem>,
     view: View,
+    /// RG-466 : celui que je viens de quitter, avec son historique.
+    last_source: Option<Box<SourceView>>,
     tasks_left: TasksLeft,
     /// RG-426 : ouverte sous les boutons.
     search: Option<SearchBar>,

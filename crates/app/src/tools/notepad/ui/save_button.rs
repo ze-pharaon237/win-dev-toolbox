@@ -29,7 +29,7 @@ impl NotepadTool {
         self.notice_changes(ctx.input(|input| input.time));
         if let Some(note) = &mut self.note {
             note.keeping.ask();
-            note.editor.take_focus();
+            note.take_focus();
         }
         ctx.request_repaint();
     }

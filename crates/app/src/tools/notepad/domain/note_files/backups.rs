@@ -42,7 +42,11 @@ impl NoteFiles {
     /// Le fichier de la note n'est pas touché.
     pub fn back_up(&self, id: NoteId, note: &Note) -> io::Result<()> {
         let base = self.known().get(&id).copied();
-        self.write_backup(id, note, base)
+        let note = Note {
+            source: self.exact_source(id, note),
+            ..note.clone()
+        };
+        self.write_backup(id, &note, base)
     }
 
     pub(super) fn write_backup(
@@ -81,12 +85,12 @@ impl NoteFiles {
         self.set_known(id, backup.base);
         let (name, saved_at) = match read {
             Ok(stored) => (stored.note.name, stored.saved_at),
-            Err(_) => (backup.note.name, None),
+            Err(_) => (backup.note.name.clone(), None),
         };
         Ok(Stored {
             note: Note {
                 name,
-                lines: backup.note.lines,
+                ..backup.note
             },
             is_unchanged: before == backup.base,
             saved_at,

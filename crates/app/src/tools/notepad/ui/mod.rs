@@ -30,6 +30,7 @@ pub mod search_bar;
 pub mod search_everywhere;
 mod settings_group;
 pub mod shortcut_keys;
+pub mod source_view;
 mod state_bar;
 pub mod task_view;
 mod trash_view;

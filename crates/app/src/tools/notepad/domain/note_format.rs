@@ -15,8 +15,12 @@ use super::{
     links,
     note_text::Lines,
     outline::{self, DEEPEST},
-    style::{Highlight, Size, Style, TextColor},
+    source::{Problem, ProblemKind, Source, SourceFormat},
+    style::Style,
 };
+use tags::{color_name, has_unknown_value, highlight_name, is_open, read_tag, size_name};
+
+mod tags;
 
 #[cfg(test)]
 #[path = "note_format_test.rs"]
@@ -27,11 +31,11 @@ const HEADER: &str = "ngblays-note: ";
 const VERSION: u32 = 2;
 const FIRST_WITH_QUOTES: u32 = 2;
 const NAME: &str = "name: ";
+/// RG-469 : seulement quand le texte qui suit est à garder tel quel.
+const SOURCE: &str = "source: ";
 const HEADER_END: &str = "---";
 /// Bien plus que la version et le nom.
 pub const LONGEST_HEADER: usize = 4096;
-/// La plus longue balise connue est bien plus courte. Évite de parcourir toute une ligne pour chaque `<`.
-const LONGEST_TAG: usize = 24;
 /// Les balises des accordéons.
 const LINE_TAGS: [&str; 4] = [DETAILS, DETAILS_END, SUMMARY, SUMMARY_END];
 const DETAILS: &str = "<details";
@@ -54,6 +58,10 @@ const SHORTEST_FENCE: usize = 3;
 pub struct Note {
     pub name: String,
     pub lines: Lines,
+    /// RG-468, RG-469 : ce qui est écrit dans le source, à garder tel quel. Il passe avant `lines`.
+    pub source: Option<Source>,
+    /// RG-464 : le texte d'où viennent les lignes d'un `.md`, s'il a changé dans le source.
+    pub file_text: Option<Arc<str>>,
 }
 
 /// Pourquoi un fichier n'est pas lu. RG-15 : son contenu n'est pas cité.
@@ -67,12 +75,33 @@ pub enum FormatError {
 pub fn write(note: &Note) -> String {
     let size: usize = note.lines.iter().map(|line| line.text().len() + 1).sum();
     let mut out = String::with_capacity(size + size / 8);
-    out.push_str(&format!(
-        "{HEADER}{VERSION}\n{NAME}{}\n{HEADER_END}\n",
-        note.name
-    ));
-    write_lines(&mut out, &note.lines);
+    out.push_str(&format!("{HEADER}{VERSION}\n{NAME}{}\n", note.name));
+    if let Some(mark) = note.source.as_ref().and_then(Source::mark) {
+        out.push_str(&format!("{SOURCE}{mark}\n"));
+    }
+    out.push_str(&format!("{HEADER_END}\n"));
+    match &note.source {
+        Some(source) => {
+            out.push_str(&source.text());
+            out.push('\n');
+        }
+        None => write_lines(&mut out, &note.lines),
+    }
     out
+}
+
+/// RG-464 : le source de ces lignes, sans l'en-tête du fichier.
+pub fn write_source(lines: &Lines) -> String {
+    let mut out = String::new();
+    write_lines(&mut out, lines);
+    // Celui de la dernière ligne.
+    out.pop();
+    out
+}
+
+/// RG-465 : les lignes d'un source, et sa première erreur.
+pub fn read_source<'a>(source: impl Iterator<Item = &'a str>) -> (Lines, Option<Problem>) {
+    Reader::read(source, true)
 }
 
 /// Le nom d'une note, sans lire son texte. `start` : le début du fichier, au moins `LONGEST_HEADER` octets
@@ -83,17 +112,28 @@ pub fn read_name(start: &[u8]) -> Result<String, FormatError> {
         // Le dernier caractère est peut-être coupé.
         Err(error) => str::from_utf8(&start[..error.valid_up_to()]).unwrap_or_default(),
     };
-    read_header(&mut lines_of(text)).map(|(_, name)| name)
+    read_header(&mut lines_of(text)).map(|header| header.name)
 }
 
 pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     let text = str::from_utf8(bytes).map_err(|_| FormatError::NotANote)?;
     let mut lines = lines_of(text);
-    let (version, name) = read_header(&mut lines)?;
-    Ok(Note {
-        name,
-        lines: Reader::read(lines, version >= FIRST_WITH_QUOTES),
-    })
+    let header = read_header(&mut lines)?;
+    let mut note = Note {
+        name: header.name,
+        ..Note::default()
+    };
+    let Some(format) = header.source else {
+        (note.lines, _) = Reader::read(lines, header.version >= FIRST_WITH_QUOTES);
+        return Ok(note);
+    };
+    let source = Source::new(format, lines);
+    let problem;
+    (note.lines, problem) = source.read();
+    // Une note a pu être corrigée dans un autre éditeur.
+    let is_kept = problem.is_some() || format == SourceFormat::Markdown;
+    note.source = is_kept.then_some(source);
+    Ok(note)
 }
 
 fn lines_of(text: &str) -> impl Iterator<Item = &str> {
@@ -107,10 +147,14 @@ fn lines_of(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Rend la version et le nom, et laisse `lines` au début du texte.
-fn read_header<'a>(
-    lines: &mut impl Iterator<Item = &'a str>,
-) -> Result<(u32, String), FormatError> {
+struct Header {
+    version: u32,
+    name: String,
+    source: Option<SourceFormat>,
+}
+
+/// Laisse `lines` au début du texte.
+fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<Header, FormatError> {
     let version = lines.next().and_then(|line| line.strip_prefix(HEADER));
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
@@ -118,14 +162,20 @@ fn read_header<'a>(
     if version > VERSION {
         return Err(FormatError::Newer);
     }
-    let mut name = String::new();
+    let mut header = Header {
+        version,
+        name: String::new(),
+        source: None,
+    };
     loop {
         let line = lines.next().ok_or(FormatError::NotANote)?;
         if line == HEADER_END {
-            return Ok((version, name));
+            return Ok(header);
         }
         if let Some(written) = line.strip_prefix(NAME) {
-            name = written.to_owned();
+            header.name = written.to_owned();
+        } else if let Some(mark) = line.strip_prefix(SOURCE) {
+            header.source = SourceFormat::find(mark);
         }
     }
 }
@@ -340,9 +390,12 @@ fn is_escapable(letter: char) -> bool {
     letter.is_ascii_punctuation() || letter == ' '
 }
 
-/// RG-359 : une balise inconnue n'en est pas une, et reste telle quelle dans le fichier.
+/// RG-359 : une balise inconnue n'en est pas une, et reste telle quelle dans le fichier. Sauf si le source
+/// la prendrait pour une erreur (RG-465).
 fn starts_known_tag(rest: &str) -> bool {
-    LINE_TAGS.iter().any(|tag| rest.starts_with(tag)) || read_tag(rest, Style::default()).is_some()
+    LINE_TAGS.iter().any(|tag| rest.starts_with(tag))
+        || read_tag(rest, Style::default()).is_some()
+        || has_unknown_value(rest)
 }
 
 fn write_change(out: &mut String, from: Style, to: Style) {
@@ -380,6 +433,8 @@ struct Fence {
     marks: String,
     code: CodeLine,
     level: u8,
+    /// La ligne qui l'ouvre.
+    line: usize,
 }
 
 /// Les lignes déjà lues, et ce qui n'est pas encore fermé.
@@ -389,17 +444,27 @@ struct Reader {
     open: Vec<u8>,
     fence: Option<Fence>,
     has_quotes: bool,
+    /// La ligne lue, et celle de chaque accordéon ouvert.
+    at: usize,
+    opened_at: Vec<usize>,
+    /// RG-465 : la première erreur.
+    problem: Option<Problem>,
 }
 
 impl Reader {
-    fn read<'a>(sources: impl Iterator<Item = &'a str>, has_quotes: bool) -> Lines {
+    fn read<'a>(
+        sources: impl Iterator<Item = &'a str>,
+        has_quotes: bool,
+    ) -> (Lines, Option<Problem>) {
         let mut reader = Self {
             has_quotes,
             ..Self::default()
         };
-        for source in sources {
+        for (at, source) in sources.enumerate() {
+            reader.at = at;
             reader.add(source);
         }
+        let problem = reader.first_problem();
         // Un fichier coupé : son dernier bloc n'est pas fermé.
         reader.close_fence();
         let mut lines = reader.lines;
@@ -407,7 +472,35 @@ impl Reader {
             lines.push(Arc::default());
         }
         outline::settle(None, &mut lines);
-        lines
+        (lines, problem)
+    }
+
+    /// RG-465 : un bloc de code jamais fermé avale la fin des accordéons. Lui seul est alors à corriger.
+    fn first_problem(&self) -> Option<Problem> {
+        let unclosed = match &self.fence {
+            Some(fence) => Some((fence.line, ProblemKind::OpenCode)),
+            None => {
+                let line = self.opened_at.first();
+                line.map(|line| (*line, ProblemKind::OpenAccordion))
+            }
+        };
+        let unclosed = unclosed.map(|(line, kind)| Problem { line, kind });
+        let problems = [self.problem, unclosed].into_iter().flatten();
+        problems.min_by_key(|problem| problem.line)
+    }
+
+    fn report(&mut self, kind: ProblemKind) {
+        let line = self.at;
+        self.problem.get_or_insert(Problem { line, kind });
+    }
+
+    /// Un texte et sa mise en forme.
+    fn read_text(&mut self, source: &str) -> Line {
+        let (line, problem) = read_line(source);
+        if let Some(kind) = problem {
+            self.report(kind);
+        }
+        line
     }
 
     fn push(&mut self, line: Line) {
@@ -433,8 +526,12 @@ impl Reader {
             let line = Line::plain(source).with(kind, fence.level);
             return self.push(line);
         }
-        if source.trim() == DETAILS_END && self.open.pop().is_some() {
-            return;
+        if source.trim() == DETAILS_END {
+            if self.open.pop().is_some() {
+                self.opened_at.pop();
+                return;
+            }
+            self.report(ProblemKind::ExtraAccordionEnd);
         }
         let base = base(&self.open);
         let previous = self.lines.last().map(|line| &**line);
@@ -444,14 +541,21 @@ impl Reader {
         let source = &source[usize::from(depth) * INDENT.len()..];
         let level = (base + depth).min(DEEPEST);
 
-        if let Some((accordion, title)) = read_accordion(source) {
-            self.push(read_line(title).with(LineKind::Accordion(accordion), level));
+        let accordion = read_accordion(source);
+        if let Some(Err(kind)) = accordion {
+            self.report(kind);
+        }
+        if let Some(Ok((accordion, title))) = accordion {
+            let title = self.read_text(title);
+            self.push(title.with(LineKind::Accordion(accordion), level));
             self.open.push(level);
+            self.opened_at.push(self.at);
         } else if let Some((marks, language)) = read_fence(source) {
             self.fence = Some(Fence {
                 marks: marks.to_owned(),
                 code: read_code_info(language),
                 level,
+                line: self.at,
             });
         } else {
             let (kind, text) = match source.strip_prefix(QUOTE.trim_end()) {
@@ -461,31 +565,42 @@ impl Reader {
                 }
                 _ => read_kind(source),
             };
-            self.push(read_line(text).with(kind, level));
+            let line = self.read_text(text);
+            self.push(line.with(kind, level));
         }
     }
 }
 
-/// RG-359 : un attribut inconnu fait de la ligne un simple texte.
-fn read_accordion(source: &str) -> Option<(Accordion, &str)> {
-    let (attributes, title) = source.strip_prefix(DETAILS)?.split_once('>')?;
-    let title = title.strip_prefix(SUMMARY)?.strip_suffix(SUMMARY_END)?;
+/// RG-359, RG-465 : mal écrite, la ligne est un simple texte, et l'erreur est rendue. Rien si ce n'est pas un
+/// accordéon : `<details-menu>` est une autre balise.
+fn read_accordion(source: &str) -> Option<Result<(Accordion, &str), ProblemKind>> {
+    let rest = source.strip_prefix(DETAILS)?;
+    (rest.is_empty() || rest.starts_with([' ', '>'])).then(|| read_details(rest))
+}
+
+/// Ce qui suit `<details`.
+fn read_details(rest: &str) -> Result<(Accordion, &str), ProblemKind> {
+    let (attributes, title) = rest.split_once('>').ok_or(ProblemKind::NoTitle)?;
     let mut accordion = Accordion {
         is_open: false,
         date: None,
     };
-    if !attributes.is_empty() && !attributes.starts_with(' ') {
-        return None;
-    }
     for attribute in attributes.split_ascii_whitespace() {
         if attribute == OPEN {
             accordion.is_open = true;
         } else {
-            let date = attribute.strip_prefix(DATE)?;
-            accordion.date = Some(NaiveDate::parse_from_str(date, DATE_FORMAT).ok()?);
+            let date = attribute.strip_prefix(DATE);
+            let date = date.ok_or(ProblemKind::UnknownWord)?;
+            let date = NaiveDate::parse_from_str(date, DATE_FORMAT);
+            accordion.date = Some(date.map_err(|_| ProblemKind::BadDate)?);
         }
     }
-    Some((accordion, title))
+    let title = title
+        .strip_prefix(SUMMARY)
+        .ok_or(ProblemKind::NoTitle)?
+        .strip_suffix(SUMMARY_END)
+        .ok_or(ProblemKind::OpenTitle)?;
+    Ok((accordion, title))
 }
 
 /// Les accents graves qui ouvrent un bloc, et son langage.
@@ -549,8 +664,10 @@ impl ReadLine {
     }
 }
 
-fn read_line(source: &str) -> Line {
+/// RG-465 : rend aussi la première erreur de la ligne.
+fn read_line(source: &str) -> (Line, Option<ProblemKind>) {
     let mut read = ReadLine::default();
+    let mut problem = None;
     let mut style = Style::default();
     // Le texte ordinaire est ajouté d'un bloc.
     let mut start = 0;
@@ -585,9 +702,15 @@ fn read_line(source: &str) -> Line {
             }
             at += 1;
             continue;
-        } else if let Some(mark) = read_mark(rest, style) {
-            mark
+        } else if let Some((length, next_style)) = read_mark(rest, style) {
+            if rest.starts_with("</") && next_style == style {
+                problem.get_or_insert(ProblemKind::ExtraTagEnd);
+            }
+            (length, next_style)
         } else {
+            if has_unknown_value(rest) {
+                problem.get_or_insert(ProblemKind::UnknownValue);
+            }
             at += 1;
             continue;
         };
@@ -598,7 +721,10 @@ fn read_line(source: &str) -> Line {
     }
     read.push(&source[start..], style);
     read.drop_bracket();
-    read.line
+    if is_open(style) {
+        problem.get_or_insert(ProblemKind::OpenTag);
+    }
+    (read.line, problem)
 }
 
 /// L'adresse entre parenthèses au début de `rest`, et ce qu'elle occupe avec elles. Rien si ce n'est pas
@@ -647,71 +773,4 @@ fn read_mark(rest: &str, mut style: Style) -> Option<(usize, Style)> {
         return read_tag(rest, style);
     };
     Some((length, style))
-}
-
-/// `None` pour une balise inconnue : elle s'affiche comme du texte (RG-359).
-fn read_tag(rest: &str, mut style: Style) -> Option<(usize, Style)> {
-    let inside = rest.strip_prefix('<')?;
-    let end = inside
-        .bytes()
-        .take(LONGEST_TAG)
-        .position(|byte| byte == b'>')?;
-    match &inside[..end] {
-        "u" => style.underline = true,
-        "/u" => style.underline = false,
-        "/c" => style.color = None,
-        "/m" => style.highlight = None,
-        "/s" => style.size = Size::Normal,
-        tag => {
-            let (letter, name) = tag.split_once(':')?;
-            match letter {
-                "c" => {
-                    let mut all = TextColor::ALL.into_iter();
-                    style.color = Some(all.find(|color| color_name(*color) == name)?);
-                }
-                "m" => {
-                    let mut all = Highlight::ALL.into_iter();
-                    let found = all.find(|highlight| highlight_name(*highlight) == name)?;
-                    style.highlight = Some(found);
-                }
-                "s" => {
-                    let mut all = Size::ALL.into_iter();
-                    style.size = all.find(|size| size_name(*size) == Some(name))?;
-                }
-                _ => return None,
-            }
-        }
-    }
-    // « < » et « > ».
-    Some((end + 2, style))
-}
-
-// --- Les noms écrits dans le fichier : ils ne changent plus ---
-
-fn color_name(color: TextColor) -> &'static str {
-    match color {
-        TextColor::Red => "red",
-        TextColor::Orange => "orange",
-        TextColor::Green => "green",
-        TextColor::Blue => "blue",
-        TextColor::Gray => "gray",
-    }
-}
-
-fn highlight_name(highlight: Highlight) -> &'static str {
-    match highlight {
-        Highlight::Yellow => "yellow",
-        Highlight::Green => "green",
-        Highlight::Blue => "blue",
-        Highlight::Red => "red",
-    }
-}
-
-fn size_name(size: Size) -> Option<&'static str> {
-    match size {
-        Size::Small => Some("small"),
-        Size::Normal => None,
-        Size::Large => Some("large"),
-        Size::Title => Some("title"),
-    }
 }

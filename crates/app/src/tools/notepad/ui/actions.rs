@@ -45,6 +45,8 @@ pub enum Action {
     ChooseLanguage(CodeLanguage),
     /// RG-422 : ouvre la bulle, ou la ferme.
     OpenLink,
+    /// RG-462
+    ToggleSource,
     /// RG-426
     Search,
     /// RG-366 : la note affichée.
@@ -125,11 +127,12 @@ impl NotepadTool {
             }
             Action::Note(NoteRequest::PasteRefused) => {
                 if let Some(note) = &mut self.note {
-                    note.refused_paste = Some(note.editing.revision());
+                    note.refused_paste = Some(note.shown_editing().revision());
                 }
                 return;
             }
             Action::OpenLink => return self.toggle_link(),
+            Action::ToggleSource => return self.toggle_source(ui.ctx()),
             Action::Search => return self.open_search(),
             Action::Export => {
                 if let Some(id) = self.note.as_ref().map(|note| note.id) {
@@ -206,6 +209,7 @@ impl NotepadTool {
                 | NoteRequest::JsonIncorrect(_),
             )
             | Action::OpenLink
+            | Action::ToggleSource
             | Action::Search
             | Action::Export
             | Action::Notes(_)
@@ -220,7 +224,7 @@ impl NotepadTool {
         if moves_cursor {
             note.editor.show_cursor();
         } else {
-            note.editor.take_focus();
+            note.take_focus();
         }
     }
 
@@ -245,7 +249,7 @@ impl NotepadTool {
         };
         if let Some(note) = self.note.as_mut().filter(|_| is_cancelled) {
             note.editing.select(bubble.before);
-            note.editor.take_focus();
+            note.take_focus();
         }
     }
 }
