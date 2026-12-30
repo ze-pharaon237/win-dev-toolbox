@@ -2,12 +2,11 @@
 
 use eframe::egui::{Event, EventFilter, ImeEvent, Key, Modifiers, Ui, ViewportCommand, vec2};
 
-use super::NoteEditor;
+use super::{EditorOptions, NoteEditor, NoteRequest};
 use crate::tools::notepad::domain::{
     copied_text::CopiedText,
     editing::{self, Editing, Reach},
     note_text::Place,
-    shortcuts::HeldKey,
 };
 
 /// Le presse-papiers répond à l'image suivante. Passé ce délai, il était vide.
@@ -27,16 +26,20 @@ impl NoteEditor {
         view: f32,
         editing: &mut Editing,
         copied: &mut CopiedText,
-        move_key: HeldKey,
+        options: EditorOptions<'_>,
     ) {
         for event in ui.input(|input| input.filtered_events(filter)) {
             let is_handled = match event {
                 Event::Text(text) | Event::Ime(ImeEvent::Commit(text)) if !text.is_empty() => {
-                    editing.type_text(&text);
+                    if options.converts_markdown {
+                        editing.type_text(&text);
+                    } else {
+                        editing.type_as_is(&text);
+                    }
                     true
                 }
                 Event::Paste(text) => {
-                    self.paste(ui, editing, copied, &text);
+                    self.paste(ui, editing, copied, &text, options);
                     true
                 }
                 Event::Copy => {
@@ -56,9 +59,12 @@ impl NoteEditor {
                     let is_arrow = matches!(key, Key::ArrowUp | Key::ArrowDown);
                     if is_arrow
                         && !modifiers.shift
-                        && move_key.is_held(modifiers.alt, modifiers.ctrl)
+                        && options.move_key.is_held(modifiers.alt, modifiers.ctrl)
                     {
                         self.move_cursor_element(ui, key, editing)
+                    } else if key == Key::Enter && !modifiers.command && options.converts_markdown {
+                        editing.start_line_and_link();
+                        true
                     } else {
                         self.press(ui, key, modifiers, view, editing)
                     }
@@ -226,13 +232,33 @@ impl NoteEditor {
         ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste);
     }
 
-    fn paste(&mut self, ui: &Ui, editing: &mut Editing, copied: &CopiedText, text: &str) {
+    fn paste(
+        &mut self,
+        ui: &Ui,
+        editing: &mut Editing,
+        copied: &CopiedText,
+        text: &str,
+        options: EditorOptions<'_>,
+    ) {
         let now = ui.ctx().cumulative_frame_nr();
         let asked = self.plain_paste.take();
         let is_plain = asked.is_some_and(|asked| now <= asked + PASTE_FRAMES);
         // RG-328 : dans du code, les marques d'une copie restent du texte.
         let is_plain = is_plain || editing.is_in_code();
-        editing.paste(copied.paste(text, is_plain));
+        let lines = copied.paste(text, is_plain);
+        if let Some(limit) = options.size_limit {
+            let size = editing.size_after_paste(&lines);
+            // RG-369 : une note déjà trop grande peut toujours rétrécir.
+            if size > limit && size > editing.text().size() {
+                self.request = Some(NoteRequest::PasteRefused);
+                return;
+            }
+        }
+        if options.converts_markdown && !is_plain && !copied.is_mine(text) {
+            editing.paste_markdown(lines);
+        } else {
+            editing.paste(lines);
+        }
     }
 }
 

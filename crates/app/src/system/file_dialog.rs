@@ -47,3 +47,11 @@ pub fn pick_new_file(name: &str, extension: &str, proposed: &str) -> Option<Path
 pub fn pick_new_file(_name: &str, _extension: &str, _proposed: &str) -> Option<PathBuf> {
     None
 }
+
+/// Un nom à proposer, sans les caractères que Windows refuse.
+pub fn allowed_name(name: &str) -> String {
+    name.replace(
+        |letter: char| letter.is_control() || r#"<>:"/\|?*"#.contains(letter),
+        "-",
+    )
+}

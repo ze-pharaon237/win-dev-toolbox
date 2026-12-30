@@ -176,7 +176,7 @@ fn tab_indents_code() {
     let before = "```\nun\n\n  deux\n```\n";
     let mut editing = note_at(before, 0);
     editing.change_level(true);
-    assert_eq!(editing.text().line(0).text(), "un    ");
+    assert_eq!(editing.text().line(0).text(), "un  ");
     editing.undo();
     select(&mut editing, (0, 1), (2, 3));
     editing.change_level(true);

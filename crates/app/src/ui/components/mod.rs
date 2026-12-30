@@ -6,6 +6,7 @@ pub mod brief_message;
 pub mod close_dialog;
 pub mod dialog;
 pub mod field_messages;
+pub mod first_letter;
 pub mod icon_button;
 pub mod list_row;
 pub mod message;

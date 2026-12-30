@@ -130,7 +130,7 @@ fn a_file_that_is_not_a_note_is_refused() {
         assert_eq!(found, Err(FormatError::NotANote), "{source:?}");
     }
     assert_eq!(read(&[0xff, 0xfe, 0]), Err(FormatError::NotANote));
-    let newer = read(b"ngblays-note: 2\nname: a\n---\n");
+    let newer = read(b"ngblays-note: 3\nname: a\n---\n");
     assert_eq!(newer, Err(FormatError::Newer));
 }
 
@@ -154,20 +154,23 @@ return charger(cle, 600);
 - 
 - [ ] 
 - \\[ ] une puce
+> une citation
+> 
+\\> du texte
 fin
 ";
 
 // RG-333, RG-337, RG-341, RG-378 : chaque type de ligne, son niveau et ce qu'il retient.
 #[test]
 fn every_kind_of_line_is_written_and_read() {
-    let source = format!("ngblays-note: 1\nname: Journal\n---\n{EXAMPLE}");
+    let source = format!("ngblays-note: 2\nname: Journal\n---\n{EXAMPLE}");
     let found = read(source.as_bytes()).expect("a note");
     let date = NaiveDate::from_ymd_opt(2026, 12, 23);
     let code = |language: Option<&str>, starts_block| {
         LineKind::Code(CodeLine {
             language: language.map(Arc::from),
             starts_block,
-            is_expanded: false,
+            ..CodeLine::default()
         })
     };
     let accordion = |is_open, date| LineKind::Accordion(Accordion { is_open, date });
@@ -185,6 +188,9 @@ fn every_kind_of_line_is_written_and_read() {
         (0, LineKind::Bullet, ""),
         (0, LineKind::TASK, ""),
         (0, LineKind::Bullet, "[ ] une puce"),
+        (0, LineKind::Quote, "une citation"),
+        (0, LineKind::Quote, ""),
+        (0, LineKind::Text, "> du texte"),
         (0, LineKind::Text, "fin"),
     ];
     let lines = found.lines.iter();
@@ -228,4 +234,49 @@ fn a_file_changed_by_hand_is_understood() {
 fn an_empty_note_has_one_line() {
     let found = read(b"ngblays-note: 1\nname: a\n---\n").expect("a note");
     assert_eq!(found.lines, vec![Arc::new(Line::default())]);
+}
+
+// RG-348, RG-359 : un lien, et ce qui y ressemble seulement.
+#[test]
+fn a_link_is_read() {
+    for (source, text, address) in [
+        (
+            "a [**b** c](https://a.test/d_(e)) f",
+            "a b c f",
+            Some("https://a.test/d_(e)"),
+        ),
+        ("[[a](https://a.test)", "[a", Some("https://a.test")),
+        ("[a](mot)", "[a](mot)", None),
+        ("[](https://a.test)", "[](https://a.test)", None),
+        ("[a](https://a.test", "[a](https://a.test", None),
+        ("\\[a](https://a.test)", "[a](https://a.test)", None),
+    ] {
+        let file = format!("ngblays-note: 1\nname: a\n---\n{source}\n");
+        let found = read(file.as_bytes()).expect("a note");
+        let line = &found.lines[0];
+        assert_eq!(line.text(), text, "{source}");
+        let link = line.parts().find_map(|part| part.link);
+        assert_eq!(link.map(|link| &**link), address, "{source}");
+    }
+}
+
+// RG-381, RG-438 : en version 1, « > » était un texte. Il le reste une fois la note réécrite.
+#[test]
+fn an_older_note_keeps_its_text() {
+    let old = read(b"ngblays-note: 1\nname: a\n---\n> un\n__b__ _c_\n").expect("a note");
+    let texts = |note: &Note| -> Vec<_> {
+        let lines = note.lines.iter();
+        lines
+            .map(|line| (line.kind().clone(), line.text().to_owned()))
+            .collect()
+    };
+    assert_eq!(
+        texts(&old),
+        ["> un", "__b__ _c_"].map(|text| (LineKind::Text, text.to_owned()))
+    );
+    let written = write(&old);
+    assert!(written.starts_with("ngblays-note: 2\n"));
+    assert!(written.contains("\\> un\n"));
+    let again = read(written.as_bytes()).expect("a note");
+    assert_eq!(texts(&again), texts(&old));
 }

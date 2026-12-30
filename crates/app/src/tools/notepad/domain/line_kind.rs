@@ -1,9 +1,11 @@
-//! Ce qu'est une ligne de la note : un texte, un titre d'accordéon, une tâche, une puce ou une ligne de
-//! code (RG-323). Sans egui (RG-19).
+//! Ce qu'est une ligne de la note : un texte, un titre d'accordéon, une tâche, une puce, une
+//! citation ou une ligne de code (RG-323). Sans egui (RG-19).
 
 use std::sync::Arc;
 
 use chrono::NaiveDate;
+
+use super::code_indent::CodeIndent;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum LineKind {
@@ -14,6 +16,8 @@ pub enum LineKind {
         is_done: bool,
     },
     Bullet,
+    /// RG-438
+    Quote,
     Code(CodeLine),
 }
 
@@ -31,6 +35,8 @@ pub struct Accordion {
 pub struct CodeLine {
     /// RG-342, RG-378 : tel qu'écrit dans le fichier. Vide pour un texte brut.
     pub language: Option<Arc<str>>,
+    /// RG-441
+    pub indent: CodeIndent,
     /// Sépare deux blocs qui se touchent.
     pub starts_block: bool,
     /// RG-344 : sur la première ligne d'un bloc, affiché en entier. Pas écrit dans le fichier.
@@ -46,6 +52,7 @@ impl LineKind {
     /// Un nouveau bloc de texte brut.
     pub const CODE: Self = Self::Code(CodeLine {
         language: None,
+        indent: CodeIndent::Four,
         starts_block: true,
         is_expanded: false,
     });
@@ -69,8 +76,10 @@ impl LineKind {
             Self::Text | Self::Accordion(_) => Self::Text,
             Self::Task { .. } => Self::TASK,
             Self::Bullet => Self::Bullet,
+            Self::Quote => Self::Quote,
             Self::Code(code) => Self::Code(CodeLine {
                 language: code.language.clone(),
+                indent: code.indent,
                 ..CodeLine::default()
             }),
         }

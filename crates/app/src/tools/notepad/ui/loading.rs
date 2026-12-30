@@ -1,7 +1,7 @@
 //! Les notes en mémoire : lire le dossier, afficher la note d'un onglet, libérer les autres (RG-350,
 //! RG-353, RG-360, RG-420). Le disque se lit dans le thread de l'outil : l'interface n'attend jamais.
 
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use eframe::egui::Context;
 
@@ -14,11 +14,13 @@ use crate::{
             editing::{Editing, Selection},
             history::History,
             keeping::{Failure, Keeping},
+            line::Line,
             note_files::{NoteFiles, Opening, ReadProblem, Stored},
             note_format::Note,
             note_index::{NoteId, Position},
             note_list::{Entry, NoteList},
             note_text::{Lines, NoteText},
+            outside_file::FileFormat,
         },
     },
 };
@@ -27,8 +29,12 @@ use crate::{
 pub enum DiskEnd {
     Opened(Box<Opening>),
     Read(NoteId, Box<Result<Stored, ReadProblem>>),
-    /// RG-352 : le contenu d'une note à dupliquer, pour la note de ce numéro.
-    Copied(NoteId, Box<Result<Note, ReadProblem>>),
+    /// RG-352, RG-444 : le contenu d'une note à dupliquer ou d'un fichier importé, pour la note de ce numéro.
+    Copied {
+        id: NoteId,
+        result: Box<Result<Note, ReadProblem>>,
+        is_import: bool,
+    },
     /// Avec la date du fichier.
     Saved(NoteId, Result<i64, Failure>),
     Renamed {
@@ -49,6 +55,8 @@ pub enum DiskEnd {
     /// Celles qui ont pu l'être, sur le nombre demandé.
     Erased(Vec<NoteId>, usize),
     IndexSaved,
+    /// RG-397 : le nombre de notes, et leur taille.
+    Measured(usize, u64),
 }
 
 /// RG-420 : ce qui reste d'une note libérée, en plus de son fichier.
@@ -101,8 +109,9 @@ impl NotepadTool {
         }
         if self.files.is_some() {
             let today = (self.today)();
+            let kept = self.settings.trash_kept;
             self.queue(ctx, move |files| {
-                DiskEnd::Opened(Box::new(files.open(today)))
+                DiskEnd::Opened(Box::new(files.open(today, kept)))
             });
         } else {
             self.list = Some(NoteList::default());
@@ -126,6 +135,7 @@ impl NotepadTool {
 
     pub(super) fn show_note(&mut self, ctx: &Context, id: NoteId) {
         self.is_trash_shown = false;
+        self.wanted_search = None;
         if let Some(list) = &mut self.list {
             list.show(id);
             self.show_current_tab(ctx);
@@ -167,6 +177,11 @@ impl NotepadTool {
         self.undo
             .take_if(|(_, undo)| matches!(undo, Undo::Accordion(_)));
         self.picked_day = None;
+        self.link_bubble = None;
+        note.refused_paste = None;
+        if let Some(search) = &mut note.search {
+            search.rest();
+        }
         let position = note.position();
         // RG-353 : seule la note affichée est mise en page.
         note.editor = NoteEditor::at_line(position.top_line);
@@ -201,7 +216,8 @@ impl NotepadTool {
                 }
                 let position = list.position(id);
                 let resting = self.resting.remove(&id);
-                let mut note = OpenNote::stored(id, stored.note.lines, position);
+                let format = list.format(id);
+                let mut note = OpenNote::stored(id, stored.note.lines, position, format);
                 if let Some(resting) = resting
                     && stored.is_unchanged
                     && resting.size == size(note.editing.text())
@@ -211,7 +227,7 @@ impl NotepadTool {
                 self.arrive(note);
             }
             Err(problem) => {
-                if let ReadProblem::Format(_) = problem {
+                if let ReadProblem::Format(_) | ReadProblem::NotText = problem {
                     list.unreadable(id);
                 }
                 self.unreadable.insert(id, problem);
@@ -247,6 +263,7 @@ impl NotepadTool {
         });
         self.resting.retain(|id, _| list.has_tab(*id));
         self.unreadable.retain(|id, _| list.has_tab(*id));
+        self.forget_left_files();
     }
 
     /// RG-353 : au-delà de la limite, celle affichée depuis le plus longtemps.
@@ -291,19 +308,45 @@ impl OpenNote {
             problem: None,
             view: View::Note,
             tasks_left: TasksLeft::default(),
+            search: None,
+            refused_paste: None,
+            outside: None,
             shown_at: 0,
         }
     }
 
-    pub(super) fn stored(id: NoteId, lines: Lines, position: Position) -> Self {
+    /// `outside` : un fichier modifié sur place (RG-445).
+    pub(super) fn stored(
+        id: NoteId,
+        lines: Lines,
+        position: Position,
+        outside: Option<FileFormat>,
+    ) -> Self {
         let mut note = Self {
             editor: NoteEditor::at_line(position.top_line),
             keeping: Keeping::new(true),
-            ..Self::new(id, lines)
+            outside,
+            ..Self::new(id, Lines::new())
         };
+        note.editing = match outside {
+            Some(FileFormat::Text) => Editing::of_block(lines),
+            _ => Editing::new(lines),
+        };
+        if outside == Some(FileFormat::Markdown) {
+            note.editing.keep_to_markdown();
+        }
         let cursor = note.editing.text().nearest(position.cursor());
         note.editing.select(Selection::at(cursor));
         note
+    }
+
+    /// RG-444 : ce qui devient une note, ou un export. Un `.txt` y est un texte, pas un bloc de code.
+    pub(super) fn as_note(&self, lines: Lines) -> Lines {
+        if self.outside != Some(FileFormat::Text) {
+            return lines;
+        }
+        let lines = lines.iter().map(|line| Arc::new(Line::plain(line.text())));
+        lines.collect()
     }
 
     pub(super) fn position(&self) -> Position {

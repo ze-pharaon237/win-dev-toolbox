@@ -8,7 +8,9 @@ use crate::tools::notepad::domain::{
     line::Line,
     line_kind::{Accordion, LineKind},
     note_text::{Lines, Place},
-    outline, visible_lines,
+    outline,
+    search::Found,
+    visible_lines,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -51,6 +53,8 @@ impl Editing {
         if let LineKind::Code(code) = self.text.line(start).kind() {
             let mut code = code.clone();
             code.is_expanded = !code.is_expanded;
+            // RG-433 : ouvert ou fermé au bouton, il le reste.
+            self.opened_block = None;
             self.set_shown_kind(start, LineKind::Code(code));
             self.select(self.selection);
         }
@@ -61,8 +65,43 @@ impl Editing {
         let lines = self.text.lines();
         if lines[line].kind().is_closed() {
             self.toggle_fold(line);
-        } else if lines[line].kind().is_code() && visible_lines::hides_content(lines, line) {
+        } else if lines[line].kind().is_code()
+            && visible_lines::hides_content(lines, line, self.text.short_block())
+        {
+            let start = outline::block(lines, line).start;
             self.toggle_expanded(line);
+            self.opened_block = Some(start);
+        }
+    }
+
+    /// RG-433 : un long bloc ouvert pour le curseur se referme quand la sélection n'y est plus. Rend vrai
+    /// si c'est arrivé.
+    pub fn close_left_block(&mut self) -> bool {
+        let Some(start) = self.opened_block else {
+            return false;
+        };
+        let lines = self.text.lines();
+        if start >= lines.len()
+            || !outline::starts_block(lines, start)
+            || !visible_lines::is_expanded(lines, start)
+        {
+            self.opened_block = None;
+            return false;
+        }
+        let block = start..outline::block_end(lines, start);
+        let (first, last) = (self.selection.start().line, self.selection.end().line);
+        if first < block.end && last >= block.start {
+            return false;
+        }
+        self.toggle_expanded(start);
+        true
+    }
+
+    /// RG-434
+    pub fn set_short_block(&mut self, lines: usize) {
+        if self.text.short_block() != lines {
+            self.text.set_short_block(lines);
+            self.show_cursor();
         }
     }
 
@@ -81,6 +120,17 @@ impl Editing {
     pub fn go_to(&mut self, line: usize) {
         let at = self.text.line(line).text().len();
         self.selection = Selection::at(Place::new(line, at));
+        self.typing_style = None;
+        self.history.close_group();
+        self.show_cursor();
+    }
+
+    /// RG-364 : sélectionne un résultat, et ouvre ce qui le cache. RG-344 : un long bloc de code aussi.
+    pub fn go_to_found(&mut self, found: Found) {
+        self.selection = Selection {
+            anchor: self.text.nearest(found.start()),
+            cursor: self.text.nearest(found.end()),
+        };
         self.typing_style = None;
         self.history.close_group();
         self.show_cursor();

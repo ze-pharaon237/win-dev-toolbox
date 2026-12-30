@@ -1,10 +1,11 @@
-//! La mise en forme pendant la frappe (RG-336, RG-390, RG-391, RG-394, RG-399). Sans egui (RG-19).
+//! La mise en forme pendant la frappe (RG-336, RG-390, RG-391, RG-394, RG-399, RG-424). Sans egui (RG-19).
 //! La liste est la même dans l'aide de l'outil (RG-401) et dans `docs/syntaxe-bloc-notes.md`, ce qu'un
 //! test vérifie.
 
 use super::{
-    line::Line,
+    line::{Address, Line},
     line_kind::LineKind,
+    links,
     style::{Formatting, Size, Style},
 };
 
@@ -13,11 +14,14 @@ use super::{
 mod markdown_test;
 
 /// Autour d'un texte. Comme en Markdown, sauf `__` : il n'a pas de souligné, et c'est l'usage de Discord.
-pub const MARKS: [(&str, &[Formatting]); 6] = [
+pub const MARKS: [(&str, &[Formatting]); 8] = [
     ("**", &[Formatting::Bold]),
     ("*", &[Formatting::Italic]),
     ("***", &[Formatting::Bold, Formatting::Italic]),
-    ("__", &[Formatting::Underline]),
+    // RG-439 : les mêmes, comme en Markdown.
+    ("__", &[Formatting::Bold]),
+    ("_", &[Formatting::Italic]),
+    ("___", &[Formatting::Bold, Formatting::Italic]),
     ("~~", &[Formatting::Strike]),
     ("`", &[Formatting::Code]),
 ];
@@ -27,14 +31,19 @@ pub const LINE_STARTS: [(&str, Formatting); 2] = [
     ("## ", Formatting::Size(Size::Large)),
 ];
 /// RG-336 : au début d'une ligne, ce qui en change le type.
-pub const LINE_KINDS: [(&str, LineKind); 4] = [
+pub const LINE_KINDS: [(&str, LineKind); 5] = [
     ("[] ", LineKind::TASK),
     ("- ", LineKind::Bullet),
-    ("> ", LineKind::ACCORDION),
+    ("> ", LineKind::Quote),
+    (">> ", LineKind::ACCORDION),
     (CODE_BLOCK, LineKind::CODE),
 ];
 /// Sans espace : il agit dès son dernier caractère.
 const CODE_BLOCK: &str = "```";
+/// RG-439 : le Markdown n'a pas de souligné, mais accepte ces balises.
+pub const UNDERLINE: [&str; 2] = ["<u>", "</u>"];
+/// RG-390 : un lien, avec `texte` et l'adresse à la place des deux mots.
+pub const LINK: &str = "[{text}]({address})";
 /// RG-394
 pub const ESCAPE: &str = "\\";
 
@@ -63,8 +72,19 @@ pub fn convert(line: &Line, at: usize) -> Option<Conversion> {
     }
     let start = &line.text()[..at];
     let typed = start.chars().next_back()?;
+    if typed == ' '
+        && let Some(line) = line.with_word_linked(at - 1)
+    {
+        // RG-423
+        let style = line.style_before(at);
+        return Some(Conversion { line, at, style });
+    }
     if typed == ' ' || start == CODE_BLOCK || start.strip_prefix(ESCAPE) == Some(CODE_BLOCK) {
         convert_line_start(line, at)
+    } else if typed == ')' {
+        convert_link(line, at)
+    } else if typed == '>' {
+        convert_underline(line, at)
     } else {
         convert_mark(line, at, typed)
     }
@@ -128,6 +148,9 @@ fn convert_mark(line: &Line, at: usize, typed: char) -> Option<Conversion> {
         }
         end -= found;
     };
+    if links::ends_in_address(&text[..open]) {
+        return None;
+    }
     let content = end..close;
     if text[content.clone()].starts_with(char::is_whitespace) {
         return None;
@@ -149,6 +172,81 @@ fn convert_mark(line: &Line, at: usize, typed: char) -> Option<Conversion> {
         at: place,
         style,
     })
+}
+
+/// RG-439 : `<u>texte</u>`, dès la fin de la seconde balise.
+fn convert_underline(line: &Line, at: usize) -> Option<Conversion> {
+    let [open, close] = UNDERLINE;
+    let before = line.text()[..at].strip_suffix(close)?;
+    let start = before.rfind(open)?;
+    let content = start + open.len()..before.len();
+    if content.is_empty() || links::ends_in_address(&before[..start]) {
+        return None;
+    }
+    let style = line.style_before(at);
+    if before[..start].ends_with(ESCAPE) {
+        return Some(without_escape(line, start - ESCAPE.len(), at, style));
+    }
+    let content = line.slice(content);
+    let whole = 0..content.text().len();
+    let mut converted = line.slice(0..start);
+    converted.append(&content.restyled(whole, |style| Formatting::Underline.put(style)));
+    let place = converted.text().len();
+    converted.append(&line.slice(at..line.text().len()));
+    Some(Conversion {
+        line: converted,
+        at: place,
+        style,
+    })
+}
+
+/// RG-390 : `[texte](https://…)`, dès la dernière parenthèse.
+fn convert_link(line: &Line, at: usize) -> Option<Conversion> {
+    let text = &line.text()[..at];
+    let open = opening_bracket(&text[..at - 1])?;
+    let address = &text[open + 1..at - 1];
+    if !links::is_address(address) {
+        return None;
+    }
+    let before = text[..open].strip_suffix(']')?;
+    let start = before.rfind('[')?;
+    let content = start + 1..before.len();
+    let shown = &text[content.clone()];
+    if shown.is_empty() || shown.trim() != shown || shown.contains(']') {
+        return None;
+    }
+    let style = line.style_before(at);
+    match text[..start].chars().next_back() {
+        Some('\\') => return Some(without_escape(line, start - ESCAPE.len(), at, style)),
+        Some(before) if before.is_alphanumeric() => return None,
+        _ => {}
+    }
+    let content = line.slice(content);
+    let mut converted = line.slice(0..start);
+    let address = Address::from(address);
+    converted.append(&content.linked(0..content.text().len(), Some(&address)));
+    let place = converted.text().len();
+    converted.append(&line.slice(at..line.text().len()));
+    Some(Conversion {
+        line: converted,
+        at: place,
+        style,
+    })
+}
+
+/// La parenthèse que ferme celle qui suit ce texte. Une adresse peut en contenir d'autres, par paires.
+fn opening_bracket(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    for (at, letter) in text.char_indices().rev() {
+        match letter {
+            '(' if depth == 0 => return Some(at),
+            '(' => depth -= 1,
+            ')' => depth += 1,
+            letter if letter.is_whitespace() => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// RG-394 : le `\` a joué son rôle.

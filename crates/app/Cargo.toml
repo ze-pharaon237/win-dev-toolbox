@@ -36,6 +36,10 @@ chrono = { version = "=0.4.46", default-features = false, features = ["clock", "
 base64 = { version = "=0.23.1", default-features = false, features = ["std"] }
 # RG-70, RG-93 : contrôler le JSON, avec la ligne et la colonne d'une erreur. Ne le réécrit jamais.
 serde_json = "=1.0.157"
+# ADR 0042 : les couleurs du code, dans 24 langages. Seulement la lecture, avec les langages
+# fournis. « regex-onig » : le moteur d'expressions, écrit en C. « regex-fancy » le remplace par un moteur
+# en Rust, sans rien changer au code.
+syntect = { version = "=5.3.0", default-features = false, features = ["parsing", "default-syntaxes", "dump-load", "regex-onig"] }
 # F-24 : signatures HS256, HS384 et HS512. Même famille (RustCrypto), entièrement en Rust, sans réseau.
 hmac = "=0.13.0"
 sha2 = { version = "=0.11.3", default-features = false }

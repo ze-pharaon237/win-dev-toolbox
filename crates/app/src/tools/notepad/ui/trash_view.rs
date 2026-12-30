@@ -64,7 +64,8 @@ impl NotepadTool {
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = LINE_GAP;
                         ui.add(Label::new(&entry.name).truncate());
-                        let left = trash::days_left(removed.removed_on, today);
+                        let kept = self.settings.trash_kept;
+                        let left = trash::days_left(removed.removed_on, today, kept);
                         ui.add(Label::new(RichText::new(texts.days_left(left)).weak()).truncate());
                     });
                 });

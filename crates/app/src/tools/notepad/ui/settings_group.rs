@@ -1,14 +1,72 @@
-//! Le groupe « Bloc-notes » de la page Réglages (RG-397, RG-398). Le reste vient en livraison 4.
+//! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434).
 
-use eframe::egui::Ui;
+use eframe::egui::{Context, Ui};
 
+use super::loading::DiskEnd;
 use crate::{
-    tools::notepad::{NotepadTool, domain::shortcuts::HeldKey, texts::Texts},
-    ui::components::setting_row::choices,
+    core::logger::Event,
+    system::folder,
+    tools::notepad::{
+        NotepadTool,
+        domain::{
+            settings::{ShortBlock, SizeLimit},
+            shortcuts::HeldKey,
+            trash::Kept,
+        },
+        texts::Texts,
+    },
+    ui::components::setting_row::{choices, row},
 };
 
 impl NotepadTool {
     pub(in crate::tools::notepad) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
+        self.measure_notes(ui.ctx());
+        let settings = &mut self.settings;
+        let limits = SizeLimit::ALL.map(|limit| (limit, texts.limit_name(limit)));
+        let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
+        let (name, help) = (&texts.size_limit, &texts.size_limit_help);
+        if let Some(limit) = choices(
+            ui,
+            name,
+            help,
+            settings.size_limit,
+            limits.collect::<Vec<_>>(),
+        ) {
+            settings.size_limit = limit;
+        }
+
+        let blocks = ShortBlock::ALL.map(|block| (block, texts.short_block_name(block)));
+        let blocks = blocks.iter().map(|(block, name)| (*block, &**name));
+        let (name, help) = (&texts.short_block, &texts.short_block_help);
+        if let Some(block) = choices(
+            ui,
+            name,
+            help,
+            settings.short_block,
+            blocks.collect::<Vec<_>>(),
+        ) {
+            settings.short_block = block;
+        }
+
+        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        let (name, help) = (&texts.converts, &texts.converts_help);
+        if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
+            settings.converts_markdown = converts;
+        }
+
+        let kept = Kept::ALL.map(|kept| (kept, texts.kept_name(kept)));
+        let kept = kept.iter().map(|(kept, name)| (*kept, &**name));
+        let (name, help) = (&texts.trash_kept, &texts.trash_kept_help);
+        if let Some(kept) = choices(
+            ui,
+            name,
+            help,
+            settings.trash_kept,
+            kept.collect::<Vec<_>>(),
+        ) {
+            settings.trash_kept = kept;
+        }
+
         let keys = |off| {
             HeldKey::ALL.map(|key| match key {
                 HeldKey::Alt => (key, &*texts.alt),
@@ -16,7 +74,6 @@ impl NotepadTool {
                 HeldKey::Off => (key, off),
             })
         };
-        let settings = &mut self.settings;
         let (name, help) = (&texts.shortcut_key, &texts.shortcut_key_help);
         let shortcut_keys = keys(&*texts.shortcuts_off);
         if let Some(key) = choices(ui, name, help, settings.shortcut_key, shortcut_keys) {
@@ -25,6 +82,32 @@ impl NotepadTool {
         let (name, help) = (&texts.move_key, &texts.move_key_help);
         if let Some(key) = choices(ui, name, help, settings.move_key, keys(&texts.move_off)) {
             settings.move_key = key;
+        }
+        self.show_notes_folder(ui, texts);
+    }
+
+    /// RG-41 : sans dossier modifiable, il n'y a rien à ouvrir.
+    fn show_notes_folder(&self, ui: &mut Ui, texts: &Texts) {
+        let Some(files) = &self.files else { return };
+        let help = texts.notes_in_folder(self.measured);
+        row(ui, &texts.notes_folder, &help, |ui| {
+            if ui.button(&texts.open_folder).clicked()
+                && let Err(error) = folder::open(files.folder())
+            {
+                self.logger.write(Event::FolderNotOpened(error.kind()));
+            }
+        });
+    }
+
+    /// À chaque arrivée sur la page Réglages, dans le thread de l'outil (RG-360).
+    fn measure_notes(&mut self, ctx: &Context) {
+        let frame = ctx.cumulative_frame_nr();
+        let last = std::mem::replace(&mut self.settings_frame, frame);
+        if last + 1 < frame || last == 0 {
+            self.queue(ctx, |files| {
+                let (count, size) = files.measure();
+                DiskEnd::Measured(count, size)
+            });
         }
     }
 }

@@ -1,9 +1,14 @@
-//! Le menu d'un bouton de la barre, à la souris et au clavier (RG-387, RG-389).
+//! Le menu d'un bouton de la barre, à la souris et au clavier (RG-387, RG-389, RG-449).
 
 use eframe::egui::{
-    Button, Event, Id, Key, Popup, Response, Stroke, Ui, WidgetInfo, accesskit::Role,
-    text::LayoutJob,
+    Button, Event, Id, Key, Popup, Response, ScrollArea, Stroke, StrokeKind, Ui, WidgetInfo,
+    accesskit::Role, text::LayoutJob,
 };
+
+use crate::ui::components::first_letter;
+
+/// La part de la fenêtre qu'un menu peut couvrir.
+const LONGEST_SHARE: f32 = 0.6;
 
 pub struct Item<'a> {
     pub name: &'a str,
@@ -37,26 +42,46 @@ pub fn show(ui: &Ui, button: &Response, is_asked: bool, items: Vec<Item<'_>>) ->
                 Key::End => marked = items.len() - 1,
                 Key::Enter => chosen = Some(marked),
                 Key::Escape => Popup::close_id(ui.ctx(), id),
-                _ => {}
+                _ => {
+                    let names = items.iter().map(|item| item.name);
+                    marked = first_letter::next(names, Some(marked), key).unwrap_or(marked);
+                }
             }
         }
     }
+    let has_moved = known != Some(marked);
+    let room = ui.ctx().content_rect().height() * LONGEST_SHARE;
     menu.show(|ui| {
-        for (at, item) in items.into_iter().enumerate() {
-            let mut button = Button::new(item.text);
-            if at == marked {
-                let visuals = ui.visuals();
-                let edge = Stroke::new(1.0, visuals.selection.bg_fill);
-                button = button.fill(visuals.faint_bg_color).stroke(edge);
+        // Une longue liste défile, et suit le clavier.
+        let list = ScrollArea::vertical()
+            .max_height(room)
+            .min_scrolled_height(room);
+        list.show(ui, |ui| {
+            for (at, item) in items.into_iter().enumerate() {
+                let mut button = Button::new(item.text);
+                if at == marked {
+                    button = button.fill(ui.visuals().faint_bg_color);
+                }
+                let response = ui.add(button);
+                if at == marked {
+                    // Par-dessus : le contour d'un bouton prend de la place, et couperait un nom long.
+                    let visuals = ui.visuals();
+                    let edge = Stroke::new(1.0, visuals.selection.bg_fill);
+                    let radius = visuals.widgets.inactive.corner_radius;
+                    let painter = ui.painter();
+                    painter.rect_stroke(response.rect, radius, edge, StrokeKind::Inside);
+                }
+                if at == marked && has_moved {
+                    response.scroll_to_me(None);
+                }
+                response.widget_info(|| {
+                    WidgetInfo::selected(Role::MenuItem, true, item.is_current, item.name)
+                });
+                if response.clicked() {
+                    chosen = Some(at);
+                }
             }
-            let response = ui.add(button);
-            response.widget_info(|| {
-                WidgetInfo::selected(Role::MenuItem, true, item.is_current, item.name)
-            });
-            if response.clicked() {
-                chosen = Some(at);
-            }
-        }
+        });
     });
     if chosen.is_some() {
         Popup::close_id(ui.ctx(), id);

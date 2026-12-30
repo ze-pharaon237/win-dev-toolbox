@@ -32,7 +32,7 @@ impl CopiedText {
     /// Ce qu'il faut coller. RG-328 : un texte venu d'ailleurs reste du texte simple. RG-393 : `is_plain`
     /// enlève aussi la mise en forme d'un contenu copié ici.
     pub fn paste(&self, text: &str, is_plain: bool) -> Lines {
-        if !is_plain && self.is_same(text) {
+        if !is_plain && self.is_mine(text) {
             return self.lines.clone();
         }
         // Les fins de ligne de Windows, et celles des anciens Mac.
@@ -41,7 +41,8 @@ impl CopiedText {
         lines.map(|line| Arc::new(Line::plain(line))).collect()
     }
 
-    fn is_same(&self, text: &str) -> bool {
+    /// Ce texte vient d'être copié dans le bloc-notes.
+    pub fn is_mine(&self, text: &str) -> bool {
         let mut lines = text.split('\n');
         let base = base(&self.lines);
         !self.lines.is_empty()
@@ -67,6 +68,7 @@ fn mark(line: &Line, base: u8) -> String {
         LineKind::Task { is_done: false } => "- [ ] ",
         LineKind::Task { is_done: true } => "- [x] ",
         LineKind::Bullet => "- ",
+        LineKind::Quote => "> ",
         LineKind::Text | LineKind::Accordion(_) | LineKind::Code(_) => "",
     };
     format!("{}{mark}", INDENT.repeat(usize::from(line.level() - base)))

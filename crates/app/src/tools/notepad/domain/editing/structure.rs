@@ -9,7 +9,6 @@ use crate::tools::notepad::domain::{
     note_text::{Lines, Place},
     outline::{self, DEEPEST},
     style::Style,
-    visible_lines,
 };
 
 impl Editing {
@@ -54,7 +53,7 @@ impl Editing {
     fn leaves_on_enter(&self, line: usize) -> bool {
         let lines = self.text.lines();
         match lines[line].kind() {
-            LineKind::Task { .. } | LineKind::Bullet => true,
+            LineKind::Task { .. } | LineKind::Bullet | LineKind::Quote => true,
             LineKind::Code(_) => {
                 !self.is_code_only
                     && !outline::starts_block(lines, line)
@@ -147,7 +146,7 @@ impl Editing {
         // Le titre d'un accordéon ne change que s'il est seul : ce qu'il cache ne se voit pas.
         let changes = |at: usize| {
             let line = &lines[at];
-            let is_shown = visible_lines::shown_instead(self.text.lines(), start + at).is_none();
+            let is_shown = self.shown_instead(start + at).is_none();
             match line.kind() {
                 LineKind::Code(_) => false,
                 LineKind::Accordion(_) => is_alone,

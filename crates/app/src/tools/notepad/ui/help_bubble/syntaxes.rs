@@ -1,16 +1,16 @@
 //! La page « Mettre en forme en tapant » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
 
-use eframe::egui::{Grid, Label, RichText, Ui};
+use eframe::egui::{Grid, Label, RichText, Ui, text::LayoutJob};
 use egui_phosphor::regular as icons;
 
 use crate::tools::notepad::{
     domain::{
         line_kind::LineKind,
-        markdown::{self, ESCAPE, LINE_KINDS, LINE_STARTS, MARKS},
+        markdown::{self, ESCAPE, LINE_KINDS, LINE_STARTS, LINK, MARKS, UNDERLINE},
         style::{Formatting, Style},
     },
     texts::Texts,
-    ui::formatting_bar::formatted,
+    ui::{formatted_text, formatting_bar::formatted},
 };
 
 pub const ROW_HEIGHT: f32 = 20.0;
@@ -31,6 +31,9 @@ pub fn show(ui: &mut Ui, texts: &Texts) {
             for (mark, formattings) in MARKS {
                 row(ui, texts, &format!("{mark}{word}{mark}"), formattings);
             }
+            let [open, close] = UNDERLINE;
+            let typed = format!("{open}{word}{close}");
+            row(ui, texts, &typed, &[Formatting::Underline]);
             for (mark, formatting) in LINE_STARTS {
                 row(ui, texts, &format!("{mark}{word}"), &[formatting]);
             }
@@ -46,6 +49,15 @@ pub fn show(ui: &mut Ui, texts: &Texts) {
                 ui.label(texts.kind_name(kind));
                 ui.end_row();
             }
+            // RG-390
+            let link = LINK
+                .replace("{text}", word)
+                .replace("{address}", "https://…");
+            ui.monospace(link);
+            let look = formatted_text::link_format(ui.visuals(), &LineKind::Text, Style::default());
+            ui.label(LayoutJob::single_section(word.clone(), look));
+            ui.label(&texts.link);
+            ui.end_row();
             // RG-394
             let (mark, _) = MARKS[0];
             ui.monospace(format!("{ESCAPE}{mark}{word}{mark}"));
@@ -63,6 +75,7 @@ fn icon(kind: &LineKind) -> &'static str {
     match kind {
         LineKind::Task { .. } => icons::SQUARE,
         LineKind::Bullet => icons::DOT_OUTLINE,
+        LineKind::Quote => icons::QUOTES,
         LineKind::Accordion(_) => icons::CARET_DOWN,
         LineKind::Text | LineKind::Code(_) => icons::BRACKETS_CURLY,
     }

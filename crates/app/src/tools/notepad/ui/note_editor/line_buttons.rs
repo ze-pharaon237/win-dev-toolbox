@@ -2,8 +2,8 @@
 //! case d'une tâche, l'en-tête d'un bloc de code (RG-337, RG-339, RG-344, RG-384, RG-392).
 
 use eframe::egui::{
-    Align2, CursorIcon, FontId, Id, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, TextStyle, Ui,
-    WidgetInfo, accesskit::Role, pos2, vec2,
+    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, Stroke,
+    StrokeKind, TextStyle, Ui, WidgetInfo, accesskit::Role, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -18,12 +18,14 @@ use super::{
 };
 use crate::tools::notepad::{
     domain::{
+        code_colors::CodeLanguage,
+        code_indent::CodeIndent,
         editing::{Direction, Editing},
         line_kind::LineKind,
-        outline,
-        visible_lines::{self, SHORT_BLOCK},
+        outline, visible_lines,
     },
     texts::Texts,
+    ui::language_menu,
 };
 
 /// RG-392 : la flèche prend 30 pixels sur les 36 de la marge.
@@ -33,6 +35,7 @@ const ROW: f32 = 28.0;
 const BOX: f32 = 16.0;
 const ICON: f32 = 16.0;
 const RADIUS: f32 = 4.0;
+const QUOTE_BAR: f32 = 3.0;
 const BULLET_RADIUS: f32 = 2.5;
 
 /// L'effet d'un clic. Un numéro est celui d'une ligne de la note.
@@ -45,6 +48,14 @@ pub enum LineAction {
     CopyCode(usize),
     Enlarge(usize),
     Expand(usize),
+    /// RG-425 : ouvre le menu, puis le choix.
+    PickLanguage(usize),
+    SetLanguage(usize, CodeLanguage),
+    /// RG-441
+    PickIndent(usize),
+    SetIndent(usize, CodeIndent),
+    /// RG-442
+    FormatJson(usize),
 }
 
 /// RG-396 : l'accordéon déplacé par un clic. Tant que la souris ne bouge pas, un autre clic le déplace
@@ -73,6 +84,9 @@ enum Look {
 
 pub struct LineButtons {
     buttons: Vec<LineButton>,
+    /// RG-425
+    chosen: Option<LineAction>,
+    is_menu_open: bool,
 }
 
 impl LineButtons {
@@ -87,6 +101,8 @@ impl LineButtons {
     ) -> Self {
         let mut buttons = Self {
             buttons: Vec::new(),
+            chosen: None,
+            is_menu_open: false,
         };
         if editing.is_code_only() {
             return buttons;
@@ -141,7 +157,7 @@ impl LineButtons {
                 }
                 LineKind::Code(_) => {
                     if is_first && outline::starts_block(lines, line) {
-                        buttons.add_code_header(ui, area, &row, line, texts);
+                        buttons.add_code_header(ui, area, &row, line, editing, texts);
                     }
                     let is_last = shown.get(at + 1).is_none_or(|next| next.piece.line != line);
                     if is_last {
@@ -167,11 +183,11 @@ impl LineButtons {
         look: Look,
         name: &str,
         is_enabled: bool,
-    ) {
+    ) -> Option<Response> {
         // Rien ne dépasse sur la barre ni sous la note.
         let visible = rect.intersect(area);
         if !visible.is_positive() {
-            return;
+            return None;
         }
         let sense = if is_enabled {
             Sense::click()
@@ -197,6 +213,7 @@ impl LineButtons {
             is_hovered: response.hovered(),
             is_clicked: response.clicked(),
         });
+        Some(response)
     }
 
     /// RG-384, RG-385
@@ -235,12 +252,26 @@ impl LineButtons {
     }
 
     /// RG-345, RG-346
-    fn add_code_header(&mut self, ui: &Ui, area: Rect, row: &Row, line: usize, texts: &Texts) {
+    fn add_code_header(
+        &mut self,
+        ui: &Ui,
+        area: Rect,
+        row: &Row,
+        line: usize,
+        editing: &Editing,
+        texts: &Texts,
+    ) {
+        self.add_language(ui, area, row, line, editing, texts);
         let mut right = row.rect.right();
+        let is_json = editing.language(line) == Some(CodeLanguage::Json);
+        let format = (LineAction::FormatJson(line), &texts.format_json);
         for (action, name) in [
             (LineAction::Enlarge(line), &texts.enlarge),
             (LineAction::CopyCode(line), &texts.copy_code),
-        ] {
+        ]
+        .into_iter()
+        .chain(is_json.then_some(format))
+        {
             let look = Look::Text(name.clone());
             let width = width(ui, name) + 2.0 * CODE_MARGIN;
             let min = pos2(right - width, row.header);
@@ -248,6 +279,61 @@ impl LineButtons {
             self.add(ui, area, action, rect, look, name, true);
             right -= width;
         }
+        self.add_indent(ui, area, row, line, right, editing, texts);
+    }
+
+    /// RG-441 : à gauche des autres boutons.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "chacun décrit une partie du bouton"
+    )]
+    fn add_indent(
+        &mut self,
+        ui: &Ui,
+        area: Rect,
+        row: &Row,
+        line: usize,
+        right: f32,
+        editing: &Editing,
+        texts: &Texts,
+    ) {
+        let current = editing.indent(line);
+        let label = language_menu::indent_label(current, texts);
+        let width = width(ui, &label) + 2.0 * CODE_MARGIN;
+        let min = pos2(right - width, row.header);
+        let rect = Rect::from_min_size(min, vec2(width, CODE_HEADER));
+        let action = LineAction::PickIndent(line);
+        let look = Look::Text(label.clone());
+        let button = self.add(ui, area, action, rect, look, &label, true);
+        let Some(button) = button else { return };
+        if let Some(indent) = language_menu::show_indents(ui, &button, texts, current) {
+            self.chosen = Some(LineAction::SetIndent(line, indent));
+        }
+        self.is_menu_open |= Popup::menu(&button).is_open();
+    }
+
+    /// RG-425 : à gauche de l'en-tête.
+    fn add_language(
+        &mut self,
+        ui: &Ui,
+        area: Rect,
+        row: &Row,
+        line: usize,
+        editing: &Editing,
+        texts: &Texts,
+    ) {
+        let label = language_menu::label(editing.text().lines(), line, texts);
+        let name = format!("{} : {label}", texts.language_of_block);
+        let size = vec2(width(ui, &label) + 2.0 * CODE_MARGIN, CODE_HEADER);
+        let rect = Rect::from_min_size(pos2(row.rect.left(), row.header), size);
+        let action = LineAction::PickLanguage(line);
+        let button = self.add(ui, area, action, rect, Look::Text(label), &name, true);
+        let Some(button) = button else { return };
+        let current = editing.language(line);
+        if let Some(language) = language_menu::show(ui, &button, false, texts, current) {
+            self.chosen = Some(LineAction::SetLanguage(line, language));
+        }
+        self.is_menu_open |= Popup::menu(&button).is_open();
     }
 
     /// RG-344 : sous la dernière ligne affichée d'un long bloc.
@@ -261,12 +347,13 @@ impl LineButtons {
         texts: &Texts,
     ) {
         let lines = editing.text().lines();
-        let is_cut = visible_lines::hides_content(lines, line);
+        let short_block = editing.text().short_block();
+        let is_cut = visible_lines::hides_content(lines, line, short_block);
         if !is_cut && outline::block_end(lines, line) > line + 1 {
             return;
         }
         let block = outline::block(lines, line);
-        if block.len() <= SHORT_BLOCK {
+        if block.len() <= short_block {
             return;
         }
         let name = if is_cut {
@@ -274,7 +361,7 @@ impl LineButtons {
         } else {
             texts
                 .show_fewer
-                .replace("{count}", &SHORT_BLOCK.to_string())
+                .replace("{count}", &short_block.to_string())
         };
         let rect = Rect::from_min_max(
             pos2(row.rect.left(), row.text_bottom),
@@ -292,7 +379,11 @@ impl LineButtons {
 
     pub fn clicked(&self) -> Option<LineAction> {
         let clicked = self.buttons.iter().find(|button| button.is_clicked);
-        clicked.map(|button| button.action)
+        self.chosen.or(clicked.map(|button| button.action))
+    }
+
+    pub fn is_menu_open(&self) -> bool {
+        self.is_menu_open
     }
 
     pub fn paint(&self, ui: &Ui, painter: &Painter) {
@@ -387,7 +478,7 @@ fn width(ui: &Ui, text: &str) -> f32 {
 }
 
 /// Ce qui se lit à côté du texte, sans se cliquer : la puce, « Titre » dans un titre vide, le nombre de
-/// lignes d'un accordéon replié, le langage d'un bloc de code.
+/// lignes d'un accordéon replié ou d'un bloc de code.
 pub fn paint_marks(
     ui: &Ui,
     painter: &Painter,
@@ -403,6 +494,20 @@ pub fn paint_marks(
     let visuals = ui.visuals();
     let weak = visuals.weak_text_color();
     let small = TextStyle::Small.resolve(ui.style());
+    // RG-438 : une barre à gauche, sans coupure entre deux lignes d'une même citation.
+    for piece in shown {
+        if *lines[piece.piece.line].kind() == LineKind::Quote {
+            let origin = frame.text.min;
+            let left = origin.x + piece.text.x - super::line_room::QUOTE_MARGIN;
+            let min = pos2(left, origin.y + piece.top);
+            let max = pos2(left + QUOTE_BAR, origin.y + piece.bottom);
+            painter.rect_filled(
+                Rect::from_min_max(min, max),
+                0.0,
+                visuals.window_stroke.color,
+            );
+        }
+    }
     for piece in shown.iter().filter(|shown| shown.piece.slice == 0) {
         let line = piece.piece.line;
         let row = Row::new(frame, piece, editor, editing);
@@ -430,16 +535,14 @@ pub fn paint_marks(
                     painter.text(place, Align2::RIGHT_CENTER, count, small.clone(), weak);
                 }
             }
-            LineKind::Code(code) if outline::starts_block(lines, line) => {
-                let language = code.language.as_deref();
-                let language = language.unwrap_or(&frame.texts.plain_text);
+            LineKind::Code(_) if outline::starts_block(lines, line) => {
+                let language = width(ui, &language_menu::label(lines, line, frame.texts));
                 let count = frame.texts.lines(outline::block_end(lines, line) - line);
                 let place = pos2(
-                    row.rect.left() + CODE_MARGIN,
+                    row.rect.left() + language + 3.0 * CODE_MARGIN,
                     row.header + CODE_HEADER / 2.0,
                 );
-                let text = format!("{language}   {count}");
-                painter.text(place, Align2::LEFT_CENTER, text, small.clone(), weak);
+                painter.text(place, Align2::LEFT_CENTER, count, small.clone(), weak);
                 let y = row.header + CODE_HEADER;
                 painter.hline(row.rect.x_range(), y, visuals.window_stroke);
             }

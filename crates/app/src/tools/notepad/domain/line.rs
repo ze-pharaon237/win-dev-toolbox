@@ -1,24 +1,41 @@
 //! Une ligne de la note : son type, son niveau, son texte et sa mise en forme, au caractère près
-//! (RG-323, RG-329, RG-333).
+//! (RG-323, RG-329, RG-333), et ses liens (RG-348).
 //! Sans egui (RG-19). Les places sont en octets, toujours entre deux caractères.
 
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
-use super::{line_kind::LineKind, style::Style};
+use super::{
+    line_kind::LineKind,
+    style::{Size, Style},
+};
 
 #[cfg(test)]
 #[path = "line_test.rs"]
 mod line_test;
 
-/// Des caractères voisins qui ont la même mise en forme.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// L'adresse d'un lien. Partagée entre les morceaux du même lien, et avec l'historique.
+pub type Address = Arc<str>;
+
+/// Des caractères voisins qui ont la même mise en forme et le même lien.
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Run {
     length: usize,
     style: Style,
+    link: Option<Address>,
 }
 
-/// Deux lignes égales à l'écran sont égales ici : deux morceaux voisins ont toujours une mise en forme
-/// différente, et une ligne sans mise en forme n'a aucun morceau, pour ménager la mémoire.
+/// Un morceau de la ligne, tel qu'on le lit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part<'a> {
+    pub range: Range<usize>,
+    pub style: Style,
+    /// RG-348 : seulement un lien mis sur un texte. Une adresse écrite telle quelle est reconnue par
+    /// `links.rs`.
+    pub link: Option<&'a Address>,
+}
+
+/// Deux lignes égales à l'écran sont égales ici : deux morceaux voisins sont toujours différents, et
+/// une ligne sans mise en forme n'a aucun morceau, pour ménager la mémoire.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Line {
     text: String,
@@ -76,11 +93,19 @@ impl Line {
 
     /// Ce qu'elle occupe, à peu près.
     pub fn memory(&self) -> usize {
-        size_of::<Self>() + self.text.len() + self.runs.len() * size_of::<Run>()
+        let links = self.runs.iter().filter_map(|run| run.link.as_deref());
+        size_of::<Self>()
+            + self.text.len()
+            + self.runs.len() * size_of::<Run>()
+            + links.map(str::len).sum::<usize>()
     }
 
     /// Ajoute un texte à la fin.
     pub fn push(&mut self, text: &str, style: Style) {
+        self.push_part(text, style, None);
+    }
+
+    fn push_part(&mut self, text: &str, style: Style, link: Option<&Address>) {
         if text.is_empty() {
             return;
         }
@@ -88,22 +113,27 @@ impl Line {
             self.text.push_str(text);
             return;
         }
-        if self.runs.is_empty() && style != Style::default() && !self.text.is_empty() {
+        let is_plain = style == Style::default() && link.is_none();
+        if self.runs.is_empty() && !is_plain && !self.text.is_empty() {
             self.runs.push(Run {
                 length: self.text.len(),
                 style: Style::default(),
+                link: None,
             });
         }
-        let is_plain = self.runs.is_empty() && style == Style::default();
+        let stays_plain = self.runs.is_empty() && is_plain;
         self.text.push_str(text);
-        if is_plain {
+        if stays_plain {
             return;
         }
         match self.runs.last_mut() {
-            Some(last) if last.style == style => last.length += text.len(),
+            Some(last) if last.style == style && last.link.as_ref() == link => {
+                last.length += text.len();
+            }
             _ => self.runs.push(Run {
                 length: text.len(),
                 style,
+                link: link.cloned(),
             }),
         }
     }
@@ -115,47 +145,56 @@ impl Line {
             self.runs.clone_from(&other.runs);
             return;
         }
-        for (range, style) in other.runs() {
-            self.push(&other.text[range], style);
+        for part in other.parts() {
+            self.push_part(&other.text[part.range], part.style, part.link);
         }
     }
 
-    /// Les morceaux de même mise en forme, dans l'ordre. Aucun pour une ligne vide.
-    pub fn runs(&self) -> impl Iterator<Item = (Range<usize>, Style)> + '_ {
-        let plain = (self.runs.is_empty() && !self.text.is_empty()).then(|| Run {
-            length: self.text.len(),
-            style: Style::default(),
-        });
+    /// Les morceaux de même mise en forme et de même lien, dans l'ordre. Aucun pour une ligne vide.
+    pub fn parts(&self) -> impl Iterator<Item = Part<'_>> {
+        let plain = (self.runs.is_empty() && !self.text.is_empty())
+            .then(|| (self.text.len(), Style::default(), None));
+        let runs = self.runs.iter();
+        let runs = runs.map(|run| (run.length, run.style, run.link.as_ref()));
         let mut start = 0;
-        self.runs.iter().copied().chain(plain).map(move |run| {
-            let range = start..start + run.length;
+        runs.chain(plain).map(move |(length, style, link)| {
+            let range = start..start + length;
             start = range.end;
-            (range, run.style)
+            Part { range, style, link }
         })
     }
 
     /// Ceux qui touchent `wanted`, coupés à ses bords.
-    pub fn runs_in(&self, wanted: Range<usize>) -> impl Iterator<Item = (Range<usize>, Style)> {
-        self.runs()
+    pub fn parts_in(&self, wanted: Range<usize>) -> impl Iterator<Item = Part<'_>> {
+        self.parts()
             .skip_while({
                 let start = wanted.start;
-                move |(range, _)| range.end <= start
+                move |part| part.range.end <= start
             })
             .take_while({
                 let end = wanted.end;
-                move |(range, _)| range.start < end
+                move |part| part.range.start < end
             })
-            .map(move |(range, style)| {
-                let range = range.start.max(wanted.start)..range.end.min(wanted.end);
-                (range, style)
+            .map(move |part| Part {
+                range: part.range.start.max(wanted.start)..part.range.end.min(wanted.end),
+                ..part
             })
+    }
+
+    /// Comme `parts`, sans les liens.
+    pub fn runs(&self) -> impl Iterator<Item = (Range<usize>, Style)> + '_ {
+        self.parts().map(|part| (part.range, part.style))
+    }
+
+    pub fn runs_in(&self, wanted: Range<usize>) -> impl Iterator<Item = (Range<usize>, Style)> {
+        self.parts_in(wanted).map(|part| (part.range, part.style))
     }
 
     /// Une partie de la ligne, du même type.
     pub fn slice(&self, range: Range<usize>) -> Self {
         let mut line = Self::empty(self.kind.clone(), self.level);
-        for (range, style) in self.runs_in(range) {
-            line.push(&self.text[range], style);
+        for part in self.parts_in(range) {
+            line.push_part(&self.text[part.range], part.style, part.link);
         }
         line
     }
@@ -163,11 +202,60 @@ impl Line {
     /// Une copie où `change` s'applique exactement à ces caractères (RG-329).
     pub fn restyled(&self, range: Range<usize>, change: impl Fn(Style) -> Style) -> Self {
         let mut line = self.slice(0..range.start);
-        for (part, style) in self.runs_in(range.clone()) {
-            line.push(&self.text[part], change(style));
+        for part in self.parts_in(range.clone()) {
+            line.push_part(&self.text[part.range], change(part.style), part.link);
         }
         line.append(&self.slice(range.end..self.text.len()));
         line
+    }
+
+    /// RG-348 : une copie où ces caractères mènent à `link`, ou à rien.
+    pub fn linked(&self, range: Range<usize>, link: Option<&Address>) -> Self {
+        let mut line = self.slice(0..range.start);
+        for part in self.parts_in(range.clone()) {
+            line.push_part(&self.text[part.range], part.style, link);
+        }
+        line.append(&self.slice(range.end..self.text.len()));
+        line
+    }
+
+    /// Le lien mis sur le caractère qui commence à `at`, et tout ce qu'il couvre.
+    pub fn link_at(&self, at: usize) -> Option<(Range<usize>, &Address)> {
+        let mut found: Option<(Range<usize>, &Address)> = None;
+        for part in self.parts() {
+            match (&mut found, part.link) {
+                // Le même lien peut avoir plusieurs mises en forme.
+                (Some((range, address)), Some(link)) if *address == link => {
+                    range.end = part.range.end;
+                }
+                (Some((range, _)), _) if range.contains(&at) => break,
+                (_, link) => found = link.map(|link| (part.range, link)),
+            }
+        }
+        found.filter(|(range, _)| range.contains(&at))
+    }
+
+    /// RG-446 : la même ligne, sans ce que le Markdown n'a pas. Rien si elle convient déjà. La taille du premier
+    /// caractère d'un texte est celle de toute la ligne : c'est un titre.
+    pub fn markdown_only(&self) -> Option<Self> {
+        let kind = match self.kind {
+            LineKind::Accordion(_) => LineKind::Text,
+            _ => self.kind.clone(),
+        };
+        let first = self.runs.first().map(|run| run.style.size);
+        let size = first.filter(|size| kind == LineKind::Text && *size != Size::Small);
+        let size = size.unwrap_or_default();
+        let kept = |style: Style| Style {
+            color: None,
+            highlight: None,
+            size,
+            ..style
+        };
+        if kind == self.kind && self.runs.iter().all(|run| run.style == kept(run.style)) {
+            return None;
+        }
+        let whole = 0..self.text.len();
+        Some(self.restyled(whole, kept).with(kind, self.level))
     }
 
     /// Du caractère juste avant `at`. Au début de la ligne, du premier.
@@ -177,17 +265,17 @@ impl Line {
     }
 
     /// Ce que deux lignes ont en commun, au début et à la fin, texte et mise en forme. Sert à ne pas
-    /// remettre en page toute une ligne très longue.
+    /// remettre en page toute une ligne très longue. Un lien compte comme une mise en forme.
     pub fn common_ends(&self, other: &Self) -> (usize, usize) {
         let shortest = self.text.len().min(other.text.len());
         let mut start = common_start(self.text.as_bytes(), other.text.as_bytes());
-        for ((mine, my_style), (its, its_style)) in self.runs().zip(other.runs()) {
-            if my_style != its_style {
-                start = start.min(mine.start);
+        for (mine, its) in self.parts().zip(other.parts()) {
+            if (mine.style, mine.link) != (its.style, its.link) {
+                start = start.min(mine.range.start);
                 break;
             }
-            if mine.end != its.end {
-                start = start.min(mine.end.min(its.end));
+            if mine.range.end != its.range.end {
+                start = start.min(mine.range.end.min(its.range.end));
                 break;
             }
         }
@@ -197,7 +285,7 @@ impl Line {
         let mut end = common_end(self.text.as_bytes(), other.text.as_bytes());
         let (mut my_end, mut its_end) = (0, 0);
         for (mine, its) in self.runs.iter().rev().zip(other.runs.iter().rev()) {
-            if mine.style != its.style {
+            if (mine.style, &mine.link) != (its.style, &its.link) {
                 end = end.min(my_end);
                 break;
             }

@@ -5,13 +5,17 @@ use std::sync::LazyLock;
 use chrono::{Datelike as _, NaiveDate};
 
 use super::domain::{
+    code_colors::CodeLanguage,
+    code_indent::CodeIndent,
+    export::ExportFormat,
     keeping::Failure,
     line_kind::LineKind,
     note_files::ReadProblem,
     note_format::FormatError,
-    settings::NotepadSettings,
+    settings::{NotepadSettings, ShortBlock, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
     style::{Formatting, Highlight, Size, TextColor},
+    trash::Kept,
 };
 use crate::core::i18n::{FieldTexts, Language};
 
@@ -39,6 +43,8 @@ pub struct Texts {
     pub empty_note: String,
     pub opening: String,
     pub paste_plain: String,
+    pub copy_address: String,
+    pub copy_link_text: String,
     pub new_note: String,
     pub new_note_help: String,
     pub hide_notes: String,
@@ -61,6 +67,7 @@ pub struct Texts {
     pub erase: String,
     one_day_left: String,
     days_left: String,
+    kept_forever: String,
     pub cancel: String,
     pub delete_pinned_title: String,
     delete_pinned: String,
@@ -111,6 +118,7 @@ pub struct Texts {
     pub accordion: String,
     pub task: String,
     pub bullet: String,
+    pub quote: String,
     pub code_block: String,
     pub empty_title: String,
     pub fold: String,
@@ -122,13 +130,64 @@ pub struct Texts {
     pub undo: String,
     pub one_line: String,
     pub lines: String,
-    pub plain_text: String,
+    /// Dans l'ordre de `CodeLanguage::ALL`.
+    languages: [String; CodeLanguage::ALL.len()],
+    pub link: String,
+    pub link_address: String,
+    pub link_text: String,
+    pub link_help: String,
+    pub link_put: String,
+    pub link_remove: String,
+    pub link_copied: String,
+    pub choose_language: String,
+    pub language_of_block: String,
     pub copy_code: String,
     pub code_copied: String,
+    tab_size: String,
+    indents: [String; CodeIndent::ALL.len()],
+    pub format_json: String,
+    json_incorrect: String,
     pub enlarge: String,
     pub reduce: String,
     pub show_lines: String,
     pub show_fewer: String,
+    pub search: String,
+    pub previous_result: String,
+    pub next_result: String,
+    pub close_search: String,
+    pub searching: String,
+    one_result: String,
+    results: String,
+    result_of: String,
+    pub search_everywhere: String,
+    pub nothing_found: String,
+    pub export: String,
+    export_title: String,
+    pub whole_note: String,
+    pub selection: String,
+    markdown_format: String,
+    markdown_help: String,
+    text_format: String,
+    text_help: String,
+    json_format: String,
+    json_help: String,
+    pub choose_place: String,
+    exported: String,
+    pub export_failed: String,
+    pub open: String,
+    pub open_help: String,
+    /// RG-443 : dans la fenêtre de Windows.
+    pub openable_files: String,
+    open_title: String,
+    pub import_copy: String,
+    pub import_copy_help: String,
+    pub open_in_place: String,
+    pub open_in_place_markdown: String,
+    pub open_in_place_text: String,
+    pub open_in_place_on_network: String,
+    outside_file: String,
+    pub leave_list: String,
+    paste_refused: String,
     pub to_do: String,
     pub tasks_left: String,
     pub tasks_of: String,
@@ -141,6 +200,26 @@ pub struct Texts {
     pub ctrl: String,
     pub shift: String,
     pub held_key: String,
+    pub yes: String,
+    pub no: String,
+    pub size_limit: String,
+    pub size_limit_help: String,
+    pub short_block: String,
+    pub short_block_help: String,
+    lines_shown: String,
+    all_lines: String,
+    megabytes: String,
+    no_limit: String,
+    pub converts: String,
+    pub converts_help: String,
+    pub trash_kept: String,
+    pub trash_kept_help: String,
+    days: String,
+    always: String,
+    pub notes_folder: String,
+    notes_in_folder: String,
+    one_note_in_folder: String,
+    pub open_folder: String,
     pub shortcut_key: String,
     pub shortcut_key_help: String,
     pub shortcuts_off: String,
@@ -177,6 +256,8 @@ pub struct Texts {
     pub not_a_note: String,
     pub newer_note: String,
     pub unreachable_note: String,
+    pub not_text: String,
+    pub unreachable_file: String,
     closing: String,
     closing_many: String,
 }
@@ -220,7 +301,11 @@ impl Texts {
         self.close_tab.replace("{name}", name)
     }
 
-    pub fn days_left(&self, count: i64) -> String {
+    /// RG-431 : rien, elle est gardée sans limite.
+    pub fn days_left(&self, count: Option<i64>) -> String {
+        let Some(count) = count else {
+            return self.kept_forever.clone();
+        };
         // La durée peut finir pendant que la corbeille est affichée.
         let count = usize::try_from(count).unwrap_or(0);
         self.counted(count, &self.one_day_left, &self.days_left)
@@ -270,12 +355,29 @@ impl Texts {
         }
     }
 
+    /// RG-441
+    pub fn indent_name(&self, indent: CodeIndent) -> &str {
+        let names = CodeIndent::ALL.iter().zip(&self.indents);
+        let mut names = names.filter(|(known, _)| **known == indent);
+        names.next().map_or("", |(_, name)| name)
+    }
+
+    pub fn indent_label(&self, size: &str) -> String {
+        self.tab_size.replace("{size}", size)
+    }
+
+    /// RG-442
+    pub fn json_incorrect(&self, line: usize) -> String {
+        self.json_incorrect.replace("{line}", &line.to_string())
+    }
+
     /// RG-401
     pub fn kind_name(&self, kind: &LineKind) -> &str {
         match kind {
             LineKind::Accordion(_) => &self.accordion,
             LineKind::Task { .. } => &self.task,
             LineKind::Bullet => &self.bullet,
+            LineKind::Quote => &self.quote,
             LineKind::Text | LineKind::Code(_) => &self.code_block,
         }
     }
@@ -332,6 +434,118 @@ impl Texts {
 
     pub fn tasks_of(&self, name: &str) -> String {
         self.tasks_of.replace("{name}", name)
+    }
+
+    pub fn language_name(&self, language: CodeLanguage) -> &str {
+        let at = CodeLanguage::ALL.iter().position(|each| *each == language);
+        &self.languages[at.unwrap_or_default()]
+    }
+
+    // --- Recherche (RG-426, RG-427) ---
+
+    /// `is_cut` : il y en a peut-être davantage.
+    pub fn results(&self, count: usize, is_cut: bool) -> String {
+        let text = self.counted(count, &self.one_result, &self.results);
+        if is_cut {
+            text.replace(&count.to_string(), &self.cut_count(count))
+        } else {
+            text
+        }
+    }
+
+    pub fn result_of(&self, current: usize, count: usize, is_cut: bool) -> String {
+        let count = if is_cut {
+            self.cut_count(count)
+        } else {
+            count.to_string()
+        };
+        let text = self.result_of.replace("{count}", &count);
+        text.replace("{current}", &current.to_string())
+    }
+
+    /// « 10 000+ »
+    fn cut_count(&self, count: usize) -> String {
+        let separator = match self.language {
+            // Une espace qui ne passe pas à la ligne.
+            Language::French => "\u{a0}",
+            Language::English => ",",
+        };
+        format!("{}{separator}{:03}+", count / 1000, count % 1000)
+    }
+
+    // --- Export (RG-366) ---
+
+    pub fn export_title(&self, name: &str) -> String {
+        self.export_title.replace("{name}", name)
+    }
+
+    /// RG-443
+    pub fn open_title(&self, name: &str) -> String {
+        self.open_title.replace("{name}", name)
+    }
+
+    /// RG-445 : dans la liste, avec son âge.
+    pub fn outside_file(&self, age: &str) -> String {
+        self.outside_file.replace("{age}", age)
+    }
+
+    pub fn exported(&self, name: &str) -> String {
+        self.exported.replace("{name}", name)
+    }
+
+    pub fn format_name(&self, format: ExportFormat) -> &str {
+        match format {
+            ExportFormat::Markdown => &self.markdown_format,
+            ExportFormat::Text => &self.text_format,
+            ExportFormat::Json => &self.json_format,
+        }
+    }
+
+    /// Ce que le format garde, et ce qu'il perd.
+    pub fn format_help(&self, format: ExportFormat) -> &str {
+        match format {
+            ExportFormat::Markdown => &self.markdown_help,
+            ExportFormat::Text => &self.text_help,
+            ExportFormat::Json => &self.json_help,
+        }
+    }
+
+    // --- Réglages (F-75) ---
+
+    /// RG-369 : `limit` en Mo.
+    pub fn paste_refused(&self, limit: usize) -> String {
+        self.paste_refused.replace("{count}", &limit.to_string())
+    }
+
+    pub fn limit_name(&self, limit: SizeLimit) -> String {
+        match limit.megabytes() {
+            Some(count) => self.megabytes.replace("{count}", &count.to_string()),
+            None => self.no_limit.clone(),
+        }
+    }
+
+    pub fn short_block_name(&self, block: ShortBlock) -> String {
+        match block.lines() {
+            Some(count) => self.lines_shown.replace("{count}", &count.to_string()),
+            None => self.all_lines.clone(),
+        }
+    }
+
+    pub fn kept_name(&self, kept: Kept) -> String {
+        match kept.days() {
+            Some(count) => self.days.replace("{count}", &count.to_string()),
+            None => self.always.clone(),
+        }
+    }
+
+    /// Le nombre de notes et leur taille. Rien tant qu'elles ne sont pas mesurées.
+    pub fn notes_in_folder(&self, measured: Option<(usize, u64)>) -> String {
+        let Some((count, size)) = measured else {
+            return self.opening.clone();
+        };
+        let size = usize::try_from(size).unwrap_or(usize::MAX);
+        let text = self.counted(count, &self.one_note_in_folder, &self.notes_in_folder);
+        text.replace("{size}", &self.fields().size(size))
     }
 
     // --- Raccourcis (RG-370, RG-397) ---
@@ -432,8 +646,11 @@ impl Texts {
     }
 
     /// Ce qui s'est passé et quoi faire (RG-16).
-    pub fn read_problem(&self, problem: ReadProblem) -> &str {
+    /// `is_outside` : un fichier `.md` ou `.txt`, et non une note.
+    pub fn read_problem(&self, problem: ReadProblem, is_outside: bool) -> &str {
         match problem {
+            ReadProblem::NotText => &self.not_text,
+            ReadProblem::Unreachable if is_outside => &self.unreachable_file,
             ReadProblem::Format(FormatError::NotANote) => &self.not_a_note,
             ReadProblem::Format(FormatError::Newer) => &self.newer_note,
             ReadProblem::Unreachable => &self.unreachable_note,

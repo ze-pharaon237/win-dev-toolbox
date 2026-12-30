@@ -64,13 +64,14 @@ pub fn paint(
 
 /// Où commence une ligne, avec sa flèche, sa case ou sa puce.
 pub fn left_of(layout: &LineLayout, text: &NoteText, line: usize) -> f32 {
-    use super::line_room::{BULLET_MARGIN, TASK_MARGIN};
+    use super::line_room::{BULLET_MARGIN, QUOTE_MARGIN, TASK_MARGIN};
 
     let margin = match text.line(line).kind() {
         LineKind::Text => 0.0,
         LineKind::Accordion(_) => TITLE_MARGIN,
         LineKind::Task { .. } => TASK_MARGIN,
         LineKind::Bullet => BULLET_MARGIN,
+        LineKind::Quote => QUOTE_MARGIN,
         LineKind::Code(_) => CODE_MARGIN,
     };
     layout.room(line).left - margin

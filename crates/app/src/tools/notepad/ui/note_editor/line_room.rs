@@ -3,12 +3,7 @@
 
 use std::sync::Arc;
 
-use crate::tools::notepad::domain::{
-    line::Line,
-    line_kind::LineKind,
-    outline,
-    visible_lines::{self, SHORT_BLOCK},
-};
+use crate::tools::notepad::domain::{line::Line, line_kind::LineKind, outline, visible_lines};
 
 /// Entre un cadre et ce qui l'entoure.
 pub const CARD_GAP: f32 = 4.0;
@@ -19,6 +14,7 @@ pub const TITLE_MARGIN: f32 = 36.0;
 /// RG-392 : la zone d'une case.
 pub const TASK_MARGIN: f32 = 28.0;
 pub const BULLET_MARGIN: f32 = 20.0;
+pub const QUOTE_MARGIN: f32 = 16.0;
 /// Au-dessus et au-dessous du texte d'un titre ou d'une tâche, pour une zone de 28 pixels de haut.
 pub const ROW_PADDING: f32 = 4.0;
 /// À droite d'un titre : le nombre de lignes et les trois boutons (RG-337, RG-384).
@@ -55,7 +51,7 @@ fn edges(open: &[Container]) -> (f32, f32) {
 }
 
 /// En un seul passage : une note peut avoir un million de lignes.
-pub fn rooms(lines: &[Arc<Line>]) -> Vec<Room> {
+pub fn rooms(lines: &[Arc<Line>], short_block: usize) -> Vec<Room> {
     let mut rooms = vec![Room::default(); lines.len()];
     let mut open: Vec<Container> = Vec::new();
     // La dernière ligne visible : un cadre se ferme dessous.
@@ -69,9 +65,9 @@ pub fn rooms(lines: &[Arc<Line>]) -> Vec<Room> {
         let (left, right) = edges(&open);
         if line.kind().is_code() {
             let end = outline::block_end(lines, at);
-            let is_long = end - at > SHORT_BLOCK;
+            let is_long = end - at > short_block;
             let shown = if is_long && !visible_lines::is_expanded(lines, at) {
-                SHORT_BLOCK
+                short_block
             } else {
                 end - at
             };
@@ -108,6 +104,7 @@ pub fn rooms(lines: &[Arc<Line>]) -> Vec<Room> {
                 room.above = ROW_PADDING;
             }
             LineKind::Bullet => container.left += BULLET_MARGIN,
+            LineKind::Quote => room.left += QUOTE_MARGIN,
             LineKind::Text | LineKind::Code(_) => {}
         }
         last = at;

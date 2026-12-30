@@ -34,7 +34,7 @@ fn ids_of<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> BTreeSet<NoteId> 
 fn every_note_is_listed_with_its_name_and_date() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    let opening = files.open(day(1));
+    let opening = files.open(day(1), Kept::Month);
     assert!(opening.notes.is_empty() && opening.trash.is_empty());
     // Ouvrir n'écrit rien (RG-354).
     assert!(folder.names().is_empty());
@@ -58,7 +58,7 @@ fn every_note_is_listed_with_its_name_and_date() {
         ..Index::default()
     };
     files.save_index(&index);
-    let opening = files.open(day(1));
+    let opening = files.open(day(1), Kept::Month);
     assert_eq!(opening.index, index);
     assert_eq!(ids_of(&opening.notes), BTreeSet::from([1, 7]));
     let first = opening.notes.iter().find(|entry| entry.id == 1);
@@ -68,6 +68,7 @@ fn every_note_is_listed_with_its_name_and_date() {
         modified,
         has_file: true,
         is_readable: true,
+        outside: None,
     };
     assert_eq!(first, Some(&expected));
 }
@@ -79,7 +80,7 @@ fn the_notes_are_found_without_their_index() {
     let files = NoteFiles::new(folder.path());
     files.save(3, &note("bonjour")).expect("saved");
     fs::write(files.notes.join(INDEX), "abîmé").expect("written");
-    let opening = files.open(day(1));
+    let opening = files.open(day(1), Kept::Month);
     assert_eq!(ids_of(&opening.notes), BTreeSet::from([3]));
     assert_eq!(opening.index, Index::default());
 }
@@ -151,7 +152,7 @@ fn a_closed_note_is_renamed_in_its_file() {
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("un")).expect("saved");
     files.rename(1, "Courses".to_owned()).expect("renamed");
-    assert_eq!(files.open(day(1)).notes[0].name, "Courses");
+    assert_eq!(files.open(day(1), Kept::Month).notes[0].name, "Courses");
     assert_eq!(text(&files, 1), "un");
     assert_eq!(files.rename(5, "X".to_owned()), Err(Failure::Other));
 }
@@ -167,7 +168,7 @@ fn an_unreadable_file_is_left_alone() {
         let files = NoteFiles::new(folder.path());
         fs::create_dir_all(&files.notes).expect("folder");
         fs::write(files.path(1), content).expect("written");
-        let opening = files.open(day(1));
+        let opening = files.open(day(1), Kept::Month);
         let entry = &opening.notes[0];
         assert_eq!((entry.name.as_str(), entry.is_readable), ("1.note", false));
         let problem_read = files.read(1).expect_err("unreadable");
@@ -185,7 +186,7 @@ fn a_removed_note_can_be_restored_or_erased() {
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("un")).expect("saved");
     files.remove(1, Some(&note("un deux"))).expect("removed");
-    let opening = files.open(day(1));
+    let opening = files.open(day(1), Kept::Month);
     assert!(opening.notes.is_empty());
     assert_eq!(opening.trash[0].entry.id, 1);
     files.restore(1).expect("restored");
@@ -195,7 +196,7 @@ fn a_removed_note_can_be_restored_or_erased() {
 
     files.remove(1, None).expect("removed");
     files.erase(1).expect("erased");
-    let opening = files.open(day(1));
+    let opening = files.open(day(1), Kept::Month);
     assert!(opening.notes.is_empty() && opening.trash.is_empty());
     assert_eq!(files.restore(1), Err(Failure::Other));
 }
@@ -231,16 +232,54 @@ fn an_old_removed_note_is_erased() {
         ]),
         ..Index::default()
     });
-    let opening = files.open(day(31));
+    let opening = files.open(day(31), Kept::Month);
     let left = opening.trash.iter().map(|removed| {
-        let left = trash::days_left(removed.removed_on, day(31));
+        let left = trash::days_left(removed.removed_on, day(31), Kept::Month);
         (removed.entry.id, left)
     });
     assert_eq!(
         left.collect::<BTreeMap<_, _>>(),
-        BTreeMap::from([(2, 1), (3, 30), (4, 30)])
+        BTreeMap::from([(2, Some(1)), (3, Some(30)), (4, Some(30))])
     );
     assert!(!files.trash_path(1).exists());
+}
+
+// RG-363, RG-431 : la durée réglée, juste avant et juste après. « Toujours » n'efface rien.
+#[test]
+fn the_kept_time_is_the_chosen_one() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    files.remove(1, None).expect("removed");
+    files.save_index(&Index {
+        removed: BTreeMap::from([(1, day(1))]),
+        ..Index::default()
+    });
+    let count = |days, kept| {
+        let today = day(1) + chrono::Days::new(days);
+        files.open(today, kept).trash.len()
+    };
+    assert_eq!(count(10_000, Kept::Always), 1);
+    for (kept, days) in [(Kept::Quarter, 90), (Kept::Month, 30), (Kept::Week, 7)] {
+        assert_eq!(count(days - 1, kept), 1, "{kept:?}");
+    }
+    assert_eq!(count(7, Kept::Week), 0);
+}
+
+// La corbeille ne compte pas.
+#[test]
+fn the_size_of_the_notes_is_known() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    assert_eq!(files.measure(), (0, 0));
+    for id in 1..=2 {
+        files.save(id, &note("un")).expect("saved");
+    }
+    let (count, two) = files.measure();
+    assert_eq!(count, 2);
+    files.remove(1, None).expect("removed");
+    let (count, one) = files.measure();
+    assert_eq!((count, one * 2), (1, two));
 }
 
 // RG-357 : la raison affichée est la bonne.

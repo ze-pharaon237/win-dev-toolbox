@@ -18,12 +18,13 @@ use crate::{
 pub fn show(
     ui: &mut Ui,
     texts: &Texts,
-    problem: Option<ReadProblem>,
+    // Vrai pour un fichier modifié sur place.
+    problem: Option<(ReadProblem, bool)>,
     keeping: &Keeping,
     actions: &mut Vec<Action>,
 ) {
-    if let Some(problem) = problem {
-        message::error(ui, texts.read_problem(problem));
+    if let Some((problem, is_outside)) = problem {
+        message::error(ui, texts.read_problem(problem, is_outside));
     }
     if keeping.failure() != Some(Failure::ChangedOutside) {
         return;

@@ -1,8 +1,8 @@
-//! Le menu du clic droit de la note (RG-149, RG-393).
+//! Le menu du clic droit de la note (RG-149, RG-393, RG-432).
 
 use eframe::egui::{Button, Ui};
 
-use super::{NoteEditor, keyboard};
+use super::{NoteEditor, NoteRequest, keyboard};
 use crate::tools::notepad::{
     domain::{copied_text::CopiedText, editing::Editing},
     texts::Texts,
@@ -17,6 +17,18 @@ impl NoteEditor {
         texts: &Texts,
     ) {
         let common = texts.fields();
+        // RG-432 : comme dans un navigateur.
+        if let Some(link) = self.menu_link.clone() {
+            if self.item(ui, &texts.copy_address, true) {
+                ui.copy_text(link.address.to_string());
+                self.request = Some(NoteRequest::LinkCopied);
+            }
+            let has_own_text = link.text != *link.address;
+            if has_own_text && self.item(ui, &texts.copy_link_text, true) {
+                ui.copy_text(link.text);
+            }
+            ui.separator();
+        }
         let has_selection = !editing.selection().is_empty();
         if self.item(ui, &common.cut, has_selection) {
             keyboard::cut(ui, editing, copied);

@@ -8,8 +8,12 @@ use super::{
     actions::Action,
     day_picker::{self, Picked},
     formatting_bar::{self, Bar},
+    link_bubble::LinkEnd,
     note_actions::NoteAction,
-    note_messages, state_bar,
+    note_editor::EditorOptions,
+    note_messages,
+    search_bar::SearchBar,
+    state_bar,
 };
 use crate::{
     tools::notepad::{
@@ -17,7 +21,7 @@ use crate::{
         domain::{note_list::NoteList, shortcuts::Shortcut},
         texts::Texts,
     },
-    ui::components::message,
+    ui::components::{brief_message::BriefMessage, message},
 };
 
 impl NotepadTool {
@@ -49,6 +53,12 @@ impl NotepadTool {
             if self.has_failed_action {
                 message::error(ui, &texts.action_failed);
             }
+            if let Some(problem) = self.import_problem {
+                message::error(ui, texts.read_problem(problem, true));
+            }
+            if self.has_failed_export {
+                message::error(ui, &texts.export_failed);
+            }
             if self.is_trash_shown {
                 self.show_trash(ui, texts, &mut actions);
             } else if self.note.is_some() {
@@ -65,7 +75,10 @@ impl NotepadTool {
         if let Some(id) = shown {
             match self.unreadable.get(&id) {
                 // RG-359, RG-417
-                Some(problem) => message::error(ui, texts.read_problem(*problem)),
+                Some(problem) => message::error(
+                    ui,
+                    texts.read_problem(*problem, self.format_of(id).is_some()),
+                ),
                 None => {
                     ui.weak(&texts.opening);
                 }
@@ -88,11 +101,21 @@ impl NotepadTool {
     ) {
         if self.is_note_shown() {
             self.show_bar(ui, texts, asked, actions);
+            // Une fenêtre ouverte par-dessus reçoit `Échap` elle-même.
+            ui.add_enabled_ui(!self.has_dialog(), |ui| self.show_search_bar(ui, texts));
         }
         let (Some(note), Some(list)) = (&mut self.note, &self.list) else {
             return;
         };
-        note_messages::show(ui, texts, note.problem, &note.keeping, actions);
+        let problem = note
+            .problem
+            .map(|problem| (problem, note.outside.is_some()));
+        note_messages::show(ui, texts, problem, &note.keeping, actions);
+        if note.refused_paste == Some(note.editing.revision())
+            && let Some(limit) = self.settings.size_limit.megabytes()
+        {
+            message::error(ui, &texts.paste_refused(limit));
+        }
         if let View::Enlarged(block) = &mut note.view {
             block.show_header(ui, texts, actions);
         }
@@ -107,20 +130,35 @@ impl NotepadTool {
         let field = Rect::from_min_max(area.min, pos2(area.right(), bottom.top() - spacing));
         let name = list.name(note.id);
         let OpenNote {
-            editing, editor, ..
+            editing,
+            editor,
+            search,
+            ..
         } = note;
+        let size_limit = self.settings.size_limit.bytes();
+        let short_block = self.settings.short_block.lines();
+        editing.set_short_block(short_block.unwrap_or(usize::MAX));
+        editing.set_new_indent(self.settings.last_indent);
         let copied = &mut self.copied;
         match &mut note.view {
             View::Note => {
-                let move_key = self.settings.move_key;
-                let request = editor.show(ui, field, editing, copied, texts, move_key);
+                let options = EditorOptions {
+                    move_key: self.settings.move_key,
+                    converts_markdown: self.settings.converts_markdown,
+                    size_limit,
+                    found: search.as_ref().map_or(&[], SearchBar::found),
+                };
+                let request = editor.show(ui, field, editing, copied, texts, options);
                 actions.extend(request.map(Action::Note));
             }
             View::Tasks(view) => {
                 let mut ui = ui.new_child(UiBuilder::new().max_rect(field));
                 view.show(&mut ui, texts, name, editing, actions);
             }
-            View::Enlarged(block) => block.show(ui, field, editing, copied, texts),
+            View::Enlarged(block) => {
+                let request = block.show(ui, field, editing, copied, texts, size_limit);
+                actions.extend(request.map(Action::Note));
+            }
         }
         let is_help_shown = self.keys.is_shown();
         ui.scope_builder(UiBuilder::new().max_rect(bottom), |ui| {
@@ -128,6 +166,11 @@ impl NotepadTool {
             let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
             state_bar::show(ui, texts, note.keeping.state(), help, characters);
         });
+    }
+
+    /// Une question est posée au milieu de l'appli.
+    fn has_dialog(&self) -> bool {
+        self.confirmation.is_some() || self.export.is_some() || self.to_open.is_some()
     }
 
     fn is_note_shown(&self) -> bool {
@@ -140,13 +183,21 @@ impl NotepadTool {
     fn take_shortcuts(&mut self, ui: &Ui, actions: &mut Vec<Action>) -> Option<Shortcut> {
         let mut menu = None;
         let shortcuts = self.keys.take(ui, self.settings.shortcut_key);
-        if self.confirmation.is_some() {
+        if self.has_dialog() {
             return None;
         }
         for shortcut in shortcuts {
             if shortcut == Shortcut::NewNote {
                 actions.push(Action::Notes(NoteAction::New));
+            } else if shortcut == Shortcut::Link && self.link_bubble.is_some() {
+                self.close_link(true);
             } else if self.is_note_shown() {
+                // RG-446 : un bouton grisé n'a pas de raccourci.
+                let outside = self.note.as_ref().and_then(|note| note.outside);
+                if outside.is_some_and(|format| !format.allows(shortcut)) {
+                    continue;
+                }
+                self.close_link(false);
                 match self.shortcut_action(shortcut) {
                     Some(action) => {
                         // RG-389 : un autre bouton referme le menu ouvert.
@@ -181,13 +232,15 @@ impl NotepadTool {
             keys: &self.keys,
             here: note.editing.style_here(),
             kind: note.editing.kind_here(),
+            language: note.editing.language(note.editing.selection().start().line),
+            outside: note.outside,
             asked,
         };
         // RG-389 : même refermé dans cette image, par `Échap` par exemple.
         let was_open = Popup::is_any_open(ui.ctx()) || self.picked_day.is_some();
-        let arrow = formatting_bar::show(ui, bar, actions);
+        let anchors = formatting_bar::show(ui, bar, actions);
         if let Some(day) = &mut self.picked_day {
-            match day_picker::show(ui, &arrow, texts, day, today) {
+            match day_picker::show(ui, &anchors.day_menu, texts, day, today) {
                 Some(Picked::Day(day)) => actions.push(Action::OpenDay(day)),
                 Some(Picked::Closed) => self.picked_day = None,
                 None => {}
@@ -197,11 +250,29 @@ impl NotepadTool {
         if was_open || Popup::is_any_open(ui.ctx()) {
             note.editor.take_focus();
         }
+        let bubble = self.link_bubble.as_mut();
+        match bubble.and_then(|bubble| bubble.show(ui, &anchors.link, texts)) {
+            Some(LinkEnd::Put { text, address }) => {
+                note.editing.put_link(&text, &address);
+                note.editor.show_cursor();
+                self.close_link(false);
+            }
+            Some(LinkEnd::Removed) => {
+                note.editing.remove_link();
+                note.editor.take_focus();
+                self.close_link(false);
+            }
+            Some(LinkEnd::Closed(is_cancelled)) => self.close_link(is_cancelled),
+            None => {}
+        }
     }
 
     /// RG-346, RG-361, RG-386 : les messages qui s'effacent tout seuls.
     pub(in crate::tools::notepad) fn show_messages(&mut self, ui: &Ui, texts: &Texts) {
         let ctx = ui.ctx();
+        if let Some(name) = self.exported.take() {
+            self.message = Some(BriefMessage::new(ctx, &texts.exported(&name)));
+        }
         self.message.take_if(|message| !message.show(ctx));
         self.show_undo(ui, texts);
         self.forget_removals();

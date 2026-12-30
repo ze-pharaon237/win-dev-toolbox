@@ -9,7 +9,7 @@ const ALT: Modifiers = Modifiers::ALT;
 
 impl Bench {
     /// Windows envoie aussi la lettre comme un texte.
-    fn shortcut(&mut self, modifiers: Modifiers, letter: char) {
+    pub(super) fn shortcut(&mut self, modifiers: Modifiers, letter: char) {
         let key = Key::from_name(&letter.to_string()).expect("a letter");
         let press = |pressed| Input::Key {
             key,
@@ -72,12 +72,18 @@ fn effect(shortcut: Shortcut) -> &'static str {
         Shortcut::Accordion => "mot\n<details open><summary></summary>\n</details>\n",
         Shortcut::Task => "- [ ] mot\n",
         Shortcut::Bullet => "- mot\n",
+        Shortcut::Quote => "> mot\n",
         Shortcut::CodeBlock => "```\nmot\n```\n",
         Shortcut::Today
         | Shortcut::DayMenu
         | Shortcut::SizeMenu
         | Shortcut::ColorMenu
         | Shortcut::HighlightMenu
+        | Shortcut::CodeMenu
+        // Une bulle, une barre ou une fenêtre.
+        | Shortcut::Link
+        | Shortcut::Search
+        | Shortcut::Export
         | Shortcut::TasksLeft => "mot\n",
         // Une autre note, vide.
         Shortcut::NewNote => "\n",

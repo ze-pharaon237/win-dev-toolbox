@@ -9,8 +9,10 @@ use std::{str, sync::Arc};
 use chrono::NaiveDate;
 
 use super::{
-    line::Line,
+    code_indent::CodeIndent,
+    line::{Address, Line},
     line_kind::{Accordion, CodeLine, LineKind},
+    links,
     note_text::Lines,
     outline::{self, DEEPEST},
     style::{Highlight, Size, Style, TextColor},
@@ -21,7 +23,9 @@ use super::{
 mod note_format_test;
 
 const HEADER: &str = "ngblays-note: ";
-const VERSION: u32 = 1;
+/// RG-381 : la version 1 n'avait pas de citation, et « > » y était un texte (RG-438).
+const VERSION: u32 = 2;
+const FIRST_WITH_QUOTES: u32 = 2;
 const NAME: &str = "name: ";
 const HEADER_END: &str = "---";
 /// Bien plus que la version et le nom.
@@ -40,6 +44,8 @@ const DATE_FORMAT: &str = "%Y-%m-%d";
 const TASK: &str = "- [ ] ";
 const DONE_TASK: &str = "- [x] ";
 const BULLET: &str = "- ";
+const QUOTE: &str = "> ";
+const TAB: &str = "tab=";
 const INDENT: &str = "  ";
 /// Entoure un bloc de code. Plus long si le code en contient déjà un.
 const SHORTEST_FENCE: usize = 3;
@@ -77,15 +83,16 @@ pub fn read_name(start: &[u8]) -> Result<String, FormatError> {
         // Le dernier caractère est peut-être coupé.
         Err(error) => str::from_utf8(&start[..error.valid_up_to()]).unwrap_or_default(),
     };
-    read_header(&mut lines_of(text))
+    read_header(&mut lines_of(text)).map(|(_, name)| name)
 }
 
 pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     let text = str::from_utf8(bytes).map_err(|_| FormatError::NotANote)?;
     let mut lines = lines_of(text);
+    let (version, name) = read_header(&mut lines)?;
     Ok(Note {
-        name: read_header(&mut lines)?,
-        lines: Reader::read(lines),
+        name,
+        lines: Reader::read(lines, version >= FIRST_WITH_QUOTES),
     })
 }
 
@@ -100,8 +107,10 @@ fn lines_of(text: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-/// Rend le nom, et laisse `lines` au début du texte.
-fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<String, FormatError> {
+/// Rend la version et le nom, et laisse `lines` au début du texte.
+fn read_header<'a>(
+    lines: &mut impl Iterator<Item = &'a str>,
+) -> Result<(u32, String), FormatError> {
     let version = lines.next().and_then(|line| line.strip_prefix(HEADER));
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
@@ -113,7 +122,7 @@ fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<String, 
     loop {
         let line = lines.next().ok_or(FormatError::NotANote)?;
         if line == HEADER_END {
-            return Ok(name);
+            return Ok((version, name));
         }
         if let Some(written) = line.strip_prefix(NAME) {
             name = written.to_owned();
@@ -138,7 +147,7 @@ fn write_lines(out: &mut String, lines: &Lines) {
                 if outline::starts_block(lines, at) {
                     fence = format!("{indent}{}", fence_of(&lines[at..end]));
                     out.push_str(&fence);
-                    out.push_str(code.language.as_deref().unwrap_or_default());
+                    write_code_info(out, code);
                     out.push('\n');
                 }
                 // Tel quel, sans retrait ni échappement.
@@ -172,6 +181,7 @@ fn write_lines(out: &mut String, lines: &Lines) {
                     LineKind::Task { is_done: false } => TASK,
                     LineKind::Task { is_done: true } => DONE_TASK,
                     LineKind::Bullet => BULLET,
+                    LineKind::Quote => QUOTE,
                     _ => "",
                 });
                 write_text(out, line);
@@ -198,7 +208,33 @@ fn close_accordion(out: &mut String, open: &mut Vec<u8>) {
 }
 
 /// Un accent grave de plus que le plus long début de ligne du code, comme en Markdown.
-fn fence_of(block: &[Arc<Line>]) -> String {
+/// Le langage, puis le retrait s'il n'est pas celui de départ (RG-441).
+fn write_code_info(out: &mut String, code: &CodeLine) {
+    let language = code.language.as_deref().unwrap_or_default();
+    out.push_str(language);
+    if code.indent != CodeIndent::default() {
+        if !language.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(TAB);
+        out.push_str(code.indent.written());
+    }
+}
+
+/// Un retrait inconnu fait partie du langage, qui reste tel quel (RG-378).
+fn read_code_info(info: &str) -> CodeLine {
+    let (language, last) = info.rsplit_once(' ').unwrap_or(("", info));
+    let indent = last.strip_prefix(TAB).and_then(CodeIndent::find);
+    let language = if indent.is_some() { language } else { info };
+    CodeLine {
+        language: (!language.is_empty()).then(|| language.into()),
+        indent: indent.unwrap_or_default(),
+        starts_block: true,
+        is_expanded: false,
+    }
+}
+
+pub(super) fn fence_of(block: &[Arc<Line>]) -> String {
     let marks = block.iter().map(|line| fence_length(line.text()) + 1);
     let length = marks.max().unwrap_or_default().max(SHORTEST_FENCE);
     "`".repeat(length)
@@ -220,11 +256,22 @@ fn looks_like_task(bullet: &str) -> bool {
 fn write_text(out: &mut String, line: &Line) {
     let hides_task = *line.kind() == LineKind::Bullet && looks_like_task(line.text());
     let mut style = Style::default();
-    for (range, next_style) in line.runs() {
-        write_change(out, style, next_style);
-        style = next_style;
-        let is_line_start = range.start == 0;
-        let part = &line.text()[range];
+    // Le lien ouvert, et la mise en forme de son premier caractère.
+    let mut open: Option<(&Address, Style)> = None;
+    for next in line.parts() {
+        let changes_link = open.map(|(link, _)| link) != next.link;
+        if changes_link && let Some(link) = open.take() {
+            style = close_link(out, link, style);
+        }
+        write_change(out, style, next.style);
+        style = next.style;
+        if changes_link && let Some(link) = next.link {
+            out.push('[');
+            open = Some((link, style));
+        }
+        let start = next.range.start;
+        let is_line_start = start == 0;
+        let part = &line.text()[next.range];
         // Ce qui est déjà recopié de ce morceau.
         let mut copied = 0;
         for (at, letter) in part.char_indices() {
@@ -232,7 +279,13 @@ fn write_text(out: &mut String, line: &Line) {
             if letter.is_ascii_punctuation() || letter == ' ' {
                 let rest = &part[at..];
                 let is_first = is_line_start && at == 0;
-                if must_escape(letter, rest, is_first) || (is_first && hides_task) {
+                // Dans un lien, un crochet le fermerait trop tôt.
+                let is_bracket = next.link.is_some() && matches!(letter, '[' | ']');
+                // RG-439 : pour un autre lecteur, ce serait du gras ou de l'italique.
+                let is_mark =
+                    letter == '_' && !next.style.code && is_beside_word(line.text(), start + at);
+                let is_mark = is_mark || must_escape(letter, rest, is_first);
+                if is_bracket || is_mark || (is_first && hides_task) {
                     out.push_str(&part[copied..at]);
                     out.push('\\');
                     copied = at;
@@ -241,7 +294,30 @@ fn write_text(out: &mut String, line: &Line) {
         }
         out.push_str(&part[copied..]);
     }
+    if let Some(link) = open {
+        style = close_link(out, link, style);
+    }
     write_change(out, style, Style::default());
+}
+
+/// Ce qui a changé dans le lien se referme avant lui, comme en Markdown. Rend la mise en forme qui suit.
+fn close_link(out: &mut String, (address, opened): (&Address, Style), style: Style) -> Style {
+    write_change(out, style, opened);
+    out.push_str("](");
+    for letter in address.chars() {
+        if matches!(letter, '(' | ')' | '\\') {
+            out.push('\\');
+        }
+        out.push(letter);
+    }
+    out.push(')');
+    opened
+}
+
+/// Faux pour le `_` de `un_nom`, qui n'est jamais une marque.
+fn is_beside_word(text: &str, at: usize) -> bool {
+    let is_word = |near: Option<char>| near.is_some_and(char::is_alphanumeric);
+    !(is_word(text[..at].chars().next_back()) && is_word(text[at + 1..].chars().next()))
 }
 
 /// Un `\` n'est ajouté que si le caractère serait mal relu. `rest` commence par lui et s'arrête avec sa
@@ -255,7 +331,7 @@ fn must_escape(letter: char, rest: &str, starts_line: bool) -> bool {
         ']' => next == Some('('),
         '\\' => next.is_none_or(is_escapable),
         ' ' => starts_line,
-        '-' => starts_line && next.is_none_or(|next| next == ' '),
+        '-' | '>' => starts_line && next.is_none_or(|next| next == ' '),
         _ => false,
     }
 }
@@ -312,11 +388,15 @@ struct Reader {
     lines: Lines,
     open: Vec<u8>,
     fence: Option<Fence>,
+    has_quotes: bool,
 }
 
 impl Reader {
-    fn read<'a>(sources: impl Iterator<Item = &'a str>) -> Lines {
-        let mut reader = Self::default();
+    fn read<'a>(sources: impl Iterator<Item = &'a str>, has_quotes: bool) -> Lines {
+        let mut reader = Self {
+            has_quotes,
+            ..Self::default()
+        };
         for source in sources {
             reader.add(source);
         }
@@ -370,15 +450,17 @@ impl Reader {
         } else if let Some((marks, language)) = read_fence(source) {
             self.fence = Some(Fence {
                 marks: marks.to_owned(),
-                code: CodeLine {
-                    language: (!language.is_empty()).then(|| language.into()),
-                    starts_block: true,
-                    is_expanded: false,
-                },
+                code: read_code_info(language),
                 level,
             });
         } else {
-            let (kind, text) = read_kind(source);
+            let (kind, text) = match source.strip_prefix(QUOTE.trim_end()) {
+                // Un éditeur a pu enlever l'espace d'une citation vide.
+                Some(rest) if self.has_quotes && (rest.is_empty() || rest.starts_with(' ')) => {
+                    (LineKind::Quote, rest.strip_prefix(' ').unwrap_or_default())
+                }
+                _ => read_kind(source),
+            };
             self.push(read_line(text).with(kind, level));
         }
     }
@@ -429,37 +511,122 @@ fn read_kind(source: &str) -> (LineKind, &str) {
     (LineKind::Text, source)
 }
 
+/// Une ligne en cours de lecture.
+#[derive(Default)]
+struct ReadLine {
+    line: Line,
+    /// Ce qui suit le dernier « [ », et la mise en forme de ce crochet : peut-être un lien.
+    bracket: Option<(Line, Style)>,
+}
+
+impl ReadLine {
+    fn push(&mut self, text: &str, style: Style) {
+        let line = match &mut self.bracket {
+            Some((inside, _)) => inside,
+            None => &mut self.line,
+        };
+        line.push(text, style);
+    }
+
+    /// Ce crochet n'ouvrait pas un lien.
+    fn drop_bracket(&mut self) {
+        if let Some((inside, style)) = self.bracket.take() {
+            self.line.push("[", style);
+            self.line.append(&inside);
+        }
+    }
+
+    /// Rend faux s'il n'y a pas de texte à lier.
+    fn close_link(&mut self, address: &Address) -> bool {
+        let inside = self
+            .bracket
+            .take_if(|(inside, _)| !inside.text().is_empty());
+        if let Some((inside, _)) = &inside {
+            let whole = 0..inside.text().len();
+            self.line.append(&inside.linked(whole, Some(address)));
+        }
+        inside.is_some()
+    }
+}
+
 fn read_line(source: &str) -> Line {
-    let mut line = Line::default();
+    let mut read = ReadLine::default();
     let mut style = Style::default();
     // Le texte ordinaire est ajouté d'un bloc.
     let mut start = 0;
     let mut at = 0;
-    while let Some(found) = source[at..].find(['*', '`', '~', '<', '\\']) {
+    while let Some(found) = source[at..].find(['*', '`', '~', '<', '\\', '[', ']']) {
         at += found;
         let rest = &source[at..];
         let (length, next_style) = if let Some(after) = rest.strip_prefix('\\') {
             if let Some(escaped) = after.chars().next().filter(|next| is_escapable(*next)) {
-                line.push(&source[start..at], style);
+                read.push(&source[start..at], style);
                 start = at + 1;
                 at = start + escaped.len_utf8();
             } else {
                 at += 1;
             }
             continue;
-        } else if let Some(read) = read_mark(rest, style) {
-            read
+        } else if rest.starts_with('[') {
+            read.push(&source[start..at], style);
+            read.drop_bracket();
+            read.bracket = Some((Line::default(), style));
+            at += 1;
+            start = at;
+            continue;
+        } else if let Some(after) = rest.strip_prefix(']') {
+            if let Some((length, address)) = read_address(after) {
+                read.push(&source[start..at], style);
+                start = at;
+                if read.close_link(&address) {
+                    at += length;
+                    start = at + 1;
+                }
+            }
+            at += 1;
+            continue;
+        } else if let Some(mark) = read_mark(rest, style) {
+            mark
         } else {
             at += 1;
             continue;
         };
-        line.push(&source[start..at], style);
+        read.push(&source[start..at], style);
         style = next_style;
         at += length;
         start = at;
     }
-    line.push(&source[start..], style);
-    line
+    read.push(&source[start..], style);
+    read.drop_bracket();
+    read.line
+}
+
+/// L'adresse entre parenthèses au début de `rest`, et ce qu'elle occupe avec elles. Rien si ce n'est pas
+/// une adresse : le texte reste tel quel (RG-359).
+fn read_address(rest: &str) -> Option<(usize, Address)> {
+    let inside = rest.strip_prefix('(')?;
+    let mut address = String::new();
+    let mut depth = 0;
+    let mut letters = inside.char_indices().peekable();
+    while let Some((at, letter)) = letters.next() {
+        match letter {
+            '\\' => {
+                let escaped = letters.next_if(|(_, next)| is_escapable(*next));
+                address.push(escaped.map_or('\\', |(_, next)| next));
+                continue;
+            }
+            ')' if depth == 0 => {
+                // « ( » et « ) ».
+                return links::is_address(&address).then(|| (at + 2, address.into()));
+            }
+            ')' => depth -= 1,
+            '(' => depth += 1,
+            letter if letter.is_whitespace() => return None,
+            _ => {}
+        }
+        address.push(letter);
+    }
+    None
 }
 
 /// La longueur de la marque au début de `rest`, et la mise en forme qui la suit.

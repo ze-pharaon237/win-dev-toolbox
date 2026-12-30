@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 
 use super::{
     note_index::{Index, NoteId, Position, Tab},
+    outside_file::{FileFormat, OutsideFile},
     trash::RemovedNote,
 };
 
@@ -24,6 +25,15 @@ pub struct Entry {
     pub has_file: bool,
     /// RG-417
     pub is_readable: bool,
+    /// RG-445 : un fichier modifié sur place, hors du dossier de l'appli.
+    pub outside: Option<OutsideFile>,
+}
+
+impl Entry {
+    /// RG-417, RG-447
+    pub fn can_be_renamed(&self) -> bool {
+        self.is_readable && self.outside.is_none()
+    }
 }
 
 /// Une note qui vient d'être supprimée, et de quoi la remettre à sa place (RG-361).
@@ -97,6 +107,11 @@ impl NoteList {
                 .iter()
                 .map(|removed| (removed.entry.id, removed.removed_on))
                 .collect(),
+            outside: self
+                .entries
+                .iter()
+                .filter_map(|entry| Some((entry.id, entry.outside.as_ref()?.path.clone())))
+                .collect(),
             ..Index::default()
         }
     }
@@ -131,6 +146,18 @@ impl NoteList {
         self.get(id).map_or("", |entry| &entry.name)
     }
 
+    /// Rien pour une note de l'appli.
+    pub fn format(&self, id: NoteId) -> Option<FileFormat> {
+        self.get(id)?.outside.as_ref().map(|file| file.format)
+    }
+
+    /// RG-443 : ce fichier est déjà dans la liste.
+    pub fn outside(&self, file: &OutsideFile) -> Option<NoteId> {
+        let mut entries = self.entries.iter();
+        let entry = entries.find(|entry| entry.outside.as_ref() == Some(file));
+        entry.map(|entry| entry.id)
+    }
+
     // --- Créer, changer ---
 
     /// Un numéro jamais donné, pour une note ou un fichier.
@@ -154,6 +181,7 @@ impl NoteList {
             modified: now,
             has_file: false,
             is_readable: true,
+            outside: None,
         });
         id
     }

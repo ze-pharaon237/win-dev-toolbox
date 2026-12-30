@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::{line::Line, line_kind::LineKind};
+use super::{line::Line, line_kind::LineKind, visible_lines};
 
 /// Un endroit du texte, en octets dans sa ligne.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,6 +26,8 @@ pub struct NoteText {
     /// Sans les retours à la ligne. Tenu à jour, car le recompter prendrait trop longtemps.
     characters: usize,
     bytes: usize,
+    /// RG-434 : ce qu'un long bloc de code montre.
+    short_block: usize,
 }
 
 impl NoteText {
@@ -36,6 +38,7 @@ impl NoteText {
         Self {
             characters: characters(&lines),
             bytes: bytes(&lines),
+            short_block: visible_lines::SHORT_BLOCK,
             lines,
         }
     }
@@ -48,12 +51,25 @@ impl NoteText {
         &self.lines[index]
     }
 
+    pub fn short_block(&self) -> usize {
+        self.short_block
+    }
+
+    pub fn set_short_block(&mut self, lines: usize) {
+        self.short_block = lines;
+    }
+
     pub fn characters(&self) -> usize {
         self.characters
     }
 
     pub fn bytes(&self) -> usize {
         self.bytes
+    }
+
+    /// Avec les retours à la ligne.
+    pub fn size(&self) -> usize {
+        self.bytes + self.lines.len() - 1
     }
 
     pub fn is_empty(&self) -> bool {

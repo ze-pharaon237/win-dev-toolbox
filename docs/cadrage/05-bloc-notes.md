@@ -1,6 +1,6 @@
 # Bloc-notes
 
-**État :** fiche validée, livraisons 1 à 3 faites. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
+**État :** fiche validée, livraisons 1 à 4 faites, avec F-78 (ADR 0044). Restent les essais à la main. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
 
 Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -17,23 +17,23 @@ Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles 
 | N° | Fonctionnalité | Version | Statut |
 |---|---|---|---|
 | **F-64** | Éditeur de texte continu : sélection à la souris d'un bout à l'autre, annuler et rétablir | Première | Fait |
-| **F-65** | Mise en forme au mot près, partout : texte, titre d'accordéon, tâche | Première | En cours |
+| **F-65** | Mise en forme au mot près, partout : texte, titre d'accordéon, tâche | Première | Fait |
 | **F-66** | Accordéons, tâches et puces, imbriqués les uns dans les autres | Première | Fait |
 | **F-67** | Bouton « Aujourd'hui » | Première | Fait |
-| **F-68** | Blocs de code colorés et blocs de texte brut, avec « Copier » et « Agrandir » | Première | En cours |
-| **F-69** | Liens | Première | Prévu |
+| **F-68** | Blocs de code colorés et blocs de texte brut, avec « Copier » et « Agrandir » | Première | Fait |
+| **F-69** | Liens | Première | Fait |
 | **F-70** | Liste de toutes les notes à gauche, onglets des notes ouvertes, épingles | Première | Fait |
 | **F-71** | Enregistrement automatique et reprise à l'ouverture suivante | Première | Fait |
 | **F-72** | Corbeille | Première | Fait |
-| **F-73** | Recherche dans la note, et dans toutes les notes | Première | Prévu |
-| **F-74** | Export en `.md`, `.txt` ou `.json` | Première | Prévu |
-| **F-75** | Réglages de l'outil | Première | Prévu |
+| **F-73** | Recherche dans la note, et dans toutes les notes | Première | Fait |
+| **F-74** | Export en `.md`, `.txt` ou `.json` | Première | Fait |
+| **F-75** | Réglages de l'outil | Première | Fait |
 | **F-79** | Raccourcis clavier, affichés quand `Alt` est maintenue | Première | Fait |
 | **F-80** | Vue des tâches de la note, avec accès direct à leur emplacement | Première | Fait |
 | **F-76** | Déplacer une ligne ou un accordéon, supprimer un accordéon en un clic | Première | Fait |
 | **F-81** | Coller en texte brut | Première | Fait |
 | **F-77** | Copier vers Teams ou Word avec la mise en forme | Plus tard | Prévu |
-| **F-78** | Ouvrir un fichier `.md` ou `.txt` existant | Plus tard | Prévu |
+| **F-78** | Ouvrir un fichier `.md` ou `.txt` existant | Plus tard | Fait |
 | **F-82** | Coller comme Markdown, ou comme bloc de code | Plus tard | Prévu |
 
 Statuts : Prévu, En cours, Fait.
@@ -345,30 +345,30 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 - [x] Mille modifications au hasard, toutes annulées puis rétablies : note identique à chaque bout (RG-325). Historique borné (RG-326).
 - [x] Copie d'une sélection mixte vers du texte, puis dans une note. Collage de texte qui ressemble à des tâches, puis dans un bloc de code (RG-327, RG-328).
 - [x] Chaque mise en forme sur un mot, au milieu d'un mot, sur plusieurs lignes et sans sélection, dans chaque type de ligne (RG-329, RG-330). Boutons et raccourcis (RG-332).
-- [ ] Chaque marque Markdown tapée, puis annulée. Les exemples de RG-391, un bloc de code et un collage : rien n'est converti (RG-390, RG-391).
-- [ ] `\` devant chaque marque, puis dans `C:\temp`. Réglage désactivé : rien n'est converti (RG-394, RG-395). Coller en texte brut un contenu mis en forme, au clavier et au clic droit (RG-393).
+- [x] Chaque marque Markdown tapée, puis annulée. Les exemples de RG-391, un bloc de code et un collage : rien n'est converti (RG-390, RG-391).
+- [x] `\` devant chaque marque, puis dans `C:\temp`. Réglage désactivé : rien n'est converti (RG-394, RG-395). Coller en texte brut un contenu mis en forme, au clavier et au clic droit (RG-393).
 - [x] Contraste de chaque couleur et de chaque surlignage dans les deux thèmes (RG-331).
 - [x] Imbrication de chaque type dans chaque autre, dix niveaux, puis un onzième refusé (RG-333). `Tab`, `Maj` + `Tab` et `Entrée` dans chaque type (RG-334, RG-335). Raccourcis de début de ligne, puis annulation (RG-336).
-- [ ] Chaque menu au clavier : ouvrir, parcourir, choisir, fermer. Curseur et sélection identiques avant et après (RG-389). Dernier choix refait, retenu à la fermeture, puis enlevé (RG-387, RG-388).
+- [x] Chaque menu au clavier : ouvrir, parcourir, choisir, fermer. Curseur et sélection identiques avant et après (RG-389). Dernier choix refait, retenu à la fermeture, puis enlevé (RG-387, RG-388).
 - [x] Clic au bord de la zone de la flèche, de la case et de chaque bouton de la barre : l'action a lieu. Juste à côté, elle n'a pas lieu (RG-392).
 - [x] Accordéon replié : nombre de lignes, copie, suppression, effacement au bord (RG-337, RG-338). Tâche cochée puis décochée : mise en forme retrouvée (RG-339).
 - [x] « Accordéon » depuis une ligne vide, un texte, un titre ouvert et un titre replié (RG-382). Clic sous la note, qui finit par un accordéon replié, puis deux fois de suite : une seule ligne vide (RG-383).
 - [x] Monter, descendre et supprimer, au bouton puis au clavier, à chaque rang, replié ou non, puis annulation (RG-384, RG-385, RG-386). Trois déplacements de suite, au clavier puis au bouton sans bouger la souris : c'est toujours le même élément, encadré et visible (RG-396).
 - [x] « Aujourd'hui » deux fois, avec un titre renommé, puis après minuit, horloge remplacée (RG-340, RG-341). Hier, demain et une date, dans le bon ordre (RG-380).
 - [x] Vue des tâches : nombre, ordre, accordéon replié, sous-tâche d'une tâche cochée, « Toutes », vide (RG-373, RG-374). Clic, `Échap`, case cochée puis annulée (RG-375, RG-376).
-- [ ] Chaque raccourci avec `Alt`, avec et sans attente. `Ctrl` avec les mêmes lettres ne fait rien (RG-370, RG-371). `Alt Gr`, `Alt` + chiffres et perte de la fenêtre : rien ne s'affiche ni ne se déclenche (RG-372). Chaque choix de touche, désactivé compris (RG-397, RG-398).
-- [ ] Chaque langage, avec un exemple correct et un exemple coupé n'importe où : aucun caractère perdu (RG-342, RG-343). Bloc de 20, puis 21 lignes (RG-344). Agrandir, modifier, réduire (RG-345). Copie exacte (RG-346). Ligne longue (RG-347).
-- [ ] Langage inconnu gardé, code et fichier inchangés par la coloration (RG-378, RG-379).
-- [ ] Adresse reconnue, lien sur un mot, clic, puis sélection sans copie (RG-348, RG-349).
+- [x] Chaque raccourci avec `Alt`, avec et sans attente. `Ctrl` avec les mêmes lettres ne fait rien (RG-370, RG-371). `Alt Gr`, `Alt` + chiffres et perte de la fenêtre : rien ne s'affiche ni ne se déclenche (RG-372). Chaque choix de touche, désactivé compris (RG-397, RG-398).
+- [x] Chaque langage, avec un exemple correct et un exemple coupé n'importe où : aucun caractère perdu (RG-342, RG-343). Bloc de 20, puis 21 lignes (RG-344). Agrandir, modifier, réduire (RG-345). Copie exacte (RG-346). Ligne longue (RG-347).
+- [x] Langage inconnu gardé, code et fichier inchangés par la coloration (RG-378, RG-379).
+- [x] Adresse reconnue, lien sur un mot, clic, puis sélection sans copie (RG-348, RG-349).
 - [x] Ordre de la liste, panneau masqué, onglets ouverts, déplacés et fermés (RG-350, RG-351). Créer, renommer, dupliquer, épingler (RG-352). Plus de 20 Mo ouverts : la plus ancienne est libérée, puis relue (RG-353).
 - [x] Fermer et rouvrir avec chacun des réglages « À la fermeture » des autres outils : les notes sont là, au même endroit (RG-354, RG-355).
 - [x] Délai d'enregistrement en dessous et au-dessus de 5 Mo (RG-356). Arrêt brutal pendant l'écriture, puis disque plein (RG-357). Fichier changé dehors, avec les deux réponses (RG-358). Fichier abîmé et balise inconnue (RG-359).
-- [ ] Notes au hasard, pleines de caractères du format, écrites puis relues à l'identique. Même contrôle avec les fins de ligne de Windows (RG-377). Note d'un format plus ancien (RG-381).
-- [ ] Lecture, enregistrement, recherche et export ralentis exprès : l'interface répond (RG-360).
+- [x] Notes au hasard, pleines de caractères du format, écrites puis relues à l'identique. Même contrôle avec les fins de ligne de Windows (RG-377). Note d'un format plus ancien (RG-381).
+- [x] Lecture, enregistrement, recherche et export ralentis exprès : l'interface répond (RG-360).
 - [x] Supprimer, annuler, restaurer, effacer, vider (RG-361, RG-362). Durée passée, horloge remplacée (RG-363).
-- [ ] Recherche avec accents et majuscules, dans un accordéon replié, puis dans toutes les notes. La corbeille est ignorée (RG-364, RG-365).
-- [ ] Les trois formats, pour la note et la sélection (RG-366, RG-367). Écriture impossible (RG-368).
-- [ ] Chaque limite de taille, juste en dessous et juste au-dessus (RG-369).
+- [x] Recherche avec accents et majuscules, dans un accordéon replié, puis dans toutes les notes. La corbeille est ignorée (RG-364, RG-365).
+- [x] Les trois formats, pour la note et la sélection (RG-366, RG-367). Écriture impossible (RG-368).
+- [x] Chaque limite de taille, juste en dessous et juste au-dessus (RG-369).
 - [x] Un texte repère n'est jamais dans `logs/` (RG-43).
 
 **À la main, sous Windows**
@@ -388,7 +388,7 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 | **1** | Une seule note : éditeur, sélection, mise en forme au mot près, au bouton ou en tapant du Markdown, annulation, coller en texte brut, format et enregistrement (F-64, F-65, F-71, F-81) | Écrire, mettre en forme, fermer, retrouver. Coller 5 Mo | Fait |
 | **2** | Accordéons, avec déplacement et suppression, tâches, puces, « Aujourd'hui » et sa flèche, vue des tâches, raccourcis et leurs réglages, blocs de texte brut et « Agrandir » (F-66, F-67, F-76, F-79, F-80, F-68 sans couleurs) | Tenir mon journal | Fait |
 | **3** | Liste des notes, onglets, épingles, corbeille (F-70, F-72) | Travailler avec plusieurs notes, fermer, reprendre | Fait |
-| **4** | Coloration du code, liens, recherche, export, réglages (F-68, F-69, F-73, F-74, F-75) | Coller du code, retrouver une note, exporter | Prévu |
+| **4** | Coloration du code, liens, recherche, export, réglages (F-68, F-69, F-73, F-74, F-75) | Coller du code, retrouver une note, exporter | Fait |
 
 ## Hors périmètre
 

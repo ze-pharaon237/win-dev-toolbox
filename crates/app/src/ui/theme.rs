@@ -39,6 +39,7 @@ struct Theme {
     text_colors: TextColors,
     highlights: Highlights,
     code: Code,
+    syntax: Syntax,
 }
 
 /// RG-331 : les couleurs d'un texte mis en forme.
@@ -79,6 +80,27 @@ pub struct Code {
     pub fill: Color32,
     #[serde(deserialize_with = "hex_color")]
     pub edge: Color32,
+}
+
+/// RG-343 : la coloration d'un bloc de code.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Syntax {
+    #[serde(deserialize_with = "hex_color")]
+    pub keyword: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub text: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub number: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub comment: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub key: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub function: Color32,
+    /// Un type ou une classe.
+    #[serde(deserialize_with = "hex_color")]
+    pub kind: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -171,6 +193,11 @@ pub fn highlights(visuals: &Visuals) -> &'static Highlights {
 /// RG-329
 pub fn code(visuals: &Visuals) -> &'static Code {
     &shown(visuals).code
+}
+
+/// RG-343
+pub fn syntax(visuals: &Visuals) -> &'static Syntax {
+    &shown(visuals).syntax
 }
 
 fn shown(visuals: &Visuals) -> &'static Theme {

@@ -1,4 +1,5 @@
-//! Le panneau de gauche : « Nouvelle », toutes les notes, puis la corbeille (RG-350, RG-352, RG-414).
+//! Le panneau de gauche : « Nouvelle », « Chercher partout », les notes, puis la corbeille (RG-350, RG-352,
+//! RG-365, RG-414).
 
 use std::time::Duration;
 
@@ -11,11 +12,15 @@ use egui_phosphor::regular as icons;
 
 use super::{
     actions::Action, formatting_bar::LEAST_BUTTON, note_actions::NoteAction, note_menu::NoteMenu,
-    renaming::NamePlace,
+    renaming::NamePlace, search_everywhere::Match,
 };
 use crate::{
     core::i18n::GapTexts,
-    tools::notepad::{NotepadTool, domain::shortcuts::Shortcut, texts::Texts},
+    tools::notepad::{
+        NotepadTool,
+        domain::{search::MOST, shortcuts::Shortcut},
+        texts::Texts,
+    },
     ui::{
         components::{
             icon_button,
@@ -58,6 +63,7 @@ impl NotepadTool {
                 .show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
                     self.show_panel_buttons(ui, texts, actions);
+                    self.everywhere.show(ui, texts);
                     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                         self.show_trash_button(ui, texts, actions);
                         ui.with_layout(Layout::top_down(Align::Min), |ui| {
@@ -78,6 +84,12 @@ impl NotepadTool {
                 if icon_button::discreet(ui, icons::CARET_DOUBLE_LEFT, &texts.hide_notes) {
                     actions.push(Action::Notes(NoteAction::TogglePanel));
                 }
+                // RG-443
+                ui.add_enabled_ui(self.files.is_some(), |ui| {
+                    if icon_button::discreet(ui, icons::FOLDER_OPEN, &texts.open_help) {
+                        actions.push(Action::Notes(NoteAction::Open));
+                    }
+                });
                 let text = format!("{} {}", icons::PLUS, texts.new_note);
                 let size = [ui.available_width(), ui.spacing().interact_size.y];
                 let button = ui.add_sized(size, Button::new(text).truncate());
@@ -97,15 +109,20 @@ impl NotepadTool {
         ui.spacing_mut().item_spacing.y = ROW_GAP;
         let now = Local::now().timestamp();
         let mut changes_in = None;
-        for entry in list.iter() {
-            let id = entry.id;
+        let notes: Vec<_> = list.iter().map(|entry| (entry.id, &*entry.name)).collect();
+        let found = self.everywhere.filter(&notes);
+        let is_empty = found.is_empty() && !notes.is_empty();
+        for (id, matched) in found {
+            let Some(entry) = list.get(id) else { continue };
             if let Some(renaming) = &mut self.renaming
                 && renaming.is_at(id, NamePlace::List)
             {
                 renaming.show(ui, texts, f32::INFINITY, list_row::PADDING, actions);
                 continue;
             }
-            let details = if entry.is_readable {
+            let details = if let Match::Content(count) = matched {
+                texts.results(count, count >= MOST)
+            } else if entry.is_readable {
                 let is_recent = now - entry.modified < RECENT;
                 let at = if is_recent { now } else { entry.modified };
                 let change = if is_recent {
@@ -114,7 +131,11 @@ impl NotepadTool {
                     GapTexts::age_changes_in(at, now)
                 };
                 changes_in = changes_in.into_iter().chain(change).min();
-                texts.modified_at(at, now)
+                let age = texts.modified_at(at, now);
+                match &entry.outside {
+                    Some(_) => texts.outside_file(&age),
+                    None => age,
+                }
             } else {
                 texts.unreadable.clone()
             };
@@ -126,11 +147,16 @@ impl NotepadTool {
                 is_current,
                 is_pinned,
             };
-            let response = ui.push_id(id, |ui| row.show(ui)).inner;
+            let mut response = ui.push_id(id, |ui| row.show(ui)).inner;
+            if let Some(file) = &entry.outside {
+                response = response.on_hover_text(&file.path);
+            }
             // RG-169, RG-352 : le premier clic a déjà ouvert la note.
-            if response.double_clicked() && entry.is_readable {
+            if response.double_clicked() && entry.can_be_renamed() {
                 let action = NoteAction::StartRenaming(id, NamePlace::List);
                 actions.push(Action::Notes(action));
+            } else if response.clicked() && matched != Match::Name {
+                actions.push(Action::Notes(NoteAction::ShowFound(id)));
             } else if response.clicked() && !is_current {
                 actions.push(Action::Notes(NoteAction::Show(id)));
             }
@@ -141,6 +167,11 @@ impl NotepadTool {
                 can_pin: self.files.is_some(),
             };
             menu.show(&response, NamePlace::List, actions);
+        }
+        if self.everywhere.is_waiting() {
+            ui.weak(&texts.searching);
+        } else if is_empty {
+            ui.weak(&texts.nothing_found);
         }
         // RG-350 : l'âge affiché reste juste, même sans rien toucher.
         if let Some(seconds) = changes_in {

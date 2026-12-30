@@ -86,7 +86,10 @@ fn ordinary_characters_stay_as_typed() {
         "``",
         "a **b*",
         "nom__de__variable",
-        "un_nom _mot_",
+        "un_nom",
+        "un_nom_long",
+        "<u></u>",
+        "a > b",
         "C:\\temp",
         "C:\\*.log",
     ] {
@@ -102,6 +105,63 @@ fn code_is_left_alone() {
     assert_eq!(convert(&line, line.text().len()), None);
 }
 
+fn link(typed: &str) -> (String, Vec<(String, String)>) {
+    let line = type_all(typed);
+    let linked = line
+        .parts()
+        .filter_map(|part| Some((part.range, part.link?)));
+    let linked = linked.map(|(range, link)| (line.text()[range].to_owned(), link.to_string()));
+    let linked = linked.collect();
+    (line.text().to_owned(), linked)
+}
+
+// RG-390 : un lien, dès la dernière parenthèse. RG-394 : `\\` l'empêche.
+#[test]
+fn a_typed_link_is_converted() {
+    for (typed, text, shown, address) in [
+        (
+            "un [le mot](https://a.test) ici",
+            "un le mot ici",
+            "le mot",
+            "https://a.test",
+        ),
+        (
+            "[a](https://a.test/b_(c))",
+            "a",
+            "a",
+            "https://a.test/b_(c)",
+        ),
+        ("([a](http://a.test))", "(a)", "a", "http://a.test"),
+    ] {
+        let linked = vec![(shown.to_owned(), address.to_owned())];
+        assert_eq!(link(typed), (text.to_owned(), linked), "{typed}");
+    }
+    for typed in [
+        "[a](b)",
+        "[](https://a.test)",
+        "[ a](https://a.test)",
+        "t[a](https://a.test)",
+    ] {
+        assert_eq!(link(typed), (typed.to_owned(), Vec::new()), "{typed}");
+    }
+    let escaped = link("\\[a](https://a.test)");
+    assert_eq!(escaped, ("[a](https://a.test)".to_owned(), Vec::new()));
+}
+
+// RG-424
+#[test]
+fn an_address_is_never_converted() {
+    for typed in [
+        "https://a.test/*b*",
+        "voir http://a.test/__c__/~~d~~ ",
+        "(https://a.test/`e`)",
+    ] {
+        assert_eq!(result(typed), (typed.to_owned(), Vec::new()), "{typed}");
+    }
+    let (text, styled) = result("**https://a.test**");
+    assert_eq!((text.as_str(), styled.len()), ("https://a.test", 1));
+}
+
 // RG-394
 #[test]
 fn a_backslash_stops_a_mark_then_disappears() {
@@ -115,6 +175,17 @@ fn a_backslash_stops_a_mark_then_disappears() {
     assert_eq!(text, "*un* et deux");
     let expected = vec![("deux".to_owned(), with(Formatting::Italic))];
     assert_eq!(styled, expected);
+}
+
+// RG-439 : le souligné, avec ses balises. RG-394 : `\\` l'empêche.
+#[test]
+fn the_underline_tags_are_converted() {
+    let underlined = ("mot".to_owned(), with(Formatting::Underline));
+    let found = result("un <u>mot</u>");
+    assert_eq!(found, ("un mot".to_owned(), vec![underlined.clone()]));
+    assert_eq!(result("a<u>mot</u>").1, [underlined]);
+    let found = result("un \\<u>mot</u>");
+    assert_eq!(found, ("un <u>mot</u>".to_owned(), Vec::new()));
 }
 
 // RG-336 : au début d'une ligne, et seulement là. RG-394 : `\\` l'empêche.
@@ -148,6 +219,8 @@ fn the_documentation_lists_every_syntax() {
         let quoted = [format!("| `{code}` |"), format!("| `` {code} `` |")];
         assert!(quoted.iter().any(|row| docs.contains(row)), "{mark}");
     }
+    assert!(docs.contains("| `<u>texte</u>` |"));
+    assert!(docs.contains("| `[texte](https://…)` |"));
     let starts = LINE_STARTS.iter().map(|(mark, _)| mark);
     for mark in starts.chain(LINE_KINDS.iter().map(|(mark, _)| mark)) {
         let quoted = [

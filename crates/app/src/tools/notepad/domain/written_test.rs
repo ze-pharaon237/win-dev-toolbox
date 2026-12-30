@@ -6,7 +6,7 @@ use super::{
     outline,
 };
 
-const HEADER: &str = "ngblays-note: 1\nname: a\n---\n";
+const HEADER: &str = "ngblays-note: 2\nname: a\n---\n";
 
 pub fn lines(body: &str) -> Lines {
     let note = note_format::read(format!("{HEADER}{body}").as_bytes());

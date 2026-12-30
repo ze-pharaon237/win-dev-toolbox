@@ -120,7 +120,11 @@ fn a_block_is_changed_in_the_whole_space() {
     bench.scroll(place, -150.0);
     let line = bench.note().editor.top_line();
     bench.click("Agrandir");
-    assert!(bench.has("java") && bench.has("30 lignes") && !bench.has("Gras"));
+    assert!(
+        bench.has(&format!("Java {}", icons::CARET_DOWN))
+            && bench.has("30 lignes")
+            && !bench.has("Gras")
+    );
     // Tout le bloc, sans la limite de 20 lignes, et rien d'autre de la note.
     bench.press(CTRL, Key::A);
     let copied = bench.copied_by(Input::Copy).expect("a text");
@@ -132,7 +136,7 @@ fn a_block_is_changed_in_the_whole_space() {
     bench.press(Modifiers::NONE, Key::Enter);
     bench.press(Modifiers::NONE, Key::Enter);
     bench.press(Modifiers::NONE, Key::Escape);
-    let expected = body.replace("```java\ncode", "```java\n**X**     code");
+    let expected = body.replace("```java\ncode", "```java\n**X**   code");
     let expected = expected.replace("```\nfin", "\n\n```\nfin");
     assert_eq!(bench.body(), expected);
     assert_eq!(bench.note().editor.top_line(), line);

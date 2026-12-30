@@ -18,15 +18,19 @@ use eframe::egui::{
 use self::{
     line_buttons::{HeldMove, LineAction, LineButtons},
     line_layout::{LineLayout, Piece},
+    link_click::ClickedLink,
     scroll::{Scroll, Shown},
 };
 use crate::{
     tools::notepad::{
         domain::{
+            code_colors::CodeLanguage,
+            code_indent::CodeIndent,
             copied_text::CopiedText,
             editing::{Direction, Editing, Selection},
             note_text::Place,
             outline,
+            search::Found,
             shortcuts::HeldKey,
         },
         texts::Texts,
@@ -36,10 +40,13 @@ use crate::{
 
 mod card_frames;
 mod context_menu;
+mod found_marks;
 mod keyboard;
 mod line_buttons;
+mod line_colors;
 mod line_layout;
 mod line_room;
+mod link_click;
 mod mouse;
 mod scroll;
 mod scroll_bar;
@@ -73,6 +80,12 @@ pub struct NoteEditor {
     /// RG-396
     held_move: Option<HeldMove>,
     moved: Option<Moved>,
+    /// Ce que la page doit faire, trouvé au clavier ou sur un lien.
+    request: Option<NoteRequest>,
+    /// RG-389 : le menu des langages est ouvert, et reçoit le clavier.
+    is_menu_open: bool,
+    /// RG-432 : celui du dernier clic droit.
+    menu_link: Option<ClickedLink>,
 }
 
 /// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
@@ -91,6 +104,29 @@ pub enum NoteRequest {
     Removed,
     /// RG-346
     CodeCopied,
+    /// RG-349
+    LinkCopied,
+    /// RG-369
+    PasteRefused,
+    /// RG-425 : le bouton reprendra ce langage.
+    LanguageChosen(CodeLanguage),
+    /// RG-441
+    IndentChosen(CodeIndent),
+    /// RG-442 : à cette ligne du bloc.
+    JsonIncorrect(usize),
+}
+
+/// Ce que les réglages et la recherche changent dans la note.
+#[derive(Clone, Copy)]
+pub struct EditorOptions<'a> {
+    /// RG-398
+    pub move_key: HeldKey,
+    /// RG-395
+    pub converts_markdown: bool,
+    /// RG-369 : en octets.
+    pub size_limit: Option<usize>,
+    /// RG-426 : dans l'ordre de la note.
+    pub found: &'a [Found],
 }
 
 /// Ce qui ne change pas pendant une image.
@@ -134,7 +170,16 @@ impl NoteEditor {
         self.takes_focus = true;
     }
 
-    /// `move_key` : RG-398.
+    /// Amène le curseur à l'écran, sans prendre le clavier à la barre de recherche.
+    pub fn reveal_cursor(&mut self) {
+        self.follows_cursor = true;
+    }
+
+    /// Un champ de la page va prendre le clavier.
+    pub fn leave_focus(&mut self) {
+        self.takes_focus = false;
+    }
+
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -142,7 +187,7 @@ impl NoteEditor {
         editing: &mut Editing,
         copied: &mut CopiedText,
         texts: &Texts,
-        move_key: HeldKey,
+        options: EditorOptions<'_>,
     ) -> Option<NoteRequest> {
         let id = Id::unique("note_editor");
         let inside = area.shrink(1.0);
@@ -167,6 +212,10 @@ impl NoteEditor {
         }
         self.layout
             .set_width(text.width().max(1.0), ui.pixels_per_point());
+        // Pas pendant que je sélectionne à la souris : le texte bougerait sous elle.
+        if !ui.input(|input| input.pointer.any_down()) && editing.close_left_block() {
+            self.follows_cursor = true;
+        }
         self.follow_text(editing);
 
         if response.contains_pointer() {
@@ -185,7 +234,9 @@ impl NoteEditor {
                 escape: false,
             };
             ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
-            self.handle_keyboard(ui, &filter, view, editing, copied, move_key);
+            if !self.is_menu_open {
+                self.handle_keyboard(ui, &filter, view, editing, copied, options);
+            }
         }
         // Avant de choisir les lignes à afficher : « Couper » peut en faire disparaître.
         response.context_menu(|ui| self.show_menu(ui, editing, copied, texts));
@@ -193,14 +244,22 @@ impl NoteEditor {
             let (piece, caret) = self.caret(ui, editing.selection().cursor);
             self.scroll.reveal(ui, &mut self.layout, piece, caret, view);
         }
+        if self.layout.read_colors(editing.text()) {
+            ui.ctx().request_repaint();
+        }
         let shown = self.scroll.settle(ui, &mut self.layout, view + PADDING);
         self.follow_held_move(ui);
         let buttons = LineButtons::new(ui, field, &frame, &shown, self, editing);
+        self.is_menu_open = buttons.is_menu_open();
         self.handle_mouse(ui, &response, &frame, &shown, &buttons, editing);
+        self.handle_links(ui, &response, &frame, &shown, &buttons, editing);
         let action = self.clicked_action(ui, &response, &buttons);
 
         let has_focus = ui.memory(|memory| memory.has_focus(id));
-        self.paint(ui, area, &frame, &shown, &buttons, editing, has_focus);
+        let found = options.found;
+        self.paint(
+            ui, area, &frame, &shown, &buttons, editing, found, has_focus,
+        );
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::MultilineTextInput, true, &texts.note);
             // Ce qui est affiché, et non toute la note : elle peut faire plusieurs Mo.
@@ -214,7 +273,8 @@ impl NoteEditor {
             self.acted(ui);
             ui.ctx().request_repaint();
         }
-        self.apply(ui, action?, editing)
+        let request = action.and_then(|action| self.apply(ui, action, editing));
+        request.or(self.request.take())
     }
 
     /// RG-396 : dès que la souris bouge, un clic revient à ce qui est dessous.
@@ -271,6 +331,21 @@ impl NoteEditor {
                 return Some(NoteRequest::CodeCopied);
             }
             LineAction::Enlarge(line) => return Some(NoteRequest::Enlarge(line)),
+            // Le menu s'ouvre tout seul.
+            LineAction::PickLanguage(_) | LineAction::PickIndent(_) => {}
+            LineAction::SetIndent(line, indent) => {
+                editing.set_indent(line, indent);
+                return Some(NoteRequest::IndentChosen(indent));
+            }
+            LineAction::FormatJson(line) => {
+                if let Err(line) = editing.format_json(line) {
+                    return Some(NoteRequest::JsonIncorrect(line));
+                }
+            }
+            LineAction::SetLanguage(line, language) => {
+                editing.set_language(line, language);
+                return Some(NoteRequest::LanguageChosen(language));
+            }
         }
         None
     }
@@ -358,6 +433,7 @@ impl NoteEditor {
         shown: &[Shown],
         buttons: &LineButtons,
         editing: &Editing,
+        found: &[Found],
         has_focus: bool,
     ) {
         let visuals = ui.visuals();
@@ -379,6 +455,7 @@ impl NoteEditor {
             card_frames::paint(&painter, visuals, frame, layout, text, shown, moved);
             line_buttons::paint_marks(ui, &painter, frame, shown, self, editing);
         }
+        self.paint_found(&painter, visuals, frame, shown, found);
         let selection = editing.selection();
         for piece in shown {
             let origin = frame.text.min + piece.text;

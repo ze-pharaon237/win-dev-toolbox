@@ -16,6 +16,7 @@ pub struct BriefMessage {
     text: String,
     /// En secondes, à l'horloge d'egui.
     end: f64,
+    is_error: bool,
 }
 
 impl BriefMessage {
@@ -23,11 +24,20 @@ impl BriefMessage {
         Self::lasting(ctx, text, DURATION)
     }
 
+    /// Ce que je viens de demander n'a pas pu se faire.
+    pub fn error(ctx: &Context, text: &str) -> Self {
+        Self {
+            is_error: true,
+            ..Self::new(ctx, text)
+        }
+    }
+
     /// `duration` : en secondes.
     pub fn lasting(ctx: &Context, text: &str, duration: f64) -> Self {
         Self {
             text: text.to_owned(),
             end: ctx.input(|input| input.time) + duration,
+            is_error: false,
         }
     }
 
@@ -48,7 +58,11 @@ impl BriefMessage {
         }
         ctx.request_repaint_after(Duration::from_secs_f64(left));
         let visuals = ctx.global_style().visuals.clone();
-        let color = theme::success(&visuals);
+        let (icon, color) = if self.is_error {
+            (icons::X_CIRCLE, visuals.error_fg_color)
+        } else {
+            (icons::CHECK, theme::success(&visuals))
+        };
         let frame = Frame::new()
             .fill(visuals.window_fill)
             .stroke((1.0, color))
@@ -63,7 +77,7 @@ impl BriefMessage {
             .show(ctx, |ui| {
                 frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(icons::CHECK).color(color));
+                        ui.label(RichText::new(icon).color(color));
                         ui.label(&self.text);
                         if let Some(button) = button {
                             is_clicked = ui.button(button).clicked();

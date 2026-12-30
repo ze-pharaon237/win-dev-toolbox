@@ -1,8 +1,9 @@
 use super::*;
 use crate::tools::notepad::domain::{
+    code_colors::CodeLanguage,
     copied_text::{CopiedText, whole},
     history::LIMIT,
-    markdown::LINE_KINDS,
+    markdown::{LINE_KINDS, LINE_STARTS, MARKS},
     random_test::{PIECES, Random},
     style::{Formatting, Highlight, Size, TextColor},
     written_test::{assert_levels, lines, written},
@@ -155,14 +156,14 @@ fn a_thousand_random_changes_can_be_undone_and_redone() {
                 editing.paste(CopiedText::default().paste(&pasted, false));
             }
             6 => editing.change_level(random.below(2) == 0),
-            7 => editing.toggle_kind(&LINE_KINDS[random.below(2)].1),
+            7 => editing.toggle_kind(&LINE_KINDS[random.below(3)].1),
             8 => editing.add_accordion(),
             9 => {
                 let direction = random.pick(&[Direction::Up, Direction::Down]);
                 editing.move_element(line, direction);
             }
             10 => editing.toggle_done(line),
-            11 => editing.toggle_code_block(),
+            11 => editing.toggle_code_block(CodeLanguage::Plain),
             12 if random.below(4) == 0 => editing.remove_element(line),
             13 => {
                 let copied = editing.selected_lines();
@@ -350,6 +351,19 @@ fn a_markdown_conversion_is_undone_first() {
         editing.undo();
         assert_eq!(whole(editing.text()), "");
     }
+
+    // Chaque marque, un lien compris.
+    let marked = MARKS.map(|(mark, _)| format!("{mark}mot{mark}"));
+    let starts = LINE_STARTS.map(|(mark, _)| mark.to_owned());
+    let underline = "<u>mot</u>".to_owned();
+    let link = "[mot](https://a.test)".to_owned();
+    for typed in marked.into_iter().chain(starts).chain([underline, link]) {
+        let mut editing = editing("");
+        editing.type_text(&typed);
+        assert_ne!(whole(editing.text()), typed);
+        editing.undo();
+        assert_eq!(whole(editing.text()), typed);
+    }
 }
 
 // RG-327 : ce qui est copié ici revient avec sa mise en forme. RG-393 : sauf en texte brut.
@@ -394,4 +408,48 @@ fn an_old_position_is_brought_back_into_the_text() {
     assert_eq!(nearest(0, 1), Place::new(0, 0));
     assert_eq!(nearest(0, 9), Place::new(0, 2));
     assert_eq!(nearest(7, 0), Place::new(1, 1));
+}
+
+// RG-440 : du Markdown collé est mis en forme, et `Ctrl` + `Z` rend le texte tel quel.
+#[test]
+fn pasted_markdown_is_formatted() {
+    for (before, at, pasted, expected) in [
+        (
+            "",
+            0,
+            "# un\n- **deux**\nfin",
+            "<s:title>un</s>\n- **deux**\nfin\n",
+        ),
+        ("", 0, "- un", "- un\n"),
+        ("- ", 0, "- un\n- deux", "- un\n- deux\n"),
+        // Au milieu d'une ligne : les marques d'un début de ligne attendent la suivante.
+        ("avant après", 6, "- *un*", "avant \\- *un*après\n"),
+        (
+            "avant après",
+            6,
+            "- un\n- deux",
+            "avant \n- un\n- deuxaprès\n",
+        ),
+        (
+            "avant après",
+            6,
+            "```\na_b_\n```",
+            "avant \n```\na_b_\n```\naprès\n",
+        ),
+    ] {
+        let mut editing = Editing::new(lines(before));
+        editing.select(Selection::at(Place::new(0, at)));
+        let old = editing.text().lines().clone();
+        let plain: Lines = pasted
+            .split('\n')
+            .map(|text| Arc::new(Line::plain(text)))
+            .collect();
+        editing.paste_markdown(plain);
+        let expected = lines(&expected.replace("avant \\-", "avant -"));
+        assert_eq!(*editing.text().lines(), expected, "{pasted}");
+        editing.undo();
+        assert!(whole(editing.text()).contains(pasted), "{pasted}");
+        editing.undo();
+        assert_eq!(*editing.text().lines(), old, "{pasted}");
+    }
 }

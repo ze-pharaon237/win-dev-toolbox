@@ -11,6 +11,8 @@ journal = "Journal"
 empty_note = "Write here. Type “[]” then a space for a task, “>” for an accordion. The “?” button shows the rest."
 opening = "Opening…"
 paste_plain = "Paste as plain text"
+copy_address = "Copy the address"
+copy_link_text = "Copy the text"
 
 # Liste, onglets et corbeille
 new_note = "New"
@@ -35,6 +37,7 @@ restore = "Restore"
 erase = "Erase"
 one_day_left = "Erased in {count} day"
 days_left = "Erased in {count} days"
+kept_forever = "Kept with no time limit"
 cancel = "Cancel"
 delete_pinned_title = "Delete this pinned note?"
 delete_pinned = "“{name}” will go to the trash."
@@ -91,6 +94,7 @@ months = ["January", "February", "March", "April", "May", "June", "July", "Augus
 accordion = "Accordion"
 task = "Task"
 bullet = "Bullet"
+quote = "Quote"
 code_block = "Code block"
 empty_title = "Title"
 fold = "Collapse: {title}"
@@ -102,13 +106,68 @@ removed = "Accordion deleted"
 undo = "Undo"
 one_line = "{count} line"
 lines = "{count} lines"
-plain_text = "Plain text"
+languages = ["Plain text", "Batch", "C", "C++", "C#", "CSS", "Diff", "Go", "Groovy", "HTML", "Java", "JavaScript", "JSON", "Makefile", "Markdown", "PHP", "Properties", "Python", "Ruby", "Rust", "Shell", "SQL", "TypeScript", "XML", "YAML"]
+choose_language = "Choose the language"
+language_of_block = "Block language"
 copy_code = "Copy"
 code_copied = "Code copied"
+tab_size = "Tab: {size}"
+indents = ["1 space", "2 spaces", "3 spaces", "4 spaces", "8 spaces", "Tab character"]
+format_json = "Format"
+json_incorrect = "Incorrect JSON on line {line}: nothing changed"
 enlarge = "Enlarge"
 reduce = "Reduce (Esc)"
 show_lines = "Show all {count} lines"
 show_fewer = "Show only {count} lines"
+
+# Liens
+link = "Link"
+link_address = "Address"
+link_text = "Text to show (empty: the address)"
+link_help = "An address starts with http:// or https://, without spaces."
+link_put = "Apply"
+link_remove = "Remove the link"
+link_copied = "Link copied"
+
+# Recherche
+search = "Search this note"
+previous_result = "Previous result (Shift + Enter)"
+next_result = "Next result (Enter)"
+close_search = "Close the search (Esc)"
+searching = "Searching…"
+one_result = "{count} result"
+results = "{count} results"
+result_of = "{current} of {count}"
+search_everywhere = "Search all notes"
+nothing_found = "No note contains this text."
+
+# Export
+export = "Export"
+export_title = "Export “{name}”"
+whole_note = "The whole note"
+selection = "The selection"
+markdown_format = "Markdown (.md)"
+markdown_help = "Keeps accordions, as headings, checkboxes, bullets, quotes, code, links and underline. Loses colors, highlights and sizes."
+text_format = "Text (.txt)"
+text_help = "Keeps the text, the indentation and the checkboxes. Loses all formatting and the link addresses."
+json_format = "JSON (.json)"
+json_help = "Keeps everything, for another program."
+choose_place = "Choose the location…"
+exported = "Note exported: {name}"
+export_failed = "The note could not be exported. Check the free space and the permissions of the chosen folder, then try again."
+open = "Open"
+open_help = "Open a .md or .txt file"
+openable_files = "Markdown or text"
+open_title = "Open “{name}”"
+import_copy = "Import a copy into my notes"
+import_copy_help = "The original file will never be changed."
+open_in_place = "Edit the file itself"
+open_in_place_markdown = "Saved automatically, in the same place. No colors, highlights, sizes or accordions: Markdown has none."
+open_in_place_text = "Saved automatically, in the same place. As plain text, with no formatting."
+open_in_place_on_network = "Not possible on the network: import a copy."
+outside_file = "File, {age}"
+leave_list = "Remove from the list"
+paste_refused = "Paste refused: the note would exceed {count} MB. This limit can be changed in the Notepad settings."
 
 # Vue des tâches
 to_do = "{count} to do"
@@ -125,6 +184,26 @@ alt = "Alt"
 ctrl = "Ctrl"
 shift = "Shift"
 held_key = "{key} + the letter shown"
+yes = "Yes"
+no = "No"
+size_limit = "Maximum note size"
+size_limit_help = "Beyond it, a paste is refused. Expect about 4 MB of RAM per MB of text"
+short_block = "Lines shown of a code block"
+short_block_help = "A longer block is cut, with a button to show it all"
+lines_shown = "{count}"
+all_lines = "All"
+megabytes = "{count} MB"
+no_limit = "No limit"
+converts = "Format as you type"
+converts_help = "Such as **bold** or “[]” for a task. Buttons and shortcuts always work"
+trash_kept = "Keep deleted notes"
+trash_kept_help = "After that, they are erased for good"
+days = "{count} days"
+always = "Always"
+notes_folder = "Notes folder"
+notes_in_folder = "session/notes · {count} notes · {size}"
+one_note_in_folder = "session/notes · {count} note · {size}"
+open_folder = "Open the folder"
 shortcut_key = "Shortcut key"
 shortcut_key_help = "Hold it with a letter, such as J for “Today”. Held alone, it shows the letters"
 shortcuts_off = "Off"
@@ -140,7 +219,7 @@ gestures = [
     ["Tab", "Put the line inside the one above"],
     ["Shift + Tab", "Go up one level, for example to leave an accordion"],
     ["Enter, twice in a row", "End a list, or leave a code block"],
-    ["Backspace, at the start of a line", "Remove its checkbox, bullet or arrow"],
+    ["Backspace, at the start of a line", "Remove its checkbox, bullet, bar or arrow"],
     ["{move_key} + up or down arrow", "Move the line or accordion under the cursor"],
     ["Click below the note", "Write below the last accordion"],
     ["Mouse over an accordion title", "Show its buttons: move up, move down, delete"],
@@ -148,12 +227,14 @@ gestures = [
     ["{key} + N", "Create a note"],
     ["{key} + Shift + the letter", "Open the menu next to the button"],
     ["Arrows, Enter or Escape, in a menu", "Browse, choose or close"],
+    ["A letter, in a menu", "Go to the next choice that starts with it"],
     ["Color or highlight button", "Apply the last choice, or remove it if already there"],
+    ["Click on a link", "Copy its address"],
     ["Ctrl + Shift + V", "Paste as plain text"],
     ["Click on “to do”", "See only the tasks. Click one to go to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
     ["Double-click on the name of a note", "Rename it, in the list or in its tab"],
-    ["Right-click on a note or a tab", "Rename, duplicate, pin or delete"],
+    ["Right-click on a note or a tab", "Rename, duplicate, export, pin or delete"],
     ["Tab dragged with the mouse", "Change the order of the tabs"],
 ]
 gesture_notes = [
@@ -164,9 +245,9 @@ typed = "You type"
 obtained = "You get"
 sample = "text"
 unchanged = "Nothing changes"
-line_start_help = "“#”, “[]”, “-” and “>” go at the start of a line, followed by a space."
+line_start_help = "“#”, “[]”, “-”, “>” and “>>” go at the start of a line, followed by a space."
 mark_help = "A mark must touch the word. A “\\” right before it stops it."
-undo_help = "Ctrl + Z right after gives back the typed characters. Pasted text is never converted."
+undo_help = "Ctrl + Z right after brings back what you typed. After pasting, it brings back the raw text."
 
 # Barre du bas
 saved = "Saved"
@@ -188,5 +269,7 @@ take_file_help = "What you wrote here since then is lost"
 not_a_note = "The note file is unreadable. It was left untouched, in session/notes."
 newer_note = "This note comes from a newer version of the app. It was left untouched. Update the app to read it."
 unreachable_note = "The note file could not be read. It was left untouched, in session/notes."
+not_text = "This file is not UTF-8 text. It was left untouched."
+unreachable_file = "This file could not be read. It may have been moved, deleted or protected."
 closing = "Notepad: a note is not saved ({reason}). Its last changes will be lost."
 closing_many = "Notepad: {count} notes are not saved. Their last changes will be lost."

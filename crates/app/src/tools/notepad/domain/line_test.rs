@@ -58,3 +58,18 @@ fn common_ends_see_text_and_style() {
     let (start, end) = styled.common_ends(&longer);
     assert!(start <= 4 && end <= 3, "{start} {end}");
 }
+
+// RG-348 : un lien suit ses caractères, et compte dans la comparaison de deux lignes.
+#[test]
+fn a_link_follows_its_characters() {
+    let address: Address = "https://a.test".into();
+    let plain = Line::plain("un mot ici");
+    let linked = plain.linked(3..6, Some(&address));
+    assert_ne!(linked, plain);
+    assert_eq!(linked.linked(0..10, None), plain);
+    assert_eq!(linked.link_at(5), Some((3..6, &address)));
+    assert_eq!(linked.slice(4..10).link_at(0), Some((0..2, &address)));
+    let mut joined = linked.slice(0..4);
+    joined.append(&linked.slice(4..10));
+    assert_eq!(joined, linked);
+}

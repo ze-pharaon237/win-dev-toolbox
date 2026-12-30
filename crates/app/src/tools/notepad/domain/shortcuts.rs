@@ -47,13 +47,18 @@ pub enum Shortcut {
     Accordion,
     Task,
     Bullet,
+    Quote,
     CodeBlock,
+    CodeMenu,
+    Link,
+    Search,
+    Export,
     TasksLeft,
     NewNote,
 }
 
 impl Shortcut {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 23] = [
         Self::Today,
         Self::DayMenu,
         Self::SizeMenu,
@@ -69,7 +74,12 @@ impl Shortcut {
         Self::Accordion,
         Self::Task,
         Self::Bullet,
+        Self::Quote,
         Self::CodeBlock,
+        Self::CodeMenu,
+        Self::Link,
+        Self::Search,
+        Self::Export,
         Self::TasksLeft,
         Self::NewNote,
     ];
@@ -88,7 +98,12 @@ impl Shortcut {
             Self::Accordion => 'O',
             Self::Task => 'T',
             Self::Bullet => 'P',
-            Self::CodeBlock => 'E',
+            // Comme « guillemets ». Le C est celui de « Copier » quand la touche est `Ctrl`.
+            Self::Quote => 'G',
+            Self::CodeBlock | Self::CodeMenu => 'E',
+            Self::Link => 'K',
+            Self::Search => 'F',
+            Self::Export => 'S',
             Self::TasksLeft => 'R',
             Self::NewNote => 'N',
         }
@@ -96,7 +111,10 @@ impl Shortcut {
 
     /// RG-387 : `Maj` en plus ouvre le menu du même bouton.
     pub fn has_shift(self) -> bool {
-        matches!(self, Self::DayMenu | Self::ColorMenu | Self::HighlightMenu)
+        matches!(
+            self,
+            Self::DayMenu | Self::ColorMenu | Self::HighlightMenu | Self::CodeMenu
+        )
     }
 
     pub fn find(letter: char, has_shift: bool) -> Option<Self> {

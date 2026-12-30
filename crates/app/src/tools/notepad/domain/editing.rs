@@ -4,10 +4,12 @@
 use std::sync::Arc;
 
 use super::{
+    code_indent::CodeIndent,
     history::{Group, History, Splice},
     line::Line,
-    line_kind::LineKind,
+    line_kind::{CodeLine, LineKind},
     markdown,
+    markdown_reader::{self, marks},
     note_text::{Lines, NoteText, Place},
     outline,
     style::Style,
@@ -18,10 +20,12 @@ mod accordions;
 mod code_blocks;
 mod days;
 mod formatting;
+mod link;
 mod selecting;
 mod structure;
 
 pub use accordions::Direction;
+pub use link::LinkHere;
 
 #[cfg(test)]
 #[path = "editing_test.rs"]
@@ -76,6 +80,12 @@ pub struct Editing {
     revision: u64,
     /// RG-345 : un bloc de code agrandi. Toutes ses lignes restent du code.
     is_code_only: bool,
+    /// RG-433 : le long bloc qui commence à cette ligne s'est ouvert pour le curseur.
+    opened_block: Option<usize>,
+    /// RG-441
+    new_indent: CodeIndent,
+    /// RG-446 : un fichier Markdown modifié sur place.
+    is_markdown_only: bool,
 }
 
 impl Editing {
@@ -88,6 +98,9 @@ impl Editing {
             splices: Vec::new(),
             revision: 0,
             is_code_only: false,
+            opened_block: None,
+            new_indent: CodeIndent::default(),
+            is_markdown_only: false,
         }
     }
 
@@ -99,6 +112,11 @@ impl Editing {
     /// `history` : celui du même texte, avant qu'il ne quitte la mémoire.
     pub fn with_history(self, history: History) -> Self {
         Self { history, ..self }
+    }
+
+    /// RG-446 : ce que le Markdown n'a pas n'entre plus dans ce texte.
+    pub fn keep_to_markdown(&mut self) {
+        self.is_markdown_only = true;
     }
 
     pub fn text(&self) -> &NoteText {
@@ -123,11 +141,21 @@ impl Editing {
     pub fn type_text(&mut self, typed: &str) {
         // Un clavier peut donner deux caractères d'un coup, comme « ~~ » avec une touche morte.
         for letter in typed.chars().filter(|letter| !letter.is_control()) {
+            self.type_as_is(letter.encode_utf8(&mut [0; 4]));
+            self.convert_markdown();
+        }
+    }
+
+    /// RG-395 : sans rien convertir.
+    pub fn type_as_is(&mut self, typed: &str) {
+        for letter in typed.chars().filter(|letter| !letter.is_control()) {
             let style = self.style_here();
             let line = Line::styled(letter.encode_utf8(&mut [0; 4]), style);
+            // RG-423 : au milieu d'un lien, elle en fait partie.
+            let link = self.link_around();
+            let line = line.linked(0..line.text().len(), link.as_ref());
             self.replace_selection(vec![Arc::new(line)], Some(Group::Typing));
             self.typing_style = Some(style);
-            self.convert_markdown();
         }
     }
 
@@ -138,41 +166,137 @@ impl Editing {
             return;
         };
         let after = Selection::at(Place::new(line, conversion.at));
-        self.replace_lines(line, 1, vec![Arc::new(conversion.line)], None, after);
+        let mut converted = conversion.line;
+        if self.is_markdown_only && matches!(converted.kind(), LineKind::Accordion(_)) {
+            // Une citation dans une citation, comme dans tout Markdown.
+            let level = converted.level();
+            converted = converted.with(LineKind::Quote, level);
+        }
+        if let LineKind::Code(code) = converted.kind() {
+            let kind = LineKind::Code(CodeLine {
+                indent: self.new_indent,
+                ..code.clone()
+            });
+            let level = converted.level();
+            converted = converted.with(kind, level);
+        }
+        self.replace_lines(line, 1, vec![Arc::new(converted)], None, after);
         self.typing_style = Some(conversion.style);
     }
 
+    /// RG-369 : la taille de la note après ce collage. Un retour à la ligne compte pour un octet.
+    pub fn size_after_paste(&self, lines: &Lines) -> usize {
+        let selected = NoteText::new(self.selected_lines());
+        let pasted = NoteText::new(lines.clone());
+        self.text.size() - selected.size() + pasted.size()
+    }
+
     /// RG-327, RG-328 : `lines` arrive avec sa propre mise en forme, ou sans aucune.
-    pub fn paste(&mut self, mut lines: Lines) {
+    pub fn paste(&mut self, lines: Lines) {
+        let takes_kind = self.is_on_empty_text();
+        let (first, rest, lines) = self.placed(lines, takes_kind);
+        self.replace_around(first, &rest, lines, None);
+    }
+
+    fn is_on_empty_text(&self) -> bool {
+        let (first, rest) = self.around_selection();
+        first.text().is_empty() && rest.text().is_empty() && *first.kind() == LineKind::Text
+    }
+
+    /// Les lignes à coller, telles qu'elles seront ici, avec ce qui les entoure. `takes_kind` : la première
+    /// garde son type.
+    fn placed(&self, mut lines: Lines, takes_kind: bool) -> (Line, Line, Lines) {
         let (mut first, rest) = self.around_selection();
         if first.kind().is_code() {
             let kind = first.kind().next();
             for line in &mut lines {
                 *line = Arc::new(Line::plain(line.text()).with(kind.clone(), first.level()));
             }
-        } else if lines.len() > 1 {
-            let is_empty = first.text().is_empty() && rest.text().is_empty();
-            if is_empty && *first.kind() == LineKind::Text {
-                // La première ligne collée garde son type.
-                let by = i16::from(first.level()) - i16::from(lines[0].level());
-                lines = outline::shifted(&lines, by);
-                first = Line::empty(lines[0].kind().clone(), lines[0].level());
-            } else {
-                if lines[0].kind().is_code() {
-                    lines.insert(0, Arc::default());
-                }
-                let level = self.level_below(self.selection.start().line);
-                let highest = lines[1..].iter().map(|line| line.level()).min();
-                let by = i16::from(level) - i16::from(highest.unwrap_or_default());
-                lines = outline::shifted(&lines, by);
-            }
-            // Ce qui suivait le curseur n'entre pas dans un bloc de code.
-            if lines.last().is_some_and(|last| last.kind().is_code()) && !rest.text().is_empty() {
-                let level = lines[lines.len() - 1].level();
-                lines.push(Arc::new(Line::empty(LineKind::Text, level)));
-            }
+            return (first, rest, lines);
         }
-        self.replace_around(first, &rest, lines, None);
+        if takes_kind {
+            let by = i16::from(first.level()) - i16::from(lines[0].level());
+            lines = outline::shifted(&lines, by);
+            first = Line::empty(lines[0].kind().clone(), lines[0].level());
+        } else if lines.len() > 1 {
+            if lines[0].kind().is_code() {
+                lines.insert(0, Arc::default());
+            }
+            let level = self.level_below(self.selection.start().line);
+            let highest = lines[1..].iter().map(|line| line.level()).min();
+            let by = i16::from(level) - i16::from(highest.unwrap_or_default());
+            lines = outline::shifted(&lines, by);
+        }
+        // Ce qui suivait le curseur n'entre pas dans un bloc de code.
+        if lines.last().is_some_and(|last| last.kind().is_code()) && !rest.text().is_empty() {
+            let level = lines[lines.len() - 1].level();
+            lines.push(Arc::new(Line::empty(LineKind::Text, level)));
+        }
+        (first, rest, lines)
+    }
+
+    /// RG-440 : un texte venu d'ailleurs, lu comme du Markdown. Deux actions : `Ctrl` + `Z` rend le texte
+    /// tel qu'il était.
+    pub fn paste_markdown(&mut self, plain: Lines) {
+        if self.is_in_code() {
+            return self.paste(plain);
+        }
+        let texts: Vec<&str> = plain.iter().map(|line| line.text()).collect();
+        let (lines, takes_kind) = self.read_markdown(&texts.join("\n"));
+        let (first, rest, lines) = self.placed(lines, takes_kind);
+        let (new, cursor) = self.joined(first, &rest, lines);
+
+        let start = self.selection.start().line;
+        self.paste(plain);
+        let pasted = start..self.selection.cursor.line + 1;
+        if self.text.lines()[pasted.clone()] != new[..] {
+            let after = Selection::at(cursor);
+            self.replace_lines(start, pasted.len(), new, None, after);
+        }
+    }
+
+    /// Rend aussi vrai si la première ligne garde son type : elle arrive sur une ligne vide.
+    fn read_markdown(&self, text: &str) -> (Lines, bool) {
+        let (first, rest) = self.around_selection();
+        let is_empty = first.text().is_empty() && rest.text().is_empty();
+        if !is_empty && !text.contains('\n') {
+            // Au milieu d'une ligne, « - » ou « # » n'est pas une marque.
+            let line = marks::read(text, Style::default());
+            let whole = 0..line.text().len();
+            let line = line.with_addresses_linked(&whole).unwrap_or(line);
+            return (vec![Arc::new(line)], false);
+        }
+        let elements = markdown_reader::read(text);
+        let starts_block = elements[0].before > 0;
+        let lines = elements.into_iter().flat_map(|element| element.lines);
+        let mut lines: Lines = lines.map(Arc::new).collect();
+        let has_kind = *lines[0].kind() != LineKind::Text;
+        // Une puce collée sur une puce vide n'en fait qu'une.
+        let takes_kind = is_empty
+            && match first.kind() {
+                LineKind::Text => true,
+                LineKind::Accordion(_) | LineKind::Code(_) => false,
+                LineKind::Task { .. } | LineKind::Bullet | LineKind::Quote => has_kind,
+            };
+        if !takes_kind && (starts_block || has_kind) {
+            lines.insert(0, Arc::default());
+        }
+        (lines, takes_kind)
+    }
+
+    /// `Entrée`, avec un lien sur l'adresse que je viens de taper (RG-423).
+    pub fn start_line_and_link(&mut self) {
+        let Place { line, at } = self.selection.cursor;
+        let has_selection = !self.selection.is_empty();
+        self.start_line();
+        if has_selection || line == self.selection.cursor.line {
+            return;
+        }
+        if let Some(linked) = self.text.line(line).with_word_linked(at) {
+            let style = self.typing_style;
+            self.replace_lines(line, 1, vec![Arc::new(linked)], None, self.selection);
+            self.typing_style = style;
+        }
     }
 
     /// `Retour arrière` et `Suppr`.
@@ -184,7 +308,9 @@ impl Editing {
             if is_backward && cursor.at == 0 && self.leaves_kind(cursor.line) {
                 return;
             }
-            let reached = self.reached(reach);
+            let reached = self
+                .erased_indent(reach)
+                .unwrap_or_else(|| self.reached(reach));
             if reached == cursor || (reached.line != cursor.line && !self.can_join(reached.line)) {
                 return;
             }
@@ -193,6 +319,17 @@ impl Editing {
             self.selection.anchor = reached;
         }
         self.erase_selection(group);
+    }
+
+    /// RG-441 : dans le retrait d'une ligne de code, `Retour arrière` l'enlève en entier.
+    fn erased_indent(&self, reach: Reach) -> Option<Place> {
+        let Place { line, at } = self.selection.cursor;
+        let LineKind::Code(code) = self.text.line(line).kind() else {
+            return None;
+        };
+        let before = &self.text.line(line).text()[..at];
+        let erased = code.indent.erased(before)?;
+        (reach == Reach::PreviousLetter).then(|| Place::new(line, at - erased))
     }
 
     /// RG-407, RG-410 : `Retour arrière` au début d'une ligne qui n'est pas un texte. Rend faux s'il doit
@@ -224,8 +361,9 @@ impl Editing {
         let lines = self.text.lines();
         for edge in [upper, lower] {
             let is_closed = lines[edge].kind().is_closed();
-            let is_cut =
-                edge == upper && !self.is_code_only && visible_lines::hides_content(lines, edge);
+            let is_cut = edge == upper
+                && !self.is_code_only
+                && visible_lines::hides_content(lines, edge, self.text.short_block());
             if is_closed || is_cut {
                 self.open_line(edge);
                 return false;
@@ -300,19 +438,30 @@ impl Editing {
     }
 
     /// Remplace la sélection. `first` et `rest` viennent de `around_selection`.
-    fn replace_around(
-        &mut self,
-        mut first: Line,
-        rest: &Line,
-        mut new: Lines,
-        group: Option<Group>,
-    ) {
+    fn replace_around(&mut self, first: Line, rest: &Line, new: Lines, group: Option<Group>) {
+        let (start, end) = self.covered();
+        let (new, cursor) = self.joined(first, rest, new);
+        let removed = end.line - start.line + 1;
+        self.replace_lines(start.line, removed, new, group, Selection::at(cursor));
+    }
+
+    /// `new` entre `first` et `rest`, et la place du curseur ensuite.
+    fn joined(&self, mut first: Line, rest: &Line, mut new: Lines) -> (Lines, Place) {
         let (start, end) = self.covered();
         let count = new.len();
         let cursor = if let [only] = &mut new[..] {
+            let old = self.text.line(start.line);
+            let own = (start.line == end.line).then(|| old.own_address(start.at));
+            let own = own
+                .flatten()
+                .zip(old.link_at(start.at).map(|(range, _)| range));
             first.append(only);
             let at = first.text().len();
             first.append(rest);
+            if let Some((address, range)) = own {
+                let end = (range.end + first.text().len()).saturating_sub(old.text().len());
+                first = first.with_address_followed(range.start..end, &address);
+            }
             *only = Arc::new(first);
             Place::new(start.line, at)
         } else {
@@ -324,8 +473,7 @@ impl Editing {
             new[count - 1] = Arc::new(end);
             Place::new(start.line + count - 1, at)
         };
-        let removed = end.line - start.line + 1;
-        self.replace_lines(start.line, removed, new, group, Selection::at(cursor));
+        (new, cursor)
     }
 
     /// `after` : la nouvelle sélection.
@@ -337,6 +485,13 @@ impl Editing {
         group: Option<Group>,
         after: Selection,
     ) {
+        if self.is_markdown_only {
+            for line in &mut new {
+                if let Some(kept) = line.markdown_only() {
+                    *line = Arc::new(kept);
+                }
+            }
+        }
         let lines = self.text.lines();
         if new.is_empty() && removed == lines.len() {
             new.push(Arc::default());
@@ -374,6 +529,12 @@ impl Editing {
     }
 
     fn changed(&mut self, splice: Splice) {
+        // Un bloc plus bas change de place.
+        if let Some(line) = &mut self.opened_block
+            && *line >= splice.start + splice.removed
+        {
+            *line = *line + splice.added - splice.removed;
+        }
         self.splices.push(splice);
         self.revision += 1;
     }

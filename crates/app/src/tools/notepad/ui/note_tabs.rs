@@ -121,7 +121,7 @@ impl NotepadTool {
             }
             if is_closed {
                 actions.push(Action::Notes(NoteAction::CloseTab(entry.id)));
-            } else if response.double_clicked() && entry.is_readable {
+            } else if response.double_clicked() && entry.can_be_renamed() {
                 let action = NoteAction::StartRenaming(entry.id, NamePlace::Tab);
                 actions.push(Action::Notes(action));
             } else if response.clicked() && !is_current {

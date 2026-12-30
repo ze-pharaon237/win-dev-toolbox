@@ -8,8 +8,9 @@ use super::{
     loading::DiskEnd,
     renaming::{NamePlace, Renaming},
 };
+use crate::core::logger::Event;
 use crate::tools::notepad::{
-    NotepadTool, OpenNote,
+    NAME, NotepadTool, OpenNote,
     domain::{
         keeping::Failure, note_files::ReadProblem, note_format::Note, note_index::NoteId,
         note_list::NoteList,
@@ -20,7 +21,12 @@ use crate::tools::notepad::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NoteAction {
     New,
+    /// RG-443
+    Open,
     Show(NoteId),
+    /// RG-427 : trouvée par « Chercher partout ».
+    ShowFound(NoteId),
+    Export(NoteId),
     CloseTab(NoteId),
     /// Jusqu'à ce rang.
     MoveTab(NoteId, usize),
@@ -41,6 +47,8 @@ pub enum NoteAction {
 impl NotepadTool {
     pub(super) fn act_on_notes(&mut self, ctx: &Context, action: NoteAction, texts: &Texts) {
         self.has_failed_action = false;
+        self.has_failed_export = false;
+        self.import_problem = None;
         self.is_index_touched = true;
         match action {
             NoteAction::New => {
@@ -48,7 +56,13 @@ impl NotepadTool {
                 let number = list.next_number(|name| texts.note_number(name));
                 self.create_note(ctx, texts.note_name(number));
             }
+            NoteAction::Open => self.ask_to_open(ctx, texts),
             NoteAction::Show(id) => self.show_note(ctx, id),
+            NoteAction::ShowFound(id) => {
+                self.show_note(ctx, id);
+                self.wanted_search = Some((id, self.everywhere.text.clone()));
+            }
+            NoteAction::Export(id) => self.ask_to_export(id),
             NoteAction::CloseTab(id) => self.close_tab(ctx, id),
             NoteAction::MoveTab(id, to) => {
                 if let Some(list) = &mut self.list {
@@ -78,7 +92,10 @@ impl NotepadTool {
             }
             NoteAction::AskToRemove(id) => {
                 let is_pinned = self.list.as_ref().is_some_and(|list| list.is_pinned(id));
-                if self.files.is_none() {
+                if self.format_of(id).is_some() {
+                    // RG-447
+                    self.leave(ctx, id);
+                } else if self.files.is_none() {
                     self.confirmation = Some(Confirmation::RemoveForGood(id));
                 } else if is_pinned {
                     self.confirmation = Some(Confirmation::RemovePinned(id));
@@ -120,7 +137,7 @@ impl NotepadTool {
     }
 
     /// RG-351, RG-419
-    fn close_tab(&mut self, ctx: &Context, id: NoteId) {
+    pub(super) fn close_tab(&mut self, ctx: &Context, id: NoteId) {
         let Some(note) = self.loaded_note(id) else {
             if let Some(list) = &mut self.list {
                 list.close_tab(id);
@@ -190,7 +207,7 @@ impl NotepadTool {
     fn duplicate_note(&mut self, ctx: &Context, id: NoteId, texts: &Texts) {
         let lines = self
             .loaded_note(id)
-            .map(|note| note.editing.text().lines().clone());
+            .map(|note| note.as_note(note.editing.text().lines().clone()));
         let Some(list) = &mut self.list else { return };
         let name = texts.note_copy(list.name(id));
         let copy = list.create(name, Local::now().timestamp());
@@ -200,8 +217,10 @@ impl NotepadTool {
         }
         // Avant de l'afficher : elle n'a pas de fichier à lire.
         self.reading.insert(copy);
-        self.queue(ctx, move |files| {
-            DiskEnd::Copied(copy, Box::new(files.read_copy(id)))
+        self.queue(ctx, move |files| DiskEnd::Copied {
+            id: copy,
+            result: Box::new(files.read_copy(id)),
+            is_import: false,
         });
         self.show_note(ctx, copy);
     }
@@ -218,6 +237,7 @@ impl NotepadTool {
         ctx: &Context,
         id: NoteId,
         result: Result<Note, ReadProblem>,
+        is_import: bool,
     ) -> bool {
         let is_listed = self
             .list
@@ -227,11 +247,16 @@ impl NotepadTool {
             // Supprimée avant même d'être lue.
             Ok(_) if !is_listed => {}
             Ok(note) => self.add_copy(ctx, id, OpenNote::new(id, note.lines)),
-            Err(_) => {
+            Err(problem) => {
                 self.reading.remove(&id);
                 self.list.as_mut().and_then(|list| list.take(id));
-                self.has_failed_action = true;
-                self.write_failure();
+                if is_import {
+                    self.import_problem = Some(problem);
+                    self.logger.write(Event::ContentUnreadable { tool: NAME });
+                } else {
+                    self.has_failed_action = true;
+                    self.write_failure();
+                }
                 self.show_current_tab(ctx);
                 return true;
             }

@@ -116,7 +116,11 @@ impl NotepadTool {
         match end {
             DiskEnd::Opened(opening) => self.opened(ctx, *opening),
             DiskEnd::Read(id, result) => self.was_read(id, *result),
-            DiskEnd::Copied(id, result) => return self.was_copied(ctx, id, *result),
+            DiskEnd::Copied {
+                id,
+                result,
+                is_import,
+            } => return self.was_copied(ctx, id, *result, is_import),
             DiskEnd::Saved(id, result) => return self.was_saved(ctx, id, result),
             DiskEnd::Renamed { id, names, result } => return self.was_renamed(id, &names, result),
             DiskEnd::Taken(id, result) => match *result {
@@ -126,7 +130,9 @@ impl NotepadTool {
                     {
                         list.rename(id, &stored.note.name);
                         let shown_at = note.shown_at;
-                        *note = OpenNote::stored(id, stored.note.lines, Position::default());
+                        let outside = note.outside;
+                        let position = Position::default();
+                        *note = OpenNote::stored(id, stored.note.lines, position, outside);
                         note.shown_at = shown_at;
                     }
                 }
@@ -148,6 +154,7 @@ impl NotepadTool {
             DiskEnd::Restored(id, result) => return self.was_restored(id, result),
             DiskEnd::Erased(ids, asked) => return self.were_erased(&ids, asked),
             DiskEnd::IndexSaved => {}
+            DiskEnd::Measured(count, bytes) => self.measured = Some((count, bytes)),
         }
         false
     }

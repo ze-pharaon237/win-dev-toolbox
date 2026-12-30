@@ -5,6 +5,7 @@ use std::sync::Arc;
 use chrono::NaiveDate;
 
 use super::{
+    code_indent::CodeIndent,
     line::Line,
     line_kind::{Accordion, CodeLine, LineKind},
     note_text::Lines,
@@ -64,6 +65,12 @@ impl Random {
             let formatting = self.formatting();
             line = line.restyled(ends[0]..ends[1], |style: Style| formatting.put(style));
         }
+        for _ in 0..self.below(3) {
+            let mut ends = [self.place(line.text()), self.place(line.text())];
+            ends.sort_unstable();
+            let address = self.pick(&ADDRESSES).map(Arc::from);
+            line = line.linked(ends[0]..ends[1], address.as_ref());
+        }
         line
     }
 
@@ -87,11 +94,14 @@ impl Random {
                     is_done: self.below(2) == 0,
                 },
                 2 => LineKind::Bullet,
+                4 => LineKind::Quote,
                 3 => {
                     let language = self.pick(&[None, Some("java"), Some("cobol 85")]);
+                    let indent = self.pick(&CodeIndent::ALL);
                     for at in 0..1 + self.below(4) {
                         let kind = LineKind::Code(CodeLine {
                             language: language.map(Arc::from),
+                            indent,
                             starts_block: at == 0,
                             is_expanded: false,
                         });
@@ -107,8 +117,17 @@ impl Random {
     }
 }
 
+/// RG-348 : avec de quoi fermer un lien trop tôt. Rien : un lien enlevé.
+const ADDRESSES: [Option<&str>; 5] = [
+    None,
+    Some("https://exemple.test/a"),
+    Some("http://exemple.test/a_(b)"),
+    Some("https://exemple.test/)](\\\\)*\\"),
+    Some("https://é.test/[x]?**~~`"),
+];
+
 /// RG-377 : tout ce qui a un sens dans le format, et de quoi le fabriquer par hasard.
-pub const PIECES: [&str; 60] = [
+pub const PIECES: [&str; 64] = [
     "*",
     "**",
     "***",
@@ -130,6 +149,8 @@ pub const PIECES: [&str; 60] = [
     "<s:title>",
     "<u>",
     "</u>",
+    "> ",
+    ">> ",
     "<c:violet>",
     "<T>",
     "c:red>",
@@ -154,6 +175,8 @@ pub const PIECES: [&str; 60] = [
     "[INFO]",
     "[a](https://exemple.test)",
     "[a](",
+    "[a](https://exemple.test/b_(c)) ",
+    "https://exemple.test",
     "é",
     "e\u{301}",
     "😀",

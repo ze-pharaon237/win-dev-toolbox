@@ -194,7 +194,9 @@ impl NotepadTool {
         let today = (self.today)();
         let Some(list) = &self.list else { return };
         let removed = list.trash().iter();
-        let old = removed.filter(|each| trash::days_left(each.removed_on, today) <= 0);
+        let kept = self.settings.trash_kept;
+        let days_left = |removed_on| trash::days_left(removed_on, today, kept);
+        let old = removed.filter(|each| days_left(each.removed_on).is_some_and(|days| days <= 0));
         let old: Vec<NoteId> = old.map(|each| each.entry.id).collect();
         if !old.is_empty() {
             self.erase_notes(ctx, old);

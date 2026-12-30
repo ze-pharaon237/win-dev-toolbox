@@ -45,6 +45,8 @@ pub struct Index {
     pub pins: Vec<NoteId>,
     /// RG-363
     pub removed: BTreeMap<NoteId, NaiveDate>,
+    /// RG-445 : le chemin des fichiers modifiés sur place.
+    pub outside: BTreeMap<NoteId, String>,
     pub is_panel_hidden: bool,
     /// En millièmes de la largeur.
     pub panel_size: Option<u16>,

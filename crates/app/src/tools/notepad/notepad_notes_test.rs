@@ -11,7 +11,7 @@ use super::{
 const DAY: NaiveDate = NaiveDate::from_ymd_opt(2027, 1, 1).expect("a valid date");
 
 /// Les notes 1, 2, etc., avec ce texte, chacune dans son onglet. La dernière est affichée.
-fn with_notes(folder: &TestFolder, texts: &[&str]) -> Bench {
+pub(super) fn with_notes(folder: &TestFolder, texts: &[&str]) -> Bench {
     let mut bench = reopen(folder);
     for text in texts {
         bench.click("Nouvelle");
@@ -21,14 +21,14 @@ fn with_notes(folder: &TestFolder, texts: &[&str]) -> Bench {
 }
 
 /// Fermer l'appli, puis la rouvrir.
-fn restart(mut bench: Bench, folder: &TestFolder) -> Bench {
+pub(super) fn restart(mut bench: Bench, folder: &TestFolder) -> Bench {
     assert_eq!(bench.close(), (None, true));
     drop(bench);
     reopen(folder)
 }
 
 impl Bench {
-    fn list(&self) -> &NoteList {
+    pub(super) fn list(&self) -> &NoteList {
         self.harness.state().list.as_ref().expect("a list")
     }
 
@@ -42,13 +42,13 @@ impl Bench {
             .collect()
     }
 
-    fn shown_name(&self) -> Option<String> {
+    pub(super) fn shown_name(&self) -> Option<String> {
         let shown = self.list().shown();
         shown.map(|id| self.list().name(id).to_owned())
     }
 
     /// La ligne d'une note dans le panneau : son nom, puis son âge.
-    fn note_row(&self, name: &str) -> Pos2 {
+    pub(super) fn note_row(&self, name: &str) -> Pos2 {
         let start = format!("{name} : ");
         let mut rows = self.harness.get_all_by_role(Role::Button);
         let row = rows.find(|node| {
@@ -71,7 +71,7 @@ impl Bench {
     }
 
     /// Le disque a répondu, et la note est affichée.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         self.wait(|tool| {
             let is_reading = !tool.reading.is_empty();
             let is_removing = tool.removing.values().any(|each| !each.is_done());
@@ -80,7 +80,7 @@ impl Bench {
         self.harness.run_steps(4);
     }
 
-    fn choose(&mut self, place: Pos2, item: &str) {
+    pub(super) fn choose(&mut self, place: Pos2, item: &str) {
         self.click_with(place, PointerButton::Secondary, Modifiers::NONE);
         self.click(item);
         self.settle();
@@ -102,7 +102,7 @@ impl Bench {
     }
 
     /// Le bouton du panneau. Le titre de la corbeille a le même nom.
-    fn click_trash(&mut self) {
+    pub(super) fn click_trash(&mut self) {
         let mut buttons = self.harness.get_all_by_role(Role::Button);
         let button =
             buttons.find(|node| node.accesskit_node().label().as_deref() == Some("Corbeille"));
@@ -322,7 +322,7 @@ fn every_tab_is_there_after_reopening() {
     let place = bench.tab("Note 1");
     bench.click_at(place);
     bench.press(Modifiers::NONE, Key::Enter);
-    bench.type_text("> titre");
+    bench.type_text(">> titre");
     bench.press(Modifiers::NONE, Key::Enter);
     bench.type_text("dedans");
     bench.click("Replier : titre");
@@ -625,13 +625,18 @@ fn the_bar_never_hides_a_button() {
         "Taille : Normal",
         "Gras",
         "Code dans le texte",
+        "Lien",
         "Choisir le surlignage",
         "Accordéon",
         "Puce",
         "Bloc de code",
+        "Choisir le langage",
+        "Chercher dans la note",
+        "Exporter",
         "Aide",
         "0 à faire",
         "Fermer l'onglet : Note 1",
+        "Chercher partout",
     ];
     let places = names.map(|name| bench.rect(name));
     for (at, place) in places.iter().enumerate() {

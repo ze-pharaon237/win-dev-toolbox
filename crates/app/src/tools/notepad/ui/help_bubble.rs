@@ -1,7 +1,9 @@
 //! Le bouton « ? » et sa bulle (F-83, RG-401, RG-413) : ce qui se met en forme en tapant, puis les gestes
 //! qu'on ne devine pas.
 
-use eframe::egui::{Button, Id, Popup, PopupCloseBehavior, Ui, WidgetInfo, accesskit::Role};
+use eframe::egui::{
+    Button, Id, Popup, PopupCloseBehavior, RectAlign, ScrollArea, Ui, WidgetInfo, accesskit::Role,
+};
 use egui_phosphor::regular as icons;
 
 use super::formatting_bar::LEAST_BUTTON;
@@ -10,7 +12,12 @@ use crate::tools::notepad::{domain::settings::NotepadSettings, texts::Texts};
 mod gestures;
 mod syntaxes;
 
-const WIDTH: f32 = 430.0;
+/// La même pour les deux pages : la bulle ne bouge pas de l'une à l'autre (RG-435).
+const WIDTH: f32 = 620.0;
+/// Entre la bulle et le bas de la fenêtre.
+const MARGIN: f32 = 24.0;
+/// Même si le bouton est tout en bas.
+const LEAST_HEIGHT: f32 = 120.0;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 enum HelpPage {
@@ -25,7 +32,10 @@ pub fn show(ui: &mut Ui, texts: &Texts, settings: &NotepadSettings) {
     let response = response.on_hover_text(&texts.help);
     Popup::from_toggle_button_response(&response)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
-        .width(WIDTH)
+        // Toujours sous le bouton, et alignée sur son bord droit : egui la placerait sinon selon la
+        // hauteur de sa dernière page.
+        .align(RectAlign::BOTTOM_END)
+        .align_alternatives(&[])
         .show(|ui| {
             // La page choisie reste la même tant que l'appli est ouverte.
             let id = Id::unique("notepad_help_page");
@@ -42,9 +52,19 @@ pub fn show(ui: &mut Ui, texts: &Texts, settings: &NotepadSettings) {
                 }
             });
             ui.data_mut(|data| data.insert_temp(id, page));
-            match page {
-                HelpPage::Syntaxes => syntaxes::show(ui, texts),
-                HelpPage::Gestures => gestures::show(ui, texts, settings),
-            }
+            ui.set_width(WIDTH);
+            let bottom = ui.ctx().content_rect().bottom() - MARGIN;
+            let height = (bottom - ui.cursor().top()).max(LEAST_HEIGHT);
+            // Dans une petite fenêtre, la page défile.
+            ScrollArea::vertical()
+                .id_salt(page == HelpPage::Syntaxes)
+                .max_height(height)
+                // egui donne au départ 400 points de haut à une bulle.
+                .min_scrolled_height(height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| match page {
+                    HelpPage::Syntaxes => syntaxes::show(ui, texts),
+                    HelpPage::Gestures => gestures::show(ui, texts, settings),
+                });
         });
 }

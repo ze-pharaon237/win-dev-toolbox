@@ -4,13 +4,14 @@ use chrono::{Days, NaiveDate};
 use eframe::egui::Ui;
 
 use super::{
-    enlarged_block::EnlargedBlock, formatting_bar, note_actions::NoteAction,
-    note_editor::NoteRequest, task_view::TaskView,
+    enlarged_block::EnlargedBlock, formatting_bar, link_bubble::LinkBubble,
+    note_actions::NoteAction, note_editor::NoteRequest, task_view::TaskView,
 };
 use crate::{
     tools::notepad::{
         NotepadTool, Undo, View,
         domain::{
+            code_colors::CodeLanguage,
             line_kind::LineKind,
             shortcuts::Shortcut,
             style::{Formatting, Highlight, TextColor},
@@ -40,6 +41,14 @@ pub enum Action {
     AddAccordion,
     ToggleKind(LineKind),
     ToggleCodeBlock,
+    /// RG-425
+    ChooseLanguage(CodeLanguage),
+    /// RG-422 : ouvre la bulle, ou la ferme.
+    OpenLink,
+    /// RG-426
+    Search,
+    /// RG-366 : la note affichée.
+    Export,
     /// RG-373, RG-375
     ShowTasks,
     ShowNote,
@@ -65,7 +74,11 @@ impl NotepadTool {
             Shortcut::Accordion => Action::AddAccordion,
             Shortcut::Task => Action::ToggleKind(LineKind::TASK),
             Shortcut::Bullet => Action::ToggleKind(LineKind::Bullet),
+            Shortcut::Quote => Action::ToggleKind(LineKind::Quote),
             Shortcut::CodeBlock => Action::ToggleCodeBlock,
+            Shortcut::Link => Action::OpenLink,
+            Shortcut::Search => Action::Search,
+            Shortcut::Export => Action::Export,
             Shortcut::TasksLeft => Action::ShowTasks,
             Shortcut::NewNote => Action::Notes(NoteAction::New),
             _ => Action::Toggle(formatting_bar::formatting(shortcut)?),
@@ -85,8 +98,40 @@ impl NotepadTool {
             Action::TakeFile => return self.take_file(ui.ctx()),
             Action::ChooseColor(color) => self.settings.last_color = *color,
             Action::ChooseHighlight(highlight) => self.settings.last_highlight = *highlight,
+            Action::ChooseLanguage(language) => self.settings.last_language = *language,
+            Action::Note(NoteRequest::LanguageChosen(language)) => {
+                self.settings.last_language = *language;
+                return;
+            }
+            Action::Note(NoteRequest::IndentChosen(indent)) => {
+                self.settings.last_indent = *indent;
+                return;
+            }
+            Action::Note(NoteRequest::JsonIncorrect(line)) => {
+                let text = texts.json_incorrect(*line);
+                self.message = Some(BriefMessage::error(ui.ctx(), &text));
+                return;
+            }
             Action::Note(NoteRequest::CodeCopied) => {
                 self.message = Some(BriefMessage::new(ui.ctx(), &texts.code_copied));
+                return;
+            }
+            Action::Note(NoteRequest::LinkCopied) => {
+                self.message = Some(BriefMessage::new(ui.ctx(), &texts.link_copied));
+                return;
+            }
+            Action::Note(NoteRequest::PasteRefused) => {
+                if let Some(note) = &mut self.note {
+                    note.refused_paste = Some(note.editing.revision());
+                }
+                return;
+            }
+            Action::OpenLink => return self.toggle_link(),
+            Action::Search => return self.open_search(),
+            Action::Export => {
+                if let Some(id) = self.note.as_ref().map(|note| note.id) {
+                    self.ask_to_export(id);
+                }
                 return;
             }
             _ => {}
@@ -124,7 +169,8 @@ impl NotepadTool {
             }
             Action::AddAccordion => editing.add_accordion(),
             Action::ToggleKind(kind) => editing.toggle_kind(&kind),
-            Action::ToggleCodeBlock => editing.toggle_code_block(),
+            Action::ToggleCodeBlock => editing.toggle_code_block(self.settings.last_language),
+            Action::ChooseLanguage(language) => editing.choose_language(language),
             Action::ShowTasks => {
                 note.view = View::Tasks(TaskView::default());
                 return;
@@ -147,7 +193,18 @@ impl NotepadTool {
                 self.undo = Some((message, Undo::Accordion(editing.revision())));
                 return;
             }
-            Action::Note(NoteRequest::CodeCopied)
+            // Déjà traités plus haut.
+            Action::Note(
+                NoteRequest::CodeCopied
+                | NoteRequest::LinkCopied
+                | NoteRequest::PasteRefused
+                | NoteRequest::LanguageChosen(_)
+                | NoteRequest::IndentChosen(_)
+                | NoteRequest::JsonIncorrect(_),
+            )
+            | Action::OpenLink
+            | Action::Search
+            | Action::Export
             | Action::Notes(_)
             | Action::KeepMine
             | Action::TakeFile => return,
@@ -159,6 +216,31 @@ impl NotepadTool {
         if moves_cursor {
             note.editor.show_cursor();
         } else {
+            note.editor.take_focus();
+        }
+    }
+
+    // --- La bulle du lien (RG-422) ---
+
+    fn toggle_link(&mut self) {
+        if self.link_bubble.is_some() {
+            return self.close_link(true);
+        }
+        let Some(note) = &mut self.note else { return };
+        let before = note.editing.selection();
+        if let Some(here) = note.editing.start_link() {
+            note.editor.leave_focus();
+            self.link_bubble = Some(LinkBubble::new(here, before));
+        }
+    }
+
+    /// `is_cancelled` : la sélection d'avant revient.
+    pub(super) fn close_link(&mut self, is_cancelled: bool) {
+        let Some(bubble) = self.link_bubble.take() else {
+            return;
+        };
+        if let Some(note) = self.note.as_mut().filter(|_| is_cancelled) {
+            note.editing.select(bubble.before);
             note.editor.take_focus();
         }
     }

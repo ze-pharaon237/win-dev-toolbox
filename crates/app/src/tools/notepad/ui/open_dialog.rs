@@ -1,0 +1,188 @@
+//! « Ouvrir » un fichier `.md` ou `.txt` : lequel, puis une copie ou le fichier lui-même (F-78, RG-443,
+//! RG-444, RG-448).
+
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, mpsc},
+    thread,
+};
+
+use chrono::Local;
+use eframe::egui::{Context, Ui};
+
+use super::loading::DiskEnd;
+use crate::{
+    system::{file_dialog, folder},
+    tools::notepad::{
+        NotepadTool,
+        domain::{
+            note_index::NoteId,
+            note_list::{Entry, NoteList},
+            outside_file::{EXTENSIONS, FileFormat, OutsideFile},
+        },
+        texts::Texts,
+    },
+    ui::components::dialog,
+};
+
+/// Ouvre la fenêtre de Windows, et attend mon choix. `filter` : le nom de la liste de fichiers.
+pub fn pick(filter: &str) -> Option<PathBuf> {
+    file_dialog::pick_file(filter, &EXTENSIONS)
+}
+
+/// Le fichier choisi, avant de savoir quoi en faire.
+pub struct FileToOpen {
+    file: OutsideFile,
+    is_on_network: bool,
+    is_in_place: bool,
+}
+
+impl NotepadTool {
+    /// RG-07 : la fenêtre de Windows attend mon choix dans son propre thread.
+    pub(super) fn ask_to_open(&mut self, ctx: &Context, texts: &Texts) {
+        // Elle est déjà ouverte.
+        if self.opening.is_some() || self.files.is_none() {
+            return;
+        }
+        let (sender, receiver) = mpsc::channel();
+        self.opening = Some(receiver);
+        let pick = Arc::clone(&self.pick_opened);
+        let filter = texts.openable_files.clone();
+        let ctx = ctx.clone();
+        thread::spawn(move || {
+            // Si l'appli s'est fermée entre-temps, personne n'attend plus la réponse.
+            let _ = sender.send(pick(&filter));
+            ctx.request_repaint();
+        });
+    }
+
+    pub(in crate::tools::notepad) fn follow_opening(&mut self, ctx: &Context) {
+        let Some(opening) = &self.opening else {
+            return;
+        };
+        let picked = match opening.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => None,
+            Ok(picked) => picked,
+        };
+        self.opening = None;
+        let Some(path) = picked else { return };
+        let Some(file) = OutsideFile::new(&path) else {
+            self.has_failed_action = true;
+            return;
+        };
+        let known = self.list.as_ref().and_then(|list| list.outside(&file));
+        match known {
+            Some(id) => self.show_note(ctx, id),
+            None => {
+                self.to_open = Some(FileToOpen {
+                    is_on_network: folder::is_on_network(path.parent().unwrap_or(Path::new(""))),
+                    is_in_place: false,
+                    file,
+                });
+            }
+        }
+    }
+
+    pub(in crate::tools::notepad) fn show_opening(&mut self, ui: &Ui, texts: &Texts) {
+        let Some(mut to_open) = self.to_open.take() else {
+            return;
+        };
+        let title = texts.open_title(&to_open.file.name());
+        let buttons = [(true, &*texts.open), (false, &*texts.cancel)];
+        let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
+            show_choices(ui, texts, &mut to_open);
+        });
+        match answer {
+            None => self.to_open = Some(to_open),
+            Some(true) if to_open.is_in_place => self.open_in_place(ui.ctx(), to_open.file),
+            Some(true) => self.import(ui.ctx(), &to_open.file),
+            Some(false) => {
+                if let Some(note) = &mut self.note {
+                    note.editor.take_focus();
+                }
+            }
+        }
+    }
+
+    /// RG-444 : une nouvelle note, au nom du fichier.
+    fn import(&mut self, ctx: &Context, file: &OutsideFile) {
+        let Some(list) = &mut self.list else { return };
+        let path = file.path().to_owned();
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        let id = list.create(name.into_owned(), Local::now().timestamp());
+        // Avant de l'afficher : elle n'a pas de fichier à lire.
+        self.reading.insert(id);
+        self.queue(ctx, move |files| DiskEnd::Copied {
+            id,
+            result: Box::new(files.import(&path)),
+            is_import: true,
+        });
+        self.show_note(ctx, id);
+    }
+
+    /// RG-445
+    fn open_in_place(&mut self, ctx: &Context, file: OutsideFile) {
+        let (Some(list), Some(files)) = (&mut self.list, &self.files) else {
+            return;
+        };
+        let id = list.new_id();
+        files.follow_outside(id, &file);
+        list.add(Entry {
+            id,
+            name: file.name(),
+            modified: Local::now().timestamp(),
+            has_file: true,
+            is_readable: true,
+            outside: Some(file),
+        });
+        self.show_note(ctx, id);
+    }
+
+    /// RG-447 : « Retirer de la liste ». Le fichier reste où il est.
+    pub(super) fn leave(&mut self, ctx: &Context, id: NoteId) {
+        self.leaving.insert(id);
+        self.close_tab(ctx, id);
+    }
+
+    /// Une fois enregistrée. Si elle n'a pas pu l'être, son onglet est revenu, et elle reste.
+    pub(super) fn forget_left_files(&mut self) {
+        let Some(list) = &mut self.list else { return };
+        for id in std::mem::take(&mut self.leaving) {
+            if self.others.contains_key(&id) {
+                if !list.has_tab(id) {
+                    self.leaving.insert(id);
+                }
+            } else if !list.has_tab(id) {
+                list.take(id);
+                if let Some(files) = &self.files {
+                    files.forget_outside(id);
+                }
+                self.is_index_touched = true;
+            }
+        }
+    }
+
+    pub(super) fn format_of(&self, id: NoteId) -> Option<FileFormat> {
+        self.list
+            .as_ref()
+            .and_then(|list| NoteList::format(list, id))
+    }
+}
+
+fn show_choices(ui: &mut Ui, texts: &Texts, to_open: &mut FileToOpen) {
+    let help = match (to_open.is_on_network, to_open.file.format) {
+        (true, _) => &texts.open_in_place_on_network,
+        (_, FileFormat::Markdown) => &texts.open_in_place_markdown,
+        (_, FileFormat::Text) => &texts.open_in_place_text,
+    };
+    for (value, is_enabled, name, help) in [
+        (false, true, &texts.import_copy, &texts.import_copy_help),
+        (true, !to_open.is_on_network, &texts.open_in_place, help),
+    ] {
+        ui.add_enabled_ui(is_enabled, |ui| {
+            ui.radio_value(&mut to_open.is_in_place, value, name);
+        });
+        ui.indent(value, |ui| ui.weak(help));
+    }
+}

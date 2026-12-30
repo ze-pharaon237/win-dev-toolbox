@@ -317,14 +317,19 @@ fn the_full_journey_keeps_the_text_private() {
     click(&mut harness, "Débogage");
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
-    for label in [
-        "Au démarrage",
-        "Chercher maintenant",
-        "Clair",
-        "7 jours",
-        "Ouvrir le dossier",
-    ] {
+    for label in ["Au démarrage", "Chercher maintenant", "Clair"] {
         click(&mut harness, label);
+    }
+    // Le bloc-notes a les mêmes boutons, plus bas : les premiers sont ceux du journal.
+    for label in ["7 jours", "Ouvrir le dossier"] {
+        let first = |harness: &Harness<'_, App>, act: fn(&Node<'_>)| {
+            let mut nodes = harness.get_all_by_label(label);
+            act(&nodes.next().expect("the log setting"));
+        };
+        first(&harness, |node| node.scroll_to_me());
+        harness.run();
+        first(&harness, |node| node.click());
+        harness.run();
     }
     click(&mut harness, "English");
 

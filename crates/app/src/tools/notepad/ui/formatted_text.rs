@@ -5,6 +5,7 @@ use eframe::egui::{CornerRadius, FontFamily, FontId, Margin, Stroke, TextFormat,
 
 use crate::{
     tools::notepad::domain::{
+        code_colors::CodeToken,
         line_kind::LineKind,
         style::{Highlight, Size, Style, TextColor},
     },
@@ -63,16 +64,45 @@ pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
 /// Celle d'une ligne de la note, selon son type.
 pub fn line_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFormat {
     if kind.is_code() {
-        let font = FontId::new(CODE_POINTS, FontFamily::Monospace);
-        return TextFormat::simple(font, visuals.text_color());
+        return code_format(visuals, CodeToken::Plain);
     }
     let mut format = format(visuals, wanted);
+    if *kind == LineKind::Quote && wanted.color.is_none() {
+        format.color = visuals.weak_text_color();
+    }
     // RG-339 : seulement à l'écran, pour retrouver la mise en forme en décochant.
     if *kind == (LineKind::Task { is_done: true }) {
         format.color = visuals.weak_text_color();
         format.strikethrough = Stroke::new(LINE_WIDTH, format.color);
     }
     format
+}
+
+/// RG-348 : bleu et souligné. Une couleur choisie par moi, ou une tâche faite, garde la sienne.
+pub fn link_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFormat {
+    let mut format = line_format(visuals, kind, wanted);
+    if wanted.color.is_none() && *kind != (LineKind::Task { is_done: true }) {
+        format.color = theme::text_colors(visuals).blue;
+    }
+    format.underline = Stroke::new(LINE_WIDTH, format.color);
+    format
+}
+
+/// RG-343
+pub fn code_format(visuals: &Visuals, token: CodeToken) -> TextFormat {
+    let colors = theme::syntax(visuals);
+    let color = match token {
+        CodeToken::Plain => visuals.text_color(),
+        CodeToken::Keyword => colors.keyword,
+        CodeToken::Text => colors.text,
+        CodeToken::Number => colors.number,
+        CodeToken::Comment => colors.comment,
+        CodeToken::Key => colors.key,
+        CodeToken::Function => colors.function,
+        CodeToken::Type => colors.kind,
+    };
+    let font = FontId::new(CODE_POINTS, FontFamily::Monospace);
+    TextFormat::simple(font, color)
 }
 
 pub fn text_color(visuals: &Visuals, color: TextColor) -> Color {

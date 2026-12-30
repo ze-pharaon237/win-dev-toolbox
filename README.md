@@ -2,14 +2,14 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** quatre outils, JWT, Ansible Vault, Trivy et un bloc-notes, encore sans recherche ni export. Un scan terminé pendant qu'on est ailleurs est signalé par une notification. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** quatre outils, JWT, Ansible Vault, Trivy et un bloc-notes. Un scan terminé pendant qu'on est ailleurs est signalé par une notification. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 - **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
 - **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un `package-lock.json`, d'un `gradle.lockfile`, d'un `pom.xml` ou d'un `.jar`, choisi ou déposé dans la fenêtre, ou de tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Un résultat est rangé par bibliothèque, avec la version à installer, et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord. Elles se mettent à jour et se nettoient depuis les réglages, et l'espace occupé est toujours affiché.
-- **Bloc-notes** : écrire, mettre en forme au mot près et retrouver ses notes à l'ouverture suivante. Elles sont listées à gauche, les épinglées en haut, et s'ouvrent dans des onglets. Une note supprimée reste 30 jours dans la corbeille. Gras, italique, souligné, barré, code, couleur, surlignage et taille se mettent avec un bouton, ou [en tapant quelques marques](docs/syntaxe-bloc-notes.md), rappelées par le bouton « ? », avec les gestes utiles. La note se range en accordéons, tâches, puces et blocs de code, placés les uns dans les autres, et « Aujourd'hui » ouvre l'accordéon du jour. Une vue ne montre que les tâches. Chaque bouton a un raccourci, affiché quand on maintient `Alt`. Tout est enregistré pendant la frappe.
+- **Bloc-notes** : écrire, mettre en forme au mot près et retrouver ses notes à l'ouverture suivante. Elles sont listées à gauche, les épinglées en haut, et s'ouvrent dans des onglets. Une note supprimée reste dans la corbeille, 30 jours si on ne change rien. Gras, italique, souligné, barré, code, couleur, surlignage et taille se mettent avec un bouton, ou [en tapant quelques marques](docs/syntaxe-bloc-notes.md), rappelées par le bouton « ? », avec les gestes utiles. La note se range en accordéons, tâches, puces et blocs de code, placés les uns dans les autres, et « Aujourd'hui » ouvre l'accordéon du jour. Une vue ne montre que les tâches. Le code est coloré dans 24 langages, avec une taille de tabulation par bloc, et le JSON se remet en page. Un clic sur un lien le copie. La recherche ignore les accents et les majuscules, dans la note ou dans toutes. Une note, ou une sélection, s'exporte en `.md`, `.txt` ou `.json`. Un fichier `.md` ou `.txt` s'ouvre aussi : l'appli en importe une copie, ou le modifie sur place. Le Markdown collé est mis en forme. Chaque bouton a un raccourci, affiché quand on maintient `Alt`. Tout est enregistré pendant la frappe.
 
 ## Installer
 
@@ -41,7 +41,7 @@ L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle
 
 ## Fichiers de l'appli
 
-L'appli n'écrit que dans son propre dossier, celui de l'exe.
+L'appli n'écrit que dans son propre dossier, celui de l'exe. Seules exceptions : un export, et un fichier `.md` ou `.txt` que tu choisis de modifier sur place.
 
 | Fichier ou dossier | Contenu |
 |---|---|
@@ -101,11 +101,14 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/base_row.rs`, `scan_news.rs` |
 | Bloc-notes : panneau des notes, onglets et tâches restantes, clic droit sur une note, corbeille, questions | `tools/notepad/ui/notes_panel.rs`, `note_tabs.rs`, `note_menu.rs`, `trash_view.rs`, `confirmation.rs` |
 | Bloc-notes : barre de mise en forme, aide « ? », barre du bas, messages | `tools/notepad/ui/formatting_bar.rs`, `help_bubble.rs`, `state_bar.rs`, `note_messages.rs` |
-| Bloc-notes : menus de la barre, choix d'une date, lettres des raccourcis | `tools/notepad/ui/bar_menu.rs`, `day_picker.rs`, `shortcut_keys.rs` |
+| Bloc-notes : menus de la barre, choix d'une date, d'un langage ou de la tabulation, lettres des raccourcis | `tools/notepad/ui/bar_menu.rs`, `day_picker.rs`, `language_menu.rs`, `shortcut_keys.rs` |
+| Bloc-notes : bulle d'un lien, recherche dans la note et dans toutes, export, ouverture d'un fichier | `tools/notepad/ui/link_bubble.rs`, `search_bar.rs`, `search_everywhere.rs`, `export_dialog.rs`, `open_dialog.rs` |
 | Bloc-notes : vue des tâches, bloc de code agrandi, réglages | `tools/notepad/ui/task_view.rs`, `enlarged_block.rs`, `settings_group.rs` |
-| Bloc-notes, dans la note : flèches, cases et boutons d'une ligne, cadres des accordéons et des blocs, retraits | `tools/notepad/ui/note_editor/line_buttons.rs`, `card_frames.rs`, `line_room.rs` |
+| Bloc-notes, dans la note : flèches, cases, barre d'une citation et boutons d'une ligne ou d'un bloc, cadres des accordéons et des blocs, retraits | `tools/notepad/ui/note_editor/line_buttons.rs`, `card_frames.rs`, `line_room.rs` |
+| Bloc-notes, dans la note : couleurs du code, clic sur un lien, résultats marqués | `tools/notepad/ui/note_editor/line_colors.rs`, `link_click.rs`, `found_marks.rs` |
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor.rs`, et le dossier `note_editor/` |
 | Champ de texte, son menu du clic droit, ses numéros de ligne | `ui/components/text_field.rs`, et le dossier `text_field/` |
+| Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter.rs` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
 | Texte à sélectionner d'une ligne à l'autre, message qui s'efface seul | `ui/components/selectable_text.rs`, `brief_message.rs` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |

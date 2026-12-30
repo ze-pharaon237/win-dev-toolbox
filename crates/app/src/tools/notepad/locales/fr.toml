@@ -11,6 +11,8 @@ journal = "Journal"
 empty_note = "Écris ici. Tape « [] » puis un espace pour une tâche, « > » pour un accordéon. Le bouton « ? » montre le reste."
 opening = "Ouverture…"
 paste_plain = "Coller en texte brut"
+copy_address = "Copier l'adresse"
+copy_link_text = "Copier le texte"
 
 # Liste, onglets et corbeille
 new_note = "Nouvelle"
@@ -35,6 +37,7 @@ restore = "Restaurer"
 erase = "Effacer"
 one_day_left = "Effacée dans {count} jour"
 days_left = "Effacée dans {count} jours"
+kept_forever = "Gardée sans limite de temps"
 cancel = "Annuler"
 delete_pinned_title = "Supprimer cette note épinglée ?"
 delete_pinned = "« {name} » ira dans la corbeille."
@@ -91,6 +94,7 @@ months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao�
 accordion = "Accordéon"
 task = "Tâche"
 bullet = "Puce"
+quote = "Citation"
 code_block = "Bloc de code"
 empty_title = "Titre"
 fold = "Replier : {title}"
@@ -102,13 +106,68 @@ removed = "Accordéon supprimé"
 undo = "Annuler"
 one_line = "{count} ligne"
 lines = "{count} lignes"
-plain_text = "Texte brut"
+languages = ["Texte brut", "Batch", "C", "C++", "C#", "CSS", "Diff", "Go", "Groovy", "HTML", "Java", "JavaScript", "JSON", "Makefile", "Markdown", "PHP", "Properties", "Python", "Ruby", "Rust", "Shell", "SQL", "TypeScript", "XML", "YAML"]
+choose_language = "Choisir le langage"
+language_of_block = "Langage du bloc"
 copy_code = "Copier"
 code_copied = "Code copié"
+tab_size = "Tab : {size}"
+indents = ["1 espace", "2 espaces", "3 espaces", "4 espaces", "8 espaces", "Tabulation"]
+format_json = "Formater"
+json_incorrect = "JSON incorrect à la ligne {line} : rien n'a changé"
 enlarge = "Agrandir"
 reduce = "Réduire (Échap)"
 show_lines = "Afficher les {count} lignes"
 show_fewer = "N'afficher que {count} lignes"
+
+# Liens
+link = "Lien"
+link_address = "Adresse"
+link_text = "Texte à afficher (vide : l'adresse)"
+link_help = "Une adresse commence par http:// ou https://, sans espace."
+link_put = "Valider"
+link_remove = "Enlever le lien"
+link_copied = "Lien copié"
+
+# Recherche
+search = "Chercher dans la note"
+previous_result = "Résultat précédent (Maj + Entrée)"
+next_result = "Résultat suivant (Entrée)"
+close_search = "Fermer la recherche (Échap)"
+searching = "Recherche…"
+one_result = "{count} résultat"
+results = "{count} résultats"
+result_of = "{current} sur {count}"
+search_everywhere = "Chercher partout"
+nothing_found = "Aucune note ne contient ce texte."
+
+# Export
+export = "Exporter"
+export_title = "Exporter « {name} »"
+whole_note = "Toute la note"
+selection = "La sélection"
+markdown_format = "Markdown (.md)"
+markdown_help = "Garde les accordéons, en titres, les cases, les puces, les citations, le code, les liens et le souligné. Perd les couleurs, le surlignage et les tailles."
+text_format = "Texte (.txt)"
+text_help = "Garde le texte, le retrait et les cases. Perd toute la mise en forme et l'adresse des liens."
+json_format = "JSON (.json)"
+json_help = "Garde tout, pour un autre programme."
+choose_place = "Choisir l'emplacement…"
+exported = "Note exportée : {name}"
+export_failed = "La note n'a pas pu être exportée. Vérifie l'espace libre et les droits du dossier choisi, puis recommence."
+open = "Ouvrir"
+open_help = "Ouvrir un fichier .md ou .txt"
+openable_files = "Markdown ou texte"
+open_title = "Ouvrir « {name} »"
+import_copy = "Importer une copie dans mes notes"
+import_copy_help = "Le fichier d'origine ne sera jamais modifié."
+open_in_place = "Modifier le fichier lui-même"
+open_in_place_markdown = "Enregistré tout seul, au même endroit. Sans couleurs, surlignage, tailles ni accordéons : le Markdown n'en a pas."
+open_in_place_text = "Enregistré tout seul, au même endroit. En texte brut, sans mise en forme."
+open_in_place_on_network = "Impossible sur le réseau : importe une copie."
+outside_file = "Fichier, {age}"
+leave_list = "Retirer de la liste"
+paste_refused = "Collage refusé : la note dépasserait {count} Mo. Cette limite se change dans les réglages du Bloc-notes."
 
 # Vue des tâches
 to_do = "{count} à faire"
@@ -125,6 +184,26 @@ alt = "Alt"
 ctrl = "Ctrl"
 shift = "Maj"
 held_key = "{key} + la lettre affichée"
+yes = "Oui"
+no = "Non"
+size_limit = "Taille maximale d'une note"
+size_limit_help = "Au-delà, un collage est refusé. Compter environ 4 Mo de RAM par Mo de texte"
+short_block = "Lignes affichées d'un bloc de code"
+short_block_help = "Un bloc plus long est coupé, avec un bouton pour tout afficher"
+lines_shown = "{count}"
+all_lines = "Toutes"
+megabytes = "{count} Mo"
+no_limit = "Sans limite"
+converts = "Mettre en forme en tapant"
+converts_help = "Comme **gras** ou « [] » pour une tâche. Les boutons et les raccourcis marchent toujours"
+trash_kept = "Garder les notes supprimées"
+trash_kept_help = "Ensuite, elles sont effacées pour de bon"
+days = "{count} jours"
+always = "Toujours"
+notes_folder = "Dossier des notes"
+notes_in_folder = "session/notes · {count} notes · {size}"
+one_note_in_folder = "session/notes · {count} note · {size}"
+open_folder = "Ouvrir le dossier"
 shortcut_key = "Touche des raccourcis"
 shortcut_key_help = "À tenir avec une lettre, comme J pour « Aujourd'hui ». Maintenue seule, elle affiche les lettres"
 shortcuts_off = "Désactivés"
@@ -140,7 +219,7 @@ gestures = [
     ["Tab", "Ranger la ligne dans celle du dessus"],
     ["Maj + Tab", "Remonter d'un niveau, par exemple pour sortir d'un accordéon"],
     ["Entrée, deux fois de suite", "Arrêter une liste, ou sortir d'un bloc de code"],
-    ["Retour arrière, au début d'une ligne", "Enlever sa case, sa puce ou sa flèche"],
+    ["Retour arrière, au début d'une ligne", "Enlever sa case, sa puce, sa barre ou sa flèche"],
     ["{move_key} + flèche du haut ou du bas", "Déplacer la ligne ou l'accordéon du curseur"],
     ["Clic sous la note", "Écrire sous le dernier accordéon"],
     ["Souris sur le titre d'un accordéon", "Afficher ses boutons : monter, descendre, supprimer"],
@@ -148,12 +227,14 @@ gestures = [
     ["{key} + N", "Créer une note"],
     ["{key} + Maj + la lettre", "Ouvrir le menu à côté du bouton"],
     ["Flèches, Entrée ou Échap, dans un menu", "Parcourir, choisir ou fermer"],
+    ["Une lettre, dans un menu", "Aller au choix suivant qui commence par elle"],
     ["Bouton de couleur ou de surlignage", "Remettre le dernier choix, ou l'enlever s'il y est déjà"],
+    ["Clic sur un lien", "Copier son adresse"],
     ["Ctrl + Maj + V", "Coller en texte brut"],
     ["Clic sur « à faire »", "Voir seulement les tâches. Un clic sur l'une d'elles y mène"],
     ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],
     ["Double-clic sur le nom d'une note", "La renommer, dans la liste ou dans son onglet"],
-    ["Clic droit sur une note ou un onglet", "Renommer, dupliquer, épingler ou supprimer"],
+    ["Clic droit sur une note ou un onglet", "Renommer, dupliquer, exporter, épingler ou supprimer"],
     ["Onglet tiré avec la souris", "Changer l'ordre des onglets"],
 ]
 gesture_notes = [
@@ -164,9 +245,9 @@ typed = "Je tape"
 obtained = "J'obtiens"
 sample = "texte"
 unchanged = "Rien ne change"
-line_start_help = "« # », « [] », « - » et « > » se tapent au début d'une ligne, suivis d'un espace."
+line_start_help = "« # », « [] », « - », « > » et « >> » se tapent au début d'une ligne, suivis d'un espace."
 mark_help = "Une marque doit toucher le mot. Un « \\ » juste avant elle l'empêche d'agir."
-undo_help = "Ctrl + Z juste après rend les caractères tapés. Un texte collé n'est jamais converti."
+undo_help = "Ctrl + Z juste après rend les caractères tapés. Au collage, il rend le texte tel qu'il était."
 
 # Barre du bas
 saved = "Enregistré"
@@ -188,5 +269,7 @@ take_file_help = "Ce que tu as écrit ici depuis est perdu"
 not_a_note = "Le fichier de la note est illisible. Il n'a pas été modifié, dans session/notes."
 newer_note = "Cette note vient d'une version plus récente de l'appli. Elle n'a pas été modifiée. Mets l'appli à jour pour la lire."
 unreachable_note = "Le fichier de la note n'a pas pu être lu. Il n'a pas été modifié, dans session/notes."
+not_text = "Ce fichier n'est pas un texte en UTF-8. Il n'a pas été modifié."
+unreachable_file = "Ce fichier n'a pas pu être lu. Il a peut-être été déplacé, supprimé ou protégé."
 closing = "Bloc-notes : une note n'est pas enregistrée ({reason}). Ses derniers changements seront perdus."
 closing_many = "Bloc-notes : {count} notes ne sont pas enregistrées. Leurs derniers changements seront perdus."

@@ -35,3 +35,13 @@ red = "#ffe0dc"
 [code]
 fill = "#e8ebf0"
 edge = "#a9b1bf"
+
+# La coloration d'un bloc de code (RG-343).
+[syntax]
+keyword = "#6b3fc0"
+text = "#1a7440"
+number = "#8a5200"
+comment = "#565e6c"
+key = "#1f5fd0"
+function = "#a52a72"
+kind = "#0f6a78"

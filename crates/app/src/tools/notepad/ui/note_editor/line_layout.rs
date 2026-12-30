@@ -1,18 +1,24 @@
 //! La mise en page de la note, ligne par ligne. Seules les lignes affichées sont mises en page : la
 //! hauteur des autres est estimée. Une ligne très longue est coupée en tranches.
 
-use std::{ops::Range, sync::Arc};
+use std::{
+    ops::Range,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
-use eframe::egui::{Galley, Ui, Vec2, text::LayoutJob, vec2};
+use eframe::egui::{Galley, Ui, Vec2, Visuals, text::LayoutJob, vec2};
 
 use super::{
     super::formatted_text,
+    line_colors::LineColors,
     line_room::{Room, rooms},
 };
 use crate::tools::notepad::domain::{
     history::Splice,
     line::Line,
     note_text::{NoteText, Place},
+    outline,
 };
 
 #[cfg(test)]
@@ -24,6 +30,8 @@ const LONG_LINE: usize = 10 * 1024;
 const SLICE: usize = 2000;
 /// Où chercher un espace avant de couper n'importe où.
 const SEARCH: usize = 200;
+/// RG-437 : la part d'une image pour lire des couleurs.
+const COLORS_TIME: Duration = Duration::from_millis(4);
 /// Même au dixième niveau, dans une fenêtre étroite.
 const LEAST_WIDTH: f32 = 80.0;
 /// Entre deux lignes de la note.
@@ -53,6 +61,8 @@ struct LaidLine {
     height: f32,
     /// Vide pour une ligne ordinaire.
     slices: Vec<Slice>,
+    /// RG-343 : seulement pour du code. Vide tant que la ligne n'a pas été lue.
+    colors: Option<LineColors>,
 }
 
 impl LaidLine {
@@ -64,6 +74,7 @@ impl LaidLine {
             width,
             height: 0.0,
             slices: Vec::new(),
+            colors: None,
         };
         if line.text().len() > LONG_LINE {
             laid.slices = cut(line.text(), 0..line.text().len(), width);
@@ -114,6 +125,7 @@ impl LaidLine {
         self.slices
             .splice(first..last, cut(line.text(), middle, width));
         self.line = Arc::clone(line);
+        self.colors = None;
         self.add_heights();
     }
 
@@ -160,6 +172,19 @@ fn cut(text: &str, range: Range<usize>, width: f32) -> Vec<Slice> {
     slices
 }
 
+/// RG-348 : les liens se voient.
+fn append_text(job: &mut LayoutJob, visuals: &Visuals, line: &Line, range: Range<usize>) {
+    let kind = line.kind();
+    for part in line.parts_in(range) {
+        let format = if part.link.is_some() {
+            formatted_text::link_format(visuals, kind, part.style)
+        } else {
+            formatted_text::line_format(visuals, kind, part.style)
+        };
+        job.append(&line.text()[part.range], 0.0, format);
+    }
+}
+
 #[derive(Default)]
 pub struct LineLayout {
     lines: Vec<LaidLine>,
@@ -168,8 +193,12 @@ pub struct LineLayout {
     is_stale: bool,
     /// Un type, un niveau ou le nombre de lignes a changé.
     is_moved: bool,
+    /// Les lignes dont les couleurs sont à lire.
+    uncolored: Option<Range<usize>>,
     /// RG-345 : un bloc de code agrandi, sans cadre ni ligne cachée.
     is_bare: bool,
+    /// RG-434 : ce qu'un long bloc montre.
+    short_block: usize,
     width: f32,
     /// Une autre densité d'écran change légèrement les hauteurs.
     pixels_per_point: f32,
@@ -197,19 +226,24 @@ impl LineLayout {
 
     /// Redonne sa place à chaque ligne. Seules celles dont la largeur change sont à remettre en page.
     fn refresh_rooms(&mut self, text: &NoteText) {
-        if !std::mem::take(&mut self.is_moved) {
+        let short_block = text.short_block();
+        let is_cut_elsewhere = std::mem::replace(&mut self.short_block, short_block) != short_block;
+        if !std::mem::take(&mut self.is_moved) && !is_cut_elsewhere {
             return;
         }
         let rooms = if self.is_bare {
             vec![Room::default(); self.lines.len()]
         } else {
-            rooms(text.lines())
+            rooms(text.lines(), short_block)
         };
         for (laid, room) in self.lines.iter_mut().zip(rooms) {
             laid.room = room;
             let width = (self.width - room.left - room.right).max(LEAST_WIDTH);
             if laid.width != width {
+                // Le texte n'a pas changé.
+                let colors = laid.colors.take();
                 *laid = LaidLine::new(&laid.line, room, width);
+                laid.colors = colors;
             }
         }
         self.is_stale = true;
@@ -222,6 +256,7 @@ impl LineLayout {
             let lines = lines.map(|line| LaidLine::new(line, Room::default(), 0.0));
             self.lines = lines.collect();
             self.is_moved = true;
+            self.forget_colors(0, self.lines.len());
             // Ces lignes sont déjà à jour : une note peut changer avant d'être affichée.
             return self.refresh_rooms(text);
         }
@@ -245,7 +280,8 @@ impl LineLayout {
             untouched_end = untouched_end.min(self.lines.len() - start - added);
         }
         // Plusieurs modifications peuvent se suivre : seul l'état final compte.
-        for index in first..self.lines.len() - untouched_end {
+        let last = self.lines.len() - untouched_end;
+        for index in first..last {
             let line = text.line(index);
             let laid = &mut self.lines[index];
             if !Arc::ptr_eq(&laid.line, line) {
@@ -255,7 +291,46 @@ impl LineLayout {
             }
         }
         self.is_stale = true;
+        self.forget_colors(first, last);
         self.refresh_rooms(text);
+    }
+
+    /// Ces lignes ont changé : leurs couleurs sont à relire.
+    fn forget_colors(&mut self, first: usize, last: usize) {
+        self.uncolored = Some(match self.uncolored.take() {
+            // La fin a pu changer de place. Relire trop de lignes ne coûte qu'une comparaison par ligne.
+            Some(waiting) => waiting.start.min(first)..self.lines.len(),
+            None => first..last,
+        });
+    }
+
+    /// RG-343 : lit les lignes de code qui ont changé, puis les suivantes tant que ce qui continue sur
+    /// elles a changé aussi. RG-437 : un peu à chaque image. Rend vrai s'il en reste.
+    pub fn read_colors(&mut self, text: &NoteText) -> bool {
+        let Some(waiting) = self.uncolored.take() else {
+            return false;
+        };
+        let started = Instant::now();
+        for index in waiting.start..self.lines.len() {
+            let is_code = self.lines[index].line.kind().is_code();
+            let continues = is_code && !outline::starts_block(text.lines(), index);
+            let above = index.checked_sub(1).filter(|_| continues);
+            let above = above.and_then(|above| self.lines[above].colors.as_ref());
+            let before = above.map(|above| above.after().clone()).unwrap_or_default();
+            let laid = &mut self.lines[index];
+            let colors = laid.colors.as_ref();
+            let is_right = !is_code || colors.is_some_and(|colors| *colors.before() == before);
+            if !is_right {
+                laid.colors = Some(LineColors::read(&laid.line, before));
+                if started.elapsed() > COLORS_TIME {
+                    self.uncolored = Some(index + 1..waiting.end);
+                    return true;
+                }
+            } else if index >= waiting.end {
+                return false;
+            }
+        }
+        false
     }
 
     fn range(&self, piece: Piece) -> Range<usize> {
@@ -361,9 +436,10 @@ impl LineLayout {
         job.wrap.max_width = laid.width;
         // Sinon, l'espace que je viens de taper en fin de ligne ne se verrait pas.
         job.keep_trailing_whitespace = true;
-        for (part, style) in laid.line.runs_in(range) {
-            let format = formatted_text::line_format(visuals, laid.line.kind(), style);
-            job.append(&laid.line.text()[part], 0.0, format);
+        if let Some(colors) = &laid.colors {
+            colors.append(&mut job, visuals, &laid.line, range);
+        } else {
+            append_text(&mut job, visuals, &laid.line, range);
         }
         if job.is_empty() {
             let style = laid.line.style_before(0);

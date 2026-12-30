@@ -26,7 +26,7 @@ Dans cet ordre, quand il faut choisir :
 - Windows, **sans droits administrateur**.
 - Appli non signée : l'avertissement SmartScreen est accepté.
 - Livraison par un installeur ou un `.zip` : l'appli, son programme de mise à jour et `trivy.exe`, sans dossier de DLL.
-- L'appli n'écrit jamais hors de son dossier, sauf un export dont je choisis l'emplacement.
+- L'appli n'écrit jamais hors de son dossier, sauf un export dont je choisis l'emplacement, ou un fichier `.md` ou `.txt` que je choisis de modifier sur place ([ADR 0044](adr/0044-ouvrir-un-fichier-externe.md)).
 - Développement et compilation dans Docker.
 - Aucun service permanent et aucun lancement au démarrage de Windows.
 
@@ -288,3 +288,6 @@ Critères clés :
 | 2026-12-29 | Étape 5 annulée : ni anonymiseur, ni comparateur. Le bloc-notes est l'étape suivante | Coder d'abord les outils obligatoires |
 | 2026-12-29 | Notes gardées dans `session/notes/`, et non dans un dossier choisi | L'appli n'écrit hors de son dossier que pour un export |
 | 2026-12-30 | Notes enregistrées en Markdown, avec quelques balises. Remplace la décision « sans Markdown » du 2026-12-27 | Lisible sans l'appli, et les balises gardent couleurs, surlignage et tailles |
+| 2026-12-30 | Le bloc-notes suit d'abord le Markdown, ses propres marques viennent en plus | Un `.md` ne doit jamais être cassé ([ADR 0043](adr/0043-markdown-d-abord.md)) |
+| 2026-12-30 | Un fichier `.md` ou `.txt` peut être modifié sur place, hors du dossier de l'appli | Seulement si je le choisis, fichier par fichier ([ADR 0044](adr/0044-ouvrir-un-fichier-externe.md)) |
+| 2026-12-30 | Couleurs du code avec `syntect` | Plus de langages, sans listes de mots à tenir ([ADR 0042](adr/0042-couleurs-du-code-avec-syntect.md)) |

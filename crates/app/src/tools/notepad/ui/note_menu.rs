@@ -26,15 +26,23 @@ impl NoteMenu<'_> {
             };
             // RG-417
             let is_readable = self.entry.is_readable;
+            // RG-447
+            let is_outside = self.entry.outside.is_some();
+            let remove = if is_outside {
+                &texts.leave_list
+            } else {
+                &texts.delete
+            };
             for (text, is_enabled, action) in [
                 (
                     &texts.rename,
-                    is_readable,
+                    is_readable && !is_outside,
                     NoteAction::StartRenaming(id, place),
                 ),
                 (&texts.duplicate, is_readable, NoteAction::Duplicate(id)),
+                (&texts.export, is_readable, NoteAction::Export(id)),
                 (pin, self.can_pin, NoteAction::Pin(id, !self.is_pinned)),
-                (&texts.delete, true, NoteAction::AskToRemove(id)),
+                (remove, true, NoteAction::AskToRemove(id)),
             ] {
                 if ui.add_enabled(is_enabled, Button::new(text)).clicked() {
                     actions.push(Action::Notes(action));

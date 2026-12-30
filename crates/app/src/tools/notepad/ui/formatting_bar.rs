@@ -1,5 +1,5 @@
 //! La barre au-dessus de la note : « Aujourd'hui », la mise en forme (RG-329, RG-332, RG-399, RG-400),
-//! les accordéons, tâches, puces et blocs de code, puis l'aide.
+//! le lien, les accordéons, tâches, puces et blocs de code, puis la recherche, l'export et l'aide.
 
 use eframe::egui::{
     Button, Response, RichText, Stroke, Ui, Vec2, WidgetInfo, accesskit::Role, text::LayoutJob,
@@ -10,12 +10,14 @@ use egui_phosphor::regular as icons;
 use super::{
     actions::Action,
     bar_menu::{self, Item},
-    formatted_text, help_bubble,
+    formatted_text, help_bubble, language_menu,
     shortcut_keys::ShortcutKeys,
 };
 use crate::tools::notepad::{
     domain::{
+        code_colors::CodeLanguage,
         line_kind::LineKind,
+        outside_file::FileFormat,
         settings::NotepadSettings,
         shortcuts::{HeldKey, Shortcut},
         style::{Formatting, Highlight, Size, Style, TextColor},
@@ -43,18 +45,27 @@ pub struct Bar<'a> {
     /// La mise en forme de l'endroit où est le curseur (RG-332), et le type de sa ligne.
     pub here: Style,
     pub kind: &'a LineKind,
+    /// RG-342 : celui du bloc où est le curseur.
+    pub language: Option<CodeLanguage>,
+    /// RG-446 : un fichier modifié sur place. Ce qu'il ne peut pas garder est grisé.
+    pub outside: Option<FileFormat>,
     /// Le menu dont le raccourci vient d'être pressé.
     pub asked: Option<Shortcut>,
 }
 
-/// Rend la flèche d'« Aujourd'hui » : le calendrier s'ouvre dessous.
-pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Response {
+/// Les boutons sous lesquels s'ouvre une bulle : le calendrier et le lien.
+pub struct Anchors {
+    pub day_menu: Response,
+    pub link: Response,
+}
+
+pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Anchors {
     let texts = bar.texts;
     // RG-421 : sur deux lignes si le panneau et la fenêtre ne laissent pas assez de place.
-    let arrow = ui.horizontal_wrapped(|ui| {
+    let anchors = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::splat(SPACING);
         ui.spacing_mut().button_padding = PADDING;
-        let arrow = bar.show_days(ui, actions);
+        let day_menu = bar.show_days(ui, actions);
         ui.add_space(GROUP_SPACING);
         bar.show_sizes(ui, actions);
         ui.add_space(GROUP_SPACING);
@@ -78,21 +89,27 @@ pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Response {
                 actions.push(Action::Toggle(formatting));
             }
         }
+        let link = bar.show_link(ui, actions);
         ui.add_space(GROUP_SPACING);
         bar.show_colors(ui, actions);
         ui.add_space(SPACING);
         bar.show_highlights(ui, actions);
         ui.add_space(GROUP_SPACING);
         bar.show_line_kinds(ui, actions);
-        // Tout à droite de sa ligne.
-        let room = ui.available_size_before_wrap().x - LEAST_BUTTON.x;
+        // Tout à droite de leur ligne, et toujours ensemble : la bulle d'aide s'aligne sur ce bord.
+        let buttons = 3.0 * LEAST_BUTTON.x + 2.0 * SPACING;
+        if ui.available_size_before_wrap().x < buttons {
+            ui.end_row();
+        }
+        let room = ui.available_size_before_wrap().x - buttons;
         if room > 0.0 {
             ui.add_space(room);
         }
+        bar.show_search_and_export(ui, actions);
         help_bubble::show(ui, texts, bar.settings);
-        arrow
+        Anchors { day_menu, link }
     });
-    arrow.inner
+    anchors.inner
 }
 
 /// RG-340. Aussi affiché seul, quand il n'y a aucune note (RG-416).
@@ -137,6 +154,11 @@ pub fn formatted(ui: &Ui, text: &str, look: Style) -> LayoutJob {
 }
 
 impl Bar<'_> {
+    /// RG-446
+    fn allows(&self, shortcut: Shortcut) -> bool {
+        self.outside.is_none_or(|format| format.allows(shortcut))
+    }
+
     /// Rend vrai si on a cliqué.
     fn finish(&self, ui: &Ui, response: Response, name: &str, shortcut: Shortcut) -> bool {
         let shortcut = (self.settings.shortcut_key, shortcut);
@@ -159,8 +181,9 @@ impl Bar<'_> {
             let edge = Stroke::new(1.5, visuals.selection.bg_fill);
             button = button.fill(visuals.faint_bg_color).stroke(edge);
         }
-        let response = ui.add(button);
-        response.widget_info(|| WidgetInfo::selected(Role::Button, true, is_on, name));
+        let is_enabled = self.allows(shortcut);
+        let response = ui.add_enabled(is_enabled, button);
+        response.widget_info(|| WidgetInfo::selected(Role::Button, is_enabled, is_on, name));
         self.finish(ui, response, name, shortcut)
     }
 
@@ -174,8 +197,9 @@ impl Bar<'_> {
         shortcut: Shortcut,
         items: Vec<Item<'_>>,
     ) -> (Response, Option<usize>) {
-        let response = ui.add(button);
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        let is_enabled = self.allows(shortcut);
+        let response = ui.add_enabled(is_enabled, button);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
         self.finish(ui, response.clone(), help, shortcut);
         let is_asked = self.asked == Some(shortcut);
         let chosen = bar_menu::show(ui, &response, is_asked, items);
@@ -186,7 +210,9 @@ impl Bar<'_> {
 
     fn show_days(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
         let texts = self.texts;
-        show_today(ui, texts, self.keys, self.settings.shortcut_key, actions);
+        ui.add_enabled_ui(self.allows(Shortcut::Today), |ui| {
+            show_today(ui, texts, self.keys, self.settings.shortcut_key, actions);
+        });
         let arrow = main_button(ui, icons::CARET_DOWN.to_owned(), LEAST_ARROW);
         let items = [&texts.yesterday, &texts.tomorrow, &texts.pick_day].map(|name| Item {
             name,
@@ -309,6 +335,13 @@ impl Bar<'_> {
                 Action::ToggleKind(LineKind::Bullet),
             ),
             (
+                Shortcut::Quote,
+                icons::QUOTES,
+                &texts.quote,
+                *kind == LineKind::Quote,
+                Action::ToggleKind(LineKind::Quote),
+            ),
+            (
                 Shortcut::CodeBlock,
                 icons::BRACKETS_CURLY,
                 &texts.code_block,
@@ -318,6 +351,60 @@ impl Bar<'_> {
         ] {
             let text = formatted(ui, icon, Style::default());
             if self.toggle(ui, text, name, is_on, shortcut) {
+                actions.push(action);
+            }
+        }
+        self.show_languages(ui, actions);
+    }
+
+    /// RG-387, RG-425
+    fn show_languages(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        let texts = self.texts;
+        let name = &texts.choose_language;
+        let is_enabled = self.allows(Shortcut::CodeMenu);
+        let arrow = Button::new(icons::CARET_DOWN).min_size(LEAST_ARROW);
+        let arrow = ui.add_enabled(is_enabled, arrow);
+        arrow.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
+        self.finish(ui, arrow.clone(), name, Shortcut::CodeMenu);
+        let is_asked = self.asked == Some(Shortcut::CodeMenu);
+        let chosen = language_menu::show(ui, &arrow, is_asked, texts, self.language);
+        actions.extend(chosen.map(Action::ChooseLanguage));
+    }
+
+    // --- Lien, recherche et export ---
+
+    /// RG-422 : grisé dans un bloc de code.
+    fn show_link(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
+        let name = &self.texts.link;
+        let is_enabled = !self.kind.is_code();
+        let button = Button::new(icons::LINK).min_size(LEAST_BUTTON);
+        let response = ui.add_enabled(is_enabled, button);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
+        if self.finish(ui, response.clone(), name, Shortcut::Link) {
+            actions.push(Action::OpenLink);
+        }
+        response
+    }
+
+    fn show_search_and_export(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        let texts = self.texts;
+        for (shortcut, icon, name, action) in [
+            (
+                Shortcut::Search,
+                icons::MAGNIFYING_GLASS,
+                &texts.search,
+                Action::Search,
+            ),
+            (
+                Shortcut::Export,
+                icons::EXPORT,
+                &texts.export,
+                Action::Export,
+            ),
+        ] {
+            let response = ui.add(Button::new(icon).min_size(LEAST_BUTTON));
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+            if self.finish(ui, response, name, shortcut) {
                 actions.push(action);
             }
         }

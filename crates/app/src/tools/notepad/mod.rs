@@ -1,10 +1,10 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
-//! Livraisons 1 à 3 (ADR 0037, ADR 0038, ADR 0040).
+//! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045).
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         mpsc::{self, Receiver, Sender},
@@ -23,6 +23,8 @@ use self::{
         note_files::{NoteFiles, ReadProblem},
         note_index::{Index, NoteId},
         note_list::NoteList,
+        outside_file::FileFormat,
+        search::{self, Found},
         settings::NotepadSettings,
         task_list,
     },
@@ -30,11 +32,16 @@ use self::{
     ui::{
         confirmation::Confirmation,
         enlarged_block::EnlargedBlock,
+        export_dialog::{Export, Exported, NewFile},
+        link_bubble::LinkBubble,
         loading::{DiskEnd, Resting},
         note_editor::NoteEditor,
         notes_panel,
+        open_dialog::{self, FileToOpen},
         removing::Removing,
         renaming::Renaming,
+        search_bar::{NoteSearch, SearchBar},
+        search_everywhere::{Everywhere, EverywhereSearch},
         shortcut_keys::ShortcutKeys,
         task_view::TaskView,
     },
@@ -63,6 +70,12 @@ const MEMORY: usize = 20 * 1024 * 1024;
 
 /// Ce que le thread a terminé, et en combien de temps.
 type TimedEnd = (DiskEnd, Duration);
+
+/// Ouvre la fenêtre de choix, et attend.
+type Pick = dyn Fn(&NewFile) -> Option<PathBuf> + Send + Sync;
+
+/// Comme `Pick`, pour un fichier à ouvrir.
+type PickOpened = dyn Fn(&str) -> Option<PathBuf> + Send + Sync;
 
 /// Ce qui occupe la place de la note.
 enum View {
@@ -103,6 +116,12 @@ struct OpenNote {
     problem: Option<ReadProblem>,
     view: View,
     tasks_left: TasksLeft,
+    /// RG-426 : ouverte sous les boutons.
+    search: Option<SearchBar>,
+    /// RG-369 : la version de la note au moment du refus. Le message s'efface à la modification suivante.
+    refused_paste: Option<u64>,
+    /// RG-445 : un fichier modifié sur place.
+    outside: Option<FileFormat>,
     /// RG-353 : plus il est petit, plus son dernier affichage est ancien.
     shown_at: u64,
 }
@@ -154,6 +173,8 @@ pub struct NotepadTool {
     confirmation: Option<Confirmation>,
     /// Le dernier changement demandé sur un fichier a échoué.
     has_failed_action: bool,
+    /// RG-448 : le fichier à importer n'a pas pu l'être.
+    import_problem: Option<ReadProblem>,
     was_shown: bool,
     copied: CopiedText,
     keys: ShortcutKeys,
@@ -161,6 +182,31 @@ pub struct NotepadTool {
     today: Arc<dyn Fn() -> NaiveDate>,
     /// RG-380 : le jour encadré dans le calendrier, tant qu'il est ouvert.
     picked_day: Option<NaiveDate>,
+    /// RG-422
+    link_bubble: Option<LinkBubble>,
+    /// RG-360 : chercher ne retarde ni la lecture ni l'enregistrement.
+    searcher: Worker<NoteSearch, (NoteId, Vec<Found>)>,
+    everywhere_searcher: Worker<EverywhereSearch, BTreeMap<NoteId, usize>>,
+    everywhere: Everywhere,
+    /// RG-427 : ce qu'il faut chercher dans cette note, dès qu'elle sera affichée.
+    wanted_search: Option<(NoteId, String)>,
+    /// RG-366 : ouvre la fenêtre de Windows. Un test la remplace.
+    pick: Arc<Pick>,
+    export: Option<Export>,
+    /// Rien si j'ai fermé la fenêtre de Windows.
+    exporting: Option<Receiver<Option<Exported>>>,
+    /// Le nom du fichier qui vient d'être écrit.
+    exported: Option<String>,
+    has_failed_export: bool,
+    /// RG-443 : la fenêtre de Windows, qu'un test remplace, puis ma réponse et la question qui suit.
+    pick_opened: Arc<PickOpened>,
+    opening: Option<Receiver<Option<PathBuf>>>,
+    to_open: Option<FileToOpen>,
+    /// RG-447 : à retirer de la liste dès qu'ils sont enregistrés.
+    leaving: BTreeSet<NoteId>,
+    /// Le nombre de notes et leur taille, pour la page Réglages, et sa dernière image.
+    measured: Option<(usize, u64)>,
+    settings_frame: u64,
     message: Option<BriefMessage>,
     undo: Option<(BriefMessage, Undo)>,
     /// RG-357 : j'ai été prévenu que la note sera perdue.
@@ -177,8 +223,32 @@ impl NotepadTool {
     }
 
     fn with(logger: Arc<Logger>, root: Option<&Path>, pause: Arc<dyn Fn() + Send + Sync>) -> Self {
+        let (search_pause, everywhere_pause) = (pause.clone(), pause.clone());
         Self {
             worker: Worker::new(|(), _: &_| Ok(())),
+            searcher: Worker::new(move |wanted: NoteSearch, cancel: &_| {
+                search_pause();
+                let found = search::find(&wanted.lines, &wanted.query, cancel)?;
+                Ok((wanted.id, found))
+            }),
+            everywhere_searcher: Worker::new(move |wanted: EverywhereSearch, cancel: &_| {
+                everywhere_pause();
+                wanted.run(cancel)
+            }),
+            everywhere: Everywhere::default(),
+            wanted_search: None,
+            pick: Arc::new(NewFile::pick),
+            export: None,
+            exporting: None,
+            exported: None,
+            has_failed_export: false,
+            pick_opened: Arc::new(open_dialog::pick),
+            opening: None,
+            to_open: None,
+            leaving: BTreeSet::new(),
+            measured: None,
+            settings_frame: 0,
+            link_bubble: None,
             pause,
             ends: mpsc::channel(),
             logger,
@@ -201,6 +271,7 @@ impl NotepadTool {
             renaming: None,
             confirmation: None,
             has_failed_action: false,
+            import_problem: None,
             was_shown: false,
             copied: CopiedText::default(),
             keys: ShortcutKeys::default(),
@@ -265,11 +336,17 @@ impl Tool for NotepadTool {
         }
         self.show_messages(ui, texts);
         self.show_confirmation(ui, texts);
+        self.show_export(ui, texts);
+        self.show_opening(ui, texts);
     }
 
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
     fn follow(&mut self, ctx: &Context) -> Option<News> {
         self.follow_disk(ctx);
+        self.follow_search(ctx);
+        self.follow_everywhere(ctx);
+        self.follow_export();
+        self.follow_opening(ctx);
         None
     }
 

@@ -142,7 +142,7 @@ fn a_list_is_written_with_the_keyboard() {
     bench.type_text("trois");
     bench.press(Modifiers::NONE, Key::Enter);
     bench.press(Modifiers::NONE, Key::Enter);
-    bench.type_text("> titre");
+    bench.type_text(">> titre");
     bench.press(Modifiers::NONE, Key::Enter);
     bench.type_text("- puce");
     let expected = "\
@@ -156,9 +156,9 @@ fn a_list_is_written_with_the_keyboard() {
     assert_eq!(bench.body(), expected);
     // RG-336 : `Ctrl` + `Z` rend les caractères tapés.
     let mut bench = Bench::new("");
-    bench.type_text("> ");
+    bench.type_text(">> ");
     bench.press(CTRL, Key::Z);
-    assert_eq!(bench.text(), "> ");
+    assert_eq!(bench.text(), ">> ");
 }
 
 // RG-383, RG-392 : une seule ligne, même après deux clics. La note finit par un accordéon replié.
@@ -191,7 +191,7 @@ fn a_key_is_never_a_click_below_the_note() {
     assert_eq!(bench.body(), "- [ ] a b\n- [ ] c d\nfin\n");
     let mut bench = Bench::of("\nfin\n");
     bench.harness.hover_at(below);
-    bench.type_text("> a b");
+    bench.type_text(">> a b");
     bench.press(Modifiers::NONE, Key::Enter);
     for letter in ["{", "[", "|", "\\", "@", "#"] {
         bench.type_text(letter);
@@ -433,4 +433,19 @@ fn deep_levels_stay_inside_the_editor() {
     }
     bench.click_center("fond");
     assert!(bench.body().contains("- [x] fond"));
+}
+
+// RG-438 : une citation continue avec `Entrée`, et s'arrête sur une ligne vide.
+#[test]
+fn a_quote_is_written_with_the_keyboard() {
+    let mut bench = Bench::new("");
+    bench.type_text("> un");
+    bench.press(Modifiers::NONE, Key::Enter);
+    bench.type_text("deux");
+    bench.press(Modifiers::NONE, Key::Enter);
+    bench.press(Modifiers::NONE, Key::Enter);
+    bench.type_text("suite");
+    assert_eq!(bench.body(), "> un\n> deux\nsuite\n");
+    bench.click("Citation");
+    assert_eq!(bench.body(), "> un\n> deux\n> suite\n");
 }

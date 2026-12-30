@@ -30,12 +30,24 @@ use crate::{
     ui::{style, theme},
 };
 
+#[path = "notepad_code_test.rs"]
+mod notepad_code_test;
+#[path = "notepad_export_test.rs"]
+mod notepad_export_test;
 #[path = "notepad_lines_test.rs"]
 mod notepad_lines_test;
+#[path = "notepad_links_test.rs"]
+mod notepad_links_test;
 #[path = "notepad_notes_test.rs"]
 mod notepad_notes_test;
+#[path = "notepad_open_test.rs"]
+mod notepad_open_test;
 #[path = "notepad_saving_test.rs"]
 mod notepad_saving_test;
+#[path = "notepad_search_test.rs"]
+mod notepad_search_test;
+#[path = "notepad_settings_test.rs"]
+mod notepad_settings_test;
 #[path = "notepad_shortcuts_test.rs"]
 mod notepad_shortcuts_test;
 #[path = "notepad_views_test.rs"]
@@ -800,17 +812,23 @@ fn the_help_shows_every_syntax() {
     for name in ["Souligné", "Barré", "Taille : Titre"] {
         assert!(bench.harness.query_all_by_label(name).next().is_some());
     }
-    // Entière, même à la taille minimale de la fenêtre.
-    let last =
-        "Ctrl + Z juste après rend les caractères tapés. Un texte collé n'est jamais converti.";
-    let last = bench.harness.get_by_label(last).rect();
-    assert!(last.bottom() < 508.0, "{last:?}");
-    let place = bench.row(5, 10.0);
-    bench.click_at(place);
+    // Dans la plus petite fenêtre, la fin s'atteint avec la molette.
+    let last = Texts::of(Language::French).undo_help.clone();
+    let place = bench.rect("# texte").center();
+    bench.scroll(place, -2000.0);
+    assert!(window().contains_rect(bench.rect(&last)));
+    // La bulle couvre la note : à gauche, il n'y a que la liste.
+    bench.click_at(window().left_bottom() + vec2(10.0, -10.0));
     assert!(bench.harness.query_by_label(first).is_none());
 }
 
-// RG-413 : tous les gestes, dans les deux langues, entiers à la taille minimale de la fenêtre.
+/// La plus petite fenêtre.
+fn window() -> Rect {
+    Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0))
+}
+
+// RG-413 : tous les gestes, dans les deux langues, entiers dans la largeur. Les derniers s'atteignent avec
+// la molette.
 #[test]
 fn the_help_shows_what_cannot_be_guessed() {
     for (language, help, page) in [
@@ -819,23 +837,69 @@ fn the_help_shows_what_cannot_be_guessed() {
     ] {
         let folder = AppFolder::new(None);
         let mut bench = Bench::with(&folder, language, Arc::new(|| {}));
-        bench.click(&Texts::of(language).new_note);
+        let texts = Texts::of(language);
+        bench.click(&texts.new_note);
         bench.click(help);
         bench.click(page);
-        let texts = Texts::of(language);
         let gestures = texts.gestures(&NotepadSettings::default());
         let effects = gestures.iter().map(|(_, effect)| *effect);
-        let window = Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0));
         for text in effects.chain(texts.gesture_notes.iter().map(String::as_str)) {
             let place = bench.rect(text);
-            assert!(window.contains_rect(place), "{text} {place:?}");
+            let is_inside = place.left() >= 0.0 && place.right() <= window().right();
+            assert!(is_inside, "{text} {place:?}");
         }
+        assert!(window().contains_rect(bench.rect(gestures[0].1)));
+        // Chaque phrase est en face de son geste, sans couvrir la suivante.
+        let mut end = 0.0;
+        for (gesture, effect) in &gestures {
+            let (left, right) = (bench.rect(gesture), bench.rect(effect));
+            let gap = (left.center().y - right.center().y).abs();
+            assert!(
+                gap < 2.0 && right.top() >= end,
+                "{effect} {left:?} {right:?}"
+            );
+            end = right.bottom();
+        }
+        let place = bench.rect(gestures[0].1).center();
+        bench.scroll(place, -2000.0);
+        let last = texts.gesture_notes.last().expect("a note");
+        assert!(window().contains_rect(bench.rect(last)));
         // Rouverte, elle montre la même page.
         bench.press(Modifiers::NONE, Key::Escape);
         assert!(!bench.has(page));
         bench.click(help);
         assert!(bench.has(gestures[0].1));
     }
+}
+
+// RG-435 : passer d'une page à l'autre, plusieurs fois, ne déplace pas la bulle.
+#[test]
+fn the_help_stays_in_place() {
+    let mut bench = Bench::new("");
+    bench.click("Aide");
+    let pages = ["Mettre en forme en tapant", "Clavier et souris"];
+    let places = |bench: &Bench| pages.map(|page| bench.rect(page));
+    let first = places(&bench);
+    for page in [1, 0, 1, 0] {
+        bench.click(pages[page]);
+        bench.harness.run_steps(5);
+        assert_eq!(places(&bench), first, "{}", pages[page]);
+    }
+    let button = bench.rect("Aide");
+    assert!(window().contains_rect(first[0]) && first[0].top() > button.bottom());
+    // Collée à droite : une bulle centrée dépasserait du bouton.
+    let popup = bench
+        .harness
+        .ctx
+        .memory(|memory| memory.layer_id_at(first[0].center()));
+    let popup = popup.and_then(|layer| {
+        bench
+            .harness
+            .ctx
+            .memory(|memory| memory.area_rect(layer.id))
+    });
+    let right = popup.expect("an open help").right();
+    assert!((right - button.right()).abs() < 1.0, "{right} {button:?}");
 }
 
 // Une ligne de 1 Mo sans retour à la ligne reste modifiable, au début comme à la fin.

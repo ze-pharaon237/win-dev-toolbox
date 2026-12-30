@@ -1,10 +1,11 @@
 //! La mise en forme de la sélection, ou de la suite de la frappe (RG-329, RG-330, RG-332).
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use super::Editing;
 use crate::tools::notepad::domain::{
     letters,
+    line::Line,
     note_text::{Lines, Place},
     style::{Formatting, Style},
 };
@@ -57,9 +58,14 @@ impl Editing {
             self.typing_style = Some(change(self.style_here()));
             return;
         }
+        self.change_parts(|line, range| line.restyled(range, &change));
+    }
+
+    /// Change la part sélectionnée de chaque ligne, en une action.
+    pub(super) fn change_parts(&mut self, change: impl Fn(&Line, Range<usize>) -> Line) {
         let new = self.selected_parts().map(|(index, range)| {
             let line = self.text.line(index);
-            let restyled = line.restyled(range, &change);
+            let restyled = change(line, range);
             // Une ligne inchangée reste partagée.
             if restyled == **line {
                 Arc::clone(line)
@@ -77,7 +83,7 @@ impl Editing {
     }
 
     /// La part de chaque ligne qui est sélectionnée.
-    fn selected_parts(&self) -> impl Iterator<Item = (usize, std::ops::Range<usize>)> + '_ {
+    pub(super) fn selected_parts(&self) -> impl Iterator<Item = (usize, Range<usize>)> + '_ {
         let (start, end) = (self.selection.start(), self.selection.end());
         (start.line..=end.line).map(move |line| {
             let from = if line == start.line { start.at } else { 0 };
