@@ -1,6 +1,6 @@
 # JWT
 
-**État :** fiche validée, livraisons 1 à 4 faites.
+**État :** fiche validée, livraisons 1 à 4 faites. Essais à la main faits.
 
 Les numéros suivent ceux des fondations et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées. RG-92, RG-97 et RG-99, écrites dans un premier brouillon, ont été supprimées et ne sont pas réutilisées. RG-102 et RG-103 sont dans l'[ADR 0015](../adr/0015-question-a-la-fermeture.md).
 
@@ -379,14 +379,14 @@ Aucune ne figure dans la liste réseau interdite (RG-23). Les versions seront fi
 
 **À la main, sous Windows**
 
-- [ ] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
-- [ ] Un token de test signé par l'outil est accepté par une vraie API, et inversement.
-- [ ] Coller 1 Mo ne fige pas la fenêtre. Pendant un gros calcul, la fenêtre se déplace et les autres outils s'ouvrent. RAM avec un token courant, avec 250 Ko, puis après « Effacer la page ».
-- [ ] Fermer le soir, rouvrir le lendemain et continuer.
+- [x] Aspect dans les deux thèmes et les deux langues, à la taille minimale et au clavier.
+- [x] Un token de test signé par l'outil est accepté par une vraie API, et inversement.
+- [x] Coller 1 Mo ne fige pas la fenêtre. Pendant un gros calcul, la fenêtre se déplace et les autres outils s'ouvrent. RAM avec un token courant, avec 250 Ko, puis après « Effacer la page ».
+- [x] Fermer le soir, rouvrir le lendemain et continuer.
 
 **À la relecture du code**
 
-- [ ] Le presse-papiers n'est utilisé que par « Coller » et « Copier » (RG-14).
+- [x] Le presse-papiers n'est utilisé que par « Coller » et « Copier » (RG-14).
 
 ## Découpage
 

@@ -6,4 +6,5 @@ pub mod logger;
 pub mod notifications;
 pub mod settings;
 pub mod updates;
+pub mod window_place;
 pub mod worker;

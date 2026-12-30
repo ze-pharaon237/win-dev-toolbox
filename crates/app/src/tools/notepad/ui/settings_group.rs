@@ -1,5 +1,5 @@
 //! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434,
-//! RG-450, RG-459, RG-461).
+//! RG-450, RG-459, RG-461, RG-496).
 
 use eframe::egui::{Context, Ui};
 
@@ -16,12 +16,35 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::components::setting_row::{choices, row},
+    ui::components::{
+        setting_block,
+        setting_row::{choices, row},
+    },
 };
 
 impl NotepadTool {
+    /// RG-496 : un bloc par sujet.
     pub(in crate::tools::notepad) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
         self.measure_notes(ui.ctx());
+        setting_block::show(ui, &texts.saving_block, |ui| {
+            self.show_saving_rows(ui, texts)
+        });
+        setting_block::show(ui, &texts.writing_block, |ui| {
+            self.show_writing_rows(ui, texts);
+        });
+        setting_block::show(ui, &texts.keyboard_block, |ui| {
+            self.show_keyboard_rows(ui, texts);
+        });
+        setting_block::show(ui, &texts.memory_block, |ui| {
+            self.show_memory_rows(ui, texts)
+        });
+        setting_block::show(ui, &texts.storage_block, |ui| {
+            self.show_trash_row(ui, texts);
+            self.show_notes_folder(ui, texts);
+        });
+    }
+
+    fn show_saving_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
         let states = [(true, &*texts.yes), (false, &*texts.no)];
         for (name, help, value) in [
@@ -40,7 +63,53 @@ impl NotepadTool {
                 *value = is_automatic;
             }
         }
+    }
 
+    fn show_writing_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        let settings = &mut self.settings;
+        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        let (name, help) = (&texts.converts, &texts.converts_help);
+        if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
+            settings.converts_markdown = converts;
+        }
+
+        let blocks = ShortBlock::ALL.map(|block| (block, texts.short_block_name(block)));
+        let blocks = blocks.iter().map(|(block, name)| (*block, &**name));
+        let (name, help) = (&texts.short_block, &texts.short_block_help);
+        if let Some(block) = choices(
+            ui,
+            name,
+            help,
+            settings.short_block,
+            blocks.collect::<Vec<_>>(),
+        ) {
+            settings.short_block = block;
+        }
+    }
+
+    fn show_keyboard_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        let settings = &mut self.settings;
+        let keys = |off| {
+            HeldKey::ALL.map(|key| match key {
+                HeldKey::Alt => (key, &*texts.alt),
+                HeldKey::Ctrl => (key, &*texts.ctrl),
+                HeldKey::Off => (key, off),
+            })
+        };
+        let (name, help) = (&texts.shortcut_key, &texts.shortcut_key_help);
+        let shortcut_keys = keys(&*texts.shortcuts_off);
+        if let Some(key) = choices(ui, name, help, settings.shortcut_key, shortcut_keys) {
+            settings.shortcut_key = key;
+        }
+        let (name, help) = (&texts.move_key, &texts.move_key_help);
+        if let Some(key) = choices(ui, name, help, settings.move_key, keys(&texts.move_off)) {
+            settings.move_key = key;
+        }
+    }
+
+    fn show_memory_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        let settings = &mut self.settings;
+        let states = [(true, &*texts.yes), (false, &*texts.no)];
         let limits = SizeLimit::ALL.map(|limit| (limit, texts.limit_name(limit)));
         let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
         let (name, help) = (&texts.size_limit, &texts.size_limit_help);
@@ -70,25 +139,10 @@ impl NotepadTool {
         if let Some(keeps) = choices(ui, name, help, settings.keeps_unsaved, states) {
             settings.keeps_unsaved = keeps;
         }
+    }
 
-        let blocks = ShortBlock::ALL.map(|block| (block, texts.short_block_name(block)));
-        let blocks = blocks.iter().map(|(block, name)| (*block, &**name));
-        let (name, help) = (&texts.short_block, &texts.short_block_help);
-        if let Some(block) = choices(
-            ui,
-            name,
-            help,
-            settings.short_block,
-            blocks.collect::<Vec<_>>(),
-        ) {
-            settings.short_block = block;
-        }
-
-        let (name, help) = (&texts.converts, &texts.converts_help);
-        if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
-            settings.converts_markdown = converts;
-        }
-
+    fn show_trash_row(&mut self, ui: &mut Ui, texts: &Texts) {
+        let settings = &mut self.settings;
         let kept = Kept::ALL.map(|kept| (kept, texts.kept_name(kept)));
         let kept = kept.iter().map(|(kept, name)| (*kept, &**name));
         let (name, help) = (&texts.trash_kept, &texts.trash_kept_help);
@@ -101,24 +155,6 @@ impl NotepadTool {
         ) {
             settings.trash_kept = kept;
         }
-
-        let keys = |off| {
-            HeldKey::ALL.map(|key| match key {
-                HeldKey::Alt => (key, &*texts.alt),
-                HeldKey::Ctrl => (key, &*texts.ctrl),
-                HeldKey::Off => (key, off),
-            })
-        };
-        let (name, help) = (&texts.shortcut_key, &texts.shortcut_key_help);
-        let shortcut_keys = keys(&*texts.shortcuts_off);
-        if let Some(key) = choices(ui, name, help, settings.shortcut_key, shortcut_keys) {
-            settings.shortcut_key = key;
-        }
-        let (name, help) = (&texts.move_key, &texts.move_key_help);
-        if let Some(key) = choices(ui, name, help, settings.move_key, keys(&texts.move_off)) {
-            settings.move_key = key;
-        }
-        self.show_notes_folder(ui, texts);
     }
 
     /// RG-41 : sans dossier modifiable, il n'y a rien à ouvrir.

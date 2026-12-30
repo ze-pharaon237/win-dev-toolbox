@@ -16,7 +16,7 @@ title = "Choisis un outil"
 no_tools = "Aucun outil disponible."
 
 [settings]
-title = "Réglages"
+tools = "Outils"
 appearance = "Apparence"
 theme = "Thème"
 theme_help = "Au premier lancement, celui de Windows"

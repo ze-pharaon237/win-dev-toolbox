@@ -5,6 +5,10 @@ use eframe::egui::{
     ViewportCommand, pos2,
 };
 
+#[cfg(windows)]
+use crate::core::window_place::Screen;
+use crate::core::window_place::WindowPlace;
+
 #[cfg(test)]
 #[path = "window_test.rs"]
 mod window_test;
@@ -36,6 +40,42 @@ pub fn is_in_front(ctx: &egui::Context) -> bool {
 pub fn ask_for_attention(ctx: &egui::Context) {
     let attention = UserAttentionType::Informational;
     ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(attention));
+}
+
+/// RG-486 : où est la fenêtre en ce moment. RG-487 : agrandie, elle garde la place d'avant, `last`. Réduite
+/// dans la barre des tâches, elle n'a pas de place : rien ne change.
+pub fn current_place(ctx: &egui::Context, last: Option<WindowPlace>) -> Option<WindowPlace> {
+    let zoom = ctx.zoom_factor();
+    ctx.input(|input| {
+        let window = input.viewport();
+        if window.minimized == Some(true) {
+            return last;
+        }
+        // Pas encore connu à la toute première image.
+        let Some(maximized) = window.maximized else {
+            return last;
+        };
+        if maximized {
+            return last.map(|last| WindowPlace { maximized, ..last });
+        }
+        let (Some(outer), Some(inner), Some(scale)) = (
+            window.outer_rect,
+            window.inner_rect,
+            window.native_pixels_per_point,
+        ) else {
+            return last;
+        };
+        // egui donne tout en points, y compris le zoom de `Ctrl` + `+`, qui n'est pas retenu.
+        let position = (outer.min * scale * zoom).round();
+        let size = inner.size() * zoom;
+        Some(WindowPlace {
+            x: position.x,
+            y: position.y,
+            width: size.x,
+            height: size.y,
+            maximized,
+        })
+    })
 }
 
 /// RG-64 : tirer un bord ou un coin redimensionne la fenêtre. À appeler en dernier, pour passer
@@ -112,3 +152,49 @@ pub fn add_shadow(cc: &eframe::CreationContext<'_>) {
 
 #[cfg(not(windows))]
 pub fn add_shadow(_cc: &eframe::CreationContext<'_>) {}
+
+/// RG-486 à RG-489 : remet la fenêtre à sa place. À appeler avant la première image : elle est encore
+/// cachée, donc rien ne bouge à l'écran.
+#[cfg(windows)]
+pub fn put_back(cc: &eframe::CreationContext<'_>, place: Option<WindowPlace>) {
+    use winit::dpi::{LogicalSize, PhysicalPosition};
+
+    let (Some(window), Some(place)) = (cc.winit_window(), place) else {
+        return;
+    };
+    let main = window.primary_monitor();
+    let others = window.available_monitors();
+    let others = others.filter(|screen| Some(screen) != main.as_ref());
+    let screens: Vec<Screen> = main.iter().cloned().chain(others).map(screen).collect();
+    let Some(place) = place.fitted(&screens) else {
+        return;
+    };
+    // Dans cet ordre : changer d'écran peut changer le zoom, et déplacer une fenêtre agrandie la restaure.
+    window.set_outer_position(PhysicalPosition::new(place.x, place.y));
+    let _ = window.request_inner_size(LogicalSize::new(place.width, place.height));
+    if place.maximized {
+        // Celui de winit montrerait un instant une fenêtre blanche.
+        egui_winit::set_maximized(window, true);
+    }
+}
+
+#[cfg(windows)]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "un écran a moins de 16 millions de pixels"
+)]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "un zoom est un petit nombre"
+)]
+fn screen(monitor: winit::monitor::MonitorHandle) -> Screen {
+    let (position, size) = (monitor.position(), monitor.size());
+    Screen {
+        position: [position.x as f32, position.y as f32],
+        size: [size.width as f32, size.height as f32],
+        scale: monitor.scale_factor() as f32,
+    }
+}
+
+#[cfg(not(windows))]
+pub fn put_back(_cc: &eframe::CreationContext<'_>, _place: Option<WindowPlace>) {}

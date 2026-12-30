@@ -88,7 +88,8 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar.rs`, `title_bar_button.rs`, `window_buttons.rs` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notification_bell.rs`, `notification_message.rs`, `notification_text.rs` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/components/setting_row.rs` |
+| Page Réglages, son menu à gauche, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/pages/settings_page/settings_menu.rs`, `ui/components/setting_row.rs` |
+| Un bloc de réglages : son titre et sa carte | `ui/components/setting_block.rs` |
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
@@ -136,6 +137,7 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 - [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
 - [Trivy](docs/cadrage/04-trivy.md) : règles et critères de l'outil Trivy.
 - [Bloc-notes](docs/cadrage/05-bloc-notes.md) : règles et critères de l'outil Bloc-notes, et [ses syntaxes](docs/syntaxe-bloc-notes.md).
+- [Évolutions](docs/evol/README.md) et [corrections](docs/fix/README.md) : ce qui a changé depuis ces fiches.
 
 ## Licence
 

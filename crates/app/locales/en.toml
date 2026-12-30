@@ -16,7 +16,7 @@ title = "Choose a tool"
 no_tools = "No tools available."
 
 [settings]
-title = "Settings"
+tools = "Tools"
 appearance = "Appearance"
 theme = "Theme"
 theme_help = "On first launch, same as Windows"

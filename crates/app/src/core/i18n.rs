@@ -99,7 +99,8 @@ pub struct HomeTexts {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SettingsTexts {
-    pub title: String,
+    /// Le titre au-dessus des outils, dans le menu.
+    pub tools: String,
     pub appearance: String,
     pub theme: String,
     pub theme_help: String,

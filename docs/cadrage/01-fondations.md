@@ -22,7 +22,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-06** | Commandes `make check` et `make build`, dans Docker | Première | Fait |
 | **F-07** | Contrôles automatiques à chaque envoi de code (GitHub Actions) | Première | Fait |
 | **F-08** | Thèmes clair et sombre, sur un schéma commun | Première | Fait |
-| **F-10** | Page Réglages | Première | En cours |
+| **F-10** | Page Réglages | Première | Fait |
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Fait |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |
@@ -32,7 +32,7 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
 | **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Fait |
-| **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Prévu |
+| **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Fait |
 | **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
 
 Statuts : Prévu, En cours, Fait.

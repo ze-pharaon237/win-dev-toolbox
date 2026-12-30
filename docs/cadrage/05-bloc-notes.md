@@ -34,7 +34,7 @@ Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles 
 | **F-81** | Coller en texte brut | Première | Fait |
 | **F-77** | Copier vers Teams ou Word avec la mise en forme | Plus tard | Prévu |
 | **F-78** | Ouvrir un fichier `.md` ou `.txt` existant | Plus tard | Fait |
-| **F-82** | Coller comme Markdown, ou comme bloc de code | Plus tard | Prévu |
+| **F-82** | Coller comme Markdown, ou comme bloc de code | Plus tard | Fait |
 
 Statuts : Prévu, En cours, Fait.
 

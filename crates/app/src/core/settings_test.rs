@@ -10,6 +10,13 @@ fn chosen() -> Settings {
         log_days: NonZeroU16::new(30).expect("not zero"),
         auto_update: true,
         last_update_check: NaiveDate::from_ymd_opt(2026, 12, 28),
+        window: Some(WindowPlace {
+            x: -1200.0,
+            y: 40.0,
+            width: 1100.5,
+            height: 720.0,
+            maximized: true,
+        }),
         tools: toml::Table::new(),
     }
 }
@@ -48,7 +55,8 @@ fn saved_settings_are_read_back() {
 fn the_file_format_is_stable() {
     let text = "theme = \"light\"\nlanguage = \"fr\"\nlog_enabled = false\n\
                 log_level = \"debug\"\nlog_days = 30\nauto_update = true\n\
-                last_update_check = \"2026-12-28\"\n";
+                last_update_check = \"2026-12-28\"\n\n[window]\nx = -1200.0\ny = 40.0\n\
+                width = 1100.5\nheight = 720.0\nmaximized = true\n";
     assert_eq!(toml::to_string(&chosen()).expect("valid settings"), text);
 }
 
@@ -153,4 +161,34 @@ fn a_tool_section_is_kept_and_can_be_set_aside() {
     assert!(test.names().contains(&"settings.invalid.toml".to_owned()));
     assert_eq!(store.values.log_days.get(), 7);
     store.save().expect("settings saved");
+}
+
+// RG-489 : une place incorrecte est oubliée sans message, et les autres réglages restent.
+#[test]
+fn a_wrong_window_place_is_forgotten() {
+    for section in [
+        "window = 3",
+        "[window]\nx = 10",
+        "[window]\nx = \"left\"\ny = 0\nwidth = 1100\nheight = 720\nmaximized = false",
+        "[window]\nx = nan\ny = 0\nwidth = 1100\nheight = 720\nmaximized = false",
+        "[window]\nx = 0\ny = 0\nwidth = -5\nheight = 720\nmaximized = false",
+        "[window]\nx = 0\ny = 0\nwidth = 1100\nheight = inf\nmaximized = false",
+    ] {
+        let test = TestFolder::new();
+        write(&test, &format!("log_days = 7\n{section}"));
+        let (store, problem) = SettingsStore::load(&test.app_folder());
+        assert_eq!(store.values.log_days.get(), 7, "{section}");
+        assert_eq!((store.values.window, problem), (None, None), "{section}");
+    }
+}
+
+// RG-486 : le fichier se modifie à la main, avec des nombres entiers aussi.
+#[test]
+fn a_window_place_accepts_whole_numbers() {
+    let test = TestFolder::new();
+    let section = "[window]\nx = -10\ny = 0\nwidth = 1100\nheight = 720\nmaximized = false";
+    write(&test, section);
+    let (store, _) = SettingsStore::load(&test.app_folder());
+    let place = store.values.window.expect("window place read");
+    assert_eq!((place.x, place.width), (-10.0, 1100.0));
 }

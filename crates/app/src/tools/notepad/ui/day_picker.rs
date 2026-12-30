@@ -11,7 +11,11 @@ use super::bar_menu::take_keys;
 use crate::{tools::notepad::texts::Texts, ui::components::icon_button};
 
 const WEEK: u64 = 7;
+const DAYS: f32 = 7.0;
 const CELL: f32 = 30.0;
+const GAP: f32 = 2.0;
+/// Celle de la grille. Sans elle, la bulle prendrait toute la place libre.
+const WIDTH: f32 = DAYS * CELL + (DAYS - 1.0) * GAP;
 
 pub enum Picked {
     Day(NaiveDate),
@@ -53,6 +57,7 @@ pub fn show(
         .open(true)
         .close_behavior(PopupCloseBehavior::IgnoreClicks);
     let shown = popup.show(|ui| {
+        ui.set_width(WIDTH);
         show_month_bar(ui, texts, marked);
         if let Some(day) = show_days(ui, texts, *marked, today) {
             picked = Some(Picked::Day(day));
@@ -85,9 +90,12 @@ fn show_days(ui: &mut Ui, texts: &Texts, marked: NaiveDate, today: NaiveDate) ->
     let before = Days::new(u64::from(first.weekday().num_days_from_monday()));
     let mut day = first.checked_sub_days(before)?;
     let mut clicked = None;
+    // Le nombre est centré dans sa case : une marge élargirait la case.
+    ui.spacing_mut().button_padding.x = 0.0;
     Grid::new("day_picker")
-        .spacing([2.0, 2.0])
+        .spacing([GAP, GAP])
         .min_col_width(CELL)
+        .min_row_height(CELL)
         .show(ui, |ui| {
             for name in &texts.weekdays {
                 let short: String = name.chars().take(2).collect();

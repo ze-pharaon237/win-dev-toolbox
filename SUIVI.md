@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** voir et modifier le code source d'une note (ADR 0048), version 0.23.0.
+- **Dernière tâche réalisée :** calendrier du bloc-notes à la bonne largeur (fix-0001, version 0.25.1), et dossiers `docs/evol/` et `docs/fix/` pour la suite.
 - **Tâche en cours :** aucune.
-- **Tâche suivante :** aucune décidée.
+- **Tâche suivante :** améliorations de l'interface, à définir dans `docs/evol/`.

@@ -1,42 +1,44 @@
-//! Une ligne de la page Réglages, et le titre d'un groupe de lignes (F-10).
+//! Une ligne de la page Réglages (F-10).
 
 use eframe::egui::{
-    Align, Button, ComboBox, Frame, Layout, Margin, RichText, TextStyle, Ui, WidgetInfo,
-    accesskit::Role, vec2,
+    Align, Button, ComboBox, Frame, Layout, Margin, TextStyle, Ui, WidgetInfo, accesskit::Role,
+    vec2,
 };
 
-use super::first_letter;
+use super::{first_letter, setting_block};
 use crate::ui::style;
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
 const LINE_GAP: f32 = 2.0;
 
-/// Le titre d'un groupe de réglages.
-pub fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(style::SECTION_SPACING);
-    ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-}
-
-/// Une ligne : le nom et l'aide à gauche, `content` à droite.
+/// Une ligne : le nom et l'aide à gauche, `content` à droite. Seule, elle a sa carte. Dans un bloc, un
+/// trait la sépare de la précédente (RG-496).
 pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
+    if setting_block::is_inside(ui) {
+        setting_block::separate(ui);
+        line(ui, name, help, content);
+        return;
+    }
     Frame::new()
         .fill(ui.visuals().window_fill)
         .stroke(ui.visuals().window_stroke)
         .corner_radius(style::CARD_RADIUS)
         .inner_margin(ROW_PADDING)
-        .show(ui, |ui| {
-            let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
-            let size = vec2(ui.available_width(), lines);
-            // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
-            ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
-                content(ui);
-                ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                    ui.spacing_mut().item_spacing.y = LINE_GAP;
-                    ui.label(name);
-                    ui.weak(help);
-                });
-            });
+        .show(ui, |ui| line(ui, name, help, content));
+}
+
+fn line(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
+    let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
+    let size = vec2(ui.available_width(), lines);
+    // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
+    ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), |ui| {
+        content(ui);
+        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = LINE_GAP;
+            ui.label(name);
+            ui.weak(help);
         });
+    });
 }
 
 /// Une ligne avec plusieurs choix. Rend celui qui est cliqué.
