@@ -117,7 +117,7 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 
 ### Ajouter un outil
 
-1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : ses règles dans `domain/`, sans egui, son affichage dans `ui/` et ses textes dans les deux langues.
+1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : ses règles dans `domain/`, sans egui, son affichage dans `ui/` et ses textes dans les deux langues, déclarés avec `locale_texts!`.
 2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Ses réglages et ce qu'il garde à la fermeture sont facultatifs, dans le même trait. Un calcul qui peut durer passe par `core/worker.rs`, et sa fin s'annonce avec `follow`, dans le même trait. Un message d'erreur passe par `ui/components/message.rs`.
 3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
 

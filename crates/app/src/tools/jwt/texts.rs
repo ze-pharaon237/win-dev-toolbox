@@ -3,7 +3,6 @@
 use std::sync::LazyLock;
 
 use chrono::{DateTime, Local};
-use serde::Deserialize;
 
 use super::domain::{
     dates::{DateValue, Validity},
@@ -25,9 +24,8 @@ const ENGLISH_SOURCE: &str = include_str!("locales/en.toml");
 static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
 
+crate::locale_texts! {
 /// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Texts {
     /// Celle du fichier : elle donne aussi les textes communs.
     pub language: Language,
@@ -162,6 +160,7 @@ pub struct Texts {
     pub max_text_help: String,
     pub no_limit: String,
 }
+}
 
 impl Texts {
     pub fn of(language: Language) -> &'static Self {
@@ -274,10 +273,6 @@ impl Texts {
     pub fn size(&self, bytes: usize) -> String {
         self.fields().size(bytes)
     }
-}
-
-fn parse(source: &str) -> Result<Texts, toml::de::Error> {
-    toml::from_str(source)
 }
 
 /// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.

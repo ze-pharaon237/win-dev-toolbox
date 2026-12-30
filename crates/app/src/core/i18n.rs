@@ -8,10 +8,12 @@ use update_protocol::{Failure, Version};
 pub use self::{
     field_texts::{FieldTexts, KILOBYTE, MEGABYTE},
     gap_texts::GapTexts,
+    locale_file::LocaleFile,
 };
 
 mod field_texts;
 mod gap_texts;
+mod locale_file;
 
 #[cfg(test)]
 #[path = "i18n_test.rs"]
@@ -25,10 +27,11 @@ static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
 static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
 
 /// Les codes « fr » et « en » sont ceux de `settings.toml`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Language {
     #[serde(rename = "fr")]
     French,
+    #[default]
     #[serde(rename = "en")]
     English,
 }
