@@ -1069,6 +1069,7 @@ dependencies = [
  "hashbrown",
  "log",
  "peniko",
+ "png",
  "skrifa",
  "smallvec",
  "vello_common",
@@ -1597,7 +1598,7 @@ dependencies = [
 
 [[package]]
 name = "ngblays-devtoolbox"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "aes",
  "arboard",
@@ -1608,6 +1609,7 @@ dependencies = [
  "eframe",
  "egui-phosphor",
  "egui_kittest",
+ "epaint",
  "getrandom",
  "hmac",
  "p256",
@@ -2924,11 +2926,11 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "update-protocol"
-version = "0.17.0"
+version = "0.18.0"
 
 [[package]]
 name = "updater"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2955,6 +2957,7 @@ dependencies = [
  "guillotiere",
  "log",
  "peniko",
+ "png",
  "smallvec",
  "thiserror 2.0.24",
 ]
@@ -2970,6 +2973,7 @@ dependencies = [
  "fearless_simd_macros",
  "glifo",
  "hashbrown",
+ "png",
  "vello_common",
 ]
 

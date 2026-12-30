@@ -52,5 +52,5 @@ LangString UNINSTALL_TEXT ${LANG_FRENCH} "${APP_NAME} va être retiré de ce dos
 LangString DATA_TEXT ${LANG_ENGLISH} "Check the second box to delete your data too. Otherwise it stays in the folder, and reinstalling there finds it again."
 LangString DATA_TEXT ${LANG_FRENCH} "Coche la deuxième case pour supprimer aussi tes données. Sinon elles restent dans le dossier, et une réinstallation au même endroit les retrouve."
 
-LangString DATA ${LANG_ENGLISH} "Settings, saved content, logs and cache"
-LangString DATA ${LANG_FRENCH} "Réglages, contenu gardé, journaux et cache"
+LangString DATA ${LANG_ENGLISH} "Settings, notes, saved content, logs and cache"
+LangString DATA ${LANG_FRENCH} "Réglages, notes, contenu gardé, journaux et cache"

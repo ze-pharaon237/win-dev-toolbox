@@ -36,6 +36,49 @@ struct Theme {
     name: String,
     base: Base,
     colors: Colors,
+    text_colors: TextColors,
+    highlights: Highlights,
+    code: Code,
+}
+
+/// RG-331 : les couleurs d'un texte mis en forme.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextColors {
+    #[serde(deserialize_with = "hex_color")]
+    pub red: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub orange: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub green: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub blue: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub gray: Color32,
+}
+
+/// RG-331 : les surlignages, derrière un texte.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Highlights {
+    #[serde(deserialize_with = "hex_color")]
+    pub yellow: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub green: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub blue: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub red: Color32,
+}
+
+/// RG-329 : le cadre du code dans le texte.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Code {
+    #[serde(deserialize_with = "hex_color")]
+    pub fill: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub edge: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -112,8 +155,26 @@ pub type Color = Color32;
 
 /// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
 pub fn success(visuals: &Visuals) -> Color32 {
-    let theme = if visuals.dark_mode { &*DARK } else { &*LIGHT };
-    theme.colors.success
+    shown(visuals).colors.success
+}
+
+/// RG-331
+pub fn text_colors(visuals: &Visuals) -> &'static TextColors {
+    &shown(visuals).text_colors
+}
+
+/// RG-331
+pub fn highlights(visuals: &Visuals) -> &'static Highlights {
+    &shown(visuals).highlights
+}
+
+/// RG-329
+pub fn code(visuals: &Visuals) -> &'static Code {
+    &shown(visuals).code
+}
+
+fn shown(visuals: &Visuals) -> &'static Theme {
+    if visuals.dark_mode { &DARK } else { &LIGHT }
 }
 
 /// Traduit les rôles du thème dans le vocabulaire d'egui.

@@ -16,3 +16,22 @@ success = "#5fcf8a"
 warning = "#e8b454"
 error = "#ff8080"
 info = "#6fb3ff"
+
+# Bloc-notes : la note ne retient que le nom de la couleur (RG-331).
+[text_colors]
+red = "#ff9292"
+orange = "#eeb458"
+green = "#63d391"
+blue = "#82bcff"
+gray = "#adb3be"
+
+[highlights]
+yellow = "#4d4100"
+green = "#0f4a2a"
+blue = "#15406f"
+red = "#6a2626"
+
+# Le cadre du code dans le texte.
+[code]
+fill = "#343b49"
+edge = "#5d687c"

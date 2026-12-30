@@ -7,16 +7,26 @@ fn proportional(fonts: &FontDefinitions) -> &[String] {
 // ADR 0005 : la police de Windows passe devant, les icônes restent disponibles.
 #[test]
 fn system_font_comes_first_when_present() {
-    let fonts = fonts(Some(vec![0, 1, 0, 0]));
+    let fonts = fonts(Some(vec![0, 1, 0, 0]), None);
     assert_eq!(proportional(&fonts)[..2], [SYSTEM_FONT, "phosphor"]);
 }
 
 // ADR 0005 : sans la police de Windows, celle de l'exe la remplace.
 #[test]
 fn built_in_font_is_the_fallback() {
-    let fonts = fonts(None);
+    let fonts = fonts(None, None);
     assert_ne!(proportional(&fonts)[0], "phosphor");
     assert!(!fonts.font_data.contains_key(SYSTEM_FONT));
+}
+
+// RG-329 : sans la police grasse de Windows, le gras existe quand même, en police normale. egui
+// planterait sur une police inconnue.
+#[test]
+fn bold_falls_back_to_the_ordinary_font() {
+    let without = fonts(None, None);
+    assert_eq!(without.families[&bold()], proportional(&without));
+    let with = fonts(None, Some(vec![0, 1, 0, 0]));
+    assert_eq!(with.families[&bold()][0], SYSTEM_BOLD_FONT);
 }
 
 #[test]
@@ -24,4 +34,85 @@ fn a_file_that_is_not_a_font_is_refused() {
     assert!(is_truetype(&[0, 1, 0, 0, 42]));
     assert!(!is_truetype(b"text"));
     assert!(!is_truetype(&[]));
+}
+
+/// La même police, dont chaque dessin est rouge : les tables « COLR » et « CPAL » sont ajoutées, comme
+/// dans Segoe UI Emoji.
+fn colored(font: &[u8]) -> Vec<u8> {
+    let u16_at = |at: usize| u16::from_be_bytes([font[at], font[at + 1]]);
+    let u32_at =
+        |at: usize| u32::from_be_bytes([font[at], font[at + 1], font[at + 2], font[at + 3]]);
+    let mut tables = Vec::new();
+    for index in 0..usize::from(u16_at(4)) {
+        let record = 12 + 16 * index;
+        let (start, length) = (u32_at(record + 8) as usize, u32_at(record + 12) as usize);
+        tables.push((
+            font[record..record + 4].to_vec(),
+            font[start..start + length].to_vec(),
+        ));
+    }
+    let sizes = tables.iter().find(|(tag, _)| tag == b"maxp");
+    let sizes = &sizes.expect("a glyph count").1;
+    let count = u16::from_be_bytes([sizes[4], sizes[5]]);
+
+    let mut layers = [0, count].map(u16::to_be_bytes).concat();
+    layers.extend(14_u32.to_be_bytes());
+    layers.extend((14 + 6 * u32::from(count)).to_be_bytes());
+    layers.extend(count.to_be_bytes());
+    (0..count).for_each(|glyph| layers.extend([glyph, glyph, 1].map(u16::to_be_bytes).concat()));
+    (0..count).for_each(|glyph| layers.extend([glyph, 0].map(u16::to_be_bytes).concat()));
+    tables.push((b"COLR".to_vec(), layers));
+    let mut palette = [0, 1, 1, 1, 0, 14, 0].map(u16::to_be_bytes).concat();
+    palette.extend([0, 0, 255, 255]);
+    tables.push((b"CPAL".to_vec(), palette));
+    tables.sort();
+
+    let mut file = font[..4].to_vec();
+    file.extend(
+        [tables.len() as u16, 0, 0, 0]
+            .map(u16::to_be_bytes)
+            .concat(),
+    );
+    let mut start = 12 + 16 * tables.len();
+    for (tag, content) in &tables {
+        file.extend(tag);
+        file.extend(
+            [0, start as u32, content.len() as u32]
+                .map(u32::to_be_bytes)
+                .concat(),
+        );
+        start += content.len().next_multiple_of(4);
+    }
+    for (_, content) in &tables {
+        file.extend(content);
+        file.resize(file.len().next_multiple_of(4), 0);
+    }
+    file
+}
+
+// ADR 0037 : sans l'option « color_fonts », les emojis redeviendraient d'une seule couleur.
+#[test]
+fn a_color_font_is_drawn_in_color() {
+    let source = egui_phosphor::Variant::Regular.font_bytes();
+    for (bytes, expected) in [(source.to_vec(), false), (colored(source), true)] {
+        let mut fonts = FontDefinitions::empty();
+        let data = Arc::new(FontData::from_owned(bytes));
+        fonts.font_data.insert("test".to_owned(), data);
+        for family in [FontFamily::Proportional, FontFamily::Monospace] {
+            fonts.families.insert(family, vec!["test".to_owned()]);
+        }
+        let ctx = egui::Context::default();
+        ctx.set_fonts(fonts);
+        let mut is_color = None;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let icon = egui_phosphor::regular::KEY.to_owned();
+            let font = FontId::proportional(20.0);
+            let color = ui.visuals().text_color();
+            let galley = ui.painter().layout_no_wrap(icon, font, color);
+            is_color = Some(galley.rows[0].glyphs[0].is_color);
+        });
+        // Rien n'est affiché : egui veut le savoir.
+        output.textures_delta.clear();
+        assert_eq!(is_color, Some(expected));
+    }
 }

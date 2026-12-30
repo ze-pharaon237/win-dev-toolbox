@@ -1,0 +1,136 @@
+//! La mise en forme pendant la frappe (RG-390, RG-391, RG-394, RG-399). Sans egui (RG-19).
+//! La liste est la même dans l'aide de l'outil (RG-401) et dans `docs/syntaxe-bloc-notes.md`, ce qu'un
+//! test vérifie.
+
+use super::{
+    line::Line,
+    style::{Formatting, Size, Style},
+};
+
+#[cfg(test)]
+#[path = "markdown_test.rs"]
+mod markdown_test;
+
+/// Autour d'un texte. Comme en Markdown, sauf `__` : il n'a pas de souligné, et c'est l'usage de Discord.
+pub const MARKS: [(&str, &[Formatting]); 6] = [
+    ("**", &[Formatting::Bold]),
+    ("*", &[Formatting::Italic]),
+    ("***", &[Formatting::Bold, Formatting::Italic]),
+    ("__", &[Formatting::Underline]),
+    ("~~", &[Formatting::Strike]),
+    ("`", &[Formatting::Code]),
+];
+/// Au début d'une ligne.
+pub const LINE_STARTS: [(&str, Formatting); 2] = [
+    ("# ", Formatting::Size(Size::Title)),
+    ("## ", Formatting::Size(Size::Large)),
+];
+/// RG-394
+pub const ESCAPE: &str = "\\";
+
+/// Ajoute toutes les mises en forme d'une marque.
+pub fn put_all(formattings: &[Formatting], style: Style) -> Style {
+    formattings
+        .iter()
+        .fold(style, |style, each| each.put(style))
+}
+
+/// Ce que devient la ligne.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Conversion {
+    pub line: Line,
+    /// La nouvelle place du curseur.
+    pub at: usize,
+    /// Celle de la suite de la frappe (RG-403).
+    pub style: Style,
+}
+
+/// À appeler après chaque caractère tapé. `at` est juste après lui.
+pub fn convert(line: &Line, at: usize) -> Option<Conversion> {
+    // Du code reste tel quel.
+    if line.style_before(at).code {
+        return None;
+    }
+    let typed = line.text()[..at].chars().next_back()?;
+    if typed == ' ' {
+        convert_line_start(line, at)
+    } else {
+        convert_mark(line, at, typed)
+    }
+}
+
+fn convert_line_start(line: &Line, at: usize) -> Option<Conversion> {
+    let start = &line.text()[..at];
+    let style = line.style_before(at);
+    if let Some(mark) = start.strip_prefix(ESCAPE) {
+        let is_mark = LINE_STARTS.iter().any(|(known, _)| *known == mark);
+        return is_mark.then(|| without_escape(line, 0, at, style));
+    }
+    let (_, size) = LINE_STARTS.iter().find(|(known, _)| *known == start)?;
+    let rest = line.slice(at..line.text().len());
+    Some(Conversion {
+        line: rest.restyled(0..rest.text().len(), |style| size.put(style)),
+        at: 0,
+        style: size.put(style),
+    })
+}
+
+fn convert_mark(line: &Line, at: usize, typed: char) -> Option<Conversion> {
+    let text = line.text();
+    let length = length_of_run(&text[..at], typed);
+    let is_same = |mark: &str| mark.starts_with(typed) && mark.len() == length;
+    let (_, formattings) = MARKS.iter().find(|(mark, _)| is_same(mark))?;
+    let close = at - length;
+    // RG-391 : collée au mot.
+    if text[..close].chars().next_back()?.is_whitespace() {
+        return None;
+    }
+    // La marque de même longueur la plus proche, et seulement elle : celle d'avant a déjà servi, ou a
+    // été laissée telle quelle.
+    let mut end = close;
+    let open = loop {
+        end = text[..end].rfind(typed)? + typed.len_utf8();
+        let found = length_of_run(&text[..end], typed);
+        if found == length {
+            break end - length;
+        }
+        end -= found;
+    };
+    let content = end..close;
+    if text[content.clone()].starts_with(char::is_whitespace) {
+        return None;
+    }
+    let style = line.style_before(at);
+    match text[..open].chars().next_back() {
+        Some('\\') => return Some(without_escape(line, open - ESCAPE.len(), at, style)),
+        Some(before) if before.is_alphanumeric() => return None,
+        _ => {}
+    }
+    let content = line.slice(content);
+    let mut converted = line.slice(0..open);
+    converted
+        .append(&content.restyled(0..content.text().len(), |style| put_all(formattings, style)));
+    let place = converted.text().len();
+    converted.append(&line.slice(at..text.len()));
+    Some(Conversion {
+        line: converted,
+        at: place,
+        style,
+    })
+}
+
+/// RG-394 : le `\` a joué son rôle.
+fn without_escape(line: &Line, escape: usize, at: usize, style: Style) -> Conversion {
+    let mut kept = line.slice(0..escape);
+    kept.append(&line.slice(escape + ESCAPE.len()..line.text().len()));
+    Conversion {
+        line: kept,
+        at: at - ESCAPE.len(),
+        style,
+    }
+}
+
+/// Combien de fois `letter` se répète à la fin du texte. Une marque n'a que des caractères d'un octet.
+fn length_of_run(text: &str, letter: char) -> usize {
+    text.chars().rev().take_while(|c| *c == letter).count()
+}

@@ -140,7 +140,7 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
-| **6** | Bloc-notes | Moyen | Cadrage |
+| **6** | Bloc-notes | Moyen | En cours |
 
 Chaque étape commence par sa fiche de cadrage, fondations comprises.
 
