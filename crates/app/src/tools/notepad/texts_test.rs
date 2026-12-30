@@ -81,16 +81,16 @@ fn the_gestures_follow_the_settings() {
             .count()
     };
     let mut settings = NotepadSettings::default();
-    assert_eq!(starts(&settings, "Alt"), 3);
+    assert_eq!(starts(&settings, "Alt"), 4);
     settings.shortcut_key = HeldKey::Ctrl;
     assert_eq!(
         (starts(&settings, "Alt"), starts(&settings, "Ctrl")),
-        (1, 3)
+        (1, 4)
     );
     let all = texts.gestures(&settings).len();
     settings.shortcut_key = HeldKey::Off;
     settings.move_key = HeldKey::Off;
-    assert_eq!(texts.gestures(&settings).len(), all - 3);
+    assert_eq!(texts.gestures(&settings).len(), all - 4);
     assert!(
         texts
             .gestures(&settings)

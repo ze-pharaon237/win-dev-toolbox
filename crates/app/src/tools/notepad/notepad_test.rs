@@ -32,6 +32,8 @@ use crate::{
 
 #[path = "notepad_lines_test.rs"]
 mod notepad_lines_test;
+#[path = "notepad_notes_test.rs"]
+mod notepad_notes_test;
 #[path = "notepad_saving_test.rs"]
 mod notepad_saving_test;
 #[path = "notepad_shortcuts_test.rs"]
@@ -54,9 +56,12 @@ struct Bench {
 }
 
 impl Bench {
-    /// Sans dossier : rien n'est écrit.
+    /// Une nouvelle note, sans dossier : rien n'est écrit.
     fn new(text: &str) -> Self {
         let mut bench = Self::with(&AppFolder::new(None), Language::French, Arc::new(|| {}));
+        bench.click("Nouvelle");
+        // Le panneau a ses propres tests, dans `notepad_notes_test.rs`.
+        bench.click("Masquer les notes");
         if !text.is_empty() {
             bench.paste(text);
             bench.note().editing.move_to(Place::default(), false);
@@ -91,7 +96,7 @@ impl Bench {
             );
         harness.run_steps(4);
         let mut bench = Self { harness };
-        bench.wait(|tool| tool.note.is_some());
+        bench.wait(|tool| tool.list.is_some() && tool.reading.is_empty());
         bench.harness.run_steps(4);
         bench
     }
@@ -690,16 +695,18 @@ fn a_bar_button_acts_up_to_its_edge_only() {
         ("Aide", "**texte**"),
         ("0 à faire", "Aucune tâche à faire dans cette note."),
     ] {
-        let mut bench = Bench::of("mot\n");
-        let rect = bench.rect(name);
-        bench.click_at(rect.center_top() - vec2(0.0, 6.0));
-        bench.click_at(rect.center_bottom() + vec2(0.0, 6.0));
-        assert!(!bench.has(opened), "{name}");
-        bench.click_at(rect.left_top() + vec2(1.0, 1.0));
-        assert!(bench.has(opened), "{name}");
-        let mut bench = Bench::of("mot\n");
-        bench.click_at(rect.right_bottom() - vec2(1.0, 1.0));
-        assert!(bench.has(opened), "{name}");
+        let rect = Bench::of("mot\n").rect(name);
+        // Un clic à côté peut agir sur la rangée voisine : une note neuve à chaque fois.
+        for (place, is_inside) in [
+            (rect.center_top() - vec2(0.0, 6.0), false),
+            (rect.center_bottom() + vec2(0.0, 6.0), false),
+            (rect.left_top() + vec2(1.0, 1.0), true),
+            (rect.right_bottom() - vec2(1.0, 1.0), true),
+        ] {
+            let mut bench = Bench::of("mot\n");
+            bench.click_at(place);
+            assert_eq!(bench.has(opened), is_inside, "{name} {place:?}");
+        }
     }
 }
 
@@ -812,6 +819,7 @@ fn the_help_shows_what_cannot_be_guessed() {
     ] {
         let folder = AppFolder::new(None);
         let mut bench = Bench::with(&folder, language, Arc::new(|| {}));
+        bench.click(&Texts::of(language).new_note);
         bench.click(help);
         bench.click(page);
         let texts = Texts::of(language);
@@ -862,7 +870,8 @@ fn composed_input_is_accepted() {
 #[test]
 fn the_tool_speaks_english_too() {
     let folder = AppFolder::new(None);
-    let bench = Bench::with(&folder, Language::English, Arc::new(|| {}));
+    let mut bench = Bench::with(&folder, Language::English, Arc::new(|| {}));
+    bench.click("New");
     for name in ["Bold", "Underline", "Inline code", "Help"] {
         bench.harness.get_by_label(name);
     }

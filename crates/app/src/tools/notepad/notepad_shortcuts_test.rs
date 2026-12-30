@@ -79,6 +79,8 @@ fn effect(shortcut: Shortcut) -> &'static str {
         | Shortcut::ColorMenu
         | Shortcut::HighlightMenu
         | Shortcut::TasksLeft => "mot\n",
+        // Une autre note, vide.
+        Shortcut::NewNote => "\n",
     }
 }
 

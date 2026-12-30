@@ -44,12 +44,16 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 | Clic sous la note | Écrire sous le dernier accordéon |
 | Souris sur le titre d'un accordéon | Afficher ses boutons : monter, descendre, supprimer |
 | Alt, maintenue | Afficher la lettre de chaque bouton |
+| Alt + N | Créer une note |
 | Alt + Maj + la lettre | Ouvrir le menu à côté du bouton |
 | Flèches, Entrée ou Échap, dans un menu | Parcourir, choisir ou fermer |
 | Bouton de couleur ou de surlignage | Remettre le dernier choix, ou l'enlever s'il y est déjà |
 | Ctrl + Maj + V | Coller en texte brut |
 | Clic sur « à faire » | Voir seulement les tâches. Un clic sur l'une d'elles y mène |
-| Échap | Revenir à la note, depuis les tâches ou un bloc agrandi |
+| Échap | Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille |
+| Double-clic sur le nom d'une note | La renommer, dans la liste ou dans son onglet |
+| Clic droit sur une note ou un onglet | Renommer, dupliquer, épingler ou supprimer |
+| Onglet tiré avec la souris | Changer l'ordre des onglets |
 
 - Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.
 - Ctrl + Z n'annule pas le repli d'un accordéon. Les touches des raccourcis se changent dans les réglages.

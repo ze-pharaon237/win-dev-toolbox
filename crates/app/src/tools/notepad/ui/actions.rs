@@ -4,11 +4,12 @@ use chrono::{Days, NaiveDate};
 use eframe::egui::Ui;
 
 use super::{
-    enlarged_block::EnlargedBlock, formatting_bar, note_editor::NoteRequest, task_view::TaskView,
+    enlarged_block::EnlargedBlock, formatting_bar, note_actions::NoteAction,
+    note_editor::NoteRequest, task_view::TaskView,
 };
 use crate::{
     tools::notepad::{
-        NotepadTool, View,
+        NotepadTool, Undo, View,
         domain::{
             line_kind::LineKind,
             shortcuts::Shortcut,
@@ -19,8 +20,8 @@ use crate::{
     ui::components::brief_message::BriefMessage,
 };
 
-/// RG-386 : le temps de lire le message et de cliquer.
-const UNDO_DURATION: f64 = 6.0;
+/// RG-361, RG-386 : le temps de lire le message et de cliquer.
+pub const UNDO_DURATION: f64 = 6.0;
 
 pub enum Action {
     /// Met la mise en forme, ou l'enlève si elle y est déjà.
@@ -45,6 +46,8 @@ pub enum Action {
     GoToTask(usize),
     /// RG-344 à RG-346, RG-386 : un clic dans la note.
     Note(NoteRequest),
+    /// RG-350 à RG-352 : la liste, les onglets et la corbeille.
+    Notes(NoteAction),
     /// RG-358
     KeepMine,
     TakeFile,
@@ -64,12 +67,20 @@ impl NotepadTool {
             Shortcut::Bullet => Action::ToggleKind(LineKind::Bullet),
             Shortcut::CodeBlock => Action::ToggleCodeBlock,
             Shortcut::TasksLeft => Action::ShowTasks,
+            Shortcut::NewNote => Action::Notes(NoteAction::New),
             _ => Action::Toggle(formatting_bar::formatting(shortcut)?),
         })
     }
 
     pub(in crate::tools::notepad) fn act(&mut self, ui: &Ui, action: Action, texts: &Texts) {
+        // RG-416
+        if matches!(action, Action::OpenToday) && self.has_no_note() {
+            self.create_note(ui.ctx(), texts.journal.clone());
+        }
         match &action {
+            Action::Notes(action) => {
+                return self.act_on_notes(ui.ctx(), action.clone(), texts);
+            }
             Action::KeepMine => return self.keep_mine(ui.ctx()),
             Action::TakeFile => return self.take_file(ui.ctx()),
             Action::ChooseColor(color) => self.settings.last_color = *color,
@@ -133,10 +144,13 @@ impl NotepadTool {
             }
             Action::Note(NoteRequest::Removed) => {
                 let message = BriefMessage::lasting(ui.ctx(), &texts.removed, UNDO_DURATION);
-                self.removed = Some((message, editing.revision()));
+                self.undo = Some((message, Undo::Accordion(editing.revision())));
                 return;
             }
-            Action::Note(NoteRequest::CodeCopied) | Action::KeepMine | Action::TakeFile => return,
+            Action::Note(NoteRequest::CodeCopied)
+            | Action::Notes(_)
+            | Action::KeepMine
+            | Action::TakeFile => return,
         }
         if let Some(day) = day {
             self.picked_day = None;

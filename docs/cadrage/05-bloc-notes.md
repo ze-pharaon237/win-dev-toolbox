@@ -1,6 +1,6 @@
 # Bloc-notes
 
-**État :** fiche validée, livraisons 1 et 2 faites. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
+**État :** fiche validée, livraisons 1 à 3 faites. Q6 réglée par la validation : `Alt`, `Ctrl` ou désactivés, sans `Maj` ni `Tab`.
 
 Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles communes ne sont pas répétées, seulement citées.
 
@@ -22,9 +22,9 @@ Les numéros suivent ceux des fiches précédentes et de leurs ADR. Les règles 
 | **F-67** | Bouton « Aujourd'hui » | Première | Fait |
 | **F-68** | Blocs de code colorés et blocs de texte brut, avec « Copier » et « Agrandir » | Première | En cours |
 | **F-69** | Liens | Première | Prévu |
-| **F-70** | Liste de toutes les notes à gauche, onglets des notes ouvertes, épingles | Première | Prévu |
+| **F-70** | Liste de toutes les notes à gauche, onglets des notes ouvertes, épingles | Première | Fait |
 | **F-71** | Enregistrement automatique et reprise à l'ouverture suivante | Première | Fait |
-| **F-72** | Corbeille | Première | Prévu |
+| **F-72** | Corbeille | Première | Fait |
 | **F-73** | Recherche dans la note, et dans toutes les notes | Première | Prévu |
 | **F-74** | Export en `.md`, `.txt` ou `.json` | Première | Prévu |
 | **F-75** | Réglages de l'outil | Première | Prévu |
@@ -360,12 +360,12 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 - [ ] Chaque langage, avec un exemple correct et un exemple coupé n'importe où : aucun caractère perdu (RG-342, RG-343). Bloc de 20, puis 21 lignes (RG-344). Agrandir, modifier, réduire (RG-345). Copie exacte (RG-346). Ligne longue (RG-347).
 - [ ] Langage inconnu gardé, code et fichier inchangés par la coloration (RG-378, RG-379).
 - [ ] Adresse reconnue, lien sur un mot, clic, puis sélection sans copie (RG-348, RG-349).
-- [ ] Ordre de la liste, panneau masqué, onglets ouverts, déplacés et fermés (RG-350, RG-351). Créer, renommer, dupliquer, épingler (RG-352). Plus de 20 Mo ouverts : la plus ancienne est libérée, puis relue (RG-353).
-- [ ] Fermer et rouvrir avec chacun des réglages « À la fermeture » des autres outils : les notes sont là, au même endroit (RG-354, RG-355).
+- [x] Ordre de la liste, panneau masqué, onglets ouverts, déplacés et fermés (RG-350, RG-351). Créer, renommer, dupliquer, épingler (RG-352). Plus de 20 Mo ouverts : la plus ancienne est libérée, puis relue (RG-353).
+- [x] Fermer et rouvrir avec chacun des réglages « À la fermeture » des autres outils : les notes sont là, au même endroit (RG-354, RG-355).
 - [x] Délai d'enregistrement en dessous et au-dessus de 5 Mo (RG-356). Arrêt brutal pendant l'écriture, puis disque plein (RG-357). Fichier changé dehors, avec les deux réponses (RG-358). Fichier abîmé et balise inconnue (RG-359).
 - [ ] Notes au hasard, pleines de caractères du format, écrites puis relues à l'identique. Même contrôle avec les fins de ligne de Windows (RG-377). Note d'un format plus ancien (RG-381).
 - [ ] Lecture, enregistrement, recherche et export ralentis exprès : l'interface répond (RG-360).
-- [ ] Supprimer, annuler, restaurer, effacer, vider (RG-361, RG-362). Durée passée, horloge remplacée (RG-363).
+- [x] Supprimer, annuler, restaurer, effacer, vider (RG-361, RG-362). Durée passée, horloge remplacée (RG-363).
 - [ ] Recherche avec accents et majuscules, dans un accordéon replié, puis dans toutes les notes. La corbeille est ignorée (RG-364, RG-365).
 - [ ] Les trois formats, pour la note et la sélection (RG-366, RG-367). Écriture impossible (RG-368).
 - [ ] Chaque limite de taille, juste en dessous et juste au-dessus (RG-369).
@@ -387,7 +387,7 @@ Aucune nouvelle. `serde_json` sert à l'index et à l'export, `rfd` au choix de 
 |---|---|---|---|
 | **1** | Une seule note : éditeur, sélection, mise en forme au mot près, au bouton ou en tapant du Markdown, annulation, coller en texte brut, format et enregistrement (F-64, F-65, F-71, F-81) | Écrire, mettre en forme, fermer, retrouver. Coller 5 Mo | Fait |
 | **2** | Accordéons, avec déplacement et suppression, tâches, puces, « Aujourd'hui » et sa flèche, vue des tâches, raccourcis et leurs réglages, blocs de texte brut et « Agrandir » (F-66, F-67, F-76, F-79, F-80, F-68 sans couleurs) | Tenir mon journal | Fait |
-| **3** | Liste des notes, onglets, épingles, corbeille (F-70, F-72) | Travailler avec plusieurs notes, fermer, reprendre | Prévu |
+| **3** | Liste des notes, onglets, épingles, corbeille (F-70, F-72) | Travailler avec plusieurs notes, fermer, reprendre | Fait |
 | **4** | Coloration du code, liens, recherche, export, réglages (F-68, F-69, F-73, F-74, F-75) | Coller du code, retrouver une note, exporter | Prévu |
 
 ## Hors périmètre

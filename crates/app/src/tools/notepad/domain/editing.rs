@@ -91,6 +91,16 @@ impl Editing {
         }
     }
 
+    /// RG-420 : la note quitte la mémoire, mais pas son historique.
+    pub fn into_history(self) -> History {
+        self.history
+    }
+
+    /// `history` : celui du même texte, avant qu'il ne quitte la mémoire.
+    pub fn with_history(self, history: History) -> Self {
+        Self { history, ..self }
+    }
+
     pub fn text(&self) -> &NoteText {
         &self.text
     }

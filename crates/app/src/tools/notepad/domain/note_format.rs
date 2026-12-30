@@ -24,6 +24,8 @@ const HEADER: &str = "ngblays-note: ";
 const VERSION: u32 = 1;
 const NAME: &str = "name: ";
 const HEADER_END: &str = "---";
+/// Bien plus que la version et le nom.
+pub const LONGEST_HEADER: usize = 4096;
 /// La plus longue balise connue est bien plus courte. Évite de parcourir toute une ligne pour chaque `<`.
 const LONGEST_TAG: usize = 24;
 /// Les balises des accordéons.
@@ -67,16 +69,39 @@ pub fn write(note: &Note) -> String {
     out
 }
 
+/// Le nom d'une note, sans lire son texte. `start` : le début du fichier, au moins `LONGEST_HEADER` octets
+/// s'il en a autant.
+pub fn read_name(start: &[u8]) -> Result<String, FormatError> {
+    let text = match str::from_utf8(start) {
+        Ok(text) => text,
+        // Le dernier caractère est peut-être coupé.
+        Err(error) => str::from_utf8(&start[..error.valid_up_to()]).unwrap_or_default(),
+    };
+    read_header(&mut lines_of(text))
+}
+
 pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     let text = str::from_utf8(bytes).map_err(|_| FormatError::NotANote)?;
+    let mut lines = lines_of(text);
+    Ok(Note {
+        name: read_header(&mut lines)?,
+        lines: Reader::read(lines),
+    })
+}
+
+fn lines_of(text: &str) -> impl Iterator<Item = &str> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     // Un éditeur de Windows a pu changer toutes les fins de ligne.
     let first = text.split('\n').next().unwrap_or_default();
     let is_crlf = first.ends_with('\r');
-    let mut lines = text.split_terminator('\n').map(|line| {
+    text.split_terminator('\n').map(move |line| {
         let without = is_crlf.then(|| line.strip_suffix('\r')).flatten();
         without.unwrap_or(line)
-    });
+    })
+}
+
+/// Rend le nom, et laisse `lines` au début du texte.
+fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<String, FormatError> {
     let version = lines.next().and_then(|line| line.strip_prefix(HEADER));
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
@@ -88,16 +113,12 @@ pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     loop {
         let line = lines.next().ok_or(FormatError::NotANote)?;
         if line == HEADER_END {
-            break;
+            return Ok(name);
         }
         if let Some(written) = line.strip_prefix(NAME) {
             name = written.to_owned();
         }
     }
-    Ok(Note {
-        name,
-        lines: Reader::read(lines),
-    })
 }
 
 // --- Écrire ---

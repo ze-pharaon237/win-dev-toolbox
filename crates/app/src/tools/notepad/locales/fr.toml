@@ -5,10 +5,45 @@ description = "Écrire vite et retrouver plus tard : mémos, commandes et extrai
 
 # Note
 note = "Note"
-first_note = "Note 1"
+note_name = "Note {number}"
+note_copy = "{name} (copie)"
+journal = "Journal"
 empty_note = "Écris ici. Tape « [] » puis un espace pour une tâche, « > » pour un accordéon. Le bouton « ? » montre le reste."
 opening = "Ouverture…"
 paste_plain = "Coller en texte brut"
+
+# Liste, onglets et corbeille
+new_note = "Nouvelle"
+new_note_help = "Nouvelle note"
+hide_notes = "Masquer les notes"
+show_notes = "Afficher les notes"
+unreadable = "illisible"
+close_tab = "Fermer l'onglet : {name}"
+rename = "Renommer"
+duplicate = "Dupliquer"
+pin = "Épingler"
+unpin = "Retirer l'épingle"
+delete = "Supprimer"
+no_note = "Crée une note, ou clique sur Aujourd'hui."
+no_tab = "Clique sur une note de la liste pour l'ouvrir."
+note_removed = "Note supprimée"
+action_failed = "Le fichier de la note n'a pas pu être modifié. Vérifie l'espace libre et les droits du dossier, puis recommence."
+trash = "Corbeille"
+empty_trash = "Tout vider"
+no_removed_note = "La corbeille est vide."
+restore = "Restaurer"
+erase = "Effacer"
+one_day_left = "Effacée dans {count} jour"
+days_left = "Effacée dans {count} jours"
+cancel = "Annuler"
+delete_pinned_title = "Supprimer cette note épinglée ?"
+delete_pinned = "« {name} » ira dans la corbeille."
+delete_for_good = "« {name} » sera perdue : le dossier de l'appli n'est pas modifiable, et il n'y a donc pas de corbeille."
+delete_title = "Supprimer cette note ?"
+erase_title = "Effacer cette note pour de bon ?"
+erase_text = "« {name} » ne pourra plus être retrouvée."
+empty_trash_title = "Vider la corbeille ?"
+empty_trash_text = "Ces notes ne pourront plus être retrouvées : {count}."
 
 # Mise en forme
 bold = "Gras"
@@ -110,12 +145,16 @@ gestures = [
     ["Clic sous la note", "Écrire sous le dernier accordéon"],
     ["Souris sur le titre d'un accordéon", "Afficher ses boutons : monter, descendre, supprimer"],
     ["{key}, maintenue", "Afficher la lettre de chaque bouton"],
+    ["{key} + N", "Créer une note"],
     ["{key} + Maj + la lettre", "Ouvrir le menu à côté du bouton"],
     ["Flèches, Entrée ou Échap, dans un menu", "Parcourir, choisir ou fermer"],
     ["Bouton de couleur ou de surlignage", "Remettre le dernier choix, ou l'enlever s'il y est déjà"],
     ["Ctrl + Maj + V", "Coller en texte brut"],
     ["Clic sur « à faire »", "Voir seulement les tâches. Un clic sur l'une d'elles y mène"],
-    ["Échap", "Revenir à la note, depuis les tâches ou un bloc agrandi"],
+    ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],
+    ["Double-clic sur le nom d'une note", "La renommer, dans la liste ou dans son onglet"],
+    ["Clic droit sur une note ou un onglet", "Renommer, dupliquer, épingler ou supprimer"],
+    ["Onglet tiré avec la souris", "Changer l'ordre des onglets"],
 ]
 gesture_notes = [
     "Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.",
@@ -146,7 +185,8 @@ keep_mine = "Garder ma version"
 keep_mine_help = "L'autre version passe dans une nouvelle note, dans session/notes"
 take_file = "Prendre le fichier"
 take_file_help = "Ce que tu as écrit ici depuis est perdu"
-not_a_note = "Le fichier de la note est illisible. Il n'a pas été modifié, dans session/notes. Voici une nouvelle note."
-newer_note = "Cette note vient d'une version plus récente de l'appli. Elle n'a pas été modifiée. Mets l'appli à jour pour la lire. Voici une nouvelle note."
-unreachable_note = "Le fichier de la note n'a pas pu être lu. Il n'a pas été modifié, dans session/notes. Voici une nouvelle note."
-closing = "Bloc-notes : la note n'est pas enregistrée ({reason}). Ses derniers changements seront perdus."
+not_a_note = "Le fichier de la note est illisible. Il n'a pas été modifié, dans session/notes."
+newer_note = "Cette note vient d'une version plus récente de l'appli. Elle n'a pas été modifiée. Mets l'appli à jour pour la lire."
+unreachable_note = "Le fichier de la note n'a pas pu être lu. Il n'a pas été modifié, dans session/notes."
+closing = "Bloc-notes : une note n'est pas enregistrée ({reason}). Ses derniers changements seront perdus."
+closing_many = "Bloc-notes : {count} notes ne sont pas enregistrées. Leurs derniers changements seront perdus."

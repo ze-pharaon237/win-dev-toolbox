@@ -29,7 +29,7 @@ impl HeldKey {
     }
 }
 
-/// Ce que font les boutons de la barre.
+/// Ce que font les boutons de la barre, des onglets et du panneau.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shortcut {
     Today,
@@ -49,10 +49,11 @@ pub enum Shortcut {
     Bullet,
     CodeBlock,
     TasksLeft,
+    NewNote,
 }
 
 impl Shortcut {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Today,
         Self::DayMenu,
         Self::SizeMenu,
@@ -70,6 +71,7 @@ impl Shortcut {
         Self::Bullet,
         Self::CodeBlock,
         Self::TasksLeft,
+        Self::NewNote,
     ];
 
     pub fn letter(self) -> char {
@@ -88,6 +90,7 @@ impl Shortcut {
             Self::Bullet => 'P',
             Self::CodeBlock => 'E',
             Self::TasksLeft => 'R',
+            Self::NewNote => 'N',
         }
     }
 

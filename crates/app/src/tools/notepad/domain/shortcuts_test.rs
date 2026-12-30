@@ -11,8 +11,8 @@ fn every_shortcut_is_unique_and_free() {
         let (letter, has_shift) = (shortcut.letter(), shortcut.has_shift());
         assert!(seen.insert((letter, has_shift)), "{shortcut:?}");
         assert!(!"ACXVZY".contains(letter), "{shortcut:?}");
-        // Pris par les prochaines livraisons.
-        assert!(!"NKFS".contains(letter), "{shortcut:?}");
+        // Pris par la prochaine livraison.
+        assert!(!"KFS".contains(letter), "{shortcut:?}");
         assert_eq!(Shortcut::find(letter, has_shift), Some(shortcut));
     }
 }

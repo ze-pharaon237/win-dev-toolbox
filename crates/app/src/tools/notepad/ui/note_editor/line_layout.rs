@@ -222,6 +222,8 @@ impl LineLayout {
             let lines = lines.map(|line| LaidLine::new(line, Room::default(), 0.0));
             self.lines = lines.collect();
             self.is_moved = true;
+            // Ces lignes sont déjà à jour : une note peut changer avant d'être affichée.
+            return self.refresh_rooms(text);
         }
         let Some(first) = splices.iter().map(|splice| splice.start).min() else {
             return self.refresh_rooms(text);

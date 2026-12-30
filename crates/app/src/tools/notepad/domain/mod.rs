@@ -10,12 +10,15 @@ pub mod line_kind;
 pub mod markdown;
 pub mod note_files;
 pub mod note_format;
+pub mod note_index;
+pub mod note_list;
 pub mod note_text;
 pub mod outline;
 pub mod settings;
 pub mod shortcuts;
 pub mod style;
 pub mod task_list;
+pub mod trash;
 pub mod visible_lines;
 
 #[cfg(test)]

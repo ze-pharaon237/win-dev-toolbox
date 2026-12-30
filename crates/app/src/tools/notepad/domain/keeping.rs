@@ -64,7 +64,7 @@ impl Keeping {
     }
 
     /// Ces deux raisons ne s'en vont pas d'elles-mêmes.
-    fn is_blocked(&self) -> bool {
+    pub fn is_blocked(&self) -> bool {
         matches!(
             self.failure,
             Some(Failure::ChangedOutside | Failure::ReadOnlyFolder)
@@ -88,6 +88,10 @@ impl Keeping {
 
     pub fn is_saving(&self) -> bool {
         self.is_saving
+    }
+
+    pub fn has_file(&self) -> bool {
+        self.has_file
     }
 
     /// Il reste quelque chose à écrire.

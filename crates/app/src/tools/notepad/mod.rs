@@ -1,8 +1,9 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
-//! Livraisons 1 et 2 : une seule note (ADR 0037, ADR 0038).
+//! Livraisons 1 à 3 (ADR 0037, ADR 0038, ADR 0040).
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
+    collections::{BTreeMap, BTreeSet},
     path::Path,
     sync::{
         Arc,
@@ -19,20 +20,29 @@ use self::{
         copied_text::CopiedText,
         editing::Editing,
         keeping::{Failure, Keeping},
-        note_files::{NoteFiles, NoteId, ReadProblem, Stamp},
+        note_files::{NoteFiles, ReadProblem},
+        note_index::{Index, NoteId},
+        note_list::NoteList,
         settings::NotepadSettings,
         task_list,
     },
     texts::Texts,
     ui::{
-        enlarged_block::EnlargedBlock, note_editor::NoteEditor, saving::DiskEnd,
-        shortcut_keys::ShortcutKeys, task_view::TaskView,
+        confirmation::Confirmation,
+        enlarged_block::EnlargedBlock,
+        loading::{DiskEnd, Resting},
+        note_editor::NoteEditor,
+        notes_panel,
+        removing::Removing,
+        renaming::Renaming,
+        shortcut_keys::ShortcutKeys,
+        task_view::TaskView,
     },
 };
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
-    ui::components::brief_message::BriefMessage,
+    ui::components::{brief_message::BriefMessage, splitter::Splitter},
 };
 
 mod domain;
@@ -47,6 +57,9 @@ mod notepad_test;
 const NAME: &str = "notepad";
 /// RG-43 : un traitement plus court n'est pas noté au journal.
 const SLOW: Duration = Duration::from_secs(1);
+
+/// RG-353 : le texte des notes ouvertes gardé en mémoire, en octets.
+const MEMORY: usize = 20 * 1024 * 1024;
 
 /// Ce que le thread a terminé, et en combien de temps.
 type TimedEnd = (DiskEnd, Duration);
@@ -78,21 +91,28 @@ impl TasksLeft {
     }
 }
 
-/// La note affichée.
+/// Une note en mémoire : celle qui est affichée, ou celle d'un autre onglet.
 struct OpenNote {
     id: NoteId,
-    name: String,
     editing: Editing,
     editor: NoteEditor,
-    /// RG-358 : son fichier, tel que l'appli le connaît. Vide tant qu'il n'existe pas.
-    stamp: Option<Stamp>,
     keeping: Keeping,
     /// La dernière modification vue par `keeping`.
     seen_revision: u64,
-    /// RG-359
+    /// RG-358 : le fichier que je voulais prendre est illisible.
     problem: Option<ReadProblem>,
     view: View,
     tasks_left: TasksLeft,
+    /// RG-353 : plus il est petit, plus son dernier affichage est ancien.
+    shown_at: u64,
+}
+
+/// Un message avec « Annuler », et ce qu'il annule.
+enum Undo {
+    /// RG-386 : la version de la note juste après la suppression.
+    Accordion(u64),
+    /// RG-361
+    Note(NoteId),
 }
 
 pub struct NotepadTool {
@@ -104,10 +124,36 @@ pub struct NotepadTool {
     logger: Arc<Logger>,
     /// RG-41 : vide si le dossier de l'appli n'est pas modifiable.
     files: Option<NoteFiles>,
-    /// Vide tant qu'elle n'est pas lue.
+    /// Vide tant que le dossier n'est pas lu.
+    list: Option<NoteList>,
+    /// La note affichée. Vide sans onglet, ou tant qu'elle n'est pas lue.
     note: Option<OpenNote>,
-    /// Le nom d'une première note, dans la langue de l'interface.
-    first_name: String,
+    /// Les autres notes en mémoire : celles des onglets, et celles qui ne sont pas encore enregistrées.
+    others: BTreeMap<NoteId, OpenNote>,
+    /// RG-420 : l'historique des notes libérées.
+    resting: BTreeMap<NoteId, Resting>,
+    /// Les notes demandées au thread.
+    reading: BTreeSet<NoteId>,
+    /// RG-417
+    unreadable: BTreeMap<NoteId, ReadProblem>,
+    /// RG-361 : de quoi remettre en place une note supprimée.
+    removing: BTreeMap<NoteId, Removing>,
+    /// RG-353 : un test le remplace.
+    memory: usize,
+    /// Compte les affichages, pour `OpenNote::shown_at`.
+    showings: u64,
+    /// L'index tel qu'il est sur le disque, et s'il faut le comparer.
+    written_index: Index,
+    is_index_touched: bool,
+    panel: Splitter,
+    is_panel_hidden: bool,
+    is_trash_shown: bool,
+    /// Le dernier onglet que la rangée a fait défiler jusqu'à lui.
+    revealed_tab: Option<NoteId>,
+    renaming: Option<Renaming>,
+    confirmation: Option<Confirmation>,
+    /// Le dernier changement demandé sur un fichier a échoué.
+    has_failed_action: bool,
     was_shown: bool,
     copied: CopiedText,
     keys: ShortcutKeys,
@@ -116,8 +162,7 @@ pub struct NotepadTool {
     /// RG-380 : le jour encadré dans le calendrier, tant qu'il est ouvert.
     picked_day: Option<NaiveDate>,
     message: Option<BriefMessage>,
-    /// RG-386 : le message d'une suppression, et la version de la note juste après.
-    removed: Option<(BriefMessage, u64)>,
+    undo: Option<(BriefMessage, Undo)>,
     /// RG-357 : j'ai été prévenu que la note sera perdue.
     is_loss_announced: bool,
     settings: NotepadSettings,
@@ -138,27 +183,63 @@ impl NotepadTool {
             ends: mpsc::channel(),
             logger,
             files: root.map(NoteFiles::new),
+            list: None,
             note: None,
-            first_name: String::new(),
+            others: BTreeMap::new(),
+            resting: BTreeMap::new(),
+            reading: BTreeSet::new(),
+            unreadable: BTreeMap::new(),
+            removing: BTreeMap::new(),
+            memory: MEMORY,
+            showings: 0,
+            written_index: Index::default(),
+            is_index_touched: false,
+            panel: notes_panel::splitter(None),
+            is_panel_hidden: false,
+            is_trash_shown: false,
+            revealed_tab: None,
+            renaming: None,
+            confirmation: None,
+            has_failed_action: false,
             was_shown: false,
             copied: CopiedText::default(),
             keys: ShortcutKeys::default(),
             today: Arc::new(|| Local::now().date_naive()),
             picked_day: None,
             message: None,
-            removed: None,
+            undo: None,
             is_loss_announced: false,
             settings: NotepadSettings::default(),
             known_settings: NotepadSettings::default(),
         }
     }
 
-    /// RG-357 : la raison qui ferait perdre un texte à la fermeture.
+    /// Toutes les notes en mémoire.
+    fn loaded(&self) -> impl Iterator<Item = &OpenNote> {
+        self.note.iter().chain(self.others.values())
+    }
+
+    fn loaded_mut(&mut self) -> impl Iterator<Item = &mut OpenNote> {
+        self.note.iter_mut().chain(self.others.values_mut())
+    }
+
+    fn loaded_note(&mut self, id: NoteId) -> Option<&mut OpenNote> {
+        self.loaded_mut().find(|note| note.id == id)
+    }
+
+    /// RG-357 : les raisons qui feraient perdre un texte à la fermeture.
+    fn losses(&self) -> Vec<Failure> {
+        let removing = self.removing.values().filter_map(Removing::note);
+        let notes = self.loaded().chain(removing);
+        notes.filter_map(OpenNote::loss).collect()
+    }
+}
+
+impl OpenNote {
     fn loss(&self) -> Option<Failure> {
-        let note = self.note.as_ref()?;
-        let failure = note.keeping.failure()?;
+        let failure = self.keeping.failure()?;
         // Un texte tapé puis effacé, jamais enregistré : rien à perdre.
-        (note.stamp.is_some() || !note.editing.text().is_empty()).then_some(failure)
+        (self.keeping.has_file() || !self.editing.text().is_empty()).then_some(failure)
     }
 }
 
@@ -177,12 +258,13 @@ impl Tool for NotepadTool {
 
     fn ui(&mut self, ui: &mut Ui, language: Language) {
         let texts = Texts::of(language);
-        self.open_once(ui.ctx(), texts);
+        self.open_once(ui.ctx());
         let actions = self.show(ui, texts);
         for action in actions {
             self.act(ui, action, texts);
         }
         self.show_messages(ui, texts);
+        self.show_confirmation(ui, texts);
     }
 
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
@@ -218,18 +300,17 @@ impl Tool for NotepadTool {
         toml::Value::try_from(&self.settings).ok()
     }
 
-    /// RG-354 : aucune question, la note est toujours gardée. RG-357 : sauf si elle n'a pas pu l'être.
+    /// RG-354 : aucune question, une note est toujours gardée. RG-357 : sauf si elle n'a pas pu l'être.
     fn closing(&mut self, language: Language) -> Closing {
-        let loss = self.loss();
-        self.is_loss_announced = loss.is_some();
-        let texts = Texts::of(language);
+        let warning = Texts::of(language).closing(&self.losses());
+        self.is_loss_announced = warning.is_some();
         Closing {
             asks: false,
-            warning: loss.map(|failure| texts.closing(failure)),
+            warning,
         }
     }
 
     fn close(&mut self, ctx: &Context, _answer: Option<Answer>) -> bool {
-        self.save_before_closing(ctx) || self.loss().is_none() || self.is_loss_announced
+        self.save_before_closing(ctx) || self.losses().is_empty() || self.is_loss_announced
     }
 }

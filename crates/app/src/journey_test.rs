@@ -248,6 +248,8 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
 fn write_a_note(harness: &mut Harness<'_, App>, root: &Path) {
     click_tab(harness, "Bloc-notes");
     // La lecture du dossier se fait dans un thread.
+    wait_for_state(harness, "Nouvelle");
+    click(harness, "Nouvelle");
     wait_for_state(harness, "0 caractère");
     harness.event(egui::Event::Text(NOTE.to_owned()));
     harness.run_steps(8);

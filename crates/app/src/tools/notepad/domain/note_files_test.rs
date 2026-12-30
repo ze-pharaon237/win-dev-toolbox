@@ -1,7 +1,13 @@
-use std::sync::Arc;
+use std::collections::BTreeSet;
 
 use super::*;
-use crate::{system::folder::folder_test::TestFolder, tools::notepad::domain::line::Line};
+use crate::{
+    system::folder::folder_test::TestFolder,
+    tools::notepad::domain::{
+        line::Line,
+        note_index::{Position, Tab},
+    },
+};
 
 fn note(text: &str) -> Note {
     Note {
@@ -11,43 +17,85 @@ fn note(text: &str) -> Note {
 }
 
 fn text(files: &NoteFiles, id: NoteId) -> String {
-    let stored = files.read(id).expect("a readable note");
-    stored.note.lines[0].text().to_owned()
+    let note = files.read_copy(id).expect("a readable note");
+    note.lines[0].text().to_owned()
 }
 
+fn day(day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2027, 1, day).expect("a valid date")
+}
+
+fn ids_of<'a>(entries: impl IntoIterator<Item = &'a Entry>) -> BTreeSet<NoteId> {
+    entries.into_iter().map(|entry| entry.id).collect()
+}
+
+// RG-350, RG-355 : la liste, sans lire le texte, et l'index tel qu'il a été écrit.
 #[test]
-fn a_saved_note_is_found_again_at_the_same_place() {
+fn every_note_is_listed_with_its_name_and_date() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    let opening = files.open();
-    assert_eq!(opening.id, 1);
-    assert!(opening.stored.is_none() && opening.problem.is_none());
+    let opening = files.open(day(1));
+    assert!(opening.notes.is_empty() && opening.trash.is_empty());
     // Ouvrir n'écrit rien (RG-354).
     assert!(folder.names().is_empty());
 
-    files.save(1, &note("bonjour"), None).expect("saved");
-    let position = Position {
-        cursor_line: 0,
-        cursor_at: 3,
-        top_line: 0,
+    let modified = files.save(1, &note("bonjour")).expect("saved");
+    files.save(7, &note(&"é".repeat(5000))).expect("saved");
+    let tab = Tab {
+        id: 7,
+        position: Position {
+            cursor_line: 0,
+            cursor_at: 3,
+            top_line: 0,
+        },
     };
-    files.save_position(1, position);
-    let opening = files.open();
-    assert_eq!(opening.position, position);
-    assert_eq!(opening.stored.expect("a note").note, note("bonjour"));
+    let index = Index {
+        shown: Some(7),
+        tabs: vec![tab],
+        pins: vec![1],
+        is_panel_hidden: true,
+        panel_size: Some(250),
+        ..Index::default()
+    };
+    files.save_index(&index);
+    let opening = files.open(day(1));
+    assert_eq!(opening.index, index);
+    assert_eq!(ids_of(&opening.notes), BTreeSet::from([1, 7]));
+    let first = opening.notes.iter().find(|entry| entry.id == 1);
+    let expected = Entry {
+        id: 1,
+        name: "Note 1".to_owned(),
+        modified,
+        has_file: true,
+        is_readable: true,
+    };
+    assert_eq!(first, Some(&expected));
 }
 
 // L'index est refait à partir des notes s'il manque.
 #[test]
-fn a_note_is_found_without_its_index() {
+fn the_notes_are_found_without_their_index() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    files.save(3, &note("bonjour"), None).expect("saved");
-    fs::create_dir_all(&files.notes).expect("folder");
+    files.save(3, &note("bonjour")).expect("saved");
     fs::write(files.notes.join(INDEX), "abîmé").expect("written");
-    let opening = files.open();
-    assert_eq!(opening.id, 3);
-    assert!(opening.stored.is_some());
+    let opening = files.open(day(1));
+    assert_eq!(ids_of(&opening.notes), BTreeSet::from([3]));
+    assert_eq!(opening.index, Index::default());
+}
+
+// RG-355 : l'index de la version 0.19.0, qui n'avait qu'une note.
+#[test]
+fn the_index_of_a_single_note_gives_its_tab() {
+    let old = r#"{"shown":2,"position":{"cursor_line":4,"cursor_at":1,"top_line":3}}"#;
+    let index = Index::read(Some(old.as_bytes().to_vec()));
+    let position = Position {
+        cursor_line: 4,
+        cursor_at: 1,
+        top_line: 3,
+    };
+    assert_eq!(index.shown, Some(2));
+    assert_eq!(index.tabs, [Tab { id: 2, position }]);
 }
 
 // RG-357 : ce qu'une coupure laisse derrière elle ne gêne ni la lecture, ni l'enregistrement suivant.
@@ -55,10 +103,10 @@ fn a_note_is_found_without_its_index() {
 fn an_interrupted_write_leaves_the_previous_version() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    let stamp = files.save(1, &note("avant"), None).expect("saved");
+    files.save(1, &note("avant")).expect("saved");
     fs::write(&files.temporary, "ngblays-no").expect("written");
     assert_eq!(text(&files, 1), "avant");
-    files.save(1, &note("après"), Some(stamp)).expect("saved");
+    files.save(1, &note("après")).expect("saved");
     assert_eq!(text(&files, 1), "après");
 }
 
@@ -67,20 +115,48 @@ fn an_interrupted_write_leaves_the_previous_version() {
 fn a_file_changed_outside_is_not_overwritten() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    let stamp = files.save(1, &note("la mienne"), None).expect("saved");
+    files.save(1, &note("la mienne")).expect("saved");
     let outside = note_format::write(&note("celle d'ailleurs"));
     fs::write(files.path(1), outside).expect("written");
-    let refused = files.save(1, &note("ma suite"), Some(stamp));
-    assert_eq!(refused, Err(Failure::ChangedOutside));
+    // Supprimer ne contourne pas la question.
+    let mine = note("ma suite");
+    assert_eq!(files.save(1, &mine), Err(Failure::ChangedOutside));
+    assert_eq!(files.remove(1, Some(&mine)), Err(Failure::ChangedOutside));
     assert_eq!(text(&files, 1), "celle d'ailleurs");
 
-    files.move_aside(1).expect("moved");
-    files.save(1, &note("ma suite"), None).expect("saved");
+    let other = files.move_aside(1, 2).expect("moved").expect("a file");
+    assert_eq!((other.id, other.name.as_str()), (2, "Note 1"));
+    files.save(1, &mine).expect("saved");
     assert_eq!(text(&files, 1), "ma suite");
     assert_eq!(text(&files, 2), "celle d'ailleurs");
 }
 
-// RG-359 : jamais modifié, et la nouvelle note prend un autre numéro.
+// RG-420 : l'historique d'une note libérée ne vaut que si son fichier n'a pas bougé.
+#[test]
+fn a_note_read_again_says_if_it_changed() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    assert!(files.read(1).expect("a note").is_unchanged);
+    let outside = note_format::write(&note("changée"));
+    fs::write(files.path(1), outside).expect("written");
+    assert!(!files.read(1).expect("a note").is_unchanged);
+    assert!(files.read(1).expect("a note").is_unchanged);
+}
+
+// RG-352 : le nom est dans le fichier.
+#[test]
+fn a_closed_note_is_renamed_in_its_file() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    files.rename(1, "Courses".to_owned()).expect("renamed");
+    assert_eq!(files.open(day(1)).notes[0].name, "Courses");
+    assert_eq!(text(&files, 1), "un");
+    assert_eq!(files.rename(5, "X".to_owned()), Err(Failure::Other));
+}
+
+// RG-359, RG-417 : jamais modifié, et dans la liste sous le nom de son fichier.
 #[test]
 fn an_unreadable_file_is_left_alone() {
     for (content, problem) in [
@@ -91,13 +167,80 @@ fn an_unreadable_file_is_left_alone() {
         let files = NoteFiles::new(folder.path());
         fs::create_dir_all(&files.notes).expect("folder");
         fs::write(files.path(1), content).expect("written");
-        let opening = files.open();
-        assert_eq!(opening.problem, Some(ReadProblem::Format(problem)));
-        assert_eq!(opening.id, 2);
-        files.save(2, &note("nouvelle"), None).expect("saved");
+        let opening = files.open(day(1));
+        let entry = &opening.notes[0];
+        assert_eq!((entry.name.as_str(), entry.is_readable), ("1.note", false));
+        let problem_read = files.read(1).expect_err("unreadable");
+        assert_eq!(problem_read, ReadProblem::Format(problem));
+        assert!(files.rename(1, "X".to_owned()).is_err());
         let left = fs::read_to_string(files.path(1)).expect("still there");
         assert_eq!(left, content);
     }
+}
+
+// RG-361, RG-362 : ce qui n'était pas enregistré part aussi dans la corbeille, puis en revient.
+#[test]
+fn a_removed_note_can_be_restored_or_erased() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    files.remove(1, Some(&note("un deux"))).expect("removed");
+    let opening = files.open(day(1));
+    assert!(opening.notes.is_empty());
+    assert_eq!(opening.trash[0].entry.id, 1);
+    files.restore(1).expect("restored");
+    assert_eq!(text(&files, 1), "un deux");
+    // Son état est toujours connu : la suite s'enregistre.
+    files.save(1, &note("trois")).expect("saved");
+
+    files.remove(1, None).expect("removed");
+    files.erase(1).expect("erased");
+    let opening = files.open(day(1));
+    assert!(opening.notes.is_empty() && opening.trash.is_empty());
+    assert_eq!(files.restore(1), Err(Failure::Other));
+}
+
+// RG-362 : restaurer n'écrase jamais un fichier déposé au même endroit.
+#[test]
+fn restoring_never_overwrites_a_file() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    files.remove(1, None).expect("removed");
+    fs::write(files.path(1), "déposé là").expect("written");
+    assert_eq!(files.restore(1), Err(Failure::Other));
+    let left = fs::read_to_string(files.path(1)).expect("still there");
+    assert_eq!(left, "déposé là");
+}
+
+// RG-363 : 30 jours, pas 29. Sans date connue, le compte repart d'aujourd'hui.
+#[test]
+fn an_old_removed_note_is_erased() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    for id in 1..=4 {
+        files.save(id, &note("un")).expect("saved");
+        files.remove(id, None).expect("removed");
+    }
+    files.save_index(&Index {
+        // La date de la note 4 est dans le futur : l'horloge a reculé.
+        removed: BTreeMap::from([
+            (1, day(1)),
+            (2, day(2)),
+            (4, day(31) + chrono::Days::new(9)),
+        ]),
+        ..Index::default()
+    });
+    let opening = files.open(day(31));
+    let left = opening.trash.iter().map(|removed| {
+        let left = trash::days_left(removed.removed_on, day(31));
+        (removed.entry.id, left)
+    });
+    assert_eq!(
+        left.collect::<BTreeMap<_, _>>(),
+        BTreeMap::from([(2, 1), (3, 30), (4, 30)])
+    );
+    assert!(!files.trash_path(1).exists());
 }
 
 // RG-357 : la raison affichée est la bonne.

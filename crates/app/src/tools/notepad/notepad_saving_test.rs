@@ -8,31 +8,39 @@ use crate::system::folder::LOGS;
 /// Tapé dans la note, puis cherché dans le journal.
 const MARKER: &str = "faux-texte-repere";
 
-fn open(folder: &TestFolder) -> Bench {
+/// L'outil tel que je l'ai laissé.
+pub(super) fn reopen(folder: &TestFolder) -> Bench {
     Bench::with(&folder.app_folder(), Language::French, Arc::new(|| {}))
 }
 
-fn notes(folder: &TestFolder) -> PathBuf {
+/// Avec une nouvelle note.
+fn open(folder: &TestFolder) -> Bench {
+    let mut bench = reopen(folder);
+    bench.click("Nouvelle");
+    bench
+}
+
+pub(super) fn notes(folder: &TestFolder) -> PathBuf {
     folder.path().join("session").join("notes")
 }
 
-fn file(folder: &TestFolder, id: u32) -> String {
+pub(super) fn file(folder: &TestFolder, id: u32) -> String {
     let path = notes(folder).join(format!("{id}.note"));
     fs::read_to_string(path).expect("a note file")
 }
 
-fn seconds(count: f32) -> usize {
+pub(super) fn seconds(count: f32) -> usize {
     (count / STEP) as usize
 }
 
 impl Bench {
-    fn wait_for_disk(&mut self) {
-        self.wait(|tool| tool.note.as_ref().is_some_and(|n| !n.keeping.is_saving()));
+    pub(super) fn wait_for_disk(&mut self) {
+        self.wait(|tool| !tool.loaded().any(|note| note.keeping.is_saving()));
         self.harness.run_steps(2);
     }
 
     /// Comme l'appli : la question, puis la fermeture si je confirme.
-    fn close(&mut self) -> (Option<String>, bool) {
+    pub(super) fn close(&mut self) -> (Option<String>, bool) {
         let ctx = self.harness.ctx.clone();
         let tool = self.harness.state_mut();
         tool.follow(&ctx);
@@ -81,7 +89,7 @@ fn everything_is_there_after_reopening() {
     let lines = bench.note().editing.text().lines().clone();
     drop(bench);
 
-    let mut bench = open(&folder);
+    let mut bench = reopen(&folder);
     assert_eq!(bench.note().editing.text().lines(), &lines);
     assert_eq!(bench.formatted(bold()), ["mot"]);
     assert_eq!(bench.note().editor.top_line(), top);
@@ -147,7 +155,7 @@ fn closing_never_loses_a_note_without_a_warning() {
 // RG-41 : le dossier n'est pas modifiable. RG-357 : un texte sera perdu, et c'est dit.
 #[test]
 fn a_read_only_folder_is_announced() {
-    let mut bench = Bench::with(&AppFolder::new(None), Language::French, Arc::new(|| {}));
+    let mut bench = Bench::new("");
     assert_eq!(bench.close(), (None, true));
     bench.type_text("a");
     let reason = "Non enregistré : le dossier de l'appli n'est pas modifiable";
@@ -198,22 +206,26 @@ fn the_other_version_can_be_taken() {
     let mut bench = with_two_versions(&folder);
     assert!(bench.close().0.is_some());
     bench.click("Prendre le fichier");
-    bench.wait(|tool| tool.loss().is_none());
+    bench.wait(|tool| tool.losses().is_empty());
     bench.harness.run_steps(2);
     assert_eq!(bench.text(), "celle d'ailleurs");
     assert!(!notes(&folder).join("2.note").exists());
 }
 
-// RG-359 : signalé, et jamais modifié.
+// RG-359, RG-417 : signalé, jamais modifié, et les autres notes s'ouvrent.
 #[test]
 fn an_unreadable_note_is_announced_and_left_alone() {
     let folder = TestFolder::new();
     fs::create_dir_all(notes(&folder)).expect("folder");
     fs::write(notes(&folder).join("1.note"), MARKER).expect("written");
-    let mut bench = open(&folder);
+    let mut bench = reopen(&folder);
+    bench.click("1.note : illisible");
+    bench.wait(|tool| !tool.unreadable.is_empty());
+    bench.harness.run_steps(2);
     let mut messages = bench.harness.get_all_by_role(Role::Label);
     assert!(messages.any(|label| label.value().is_some_and(|text| text.contains("illisible"))));
     drop(messages);
+    bench.click("Nouvelle");
     bench.type_text("nouvelle");
     assert_eq!(bench.close(), (None, true));
     assert_eq!(file(&folder, 1), MARKER);
@@ -232,6 +244,7 @@ fn a_slow_disk_never_blocks_typing() {
         }
     };
     let mut bench = Bench::with(&folder.app_folder(), Language::French, Arc::new(pause));
+    bench.click("Nouvelle");
     is_blocked.store(true, Ordering::Relaxed);
     bench.type_text("un");
     bench.harness.run_steps(seconds(2.5));

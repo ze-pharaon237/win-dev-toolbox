@@ -1,6 +1,6 @@
 //! Accordéons, tâches, puces et blocs de code, à la souris et au clavier (F-66, F-68, F-76).
 
-use eframe::egui::{Shape, epaint::RectShape};
+use eframe::egui::{CursorIcon, Shape, epaint::RectShape};
 
 use super::*;
 
@@ -311,6 +311,45 @@ fn the_buttons_follow_the_moved_accordion() {
     assert!(is_beside(&bench, "b"));
     bench.click_center("Descendre");
     assert_eq!(bench.body(), format!("{c}{b}{a}"));
+}
+
+// RG-392 : la main sur ce qui se clique, le curseur de texte ailleurs dans la note.
+#[test]
+fn the_pointer_shows_what_can_be_clicked() {
+    let closed = |name: &str| format!("<details><summary>{name}</summary>\nx\n</details>\n");
+    let (a, b) = (closed("a"), closed("b"));
+    let mut bench = Bench::of(&format!("{a}{b}- [ ] tâche\n```\ncode\n```\nfin\n"));
+    let cursor_at = |bench: &mut Bench, place: Pos2| {
+        bench.harness.hover_at(place);
+        bench.harness.run_steps(3);
+        bench.harness.output().platform_output.cursor_icon
+    };
+    bench.hover_title("Déplier : a");
+    for (name, expected) in [
+        ("Déplier : a", CursorIcon::PointingHand),
+        ("Descendre", CursorIcon::PointingHand),
+        ("Supprimer l'accordéon", CursorIcon::PointingHand),
+        // Grisé : le premier ne monte pas.
+        ("Monter", CursorIcon::Default),
+        ("tâche", CursorIcon::PointingHand),
+        ("Copier", CursorIcon::PointingHand),
+        ("Agrandir", CursorIcon::PointingHand),
+    ] {
+        let place = bench.rect(name).center();
+        assert_eq!(cursor_at(&mut bench, place), expected, "{name}");
+        if name == "Monter" {
+            let title = place - vec2(200.0, 0.0);
+            assert_eq!(cursor_at(&mut bench, title), CursorIcon::Text);
+        }
+    }
+    // RG-396 : sans bouger la souris, un clic déplace encore, puis plus rien au dernier rang.
+    let mut bench = Bench::of(&format!("{a}{b}{}", closed("c")));
+    bench.hover_title("Déplier : a");
+    let place = bench.click_center("Descendre");
+    let cursor = |bench: &Bench| bench.harness.output().platform_output.cursor_icon;
+    assert_eq!(cursor(&bench), CursorIcon::PointingHand);
+    bench.click_at(place);
+    assert_eq!(cursor(&bench), CursorIcon::Default);
 }
 
 // RG-386 : le message propose « Annuler », tant que rien d'autre n'a changé.

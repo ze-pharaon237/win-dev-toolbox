@@ -1,9 +1,9 @@
 //! La barre au-dessus de la note : « Aujourd'hui », la mise en forme (RG-329, RG-332, RG-399, RG-400),
-//! les accordéons, tâches, puces et blocs de code, puis les tâches restantes et l'aide.
+//! les accordéons, tâches, puces et blocs de code, puis l'aide.
 
 use eframe::egui::{
-    Align, Button, Layout, Response, RichText, Stroke, Ui, Vec2, WidgetInfo, accesskit::Role,
-    text::LayoutJob, vec2,
+    Button, Response, RichText, Stroke, Ui, Vec2, WidgetInfo, accesskit::Role, text::LayoutJob,
+    vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -17,7 +17,7 @@ use crate::tools::notepad::{
     domain::{
         line_kind::LineKind,
         settings::NotepadSettings,
-        shortcuts::Shortcut,
+        shortcuts::{HeldKey, Shortcut},
         style::{Formatting, Highlight, Size, Style, TextColor},
     },
     texts::Texts,
@@ -43,8 +43,6 @@ pub struct Bar<'a> {
     /// La mise en forme de l'endroit où est le curseur (RG-332), et le type de sa ligne.
     pub here: Style,
     pub kind: &'a LineKind,
-    /// RG-373
-    pub tasks_left: usize,
     /// Le menu dont le raccourci vient d'être pressé.
     pub asked: Option<Shortcut>,
 }
@@ -52,8 +50,9 @@ pub struct Bar<'a> {
 /// Rend la flèche d'« Aujourd'hui » : le calendrier s'ouvre dessous.
 pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Response {
     let texts = bar.texts;
-    let arrow = ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = SPACING;
+    // RG-421 : sur deux lignes si le panneau et la fenêtre ne laissent pas assez de place.
+    let arrow = ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(SPACING);
         ui.spacing_mut().button_padding = PADDING;
         let arrow = bar.show_days(ui, actions);
         ui.add_space(GROUP_SPACING);
@@ -85,21 +84,40 @@ pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Response {
         bar.show_highlights(ui, actions);
         ui.add_space(GROUP_SPACING);
         bar.show_line_kinds(ui, actions);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            help_bubble::show(ui, texts, bar.settings);
-            // RG-373
-            let count = texts.to_do(bar.tasks_left);
-            let text = format!("{} {count}", icons::CHECK_SQUARE);
-            let button = Button::new(text).min_size(LEAST_BUTTON);
-            let response = ui.add(button);
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &count));
-            if bar.finish(ui, response, &texts.tasks_left, Shortcut::TasksLeft) {
-                actions.push(Action::ShowTasks);
-            }
-        });
+        // Tout à droite de sa ligne.
+        let room = ui.available_size_before_wrap().x - LEAST_BUTTON.x;
+        if room > 0.0 {
+            ui.add_space(room);
+        }
+        help_bubble::show(ui, texts, bar.settings);
         arrow
     });
     arrow.inner
+}
+
+/// RG-340. Aussi affiché seul, quand il n'y a aucune note (RG-416).
+pub fn show_today(
+    ui: &mut Ui,
+    texts: &Texts,
+    keys: &ShortcutKeys,
+    key: HeldKey,
+    actions: &mut Vec<Action>,
+) {
+    let text = format!("{} {}", icons::CALENDAR_DOTS, texts.today);
+    let button = main_button(ui, text, LEAST_BUTTON);
+    let response = ui.add(button);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &texts.today));
+    let shortcut = (key, Shortcut::Today);
+    if keys.finish(ui, response, texts, &texts.today_help, shortcut) {
+        actions.push(Action::OpenToday);
+    }
+}
+
+/// Un bouton à la couleur du thème.
+fn main_button(ui: &Ui, text: String, least: Vec2) -> Button<'static> {
+    let selection = ui.visuals().selection;
+    let text = RichText::new(text).color(selection.stroke.color);
+    Button::new(text).fill(selection.bg_fill).min_size(least)
 }
 
 /// La mise en forme d'un bouton qui se met et s'enlève.
@@ -119,12 +137,10 @@ pub fn formatted(ui: &Ui, text: &str, look: Style) -> LayoutJob {
 }
 
 impl Bar<'_> {
-    /// RG-370, RG-371 : l'info-bulle avec le raccourci, et sa lettre. Rend vrai si on a cliqué.
+    /// Rend vrai si on a cliqué.
     fn finish(&self, ui: &Ui, response: Response, name: &str, shortcut: Shortcut) -> bool {
-        self.keys.paint(ui, response.rect, shortcut);
-        let key = self.settings.shortcut_key;
-        let help = self.texts.with_shortcut(name, key, shortcut);
-        response.on_hover_text(help).clicked()
+        let shortcut = (self.settings.shortcut_key, shortcut);
+        self.keys.finish(ui, response, self.texts, name, shortcut)
     }
 
     /// Des lettres qui montrent leur propre mise en forme. Un cadre dit qu'elle est active : une couleur
@@ -170,19 +186,8 @@ impl Bar<'_> {
 
     fn show_days(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
         let texts = self.texts;
-        let selection = ui.visuals().selection;
-        let (fill, color) = (selection.bg_fill, selection.stroke.color);
-        let look = |text: String, least: Vec2| {
-            let text = RichText::new(text).color(color);
-            Button::new(text).fill(fill).min_size(least)
-        };
-        let text = format!("{} {}", icons::CALENDAR_DOTS, texts.today);
-        let response = ui.add(look(text, LEAST_BUTTON));
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &texts.today));
-        if self.finish(ui, response, &texts.today_help, Shortcut::Today) {
-            actions.push(Action::OpenToday);
-        }
-        let arrow = look(icons::CARET_DOWN.to_owned(), LEAST_ARROW);
+        show_today(ui, texts, self.keys, self.settings.shortcut_key, actions);
+        let arrow = main_button(ui, icons::CARET_DOWN.to_owned(), LEAST_ARROW);
         let items = [&texts.yesterday, &texts.tomorrow, &texts.pick_day].map(|name| Item {
             name,
             text: formatted(ui, name, Style::default()),

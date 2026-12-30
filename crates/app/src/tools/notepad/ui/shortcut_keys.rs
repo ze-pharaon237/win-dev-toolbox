@@ -3,9 +3,12 @@
 
 use std::time::Duration;
 
-use eframe::egui::{Align2, Event, FontId, Id, Key, LayerId, Order, Rect, Ui, vec2};
+use eframe::egui::{Align2, Event, FontId, Id, Key, LayerId, Order, Rect, Response, Ui, vec2};
 
-use crate::tools::notepad::domain::shortcuts::{HeldKey, Shortcut};
+use crate::tools::notepad::{
+    domain::shortcuts::{HeldKey, Shortcut},
+    texts::Texts,
+};
 
 /// RG-371 : un tiers de seconde.
 const DELAY: f64 = 1.0 / 3.0;
@@ -87,8 +90,22 @@ impl ShortcutKeys {
         self.is_shown
     }
 
+    /// RG-370, RG-371 : l'info-bulle avec le raccourci, et sa lettre. Rend vrai si on a cliqué.
+    pub fn finish(
+        &self,
+        ui: &Ui,
+        response: Response,
+        texts: &Texts,
+        name: &str,
+        (key, shortcut): (HeldKey, Shortcut),
+    ) -> bool {
+        self.paint(ui, response.rect, shortcut);
+        let help = texts.with_shortcut(name, key, shortcut);
+        response.on_hover_text(help).clicked()
+    }
+
     /// La lettre d'un bouton, à cheval sur son bord du bas.
-    pub fn paint(&self, ui: &Ui, button: Rect, shortcut: Shortcut) {
+    fn paint(&self, ui: &Ui, button: Rect, shortcut: Shortcut) {
         if !self.is_shown {
             return;
         }

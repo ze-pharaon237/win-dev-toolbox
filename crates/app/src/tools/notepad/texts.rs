@@ -33,10 +33,43 @@ pub struct Texts {
     pub name: String,
     pub description: String,
     pub note: String,
-    pub first_note: String,
+    note_name: String,
+    note_copy: String,
+    pub journal: String,
     pub empty_note: String,
     pub opening: String,
     pub paste_plain: String,
+    pub new_note: String,
+    pub new_note_help: String,
+    pub hide_notes: String,
+    pub show_notes: String,
+    pub unreadable: String,
+    close_tab: String,
+    pub rename: String,
+    pub duplicate: String,
+    pub pin: String,
+    pub unpin: String,
+    pub delete: String,
+    pub no_note: String,
+    pub no_tab: String,
+    pub note_removed: String,
+    pub action_failed: String,
+    pub trash: String,
+    pub empty_trash: String,
+    pub no_removed_note: String,
+    pub restore: String,
+    pub erase: String,
+    one_day_left: String,
+    days_left: String,
+    pub cancel: String,
+    pub delete_pinned_title: String,
+    delete_pinned: String,
+    delete_for_good: String,
+    pub delete_title: String,
+    pub erase_title: String,
+    erase_text: String,
+    pub empty_trash_title: String,
+    empty_trash_text: String,
     pub bold: String,
     pub bold_letter: String,
     pub italic: String,
@@ -144,7 +177,8 @@ pub struct Texts {
     pub not_a_note: String,
     pub newer_note: String,
     pub unreachable_note: String,
-    pub closing: String,
+    closing: String,
+    closing_many: String,
 }
 }
 
@@ -159,6 +193,53 @@ impl Texts {
     /// Les textes communs à tous les champs, dans la même langue.
     pub fn fields(&self) -> &'static FieldTexts {
         &self.language.texts().fields
+    }
+
+    // --- Notes, onglets et corbeille (RG-352, RG-414) ---
+
+    pub fn note_name(&self, number: u32) -> String {
+        self.note_name.replace("{number}", &number.to_string())
+    }
+
+    /// Le numéro d'un nom donné par l'outil, dans cette langue.
+    pub fn note_number(&self, name: &str) -> Option<u32> {
+        let (start, end) = self.note_name.split_once("{number}")?;
+        name.strip_prefix(start)?.strip_suffix(end)?.parse().ok()
+    }
+
+    pub fn note_copy(&self, name: &str) -> String {
+        self.note_copy.replace("{name}", name)
+    }
+
+    /// RG-350 : l'âge d'une note, ou sa date au bout d'un jour.
+    pub fn modified_at(&self, at: i64, now: i64) -> String {
+        self.language.texts().gaps.age(at, now)
+    }
+
+    pub fn close_tab(&self, name: &str) -> String {
+        self.close_tab.replace("{name}", name)
+    }
+
+    pub fn days_left(&self, count: i64) -> String {
+        // La durée peut finir pendant que la corbeille est affichée.
+        let count = usize::try_from(count).unwrap_or(0);
+        self.counted(count, &self.one_day_left, &self.days_left)
+    }
+
+    pub fn delete_pinned(&self, name: &str) -> String {
+        self.delete_pinned.replace("{name}", name)
+    }
+
+    pub fn delete_for_good(&self, name: &str) -> String {
+        self.delete_for_good.replace("{name}", name)
+    }
+
+    pub fn erase_text(&self, name: &str) -> String {
+        self.erase_text.replace("{name}", name)
+    }
+
+    pub fn empty_trash_text(&self, count: usize) -> String {
+        self.empty_trash_text.replace("{count}", &count.to_string())
     }
 
     pub fn size_name(&self, size: Size) -> &str {
@@ -327,9 +408,16 @@ impl Texts {
         self.not_saved.replace("{reason}", self.reason(failure))
     }
 
-    /// RG-357
-    pub fn closing(&self, failure: Failure) -> String {
-        self.closing.replace("{reason}", self.reason(failure))
+    /// RG-357 : la raison de chaque note qui serait perdue.
+    pub fn closing(&self, failures: &[Failure]) -> Option<String> {
+        match failures {
+            [] => None,
+            [failure] => Some(self.closing.replace("{reason}", self.reason(*failure))),
+            many => {
+                let count = many.len().to_string();
+                Some(self.closing_many.replace("{count}", &count))
+            }
+        }
     }
 
     pub fn characters(&self, count: usize) -> String {

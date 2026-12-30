@@ -5,10 +5,45 @@ description = "Write fast and find it later: memos, commands and log excerpts"
 
 # Note
 note = "Note"
-first_note = "Note 1"
+note_name = "Note {number}"
+note_copy = "{name} (copy)"
+journal = "Journal"
 empty_note = "Write here. Type “[]” then a space for a task, “>” for an accordion. The “?” button shows the rest."
 opening = "Opening…"
 paste_plain = "Paste as plain text"
+
+# Liste, onglets et corbeille
+new_note = "New"
+new_note_help = "New note"
+hide_notes = "Hide notes"
+show_notes = "Show notes"
+unreadable = "unreadable"
+close_tab = "Close tab: {name}"
+rename = "Rename"
+duplicate = "Duplicate"
+pin = "Pin"
+unpin = "Unpin"
+delete = "Delete"
+no_note = "Create a note, or click Today."
+no_tab = "Click a note in the list to open it."
+note_removed = "Note deleted"
+action_failed = "The note file could not be changed. Check the free space and the folder permissions, then try again."
+trash = "Trash"
+empty_trash = "Empty trash"
+no_removed_note = "The trash is empty."
+restore = "Restore"
+erase = "Erase"
+one_day_left = "Erased in {count} day"
+days_left = "Erased in {count} days"
+cancel = "Cancel"
+delete_pinned_title = "Delete this pinned note?"
+delete_pinned = "“{name}” will go to the trash."
+delete_for_good = "“{name}” will be lost: the app folder cannot be modified, so there is no trash."
+delete_title = "Delete this note?"
+erase_title = "Erase this note for good?"
+erase_text = "“{name}” cannot be recovered."
+empty_trash_title = "Empty the trash?"
+empty_trash_text = "These notes cannot be recovered: {count}."
 
 # Mise en forme
 bold = "Bold"
@@ -110,12 +145,16 @@ gestures = [
     ["Click below the note", "Write below the last accordion"],
     ["Mouse over an accordion title", "Show its buttons: move up, move down, delete"],
     ["{key}, held", "Show the letter of each button"],
+    ["{key} + N", "Create a note"],
     ["{key} + Shift + the letter", "Open the menu next to the button"],
     ["Arrows, Enter or Escape, in a menu", "Browse, choose or close"],
     ["Color or highlight button", "Apply the last choice, or remove it if already there"],
     ["Ctrl + Shift + V", "Paste as plain text"],
     ["Click on “to do”", "See only the tasks. Click one to go to it"],
-    ["Escape", "Return to the note, from the tasks or an enlarged block"],
+    ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
+    ["Double-click on the name of a note", "Rename it, in the list or in its tab"],
+    ["Right-click on a note or a tab", "Rename, duplicate, pin or delete"],
+    ["Tab dragged with the mouse", "Change the order of the tabs"],
 ]
 gesture_notes = [
     "A selection that starts above a folded accordion and reaches the end of its title also takes its hidden content.",
@@ -146,7 +185,8 @@ keep_mine = "Keep my version"
 keep_mine_help = "The other version goes to a new note, in session/notes"
 take_file = "Take the file"
 take_file_help = "What you wrote here since then is lost"
-not_a_note = "The note file is unreadable. It was left untouched, in session/notes. Here is a new note."
-newer_note = "This note comes from a newer version of the app. It was left untouched. Update the app to read it. Here is a new note."
-unreachable_note = "The note file could not be read. It was left untouched, in session/notes. Here is a new note."
-closing = "Notepad: the note is not saved ({reason}). Its last changes will be lost."
+not_a_note = "The note file is unreadable. It was left untouched, in session/notes."
+newer_note = "This note comes from a newer version of the app. It was left untouched. Update the app to read it."
+unreachable_note = "The note file could not be read. It was left untouched, in session/notes."
+closing = "Notepad: a note is not saved ({reason}). Its last changes will be lost."
+closing_many = "Notepad: {count} notes are not saved. Their last changes will be lost."

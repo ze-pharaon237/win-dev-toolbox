@@ -18,12 +18,12 @@ impl NoteEditor {
         buttons: &LineButtons,
         editing: &mut Editing,
     ) {
-        if response.hovered() {
-            ui.set_cursor_icon(CursorIcon::Text);
-        }
         let Some(pointer) = ui.input(|input| input.pointer.latest_pos()) else {
             return;
         };
+        if response.hovered() {
+            self.show_pointer(ui, buttons.contains(pointer), editing);
+        }
         let (pressed, right_pressed, shift) = ui.input(|input| {
             let pointer = &input.pointer;
             (
@@ -73,6 +73,20 @@ impl NoteEditor {
         }
         if !ui.input(|input| input.pointer.primary_down()) {
             self.is_selecting = false;
+        }
+    }
+
+    /// Un bouton choisit lui-même son curseur (RG-392) : pour egui, la note est sous la souris aussi.
+    fn show_pointer(&self, ui: &Ui, is_on_button: bool, editing: &Editing) {
+        if let Some(held) = self.held_move {
+            // RG-396 : ce que fera un nouveau clic, quoi qu'il y ait dessous.
+            ui.set_cursor_icon(if editing.can_move(held.line, held.direction) {
+                CursorIcon::PointingHand
+            } else {
+                CursorIcon::Default
+            });
+        } else if !is_on_button || self.is_selecting {
+            ui.set_cursor_icon(CursorIcon::Text);
         }
     }
 
