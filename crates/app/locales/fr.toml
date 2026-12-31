@@ -59,6 +59,7 @@ theme = "Thème"
 theme_help = "Au premier lancement, celui de Windows"
 light = "Clair"
 dark = "Sombre"
+dark_2 = "Sombre 2"
 language = "Langue"
 language_help = "Au premier lancement, celle de Windows"
 log = "Journal"
@@ -94,6 +95,77 @@ about = "À propos"
 version = "Version"
 app_folder = "Dossier de l'application"
 
+[themes]
+create_title = "Créer un thème personnalisé"
+create_help = "Le nouveau thème est une copie du thème actif. Ses couleurs se changent ensuite ici."
+create = "Créer"
+name = "Nom du thème"
+name_needed = "Un nom est nécessaire"
+name_taken = "Ce nom est déjà utilisé"
+import = "Importer…"
+import_title = "Importer un thème"
+import_help = "Le fichier est correct. Le thème importé devient le thème actif."
+import_action = "Importer"
+not_imported = "Thème non importé. {reason}"
+rename_title = "Renommer le thème"
+rename_help = "Seul le nom affiché change. Le fichier conserve le sien."
+delete_title = "Supprimer le thème ?"
+delete_text = "« {name} » et son fichier seront supprimés définitivement."
+delete_active = "Le thème actif ne peut pas être supprimé. Un autre thème doit d'abord être activé."
+not_deleted = "Le thème n'a pas pu être supprimé."
+exported = "Thème exporté : {name}"
+not_exported = "Le thème n'a pas pu être exporté. Un autre emplacement peut convenir."
+export = "Exporter…"
+export_disabled = "Seul un thème personnalisé peut être exporté"
+reload = "Actualiser"
+reload_help = "Relire les fichiers de session/themes, dans le dossier de l'application"
+unreadable = "Illisible, donc absent de la liste : {files}"
+options = "Options de « {name} »"
+file_type = "Thème"
+read_only = "Le dossier de l'application n'est pas modifiable"
+colors_of = "Couleurs de « {name} »"
+syntax_block = "Coloration du code"
+in_tools = "Les couleurs propres à un outil sont dans sa rubrique, à gauche."
+history = "Valeurs précédentes"
+history_of = "Valeurs précédentes de « {name} »"
+no_history = "Aucune valeur précédente"
+hard_to_read = "Peu lisible sur : {backgrounds}"
+
+[themes.import_problems]
+unreadable = "Le fichier ne peut pas être lu."
+too_big = "Le fichier est trop gros pour être un thème."
+not_toml = "Ligne {line} : le format TOML est incorrect, ou une clé est en double."
+obsolete = "Version obsolète : le fichier est en version {found}, l'application utilise la version {current}."
+too_recent = "Version incompatible : le fichier est en version {found}, l'application utilise la version {current}. L'application doit être mise à jour."
+wrong_value = "Ligne {line} : la valeur est incorrecte."
+wrong_color = "Ligne {line} : la couleur n'est pas au format #rrggbb."
+unknown_key = "Ligne {line} : la clé est inconnue."
+missing = "La clé « {key} » est absente."
+
+# Les couleurs d'un thème (RG-604)
+[theme_colors.colors]
+background = { name = "Fond", help = "Derrière les pages et la barre de titre" }
+surface = { name = "Surface", help = "Cartes, champs, boutons et fenêtres" }
+surface_hover = { name = "Surface survolée", help = "Sous la souris" }
+text = { name = "Texte", help = "Le texte principal" }
+text_muted = { name = "Texte secondaire", help = "Aides, numéros de ligne et détails" }
+border = { name = "Bordure", help = "Contours et séparations" }
+accent = { name = "Accent", help = "Sélection, bouton principal et outil affiché" }
+text_on_accent = { name = "Texte sur accent", help = "Dans une sélection ou un bouton principal" }
+success = { name = "Réussite", help = "Un résultat correct" }
+warning = { name = "Avertissement", help = "Ce qui demande une attention" }
+error = { name = "Erreur", help = "Un échec" }
+info = { name = "Information", help = "Liens et messages" }
+
+[theme_colors.syntax]
+keyword = { name = "Mot-clé", help = "if, return, class…" }
+text = { name = "Texte entre guillemets", help = "Aussi une valeur en JSON ou en YAML" }
+number = { name = "Nombre", help = "Aussi true, false et null" }
+comment = { name = "Commentaire", help = "Une ligne de commentaire" }
+key = { name = "Clé", help = "Le nom d'un champ en JSON ou en YAML" }
+function = { name = "Fonction", help = "Le nom d'une fonction" }
+kind = { name = "Type", help = "Un type ou une classe" }
+
 [notices]
 folder_read_only = "Le dossier de l'application n'est pas modifiable. Réglages, contenu et journal ne seront pas enregistrés."
 settings_set_aside = "Le fichier de réglages était illisible. Il est mis de côté dans le dossier de l'application, et les réglages par défaut sont utilisés."
@@ -101,6 +173,7 @@ settings_stuck = "Le fichier de réglages est illisible et n'a pas pu être mis 
 settings_not_saved = "Les réglages n'ont pas pu être enregistrés. Vérifier l'espace libre et le fichier settings.toml."
 folder_not_opened = "Le dossier du journal n'a pas pu être ouvert."
 content_not_saved = "Un contenu à conserver n'a pas pu être enregistré. L'application reste ouverte : libérer de l'espace, puis fermer de nouveau."
+theme_missing = "Le thème actif est absent ou illisible. Le thème de Windows est utilisé à la place."
 update_available = "La version {version} est disponible. Elle s'installe depuis les réglages."
 update_not_installed = "La mise à jour n'a pas pu être installée. La version précédente a été remise en place."
 

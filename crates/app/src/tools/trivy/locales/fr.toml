@@ -260,3 +260,19 @@ many_critical = "{count} critiques"
 one_high = "1 haute"
 many_high = "{count} hautes"
 none_serious = "{found}, ni critique ni haute"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.severity]
+critical = { name = "Critique", help = "Le nom de la gravité" }
+high = { name = "Haute", help = "Le nom de la gravité" }
+medium = { name = "Moyenne", help = "Le nom de la gravité" }
+low = { name = "Basse", help = "Le nom de la gravité" }
+critical_mark = { name = "Repère critique", help = "Le trait et le point" }
+high_mark = { name = "Repère haute", help = "Le trait et le point" }
+medium_mark = { name = "Repère moyenne", help = "Le trait et le point" }
+low_mark = { name = "Repère basse", help = "Le trait et le point" }
+
+[theme_colors.trivy]
+fixed_version = { name = "Version corrigée", help = "La version proposée pour une bibliothèque" }
+fixed_fill = { name = "Fond de la version corrigée", help = "Dans le détail d'une vulnérabilité" }
+found = { name = "Résultat de recherche", help = "Derrière le texte trouvé" }

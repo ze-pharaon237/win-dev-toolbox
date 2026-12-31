@@ -36,6 +36,12 @@ red = "#6a2626"
 fill = "#343b49"
 edge = "#5d687c"
 
+# Les accordéons du bloc-notes : un sur deux quand ils sont imbriqués (RG-616).
+[accordion]
+fill = "#16181d"
+nested_fill = "#1f2229"
+edge = "#3a3f4a"
+
 # La coloration d'un bloc de code (RG-343).
 [syntax]
 keyword = "#c4a5ff"
@@ -66,3 +72,9 @@ critical_mark = "#f0525f"
 high_mark = "#f08c3a"
 medium_mark = "#d9bf3c"
 low_mark = "#8592ab"
+
+# Le reste de Trivy (RG-608) : la version corrigée, son fond, et ce que la recherche surligne.
+[trivy]
+fixed_version = "#63d391"
+fixed_fill = "#0f4a2a"
+found = "#4d4100"

@@ -40,7 +40,7 @@ impl Writer<'_> {
         let count_left = end - self.width_of(&count, &self.weak());
         let version_right = end - COUNT_WIDTH - BADGE_PADDING;
         let (version, version_format) = match &group.proposed {
-            Some(version) => (&**version, self.bold(theme::text_colors(visuals).green)),
+            Some(version) => (&**version, self.bold(theme::trivy(visuals).fixed_version)),
             None => (&*self.texts.no_fix, self.colored(warning)),
         };
         let version_left = version_right - self.width_of(version, &version_format);

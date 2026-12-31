@@ -20,7 +20,10 @@ use eframe::egui::{Context, Ui};
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{
-        i18n::Language, logger::Logger, notifications::News, tool_settings::ToolSettings,
+        i18n::{ColorTexts, Language},
+        logger::Logger,
+        notifications::News,
+        tool_settings::ToolSettings,
         worker::Worker,
     },
     ui::components::{messages::brief_message::BriefMessage, private_copy},
@@ -345,6 +348,10 @@ impl Tool for NotepadTool {
 
     fn show_settings(&mut self, ui: &mut Ui, language: Language) {
         self.show_settings_group(ui, Texts::of(language));
+    }
+
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

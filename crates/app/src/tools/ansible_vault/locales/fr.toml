@@ -86,3 +86,7 @@ keep_password_help = "Avec le contenu conservé, dans le dossier de l'applicatio
 encrypt_password = "Chiffrer le mot de passe conservé"
 encrypt_password_help = "Avec le compte Windows : illisible sur un autre compte ou un autre PC. Non : en clair"
 max_text_help = "Pour « Clair ». « Chiffré » accepte cinq fois plus"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.vault]
+header = { name = "Première ligne d'un vault", help = "$ANSIBLE_VAULT…" }

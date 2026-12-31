@@ -101,6 +101,7 @@ pub fn open_with_tools(
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
     let tools = tools(&logger);
+    let themes = Themes::load(&folder);
     let setup = Setup {
         folder,
         store,
@@ -111,10 +112,10 @@ pub fn open_with_tools(
         update_program,
         update_failed: false,
     };
-    let values = setup.store.values.clone();
     // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
     let ctx = egui::Context::default();
     let app = App::new(&ctx, tools, setup);
+    let values = app.store.values.clone();
     let mut harness = Harness::builder()
         .with_size(vec2(width, 600.0))
         // Images assez rapprochées pour un double-clic.
@@ -122,7 +123,7 @@ pub fn open_with_tools(
         // La réponse d'un thread redessine la fenêtre à n'importe quel moment : 4 images ne suffisent pas.
         .with_max_steps(20)
         .with_theme(ctx.theme())
-        .with_context_setup(move |ctx| install_look(ctx, &values))
+        .with_context_setup(move |ctx| install_look(ctx, &values, &themes))
         .build_ui_state(
             |ui, app: &mut App| {
                 app.follow_window(ui.ctx());

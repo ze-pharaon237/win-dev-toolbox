@@ -335,3 +335,26 @@ pin_delay_help = "Even if the note has stayed open. The note is saved, then lock
 one_hour = "{count} hour"
 hours = "{count} hours"
 one_day = "{count} day"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.text_colors]
+red = { name = "Red text", help = "A formatting color" }
+orange = { name = "Orange text", help = "A formatting color" }
+green = { name = "Green text", help = "A formatting color" }
+blue = { name = "Blue text", help = "A formatting color, and links" }
+gray = { name = "Gray text", help = "A formatting color" }
+
+[theme_colors.highlights]
+yellow = { name = "Yellow highlight", help = "Behind a text" }
+green = { name = "Green highlight", help = "Behind a text" }
+blue = { name = "Blue highlight", help = "Behind a text" }
+red = { name = "Red highlight", help = "Behind a text" }
+
+[theme_colors.code]
+fill = { name = "Code background", help = "In the text and in a block" }
+edge = { name = "Code frame", help = "In the text and around a block" }
+
+[theme_colors.accordion]
+fill = { name = "Accordion background", help = "And every other one inside it" }
+nested_fill = { name = "Nested accordion background", help = "Inside another accordion" }
+edge = { name = "Accordion frame", help = "Around each accordion" }

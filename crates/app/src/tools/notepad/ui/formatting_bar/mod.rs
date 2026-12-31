@@ -3,8 +3,8 @@
 //! l'aide.
 
 use eframe::egui::{
-    Align2, Button, CornerRadius, FontId, Popup, Response, RichText, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, accesskit::Role, text::LayoutJob, vec2,
+    Button, Response, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetText,
+    accesskit::Role, text::LayoutJob, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -28,7 +28,10 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::theme,
+    ui::{
+        components::buttons::split_button::{SplitButton, hover_edge},
+        theme,
+    },
 };
 use bar_menu::Item;
 
@@ -39,10 +42,7 @@ pub mod language_menu;
 /// RG-392 : la plus petite zone à cliquer.
 pub const LEAST_BUTTON: Vec2 = vec2(28.0, 28.0);
 /// RG-588 : la flèche d'un bouton avec un menu, dans le même cadre que lui.
-const ARROW: Vec2 = vec2(21.0, 28.0);
-const ARROW_ICON: f32 = 14.0;
-/// Un peu plus de place à sa droite qu'à sa gauche.
-const ARROW_SHIFT: f32 = 2.5;
+const ARROW_WIDTH: f32 = 21.0;
 /// RG-400
 const CODE_LETTERS: &str = "`a`";
 const SIZE_WIDTH: f32 = 84.0;
@@ -100,11 +100,6 @@ pub fn use_flat_buttons(ui: &mut Ui) {
     for look in [&mut widgets.hovered, &mut widgets.active, &mut widgets.open] {
         look.bg_stroke = edge;
     }
-}
-
-/// La bordure d'un bouton sous la souris.
-fn hover_edge(ui: &Ui) -> Stroke {
-    Stroke::new(1.0, ui.visuals().weak_text_color().gamma_multiply(0.6))
 }
 
 pub fn padding(is_tight: bool) -> Vec2 {
@@ -288,78 +283,18 @@ impl Bar<'_> {
         look: Joined,
         shortcuts: [Shortcut; 2],
     ) -> [Response; 2] {
-        let visuals = ui.visuals();
-        let accent = visuals.selection.bg_fill;
-        let lit = visuals.widgets.hovered.weak_bg_fill;
-        let whole = visuals.widgets.inactive.corner_radius;
-        let left = CornerRadius {
-            ne: 0,
-            se: 0,
-            ..whole
-        };
-        let right = CornerRadius {
-            nw: 0,
-            sw: 0,
-            ..whole
-        };
-        let caret = if self.allows(shortcuts[1]) {
-            visuals.text_color()
-        } else {
-            visuals.weak_text_color().gamma_multiply(0.5)
-        };
-        let button = |text: WidgetText, radius: CornerRadius, least: Vec2| {
-            Button::new(text).corner_radius(radius).min_size(least)
-        };
-        // La bordure est dessinée après, autour des deux zones. egui la compte dans la largeur d'un
-        // bouton : une zone qui en aurait une seulement sous la souris changerait de largeur.
-        let looks = visuals.widgets.clone();
-        let faint = visuals.faint_bg_color;
-        let widgets = &mut ui.visuals_mut().widgets;
-        for look in [
-            &mut widgets.inactive,
-            &mut widgets.hovered,
-            &mut widgets.active,
-            &mut widgets.open,
-        ] {
-            look.bg_stroke = Stroke::NONE;
-        }
-        if matches!(look, Joined::On) {
-            widgets.inactive.weak_bg_fill = faint;
-        }
-        // Rempli après : le fond de la flèche, tant que son menu est ouvert.
-        let behind = ui.painter().add(Shape::Noop);
         let is_first_enabled =
             self.allows(shortcuts[0]) || (self.can_start && shortcuts[0] == Shortcut::Today);
-        let (gap, padding) = (ui.spacing().item_spacing.x, ui.spacing().button_padding.x);
-        ui.spacing_mut().item_spacing.x = 0.0;
-        ui.spacing_mut().button_padding.x = padding.min(5.0);
-        let main = button(text.into(), left, vec2(24.0, LEAST_BUTTON.y));
-        let main = ui.add_enabled(is_first_enabled, main);
-        ui.spacing_mut().item_spacing.x = gap;
-        ui.spacing_mut().button_padding.x = 2.0;
-        let arrow = button(WidgetText::default(), right, ARROW);
-        let arrow = ui.add_enabled(self.allows(shortcuts[1]), arrow);
-        ui.spacing_mut().button_padding.x = padding;
-        ui.visuals_mut().widgets = looks;
-        // RG-588 : une seule bordure pour les deux zones, et seule celle sous la souris est éclairée.
-        let both = main.rect.union(arrow.rect);
-        let is_open = Popup::menu(&arrow).is_open();
-        if is_open {
-            ui.painter()
-                .set(behind, Shape::rect_filled(arrow.rect, right, lit));
-        }
-        let edge = match look {
-            Joined::On => Stroke::new(1.5, accent),
-            Joined::Off if is_open || main.hovered() || arrow.hovered() => hover_edge(ui),
-            Joined::Off => Stroke::NONE,
+        let button = SplitButton {
+            text: text.into(),
+            is_on: matches!(look, Joined::On),
+            is_framed: false,
+            are_enabled: [is_first_enabled, self.allows(shortcuts[1])],
+            least: vec2(24.0, LEAST_BUTTON.y),
+            arrow_width: ARROW_WIDTH,
+            padding: ui.spacing().button_padding.x.min(5.0),
         };
-        let font = FontId::proportional(ARROW_ICON);
-        let at = arrow.rect.center() - vec2(ARROW_SHIFT, 0.0);
-        ui.painter()
-            .text(at, Align2::CENTER_CENTER, icons::CARET_DOWN, font, caret);
-        ui.painter()
-            .rect_stroke(both, whole, edge, StrokeKind::Inside);
-        [main, arrow]
+        button.show(ui)
     }
 
     /// Le bouton qui refait le dernier choix, et sa flèche. Rend vrai s'il est cliqué.

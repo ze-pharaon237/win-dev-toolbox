@@ -11,7 +11,7 @@ use super::domain::{
 };
 use crate::core::{
     gap::gap,
-    i18n::{CommonTexts, FieldTexts, GapTexts, Language},
+    i18n::{ColorTexts, CommonTexts, FieldTexts, GapTexts, Language},
 };
 
 #[cfg(test)]
@@ -133,6 +133,8 @@ pub struct Texts {
     pub keep_secrets: String,
     pub keep_secrets_help: String,
     pub max_text_help: String,
+    /// RG-603
+    pub theme_colors: ColorTexts,
 }
 }
 

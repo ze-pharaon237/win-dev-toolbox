@@ -2,7 +2,7 @@
 
 Appli Windows de bureau qui regroupe de petits outils de développement et fonctionne en local : aucune donnée ne sort du PC. Écrite en Rust, avec egui.
 
-**État :** quatre outils, JWT, Ansible Vault, Trivy et un bloc-notes. Un scan terminé pendant qu'on est ailleurs est signalé par une notification. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair et un thème sombre. Elle garde ses réglages, tient un journal et se met à jour.
+**État :** quatre outils, JWT, Ansible Vault, Trivy et un bloc-notes. Un scan terminé pendant qu'on est ailleurs est signalé par une notification. L'appli s'ouvre sur un accueil, en français ou en anglais, avec un thème clair, deux thèmes sombres, et des thèmes personnalisés dont chaque couleur se choisit. Elle garde ses réglages, tient un journal et se met à jour.
 
 ## Outils
 
@@ -88,7 +88,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar/` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages, son menu à gauche, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
+| Page Réglages, son menu à gauche, la liste des thèmes et leurs couleurs, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
 | Un bloc de réglages : son titre et sa carte. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/setting_block.rs`, `calculation_rows.rs` |
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs`, ou le dossier `settings_group/` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/dialogs/` |
@@ -102,7 +102,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/result_block/` |
 | Trivy : messages, espace occupé et date des bases, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel/`, `questions.rs` |
 | Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/settings_group/base_row.rs`, `tools/trivy/ui/scan_news.rs` |
-| Bloc-notes : liste des notes et une de ses lignes, clic droit sur une note, corbeille, confirmations, bande des notes ouvertes trop lourdes | `tools/notepad/ui/notes/` |
+| Bloc-notes : liste des notes et une de ses lignes, là où elle touche la page, clic droit sur une note, corbeille, confirmations, bande des notes ouvertes trop lourdes | `tools/notepad/ui/notes/` |
 | Bloc-notes, barre du haut : ses trois parties, les boutons de la liste et les tâches restantes. Icônes en couleur | `tools/notepad/ui/top_bar.rs`, `color_icons.rs` |
 | Bloc-notes : question et risques du chiffrement, note verrouillée, demande du PIN | `tools/notepad/ui/encryption/` |
 | Bloc-notes : barre de mise en forme et ses menus, choix d'une date, d'un langage ou de la tabulation | `tools/notepad/ui/formatting_bar/` |
@@ -115,7 +115,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor/` |
 | Champ de texte, son menu du clic droit, ses numéros de ligne, ses couleurs | `ui/components/text_field/` |
 | Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter/` |
-| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, case à cocher | `ui/components/buttons/` |
+| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher | `ui/components/buttons/` |
 | Message dans la page, sous un champ, qui s'efface seul, ou bandeau en haut | `ui/components/messages/` |
 | Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |

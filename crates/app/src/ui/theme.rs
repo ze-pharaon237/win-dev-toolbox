@@ -1,24 +1,33 @@
 //! Thèmes clair et sombre (F-08). RG-39 : seul endroit du code qui manipule des couleurs.
 
-use std::sync::LazyLock;
+use std::{
+    cell::{Cell, RefCell},
+    sync::LazyLock,
+};
 
 use eframe::egui::{self, Color32, Stroke, Visuals};
 use serde::{Deserialize, Deserializer, de::Error as _};
 
-use crate::core::{code_colors::CodeToken, settings::ThemeChoice};
+use crate::core::{
+    code_colors::CodeToken,
+    settings::ThemeChoice,
+    themes::{NativeTheme, Rgb, SCHEMA},
+};
 
 #[cfg(test)]
 #[path = "theme_test.rs"]
 mod theme_test;
 
-const LIGHT_SOURCE: &str = include_str!("../../themes/light.toml");
-const DARK_SOURCE: &str = include_str!("../../themes/dark.toml");
+static LIGHT: LazyLock<Theme> = LazyLock::new(|| built_in(NativeTheme::Light));
+static DARK: LazyLock<Theme> = LazyLock::new(|| built_in(NativeTheme::Dark));
 
-static LIGHT: LazyLock<Theme> = LazyLock::new(|| built_in(LIGHT_SOURCE));
-static DARK: LazyLock<Theme> = LazyLock::new(|| built_in(DARK_SOURCE));
-
-/// Version du schéma des fichiers de thème.
-const SCHEMA: u32 = 1;
+thread_local! {
+    /// Le thème affiché à la place de Clair ou de Sombre : « Sombre 2 » (RG-594) ou un thème personnalisé
+    /// (RG-601). Seul le thread de l'interface dessine, donc lit les couleurs.
+    static INSTEAD: RefCell<Option<Theme>> = const { RefCell::new(None) };
+    /// Augmente à chaque changement de couleur.
+    static CHANGES: Cell<u64> = const { Cell::new(0) };
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -31,7 +40,7 @@ enum Base {
 #[serde(deny_unknown_fields)]
 struct Theme {
     schema: u32,
-    // Affiché quand on pourra ajouter des thèmes (F-18).
+    // Lu par `core::themes`, affiché dans les Réglages.
     #[allow(dead_code)]
     name: String,
     base: Base,
@@ -39,14 +48,29 @@ struct Theme {
     text_colors: TextColors,
     highlights: Highlights,
     code: Code,
+    accordion: Accordion,
     syntax: Syntax,
     token: Token,
     vault: Vault,
     severity: SeverityColors,
+    trivy: TrivyColors,
+}
+
+/// RG-608 : les autres couleurs de Trivy.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrivyColors {
+    #[serde(deserialize_with = "hex_color")]
+    pub fixed_version: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub fixed_fill: Color32,
+    /// RG-553 : ce que la recherche surligne.
+    #[serde(deserialize_with = "hex_color")]
+    pub found: Color32,
 }
 
 /// RG-331 : les couleurs d'un texte mis en forme.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextColors {
     #[serde(deserialize_with = "hex_color")]
@@ -62,7 +86,7 @@ pub struct TextColors {
 }
 
 /// RG-331 : les surlignages, derrière un texte.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Highlights {
     #[serde(deserialize_with = "hex_color")]
@@ -76,7 +100,7 @@ pub struct Highlights {
 }
 
 /// RG-329 : le cadre du code dans le texte.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Code {
     #[serde(deserialize_with = "hex_color")]
@@ -85,8 +109,20 @@ pub struct Code {
     pub edge: Color32,
 }
 
+/// RG-616 : le cadre d'un accordéon. Dans un autre accordéon, il prend le second fond, puis ils alternent.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Accordion {
+    #[serde(deserialize_with = "hex_color")]
+    pub fill: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub nested_fill: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub edge: Color32,
+}
+
 /// RG-343 : la coloration d'un bloc de code.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Syntax {
     #[serde(deserialize_with = "hex_color")]
@@ -107,7 +143,7 @@ pub struct Syntax {
 }
 
 /// RG-504 : les trois parties d'un token.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Token {
     #[serde(deserialize_with = "hex_color")]
@@ -119,7 +155,7 @@ pub struct Token {
 }
 
 /// RG-541 : un vault dans un YAML.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vault {
     /// Sa première ligne, `$ANSIBLE_VAULT;…`.
@@ -128,7 +164,7 @@ pub struct Vault {
 }
 
 /// RG-551 : les gravités d'une vulnérabilité. Un trait n'est pas un texte : il peut être plus vif.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeverityColors {
     #[serde(deserialize_with = "hex_color")]
@@ -150,7 +186,7 @@ pub struct SeverityColors {
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Colors {
     #[serde(deserialize_with = "hex_color")]
@@ -194,19 +230,51 @@ fn parse(source: &str) -> Result<Theme, toml::de::Error> {
 }
 
 /// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.
-fn built_in(source: &str) -> Theme {
-    parse(source).expect("built-in theme file is valid")
+fn built_in(theme: NativeTheme) -> Theme {
+    parse(theme.source()).expect("built-in theme file is valid")
 }
 
 /// Donne les deux thèmes à egui.
 pub fn install(ctx: &egui::Context) {
     for theme in [&*LIGHT, &*DARK] {
-        let base = match theme.base {
-            Base::Light => egui::Theme::Light,
-            Base::Dark => egui::Theme::Dark,
-        };
-        ctx.set_visuals_of(base, visuals(theme));
+        give(ctx, theme);
     }
+}
+
+fn give(ctx: &egui::Context, theme: &Theme) {
+    let base = match theme.base {
+        Base::Light => egui::Theme::Light,
+        Base::Dark => egui::Theme::Dark,
+    };
+    ctx.set_visuals_of(base, visuals(theme));
+}
+
+/// RG-605 : affiche ce fichier de thème à la place de Clair ou de Sombre, selon sa base. `None` : Clair et
+/// Sombre. À rappeler dès qu'une de ses couleurs change.
+pub fn show_instead(ctx: &egui::Context, source: Option<&str>) {
+    install(ctx);
+    let theme = source.and_then(|source| parse(source).ok());
+    if let Some(theme) = &theme {
+        give(ctx, theme);
+    }
+    INSTEAD.set(theme);
+    CHANGES.set(CHANGES.get() + 1);
+}
+
+/// Change avec les couleurs affichées : un texte déjà coloré est alors à refaire.
+pub fn version(visuals: &Visuals) -> u64 {
+    // Clair et Sombre ont toujours la même.
+    if INSTEAD.with_borrow(Option::is_some) {
+        2 + CHANGES.get()
+    } else {
+        u64::from(visuals.dark_mode)
+    }
+}
+
+/// RG-606 : pour montrer une couleur qui n'est pas celle du thème.
+pub fn color(rgb: Rgb) -> Color32 {
+    let [red, green, blue] = rgb;
+    Color32::from_rgb(red, green, blue)
 }
 
 /// RG-38 : sans choix de ma part, le thème est celui de Windows.
@@ -240,27 +308,32 @@ pub fn block_line_number(visuals: &Visuals) -> Color32 {
 
 /// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
 pub fn success(visuals: &Visuals) -> Color32 {
-    shown(visuals).colors.success
+    shown(visuals, |theme| theme.colors.success)
 }
 
 /// RG-331
-pub fn text_colors(visuals: &Visuals) -> &'static TextColors {
-    &shown(visuals).text_colors
+pub fn text_colors(visuals: &Visuals) -> TextColors {
+    shown(visuals, |theme| theme.text_colors)
 }
 
 /// RG-331
-pub fn highlights(visuals: &Visuals) -> &'static Highlights {
-    &shown(visuals).highlights
+pub fn highlights(visuals: &Visuals) -> Highlights {
+    shown(visuals, |theme| theme.highlights)
 }
 
 /// RG-329
-pub fn code(visuals: &Visuals) -> &'static Code {
-    &shown(visuals).code
+pub fn code(visuals: &Visuals) -> Code {
+    shown(visuals, |theme| theme.code)
+}
+
+/// RG-616
+pub fn accordion(visuals: &Visuals) -> Accordion {
+    shown(visuals, |theme| theme.accordion)
 }
 
 /// RG-343
-pub fn syntax(visuals: &Visuals) -> &'static Syntax {
-    &shown(visuals).syntax
+pub fn syntax(visuals: &Visuals) -> Syntax {
+    shown(visuals, |theme| theme.syntax)
 }
 
 /// RG-343, RG-505
@@ -279,22 +352,32 @@ pub fn syntax_color(visuals: &Visuals, token: CodeToken) -> Color32 {
 }
 
 /// RG-504
-pub fn token(visuals: &Visuals) -> &'static Token {
-    &shown(visuals).token
+pub fn token(visuals: &Visuals) -> Token {
+    shown(visuals, |theme| theme.token)
 }
 
 /// RG-541
-pub fn vault(visuals: &Visuals) -> &'static Vault {
-    &shown(visuals).vault
+pub fn vault(visuals: &Visuals) -> Vault {
+    shown(visuals, |theme| theme.vault)
 }
 
 /// RG-551
-pub fn severity(visuals: &Visuals) -> &'static SeverityColors {
-    &shown(visuals).severity
+pub fn severity(visuals: &Visuals) -> SeverityColors {
+    shown(visuals, |theme| theme.severity)
 }
 
-fn shown(visuals: &Visuals) -> &'static Theme {
-    if visuals.dark_mode { &DARK } else { &LIGHT }
+/// RG-608
+pub fn trivy(visuals: &Visuals) -> TrivyColors {
+    shown(visuals, |theme| theme.trivy)
+}
+
+/// Une couleur ou un groupe du thème affiché.
+fn shown<T>(visuals: &Visuals, read: impl Fn(&Theme) -> T) -> T {
+    let base = if visuals.dark_mode { &DARK } else { &LIGHT };
+    INSTEAD.with_borrow(|instead| match instead {
+        Some(theme) if theme.base == base.base => read(theme),
+        _ => read(base),
+    })
 }
 
 /// Traduit les rôles du thème dans le vocabulaire d'egui.

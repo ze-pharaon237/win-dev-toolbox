@@ -248,3 +248,29 @@ fn the_right_click_renames_a_note() {
     }
     assert_eq!(bench.text(), "un");
 }
+
+// fix-0014 : l'onglet rejoint la page par deux coins arrondis, tant que ses bords sont à l'écran.
+#[test]
+fn the_open_note_joins_the_page_with_round_corners() {
+    let corners = |bench: &Bench| {
+        let shapes = bench.harness.output().shapes.iter();
+        let meshes = shapes.filter_map(|shape| match &shape.shape {
+            Shape::Mesh(mesh) => Some(mesh.calc_bounds()),
+            _ => None,
+        });
+        // La liste a aussi un dégradé, sur toute sa largeur.
+        meshes.filter(|it| it.width() < 10.0).collect::<Vec<_>>()
+    };
+    let folder = TestFolder::new();
+    let mut bench = with_notes(&folder, &["un"; 12]);
+    let place = bench.tab("Note 12").y;
+    let [top, bottom] = corners(&bench)[..] else {
+        panic!("{:?}", corners(&bench));
+    };
+    assert!(top.bottom() < place && place < bottom.top());
+    assert_eq!(top.right(), bottom.right());
+    assert!((top.height() - bottom.height()).abs() < 0.01);
+    // La liste défile : la note affichée n'est plus visible.
+    bench.scroll(pos2(80.0, place), -2000.0);
+    assert!(corners(&bench).is_empty());
+}

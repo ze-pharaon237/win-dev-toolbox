@@ -59,6 +59,7 @@ theme = "Theme"
 theme_help = "On first launch, same as Windows"
 light = "Light"
 dark = "Dark"
+dark_2 = "Dark 2"
 language = "Language"
 language_help = "On first launch, same as Windows"
 log = "Log"
@@ -94,6 +95,77 @@ about = "About"
 version = "Version"
 app_folder = "App folder"
 
+[themes]
+create_title = "Create a custom theme"
+create_help = "The new theme is a copy of the active theme. Its colors can then be changed here."
+create = "Create"
+name = "Theme name"
+name_needed = "A name is required"
+name_taken = "This name is already in use"
+import = "Import…"
+import_title = "Import a theme"
+import_help = "The file is valid. The imported theme becomes the active theme."
+import_action = "Import"
+not_imported = "Theme not imported. {reason}"
+rename_title = "Rename the theme"
+rename_help = "Only the displayed name changes. The file keeps its own."
+delete_title = "Delete the theme?"
+delete_text = "“{name}” and its file will be permanently deleted."
+delete_active = "The active theme cannot be deleted. Another theme must be activated first."
+not_deleted = "The theme could not be deleted."
+exported = "Theme exported: {name}"
+not_exported = "The theme could not be exported. Another location may work."
+export = "Export…"
+export_disabled = "Only a custom theme can be exported"
+reload = "Refresh"
+reload_help = "Read the files in session/themes again, in the app folder"
+unreadable = "Unreadable, so not in the list: {files}"
+options = "Options for “{name}”"
+file_type = "Theme"
+read_only = "The application folder is read-only"
+colors_of = "Colors of “{name}”"
+syntax_block = "Code highlighting"
+in_tools = "The colors specific to a tool are in its section, on the left."
+history = "Previous values"
+history_of = "Previous values of “{name}”"
+no_history = "No previous value"
+hard_to_read = "Hard to read on: {backgrounds}"
+
+[themes.import_problems]
+unreadable = "The file cannot be read."
+too_big = "The file is too large to be a theme."
+not_toml = "Line {line}: the TOML format is incorrect, or a key is duplicated."
+obsolete = "Obsolete version: the file uses version {found}, the application uses version {current}."
+too_recent = "Incompatible version: the file uses version {found}, the application uses version {current}. The application must be updated."
+wrong_value = "Line {line}: the value is incorrect."
+wrong_color = "Line {line}: the color is not in #rrggbb format."
+unknown_key = "Line {line}: the key is unknown."
+missing = "The key “{key}” is missing."
+
+# Les couleurs d'un thème (RG-604)
+[theme_colors.colors]
+background = { name = "Background", help = "Behind the pages and the title bar" }
+surface = { name = "Surface", help = "Cards, fields, buttons and dialogs" }
+surface_hover = { name = "Hovered surface", help = "Under the mouse" }
+text = { name = "Text", help = "The main text" }
+text_muted = { name = "Secondary text", help = "Hints, line numbers and details" }
+border = { name = "Border", help = "Outlines and separators" }
+accent = { name = "Accent", help = "Selection, main button and current tool" }
+text_on_accent = { name = "Text on accent", help = "In a selection or a main button" }
+success = { name = "Success", help = "A correct result" }
+warning = { name = "Warning", help = "Something that needs attention" }
+error = { name = "Error", help = "A failure" }
+info = { name = "Information", help = "Links and messages" }
+
+[theme_colors.syntax]
+keyword = { name = "Keyword", help = "if, return, class…" }
+text = { name = "Quoted text", help = "Also a value in JSON or YAML" }
+number = { name = "Number", help = "Also true, false and null" }
+comment = { name = "Comment", help = "A comment line" }
+key = { name = "Key", help = "A field name in JSON or YAML" }
+function = { name = "Function", help = "A function name" }
+kind = { name = "Type", help = "A type or a class" }
+
 [notices]
 folder_read_only = "The app folder is read-only. Settings, content and log will not be saved."
 settings_set_aside = "The settings file could not be read. It was set aside in the app folder, and the default settings are used."
@@ -101,6 +173,7 @@ settings_stuck = "The settings file could not be read or set aside. Correct or d
 settings_not_saved = "The settings could not be saved. Check the free space and the settings.toml file."
 folder_not_opened = "The log folder could not be opened."
 content_not_saved = "Some content to keep could not be saved. The app stays open: free some space, then close it again."
+theme_missing = "The active theme is missing or unreadable. The Windows theme is used instead."
 update_available = "Version {version} is available. It can be installed from the settings."
 update_not_installed = "The update could not be installed. The previous version was restored."
 

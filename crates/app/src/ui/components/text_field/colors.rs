@@ -68,7 +68,7 @@ pub struct ReadLines {
     /// attendant.
     sure: usize,
     pieces: Pieces,
-    is_dark: bool,
+    theme: u64,
 }
 
 impl ReadLines {
@@ -166,8 +166,8 @@ impl ReadLines {
         if self.read(language) {
             ui.ctx().request_repaint();
         }
-        if self.pieces.is_empty() || self.is_dark != visuals.dark_mode {
-            self.is_dark = visuals.dark_mode;
+        if self.pieces.is_empty() || self.theme != theme::version(visuals) {
+            self.theme = theme::version(visuals);
             self.pieces = self.join(visuals, line_color);
         }
         Cow::Borrowed(&self.pieces)

@@ -25,7 +25,7 @@ use super::domain::{
 use crate::{
     core::{
         code_colors::CodeLanguage,
-        i18n::{CommonTexts, FieldTexts, Language},
+        i18n::{ColorTexts, CommonTexts, FieldTexts, Language},
     },
     system::windows_pin::Verification,
 };
@@ -330,6 +330,8 @@ pub struct Texts {
     pub unreachable_file: String,
     closing: String,
     closing_many: String,
+    /// RG-603
+    pub theme_colors: ColorTexts,
 }
 }
 

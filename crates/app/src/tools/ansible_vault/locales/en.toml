@@ -86,3 +86,7 @@ keep_password_help = "With the kept content, in the app folder"
 encrypt_password = "Encrypt the kept password"
 encrypt_password_help = "With the Windows account: unreadable from another account or PC. No: in clear text"
 max_text_help = "For “Plain text”. “Encrypted” accepts five times more"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.vault]
+header = { name = "First line of a vault", help = "$ANSIBLE_VAULT…" }

@@ -4,6 +4,8 @@ use crate::test_bench::TestFolder;
 fn chosen() -> Settings {
     Settings {
         theme: Some(ThemeChoice::Light),
+        theme_variant: None,
+        custom_theme: None,
         language: Some(Language::French),
         log_enabled: false,
         log_level: LogLevel::Debug,
@@ -161,6 +163,43 @@ fn a_tool_section_is_kept_and_can_be_set_aside() {
     assert!(test.names().contains(&"settings.invalid.toml".to_owned()));
     assert_eq!(store.values.log_days.get(), 7);
     store.save().expect("settings saved");
+}
+
+// RG-594, RG-595 : « Sombre 2 » et un thème personnalisé sont retenus, avec leur base pour une version plus
+// ancienne de l'appli.
+#[test]
+fn the_chosen_theme_is_read_back() {
+    let test = TestFolder::new();
+    let (mut store, _) = SettingsStore::load(&test.app_folder());
+    assert_eq!(store.values.native_theme(), None);
+    for theme in NativeTheme::ALL {
+        store.values.choose_native_theme(theme);
+        store.save().expect("settings saved");
+        let (read, _) = SettingsStore::load(&test.app_folder());
+        assert_eq!(read.values.native_theme(), Some(theme));
+        assert_eq!(read.values.theme, Some(theme.base()));
+    }
+    let id = "vscode".to_owned();
+    store.values.choose_custom_theme(id, ThemeChoice::Dark);
+    store.save().expect("settings saved");
+    let (mut read, _) = SettingsStore::load(&test.app_folder());
+    assert_eq!(read.values.custom_theme.as_deref(), Some("vscode"));
+    assert_eq!(read.values.native_theme(), Some(NativeTheme::Dark));
+    read.values.follow_windows_theme();
+    assert_eq!(read.values, Settings::default());
+}
+
+// RG-594 : le thème natif d'une version plus récente laisse voir sa base, sans perdre les autres réglages.
+#[test]
+fn an_unknown_native_theme_falls_back_to_its_base() {
+    let test = TestFolder::new();
+    write(
+        &test,
+        "theme = \"dark\"\ntheme_variant = \"dark-9\"\nlog_days = 7",
+    );
+    let (store, problem) = SettingsStore::load(&test.app_folder());
+    assert_eq!(store.values.native_theme(), Some(NativeTheme::Dark));
+    assert_eq!((store.values.log_days.get(), problem), (7, None));
 }
 
 // RG-489 : une place incorrecte est oubliée sans message, et les autres réglages restent.

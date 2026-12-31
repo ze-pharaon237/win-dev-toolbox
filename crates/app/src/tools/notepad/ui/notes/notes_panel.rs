@@ -6,7 +6,7 @@ use std::time::Duration;
 use chrono::Local;
 use eframe::egui::{
     Align, Align2, Button, CursorIcon, FontId, Id, Layout, Pos2, Rect, ScrollArea, Sense,
-    TextStyle, Ui, UiBuilder, WidgetInfo, accesskit::Role, pos2, style::ScrollAnimation, vec2,
+    TextStyle, Ui, UiBuilder, WidgetInfo, accesskit::Role, style::ScrollAnimation, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -14,6 +14,7 @@ use super::{
     note_actions::NoteAction,
     note_menu::NoteMenu,
     note_row::{self, NoteRow},
+    page_join::ShownNote,
     renaming::Renaming,
 };
 use crate::{
@@ -71,7 +72,7 @@ pub struct PanelState {
     /// RG-574 : dans l'ordre de `Group::BOTH`.
     pub is_folded: [bool; 2],
     /// RG-576 : où est la note affichée, dans cette image.
-    pub shown_place: Option<Rect>,
+    pub shown_note: Option<ShownNote>,
     pub top_bar: TopBar,
     pub renaming: Option<Renaming>,
 }
@@ -83,7 +84,7 @@ impl Default for PanelState {
             is_hidden: false,
             is_trash_shown: false,
             is_folded: [false; 2],
-            shown_place: None,
+            shown_note: None,
             top_bar: TopBar::default(),
             renaming: None,
         }
@@ -201,14 +202,8 @@ impl NotepadTool {
 
     /// RG-576 : la note affichée et la page se touchent. À appeler une fois la page dessinée.
     pub(in crate::tools::notepad::ui) fn join_shown_note(&mut self, ui: &Ui, page: f32) {
-        if let Some(place) = self.panel.shown_place.take() {
-            let [min, max] = [
-                pos2(page - 1.0, place.top() + 1.0),
-                pos2(page + 1.5, place.bottom() - 1.0),
-            ];
-            let fill = ui.visuals().window_fill;
-            ui.painter()
-                .rect_filled(Rect::from_min_max(min, max), 0.0, fill);
+        if let Some(shown) = self.panel.shown_note.take() {
+            shown.join(ui, page);
         }
     }
 
@@ -316,7 +311,7 @@ impl NotepadTool {
             let shown = row.show(ui);
             middles.push(f32::midpoint(top, ui.cursor().top()));
             if is_current && group == Group::Open {
-                self.panel.shown_place = Some(shown.place).filter(|place| place.height() > 2.0);
+                self.panel.shown_note = ShownNote::new(shown.row.rect, shown.place);
             }
             if shown.is_closed {
                 actions.push(Action::Notes(NoteAction::CloseTab(id)));

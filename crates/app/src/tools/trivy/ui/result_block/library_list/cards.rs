@@ -98,7 +98,7 @@ pub fn behind(
         // Un nom sur plusieurs lignes : la version est sur la dernière.
         let badge = block.badge;
         if let Some(badge) = badge.and_then(|x| pill(content.last_line(index), x)) {
-            let fill = theme::highlights(visuals).green;
+            let fill = theme::trivy(visuals).fixed_fill;
             shapes.push(Shape::rect_filled(badge, PILL_RADIUS, fill));
         }
     }

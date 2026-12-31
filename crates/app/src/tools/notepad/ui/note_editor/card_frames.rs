@@ -45,8 +45,9 @@ pub fn paint(
             (code.fill, code.edge)
         } else {
             // Le même fond au même niveau. Un accordéon dans un autre s'en distingue.
-            let fills = [visuals.panel_fill, visuals.window_fill];
-            (fills[card.depth % 2], visuals.window_stroke.color)
+            let accordion = theme::accordion(visuals);
+            let fills = [accordion.fill, accordion.nested_fill];
+            (fills[card.depth % 2], accordion.edge)
         };
         let edge = Stroke::new(1.0, edge);
         painter.rect(card.rect, RADIUS, fill, edge, StrokeKind::Inside);

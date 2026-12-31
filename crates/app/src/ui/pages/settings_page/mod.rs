@@ -3,12 +3,13 @@
 
 use std::num::NonZeroU16;
 
-use eframe::egui::{Button, Theme, Ui};
+use eframe::egui::{Button, Ui};
 
 use crate::{
     core::{
         i18n::{Language, with_version},
-        settings::{LogLevel, Settings, ThemeChoice},
+        settings::{LogLevel, Settings},
+        themes::Rubric,
         updates::State,
     },
     system::folder::AppFolder,
@@ -20,6 +21,9 @@ use crate::{
 };
 
 pub mod settings_menu;
+pub mod themes;
+
+use themes::{ThemeEditing, color_block::ColorBlock, theme_list};
 
 const MAX_WIDTH: f32 = 720.0;
 
@@ -62,53 +66,145 @@ impl Section {
     }
 }
 
-/// RG-490 : seule la rubrique choisie est affichée.
-pub fn show(
-    ui: &mut Ui,
-    section: Section,
-    settings: &mut Settings,
-    language: Language,
-    folder: &AppFolder,
-    updates: State,
-    tools: &mut [Box<dyn Tool>],
-) -> Option<Request> {
-    // RG-04 : à la taille minimale, le menu laisse moins que cette largeur.
-    ui.set_max_width(MAX_WIDTH.min(ui.available_width()));
-    ui.heading(section.name(tools, language));
-    ui.add_space(style::SECTION_SPACING / 2.0);
-    match section {
-        Section::Appearance => show_appearance(ui, settings, language),
-        Section::Log => return show_log(ui, settings, language, folder),
-        Section::Updates => return show_updates(ui, settings, language, folder, updates),
-        Section::About => show_about(ui, language, folder),
-        // RG-18 : cette page ne connaît aucun outil en particulier.
-        Section::Tool(index) => {
-            if let Some(tool) = tools.get_mut(index) {
-                tool.show_settings(ui, language);
-            }
-        }
-    }
-    None
+/// Ce que la page lit et modifie.
+pub struct SettingsPage<'a> {
+    pub section: Section,
+    pub settings: &'a mut Settings,
+    pub themes: &'a mut ThemeEditing,
+    pub language: Language,
+    pub folder: &'a AppFolder,
+    pub updates: State,
+    pub tools: &'a mut [Box<dyn Tool>],
 }
 
-fn show_appearance(ui: &mut Ui, settings: &mut Settings, language: Language) {
-    let texts = &language.texts().settings;
-    // Sans choix de ma part, c'est le thème de Windows, donc celui qui est affiché.
-    let current = match ui.ctx().theme() {
-        Theme::Light => ThemeChoice::Light,
-        Theme::Dark => ThemeChoice::Dark,
-    };
-    let themes = [
-        (ThemeChoice::Light, &*texts.light),
-        (ThemeChoice::Dark, &*texts.dark),
-    ];
-    if let Some(theme) = choices(ui, &texts.theme, &texts.theme_help, current, themes) {
-        settings.theme = Some(theme);
+impl SettingsPage<'_> {
+    /// RG-490 : seule la rubrique choisie est affichée.
+    pub fn show(self, ui: &mut Ui) -> Option<Request> {
+        let Self {
+            section,
+            settings,
+            themes,
+            language,
+            folder,
+            updates,
+            tools,
+        } = self;
+        // RG-04 : à la taille minimale, le menu laisse moins que cette largeur.
+        ui.set_max_width(MAX_WIDTH.min(ui.available_width()));
+        ui.heading(section.name(tools, language));
+        ui.add_space(style::SECTION_SPACING / 2.0);
+        match section {
+            Section::Appearance => {
+                show_appearance(ui, settings, themes, tools, language);
+                show_general_colors(ui, settings, themes, tools, language);
+            }
+            Section::Log => return show_log(ui, settings, language, folder),
+            Section::Updates => return show_updates(ui, settings, language, folder, updates),
+            Section::About => show_about(ui, language, folder),
+            // RG-18 : cette page ne connaît aucun outil en particulier.
+            Section::Tool(index) => {
+                if let Some(tool) = tools.get_mut(index) {
+                    tool.show_settings(ui, language);
+                }
+                show_tool_colors(ui, settings, themes, tools, index, language);
+            }
+        }
+        None
     }
+}
+
+fn show_appearance(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    editing: &mut ThemeEditing,
+    tools: &[Box<dyn Tool>],
+    language: Language,
+) {
+    let texts = &language.texts().settings;
+    theme_list::show(ui, editing, settings, &rubrics(tools, language), language);
     let languages = Language::ALL.map(|choice| (choice, &*choice.texts().language_name));
     let (name, help) = (&texts.language, &texts.language_help);
     if let Some(choice) = choices(ui, name, help, language, languages) {
         settings.language = Some(choice);
+    }
+}
+
+/// RG-601, RG-602
+fn show_general_colors(
+    ui: &mut Ui,
+    settings: &Settings,
+    editing: &mut ThemeEditing,
+    tools: &[Box<dyn Tool>],
+    language: Language,
+) {
+    let Some((id, title)) = custom_theme(settings, editing, language) else {
+        return;
+    };
+    let texts = &language.texts().themes;
+    ui.add_space(style::SECTION_SPACING / 2.0);
+    ui.weak(&texts.in_tools);
+    let rubrics = rubrics(tools, language);
+    for (title, section) in [(&*title, "colors"), (&*texts.syntax_block, "syntax")] {
+        let block = ColorBlock {
+            id: &id,
+            title,
+            texts: &language.texts().theme_colors,
+            section: Some(section),
+            rubrics: &rubrics,
+            language,
+        };
+        block.show(ui, editing);
+    }
+}
+
+/// Les couleurs de l'appli, puis celles de chaque outil qui en a.
+pub fn rubrics(tools: &[Box<dyn Tool>], language: Language) -> Vec<Rubric<'_>> {
+    let appearance = Rubric {
+        name: Section::Appearance.name(tools, language),
+        colors: &language.texts().theme_colors,
+    };
+    let of_tools = tools.iter().filter_map(|tool| {
+        let colors = tool.theme_colors(language)?;
+        let name = tool.name(language);
+        Some(Rubric { name, colors })
+    });
+    [appearance].into_iter().chain(of_tools).collect()
+}
+
+/// Le thème personnalisé actif, et le titre de ses blocs. `None` avec un thème natif (RG-601).
+fn custom_theme(
+    settings: &Settings,
+    editing: &ThemeEditing,
+    language: Language,
+) -> Option<(String, String)> {
+    let theme = editing.themes.get(settings.custom_theme.as_deref()?)?;
+    let title = &language.texts().themes.colors_of;
+    Some((theme.id.clone(), title.replace("{name}", &theme.name)))
+}
+
+/// RG-603
+fn show_tool_colors(
+    ui: &mut Ui,
+    settings: &Settings,
+    editing: &mut ThemeEditing,
+    tools: &[Box<dyn Tool>],
+    index: usize,
+    language: Language,
+) {
+    let texts = tools.get(index).and_then(|it| it.theme_colors(language));
+    if let Some(texts) = texts
+        && let Some((id, title)) = custom_theme(settings, editing, language)
+    {
+        ui.add_space(style::SECTION_SPACING / 2.0);
+        let block = ColorBlock {
+            id: &id,
+            title: &title,
+            texts,
+            section: None,
+            rubrics: &rubrics(tools, language),
+            language,
+        };
+        block.show(ui, editing);
     }
 }
 

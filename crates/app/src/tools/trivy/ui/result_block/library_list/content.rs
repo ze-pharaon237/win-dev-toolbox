@@ -241,7 +241,7 @@ impl Writer<'_> {
     pub(super) fn marked(&self, piece: Piece, start: usize, found: &[Range<usize>]) -> Vec<Piece> {
         let letters: Vec<char> = piece.text.chars().collect();
         let inside = |at: usize| at.saturating_sub(start).min(letters.len());
-        let mark = theme::highlights(self.ui.visuals()).yellow;
+        let mark = theme::trivy(self.ui.visuals()).found;
         let mut pieces = Vec::new();
         let mut left = piece.left;
         let mut add = |range: Range<usize>, is_found: bool| {

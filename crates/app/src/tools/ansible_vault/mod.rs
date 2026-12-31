@@ -8,7 +8,12 @@ use eframe::egui::{Context, Ui};
 
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
-    core::{i18n::Language, logger::Logger, tool_settings::ToolSettings, worker::Worker},
+    core::{
+        i18n::{ColorTexts, Language},
+        logger::Logger,
+        tool_settings::ToolSettings,
+        worker::Worker,
+    },
     system::clipboard,
     ui::components::{splitter::Splitter, text_field::TextField},
 };
@@ -218,6 +223,10 @@ impl Tool for VaultTool {
 
     fn show_settings(&mut self, ui: &mut Ui, language: Language) {
         self.show_settings_group(ui, Texts::of(language));
+    }
+
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

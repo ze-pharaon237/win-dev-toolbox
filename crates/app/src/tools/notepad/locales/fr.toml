@@ -335,3 +335,26 @@ pin_delay_help = "Même si la note est restée ouverte. La note est enregistrée
 one_hour = "{count} heure"
 hours = "{count} heures"
 one_day = "{count} jour"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.text_colors]
+red = { name = "Texte rouge", help = "Une couleur de la mise en forme" }
+orange = { name = "Texte orange", help = "Une couleur de la mise en forme" }
+green = { name = "Texte vert", help = "Une couleur de la mise en forme" }
+blue = { name = "Texte bleu", help = "Une couleur de la mise en forme, et les liens" }
+gray = { name = "Texte gris", help = "Une couleur de la mise en forme" }
+
+[theme_colors.highlights]
+yellow = { name = "Surlignage jaune", help = "Derrière un texte" }
+green = { name = "Surlignage vert", help = "Derrière un texte" }
+blue = { name = "Surlignage bleu", help = "Derrière un texte" }
+red = { name = "Surlignage rouge", help = "Derrière un texte" }
+
+[theme_colors.code]
+fill = { name = "Fond du code", help = "Dans le texte et dans un bloc" }
+edge = { name = "Cadre du code", help = "Dans le texte et autour d'un bloc" }
+
+[theme_colors.accordion]
+fill = { name = "Fond d'un accordéon", help = "Et, une fois sur deux, ceux qui sont à l'intérieur" }
+nested_fill = { name = "Fond d'un accordéon imbriqué", help = "Dans un autre accordéon" }
+edge = { name = "Cadre d'un accordéon", help = "Autour de chaque accordéon" }

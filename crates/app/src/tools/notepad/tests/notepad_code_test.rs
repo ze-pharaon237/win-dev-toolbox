@@ -42,7 +42,7 @@ impl Bench {
         self.press(Modifiers::NONE, Key::Enter);
     }
 
-    fn syntax(&self) -> &'static theme::Syntax {
+    fn syntax(&self) -> theme::Syntax {
         theme::syntax(&self.harness.ctx.global_style().visuals)
     }
 }

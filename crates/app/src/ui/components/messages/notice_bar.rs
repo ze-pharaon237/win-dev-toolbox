@@ -23,6 +23,8 @@ pub enum Notice {
     FolderNotOpened,
     /// RG-161
     ContentNotSaved,
+    /// RG-610
+    ThemeMissing,
     UpdateAvailable(Version),
     UpdateSearchFailed(Failure),
     UpdateNotInstalled,
@@ -38,6 +40,7 @@ impl Notice {
             Self::SettingsNotSaved => &texts.settings_not_saved,
             Self::FolderNotOpened => &texts.folder_not_opened,
             Self::ContentNotSaved => &texts.content_not_saved,
+            Self::ThemeMissing => &texts.theme_missing,
             Self::UpdateAvailable(version) => {
                 return with_version(&texts.update_available, version).into();
             }

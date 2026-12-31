@@ -310,3 +310,4 @@ Critères clés :
 | 2026-12-30 | Évolutions dans `docs/evol/`, corrections dans `docs/fix/`. Les ADR sont réservés à l'architecture | Les fiches et les ADR restent ceux du cadrage de base |
 | 2026-12-30 | Après la v1 : `yarn.lock` dans Trivy, thème réglable, échanges avec Teams | Finir d'abord l'interface |
 | 2026-12-31 | Un dossier par composant, et un dossier par famille de composants | Voir d'un coup d'œil ce qui va ensemble ([ADR 0054](adr/0054-un-dossier-par-composant.md)) |
+| 2026-12-31 | Thèmes personnalisés avant la v1. Remplace, pour le thème, la décision du 2026-12-30 | Le thème sombre est à revoir, autant faire les deux ensemble ([evol-0009](evol/evol-0009-themes-personnalises.md)) |

@@ -3,6 +3,7 @@
 use eframe::egui::{CursorIcon, Shape, epaint::RectShape};
 
 use super::*;
+use crate::{core::themes::NativeTheme, ui::theme};
 
 const CLOSED: &str = "<details><summary>a</summary>\nb\n</details>\n";
 const OPEN: &str = "<details open><summary>a</summary>\nb\n</details>\n";
@@ -448,6 +449,26 @@ fn a_quote_is_written_with_the_keyboard() {
     assert_eq!(bench.body(), "> un\n> deux\nsuite\n");
     bench.click("Citation");
     assert_eq!(bench.body(), "> un\n> deux\n> suite\n");
+}
+
+// RG-616 : un fond sur deux quand ils sont imbriqués, chacun avec sa couleur du thème.
+#[test]
+fn nested_accordions_have_their_own_colors() {
+    let open = "<details open><summary>a</summary>\n".repeat(3);
+    let close = "</details>\n".repeat(3);
+    let mut bench = Bench::of(&format!("{open}b\n{close}"));
+    let source = NativeTheme::Dark.source();
+    let (start, accordion) = source.split_once("[accordion]").expect("a section");
+    let accordion = accordion
+        .replacen("fill = \"#16181d\"", "fill = \"#010101\"", 1)
+        .replacen("nested_fill = \"#1f2229\"", "nested_fill = \"#020202\"", 1);
+    let source = format!("{start}[accordion]{accordion}");
+    bench.harness.ctx.set_theme(eframe::egui::Theme::Dark);
+    theme::show_instead(&bench.harness.ctx, Some(&source));
+    bench.harness.run_steps(3);
+    let fills: Vec<_> = bench.cards().iter().map(|card| card.fill).collect();
+    let [first, second] = [[1; 3], [2; 3]].map(theme::color);
+    assert_eq!(fills, [first, second, first]);
 }
 
 // fix-0004 : la barre d'une citation s'arrête à son texte, et ne sort pas du cadre de l'accordéon.

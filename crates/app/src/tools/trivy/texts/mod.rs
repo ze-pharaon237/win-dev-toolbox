@@ -9,7 +9,7 @@ use super::domain::{
     results::{csv_export::Column, report::Severity},
     scan::{Failure, OldBase, progress::Stage, trivy_output::Received},
 };
-use crate::core::i18n::{CommonTexts, FieldTexts, Language};
+use crate::core::i18n::{ColorTexts, CommonTexts, FieldTexts, Language};
 
 mod base_texts;
 mod news_texts;
@@ -262,6 +262,8 @@ pub struct Texts {
     pub one_high: String,
     pub many_high: String,
     pub none_serious: String,
+    /// RG-603
+    pub theme_colors: ColorTexts,
 }
 }
 

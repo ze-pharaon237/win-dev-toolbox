@@ -11,7 +11,7 @@ use crate::{tools::notepad::ui::color_icons, ui::style};
 pub const PADDING: Vec2 = vec2(14.0, 6.0);
 const LINE_GAP: f32 = 2.0;
 const PIN_GAP: f32 = 4.0;
-const RADIUS: u8 = 6;
+pub const RADIUS: u8 = 6;
 /// Un peu plus petit que le texte de l'appli : la liste reste légère.
 const NAME_SIZE: f32 = 14.0;
 const DETAILS_SIZE: f32 = 11.5;

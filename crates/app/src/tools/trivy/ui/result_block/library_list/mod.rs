@@ -17,7 +17,10 @@ use crate::{
         },
         texts::Texts,
     },
-    ui::components::selection::selectable_text::{self, Place, SelectableText},
+    ui::{
+        components::selection::selectable_text::{self, Place, SelectableText},
+        theme,
+    },
 };
 use content::{Block, Content, Kind};
 
@@ -56,7 +59,7 @@ pub struct LibraryList {
 /// Le texte affiché, refait seulement quand il change.
 struct Written {
     language: Language,
-    is_dark: bool,
+    theme: u64,
     width: f32,
     /// Refait par egui quand ses polices changent : il faut alors tout remettre en page.
     witness: Arc<Galley>,
@@ -204,14 +207,14 @@ impl LibraryList {
     }
 
     fn show_text(&mut self, ui: &mut Ui, texts: &Texts, found: &[Vulnerability]) -> Option<usize> {
-        let is_dark = ui.visuals().dark_mode;
+        let theme_version = theme::version(ui.visuals());
         let width = ui.available_width();
         let font = TextStyle::Body.resolve(ui.style());
         let color = ui.visuals().text_color();
         let witness = ui.painter().layout_no_wrap("·".to_owned(), font, color);
         let is_ready = self.written.as_ref().is_some_and(|written| {
             written.language == texts.language
-                && written.is_dark == is_dark
+                && written.theme == theme_version
                 && written.width == width
                 && Arc::ptr_eq(&written.witness, &witness)
         });
@@ -228,7 +231,7 @@ impl LibraryList {
             };
             self.written = Some(Written {
                 language: texts.language,
-                is_dark,
+                theme: theme_version,
                 width,
                 witness,
                 content: writer.write(&self.groups),

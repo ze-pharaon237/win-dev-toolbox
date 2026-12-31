@@ -3,7 +3,7 @@
 use std::sync::LazyLock;
 
 use super::domain::vault::reading::Problem;
-use crate::core::i18n::{CommonTexts, FieldTexts, Language};
+use crate::core::i18n::{ColorTexts, CommonTexts, FieldTexts, Language};
 
 #[cfg(test)]
 #[path = "texts_test.rs"]
@@ -88,6 +88,8 @@ pub struct Texts {
     pub encrypt_password: String,
     pub encrypt_password_help: String,
     pub max_text_help: String,
+    /// RG-603
+    pub theme_colors: ColorTexts,
 }
 }
 

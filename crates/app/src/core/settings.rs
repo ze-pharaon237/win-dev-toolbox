@@ -7,11 +7,12 @@ use std::{
 };
 
 use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{
     core::{
         i18n::Language,
+        themes::NativeTheme,
         window_place::{self, WindowPlace},
     },
     system::{
@@ -34,6 +35,19 @@ pub enum ThemeChoice {
     Dark,
 }
 
+/// Un thème natif qui n'est ni Clair ni Sombre (RG-594).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum ThemeVariant {
+    #[serde(rename = "dark-2")]
+    Dark2,
+}
+
+/// Une version plus récente peut en avoir d'autres : le thème de base est alors affiché.
+fn known_variant<'de, D: Deserializer<'de>>(source: D) -> Result<Option<ThemeVariant>, D::Error> {
+    let name = String::deserialize(source)?;
+    Ok((name == "dark-2").then_some(ThemeVariant::Dark2))
+}
+
 /// RG-66 : du plus grave au plus détaillé. Chaque niveau comprend ceux qui le précèdent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -50,6 +64,16 @@ pub enum LogLevel {
 pub struct Settings {
     /// RG-38 : vide tant que je n'ai pas choisi, c'est alors celui de Windows.
     pub theme: Option<ThemeChoice>,
+    /// RG-594 : précise `theme`, qui reste celui qu'une version plus ancienne de l'appli affiche.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_variant"
+    )]
+    pub theme_variant: Option<ThemeVariant>,
+    /// RG-598 : le thème personnalisé actif, par le nom de son fichier. `theme` est alors sa base : une
+    /// version plus ancienne de l'appli s'en sert.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_theme: Option<String>,
     /// RG-59 : même principe.
     pub language: Option<Language>,
     /// RG-65 : désactivé, plus rien n'est noté.
@@ -73,6 +97,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: None,
+            theme_variant: None,
+            custom_theme: None,
             language: None,
             log_enabled: true,
             log_level: LogLevel::Info,
@@ -82,6 +108,36 @@ impl Default for Settings {
             window: None,
             tools: toml::Table::new(),
         }
+    }
+}
+
+impl Settings {
+    /// Le thème natif choisi. `None` : celui de Windows. Un thème personnalisé passe avant.
+    pub fn native_theme(&self) -> Option<NativeTheme> {
+        let base = self.theme?;
+        Some(match (base, self.theme_variant) {
+            (ThemeChoice::Dark, Some(ThemeVariant::Dark2)) => NativeTheme::Dark2,
+            _ => base.into(),
+        })
+    }
+
+    pub fn choose_native_theme(&mut self, theme: NativeTheme) {
+        self.theme = Some(theme.base());
+        self.theme_variant = (theme == NativeTheme::Dark2).then_some(ThemeVariant::Dark2);
+        self.custom_theme = None;
+    }
+
+    pub fn choose_custom_theme(&mut self, id: String, base: ThemeChoice) {
+        self.theme = Some(base);
+        self.theme_variant = None;
+        self.custom_theme = Some(id);
+    }
+
+    /// RG-610
+    pub fn follow_windows_theme(&mut self) {
+        self.theme = None;
+        self.theme_variant = None;
+        self.custom_theme = None;
     }
 }
 

@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 use update_protocol::{Failure, Version};
 
 pub use self::{
+    color_texts::{ColorText, ColorTexts},
     common_texts::CommonTexts,
     field_texts::{FieldTexts, KILOBYTE, MEGABYTE},
     gap_texts::GapTexts,
     locale_file::LocaleFile,
 };
 
+mod color_texts;
 mod common_texts;
 mod field_texts;
 mod gap_texts;
@@ -69,6 +71,9 @@ pub struct Texts {
     pub bar: BarTexts,
     pub home: HomeTexts,
     pub settings: SettingsTexts,
+    pub themes: ThemeTexts,
+    /// RG-602 : les couleurs réglées dans Apparence.
+    pub theme_colors: ColorTexts,
     pub notices: NoticeTexts,
     pub notifications: NotificationTexts,
     pub closing: ClosingTexts,
@@ -108,6 +113,8 @@ pub struct SettingsTexts {
     pub theme_help: String,
     pub light: String,
     pub dark: String,
+    /// RG-594
+    pub dark_2: String,
     pub language: String,
     pub language_help: String,
     pub log: String,
@@ -146,6 +153,72 @@ pub struct SettingsTexts {
     pub app_folder: String,
 }
 
+/// Les thèmes personnalisés (evol-0009).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeTexts {
+    pub create_title: String,
+    pub create_help: String,
+    pub create: String,
+    pub name: String,
+    pub name_needed: String,
+    pub name_taken: String,
+    pub import: String,
+    pub import_title: String,
+    pub import_help: String,
+    pub import_action: String,
+    /// `{reason}` est remplacé par un des textes de `import_problems`.
+    pub not_imported: String,
+    pub import_problems: ImportProblemTexts,
+    pub rename_title: String,
+    pub rename_help: String,
+    pub delete_title: String,
+    /// `{name}` est remplacé par le nom du thème.
+    pub delete_text: String,
+    pub delete_active: String,
+    pub not_deleted: String,
+    pub export: String,
+    /// `{name}` est remplacé par le nom du fichier.
+    pub exported: String,
+    pub not_exported: String,
+    pub export_disabled: String,
+    pub reload: String,
+    pub reload_help: String,
+    /// `{files}` est remplacé par les noms des fichiers.
+    pub unreadable: String,
+    /// Pour un lecteur d'écran.
+    pub options: String,
+    /// Le nom de la liste de fichiers, dans la fenêtre de Windows.
+    pub file_type: String,
+    /// RG-611
+    pub read_only: String,
+    /// `{name}` est remplacé par le nom du thème.
+    pub colors_of: String,
+    pub syntax_block: String,
+    pub in_tools: String,
+    pub history: String,
+    /// Pour un lecteur d'écran. `{name}` est remplacé par le nom de la couleur.
+    pub history_of: String,
+    pub no_history: String,
+    /// RG-607 : `{backgrounds}` est remplacé par les noms des fonds.
+    pub hard_to_read: String,
+}
+
+/// RG-613 : pourquoi un fichier est refusé. `{line}`, `{found}`, `{current}` et `{key}` sont remplacés.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportProblemTexts {
+    pub unreadable: String,
+    pub too_big: String,
+    pub not_toml: String,
+    pub obsolete: String,
+    pub too_recent: String,
+    pub wrong_value: String,
+    pub wrong_color: String,
+    pub unknown_key: String,
+    pub missing: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NoticeTexts {
@@ -155,6 +228,8 @@ pub struct NoticeTexts {
     pub settings_not_saved: String,
     pub folder_not_opened: String,
     pub content_not_saved: String,
+    /// RG-610
+    pub theme_missing: String,
     /// `{version}` est remplacé par le numéro.
     pub update_available: String,
     pub update_not_installed: String,

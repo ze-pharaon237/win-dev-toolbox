@@ -16,7 +16,7 @@ use crate::{
     core::{
         calculation_settings::OnClose,
         gap,
-        i18n::Language,
+        i18n::{ColorTexts, Language},
         logger::{Event, Logger},
         tool_settings::ToolSettings,
         worker::Worker,
@@ -364,6 +364,10 @@ impl Tool for JwtTool {
         self.session.poll();
         self.show_settings_group(ui, Texts::of(language));
         self.log_news();
+    }
+
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

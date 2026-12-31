@@ -18,6 +18,7 @@ use crate::{
         logger::{Event, Logger},
         notifications::Notifications,
         settings::{LoadProblem, Settings, SettingsStore},
+        themes::{CustomTheme, NativeTheme, Themes},
         updates::{self, UpdateProgram, Updates},
         window_place::WindowPlace,
     },
@@ -35,7 +36,7 @@ use crate::{
         },
         pages::{
             home_page,
-            settings_page::{self, Request, Section, settings_menu},
+            settings_page::{Request, Section, SettingsPage, settings_menu, themes::ThemeEditing},
         },
         style, theme,
     },
@@ -53,6 +54,9 @@ mod app_settings_test;
 #[cfg(test)]
 #[path = "app_test.rs"]
 mod app_test;
+#[cfg(test)]
+#[path = "app_themes_test.rs"]
+mod app_themes_test;
 #[cfg(test)]
 #[path = "app_updates_test.rs"]
 mod app_updates_test;
@@ -93,6 +97,7 @@ pub struct App {
     section: Section,
     folder: AppFolder,
     store: SettingsStore,
+    themes: ThemeEditing,
     logger: Arc<Logger>,
     system_language: Language,
     notices: Vec<Notice>,
@@ -111,9 +116,16 @@ pub struct App {
 
 impl App {
     pub fn new(ctx: &egui::Context, mut tools: Vec<Box<dyn Tool>>, mut setup: Setup) -> Self {
-        install_look(ctx, &setup.store.values);
-
+        let themes = Themes::load(&setup.folder);
         let mut notices = Vec::new();
+        // RG-610 : le thème actif est absent ou illisible.
+        let chosen = setup.store.values.custom_theme.as_deref();
+        if chosen.is_some_and(|id| themes.get(id).is_none()) {
+            setup.store.values.follow_windows_theme();
+            notices.push(Notice::ThemeMissing);
+        }
+        install_look(ctx, &setup.store.values, &themes);
+
         // RG-41 : l'appli démarre quand même, et l'annonce.
         if setup.folder.writable_root().is_none() {
             notices.push(Notice::FolderReadOnly);
@@ -147,6 +159,7 @@ impl App {
             section: Section::default(),
             folder: setup.folder,
             store: setup.store,
+            themes: ThemeEditing::new(themes),
             logger: setup.logger,
             system_language: setup.system_language,
             notices,
@@ -220,15 +233,20 @@ impl App {
             View::Home => home_page::show(ui, &mut self.view, &self.tools, language),
             View::Settings => {
                 let before = self.store.values.clone();
-                let values = &mut self.store.values;
-                let updates = self.updates.state();
-                let tools = &mut self.tools;
-                let (section, folder) = (self.section, &self.folder);
-                let request =
-                    settings_page::show(ui, section, values, language, folder, updates, tools);
+                let page = SettingsPage {
+                    section: self.section,
+                    settings: &mut self.store.values,
+                    themes: &mut self.themes,
+                    language,
+                    folder: &self.folder,
+                    updates: self.updates.state(),
+                    tools: &mut self.tools,
+                };
+                let request = page.show(ui);
                 if self.store.values != before {
                     self.apply_settings(ui.ctx(), &before);
                 }
+                self.follow_theme(ui.ctx());
                 match request {
                     Some(Request::OpenLogs) => self.open_logs(),
                     Some(Request::CheckUpdate) => self.check_update(ui.ctx(), false),
@@ -251,14 +269,35 @@ impl App {
     /// RG-36 : un changement s'applique tout de suite, et il est enregistré.
     fn apply_settings(&mut self, ctx: &egui::Context, before: &Settings) {
         let values = &self.store.values;
-        if values.theme != before.theme {
-            theme::select(ctx, values.theme);
+        if values.theme != before.theme
+            || values.theme_variant != before.theme_variant
+            || values.custom_theme != before.custom_theme
+        {
+            // RG-610 : un thème vient d'être choisi.
+            self.notices.retain(|&n| n != Notice::ThemeMissing);
+            apply_theme(ctx, values, &self.themes.themes);
+            ctx.request_repaint();
         }
         self.logger.configure(values);
         if values.log_days != before.log_days {
             self.clean_logs();
         }
         self.save_settings();
+    }
+
+    /// RG-605 : l'aperçu d'une couleur, et l'échec d'un enregistrement. RG-610 : le thème actif a disparu.
+    fn follow_theme(&mut self, ctx: &egui::Context) {
+        if self.themes.take_change() {
+            apply_theme(ctx, &self.store.values, &self.themes.themes);
+            ctx.request_repaint();
+        }
+        if self.themes.take_loss() {
+            notice_bar::add(&mut self.notices, Notice::ThemeMissing);
+        }
+        if let Some(error) = self.themes.take_failure() {
+            self.logger.write(Event::SettingsNotSaved(error));
+            notice_bar::add(&mut self.notices, Notice::SettingsNotSaved);
+        }
     }
 
     /// Rend vrai si les réglages sont enregistrés.
@@ -538,9 +577,19 @@ fn wake(ctx: &egui::Context) -> impl FnOnce() + Send + 'static {
 }
 
 /// Style, thèmes et thème choisi.
-fn install_look(ctx: &egui::Context, settings: &Settings) {
+fn install_look(ctx: &egui::Context, settings: &Settings, themes: &Themes) {
     style::install(ctx);
-    theme::install(ctx);
+    apply_theme(ctx, settings, themes);
+}
+
+/// Le thème choisi, natif ou personnalisé.
+fn apply_theme(ctx: &egui::Context, settings: &Settings, themes: &Themes) {
+    let custom = settings.custom_theme.as_deref();
+    let custom = custom.and_then(|id| themes.get(id));
+    let custom = custom.map(CustomTheme::to_toml);
+    let is_dark_2 = settings.native_theme() == Some(NativeTheme::Dark2);
+    let native = is_dark_2.then(|| NativeTheme::Dark2.source());
+    theme::show_instead(ctx, custom.as_deref().or(native));
     theme::select(ctx, settings.theme);
 }
 

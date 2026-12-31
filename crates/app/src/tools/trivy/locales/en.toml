@@ -260,3 +260,19 @@ many_critical = "{count} critical"
 one_high = "1 high"
 many_high = "{count} high"
 none_serious = "{found}, none critical or high"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.severity]
+critical = { name = "Critical", help = "The severity name" }
+high = { name = "High", help = "The severity name" }
+medium = { name = "Medium", help = "The severity name" }
+low = { name = "Low", help = "The severity name" }
+critical_mark = { name = "Critical marker", help = "The line and the dot" }
+high_mark = { name = "High marker", help = "The line and the dot" }
+medium_mark = { name = "Medium marker", help = "The line and the dot" }
+low_mark = { name = "Low marker", help = "The line and the dot" }
+
+[theme_colors.trivy]
+fixed_version = { name = "Fixed version", help = "The version proposed for a library" }
+fixed_fill = { name = "Fixed version background", help = "In the details of a vulnerability" }
+found = { name = "Search result", help = "Behind the text found" }

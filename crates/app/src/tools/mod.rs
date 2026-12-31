@@ -6,7 +6,12 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::{
-    core::{i18n::Language, logger::Logger, notifications::News, tool_settings::InvalidSettings},
+    core::{
+        i18n::{ColorTexts, Language},
+        logger::Logger,
+        notifications::News,
+        tool_settings::InvalidSettings,
+    },
     system::folder::AppFolder,
 };
 
@@ -57,6 +62,10 @@ pub trait Tool {
     }
     /// Les lignes de son groupe, dans la page Réglages.
     fn show_settings(&mut self, _ui: &mut egui::Ui, _language: Language) {}
+    /// RG-603 : les couleurs du thème qui n'appartiennent qu'à lui, réglées sous son groupe.
+    fn theme_colors(&self, _language: Language) -> Option<&'static ColorTexts> {
+        None
+    }
     /// Sa section, si elle a changé depuis le dernier appel.
     fn changed_settings(&mut self) -> Option<toml::Value> {
         None
