@@ -7,7 +7,7 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use super::{NoteFiles, ReadProblem, Stamp, Stored, file_name, ids, read_original};
+use super::{NoteFiles, ReadProblem, Stamp, Stored, read_original};
 use crate::{
     system::safe_file,
     tools::notepad::domain::{
@@ -36,7 +36,7 @@ pub(super) struct Backup {
 
 impl NoteFiles {
     fn backup_path(&self, id: NoteId) -> PathBuf {
-        self.backups.join(file_name(id))
+        self.backups.join(self.file_name(id))
     }
 
     /// Le fichier de la note n'est pas touché.
@@ -121,7 +121,7 @@ impl NoteFiles {
 
     /// À l'ouverture : les notes qui en ont une. Certaines n'ont encore aucun autre fichier.
     pub(super) fn list_backups(&self, notes: &mut Vec<Entry>, trash: &[RemovedNote]) {
-        for id in ids(&self.backups) {
+        for id in self.ids(&self.backups) {
             let path = self.backup_path(id);
             let (Some(name), Ok(stamp)) = (read_backup_name(&path), Stamp::of(&path)) else {
                 continue;

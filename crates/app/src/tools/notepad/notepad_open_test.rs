@@ -46,7 +46,7 @@ fn a_copy_leaves_the_file_as_it_is() {
     let mut bench = reopen(&folder);
     bench.open_as(&file, COPY);
     assert_eq!(bench.shown_name().as_deref(), Some("projet"));
-    assert_eq!(bench.body(), "<s:title>Un</s>\n\n- **deux**\n\n");
+    assert_eq!(bench.body(), "<s:h1>Un</s>\n\n- **deux**\n\n");
     bench.type_text("X");
     let mut bench = restart(bench, &folder);
     assert!(bench.body().contains('X'));
@@ -74,7 +74,7 @@ fn a_file_is_changed_in_place() {
     assert!(
         names
             .into_iter()
-            .all(|name| !name.to_string_lossy().ends_with(".note"))
+            .all(|name| !name.to_string_lossy().ends_with(".ngbmd"))
     );
 
     // RG-443 : déjà ouvert, il s'affiche sans question.

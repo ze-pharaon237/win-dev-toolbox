@@ -175,7 +175,7 @@ fn an_unreadable_file_is_left_alone() {
         fs::write(files.path(1), content).expect("written");
         let opening = files.open(day(1), Kept::Month);
         let entry = &opening.notes[0];
-        assert_eq!((entry.name.as_str(), entry.is_readable), ("1.note", false));
+        assert_eq!((entry.name.as_str(), entry.is_readable), ("1.ngbmd", false));
         let problem_read = files.read(1).expect_err("unreadable");
         assert_eq!(problem_read, ReadProblem::Format(problem));
         assert!(files.rename(1, "X".to_owned(), false).is_err());

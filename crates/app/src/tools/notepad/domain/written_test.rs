@@ -1,4 +1,4 @@
-//! Des notes écrites comme dans un fichier `.note` : un test se lit ainsi d'un coup d'œil.
+//! Des notes écrites comme dans un fichier de note : un test se lit ainsi d'un coup d'œil.
 
 use super::{
     note_format::{self, Note},
@@ -6,7 +6,7 @@ use super::{
     outline,
 };
 
-const HEADER: &str = "ngblays-note: 2\nname: a\n---\n";
+const HEADER: &str = "ngblays-note: 3\nname: a\n---\n";
 
 pub fn lines(body: &str) -> Lines {
     let note = note_format::read(format!("{HEADER}{body}").as_bytes());

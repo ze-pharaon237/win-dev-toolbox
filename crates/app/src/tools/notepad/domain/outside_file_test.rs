@@ -3,7 +3,7 @@ use crate::tools::notepad::domain::{
     editing::{Editing, Selection},
     note_text::Place,
     random_test::{PIECES, Random},
-    style::Formatting,
+    style::{Formatting, Size},
 };
 
 const SOURCE: &str = "\
@@ -85,7 +85,7 @@ fn an_untouched_file_is_written_as_it_was() {
 #[test]
 fn only_the_changed_line_is_rewritten() {
     for (line, expected) in [
-        ("Un titre", "### Un **titre**X ###\n"),
+        ("Un titre", "### Un **titreX** ###\n"),
         ("un  avec", "* un  avec `codeX`\n"),
         ("deux", "    + deuxX\n"),
         ("trois", "    + [x] troisX\n"),
@@ -108,11 +108,36 @@ fn only_the_changed_line_is_rewritten() {
             .filter(|(old, new)| old != new)
             .collect();
         assert_eq!(changed.len(), 1, "{line} {changed:?}");
-        // Tapé au bout d'un titre en gras, le X est en gras : la marque le dit déjà.
-        let expected = expected.replace("### Un **titre**X ###", changed[0].1);
         assert_eq!(changed[0].1, expected.trim_end_matches('\n'), "{line}");
         assert_eq!(written.lines().count(), SOURCE.lines().count());
     }
+}
+
+// RG-520 : les six titres, à leur taille, et leur niveau gardé quand leur texte change.
+#[test]
+fn a_changed_title_keeps_its_level() {
+    let source = "# a1\n##  a2\n### a3 ###\n#### **a4**\n##### a5\n###### a6\n";
+    let (original, editing) = editing(source);
+    let sizes = editing.text().lines()[..6].iter();
+    let sizes: Vec<_> = sizes.map(|line| line.style_before(0).size).collect();
+    assert_eq!(sizes, Size::TITLES);
+    assert_eq!(written(&original, &editing), source);
+    for number in 1..=6 {
+        let (original, mut editing) = self::editing(source);
+        let text = format!("a{number}");
+        go_to_end_of(&mut editing, &text);
+        editing.type_text("X");
+        let expected = source.replace(&text, &format!("{text}X"));
+        assert_eq!(written(&original, &editing), expected);
+    }
+    // Un titre tapé dans le fichier, puis un autre niveau à la place du premier.
+    let (original, mut editing) = self::editing("# un\n");
+    editing.select(Selection::at(Place::new(0, 0)));
+    editing.type_text("#### ");
+    go_to_end_of(&mut editing, "un");
+    editing.start_line();
+    editing.type_text("##### deux");
+    assert_eq!(written(&original, &editing), "#### un\n##### deux\n");
 }
 
 // Cocher, ou changer de place, ne réécrit pas le texte d'une ligne.
@@ -141,7 +166,7 @@ fn a_moved_or_checked_line_keeps_its_text() {
 fn only_markdown_enters_a_markdown_file() {
     let (original, mut editing) = editing("un\n");
     let copied = super::super::written_test::lines(
-        "<details open><summary><c:red>a</c></summary>\n- **b** <m:yellow>c</m>\n</details>\nd <s:title>e</s>\n",
+        "<details open><summary><c:red>a</c></summary>\n- **b** <m:yellow>c</m>\n</details>\nd <s:h1>e</s>\n",
     );
     editing.select(Selection::at(Place::new(1, 0)));
     editing.paste(copied);
@@ -185,7 +210,9 @@ fn random_changes_keep_the_other_lines() {
     for _ in 0..400 {
         let mut source = String::new();
         for _ in 0..12 {
-            let prefix = random.pick(&["", "", "- ", "* ", "  - ", "    + ", "> ", "# ", "1. "]);
+            let prefix = random.pick(&[
+                "", "", "- ", "* ", "  - ", "    + ", "> ", "# ", "### ", "##### ", "1. ",
+            ]);
             source.push_str(prefix);
             source.push_str("ligne ");
             for _ in 0..random.below(4) {

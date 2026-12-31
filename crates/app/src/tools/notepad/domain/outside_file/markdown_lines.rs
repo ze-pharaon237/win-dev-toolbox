@@ -341,35 +341,24 @@ fn marked(line: &Line, old: Option<&Old<'_>>) -> (String, String) {
 
 /// Un titre ou un texte.
 fn titled(line: &Line, old: Option<&Old<'_>>) -> (String, String) {
-    let mut sizes = line.parts().map(|part| part.style.size);
-    let mark = match sizes.next() {
-        Some(Size::Title) => "# ",
-        Some(Size::Large) => "## ",
-        _ => "",
-    };
+    let level = line.title_level().unwrap_or_default();
     let old_mark = old.map_or("", |old| old.mark);
-    let depth = old_mark.bytes().take_while(|byte| *byte == b'#').count();
-    let is_bold = line.parts().all(|part| part.style.bold);
-    let (mark, removed) = if depth > 2 && mark.is_empty() && is_bold {
-        // `###` : une ligne en gras.
-        (old_mark, Some(Formatting::Bold))
-    } else if depth > 0 && depth + 1 == mark.len() {
-        (old_mark, None)
-    } else {
-        (mark, None)
+    let old_level = old_mark.bytes().take_while(|byte| *byte == b'#').count();
+    let mark = match level {
+        0 => String::new(),
+        // RG-520 : la même marque, avec ses espaces.
+        _ if level == old_level => old_mark.to_owned(),
+        _ => format!("{} ", "#".repeat(level)),
     };
     if let Some(old) = old
         && mark == old_mark
         && same_content(old.line, line)
     {
-        return (mark.to_owned(), old.content.to_owned());
+        return (mark, old.content.to_owned());
     }
     let whole = 0..line.text().len();
-    let line = line.restyled(whole, |style| {
-        let style = Formatting::Size(Size::Normal).put(style);
-        removed.map_or(style, |removed| removed.remove(style))
-    });
-    (mark.to_owned(), content(&line, old))
+    let line = line.restyled(whole, |style| Formatting::Size(Size::Normal).put(style));
+    (mark, content(&line, old))
 }
 
 /// Ce que j'ai tapé, tel quel : dans un fichier Markdown, un `*` est un `*`. Sauf si la ligne en protégeait

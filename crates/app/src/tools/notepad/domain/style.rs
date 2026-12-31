@@ -32,17 +32,54 @@ impl Highlight {
     pub const ALL: [Self; 4] = [Self::Yellow, Self::Green, Self::Blue, Self::Red];
 }
 
+/// RG-517 : `H1` à `H6` sont les titres du Markdown. RG-519 : une taille, et rien d'autre.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Size {
-    Small,
+    H1,
+    H2,
+    H3,
+    H4,
     #[default]
     Normal,
-    Large,
-    Title,
+    H5,
+    H6,
+    Small,
 }
 
 impl Size {
-    pub const ALL: [Self; 4] = [Self::Small, Self::Normal, Self::Large, Self::Title];
+    /// Dans l'ordre du menu : de la plus grande à la plus petite.
+    pub const ALL: [Self; 8] = [
+        Self::H1,
+        Self::H2,
+        Self::H3,
+        Self::H4,
+        Self::Normal,
+        Self::H5,
+        Self::H6,
+        Self::Small,
+    ];
+    /// De `#` à `######`.
+    pub const TITLES: [Self; 6] = [Self::H1, Self::H2, Self::H3, Self::H4, Self::H5, Self::H6];
+
+    /// Son nombre de `#`. Rien si ce n'est pas un titre.
+    pub fn title_level(self) -> Option<usize> {
+        let at = Self::TITLES.iter().position(|title| *title == self)?;
+        Some(at + 1)
+    }
+
+    /// Le nom écrit dans une note et dans un export `.json` : il ne change plus.
+    pub fn written_name(self) -> Option<&'static str> {
+        match self {
+            Self::H1 => Some("h1"),
+            Self::H2 => Some("h2"),
+            Self::H3 => Some("h3"),
+            Self::H4 => Some("h4"),
+            Self::Normal => None,
+            Self::H5 => Some("h5"),
+            Self::H6 => Some("h6"),
+            Self::Small => Some("small"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

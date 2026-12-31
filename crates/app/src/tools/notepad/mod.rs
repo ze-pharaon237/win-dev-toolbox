@@ -210,6 +210,8 @@ pub struct NotepadTool {
     /// Le nom du fichier qui vient d'être écrit.
     exported: Option<String>,
     has_failed_export: bool,
+    /// RG-566 : à annoncer dès que l'outil est affiché.
+    has_renamed_files: bool,
     /// RG-443 : la fenêtre de Windows, qu'un test remplace, puis ma réponse et la question qui suit.
     pick_opened: Arc<PickOpened>,
     opening: Option<Receiver<Option<PathBuf>>>,
@@ -254,6 +256,7 @@ impl NotepadTool {
             exporting: None,
             exported: None,
             has_failed_export: false,
+            has_renamed_files: false,
             pick_opened: Arc::new(open_dialog::pick),
             opening: None,
             to_open: None,

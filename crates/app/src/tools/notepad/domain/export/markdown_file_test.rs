@@ -27,7 +27,7 @@ fn each_formatting_is_written() {
         ),
         ("voir https://a.test/b_(c).", "voir <https://a.test/b_(c)>."),
         (
-            "<u>a</u> <c:red>b</c> <m:yellow>c</m> <s:title>d</s>",
+            "<u>a</u> <c:red>b</c> <m:yellow>c</m> <s:h1>d</s>",
             "<u>a</u> b c d",
         ),
         // Les marques ne touchent pas une espace à l'intérieur.
@@ -148,6 +148,29 @@ fn a_blank_line_between_accordions_adds_no_rule() {
     let one = "<details><summary>a</summary>\n</details>\n";
     assert_eq!(exported(&format!("{one}\n{one}")), "# a\n\n# a");
     assert_eq!(exported(&format!("{one}\n")), "# a");
+}
+
+// RG-538 : une ligne entière garde son titre, dans un accordéon ou non. Un morceau de ligne le perd, comme
+// ce qui n'est pas un texte.
+#[test]
+fn a_whole_line_keeps_its_title() {
+    for (level, name) in (1..).zip(["h1", "h2", "h3", "h4", "h5", "h6"]) {
+        let marks = "#".repeat(level);
+        let title = format!("<s:{name}>Un *mot* \\#</s>");
+        let expected = format!("{marks} Un *mot* \\#");
+        assert_eq!(exported(&title), expected);
+        let inside = format!("<details open><summary>a</summary>\n{title}\nb\n</details>\n");
+        assert_eq!(exported(&inside), format!("# a\n\n{expected}\n\nb"));
+        assert_eq!(exported(&format!("un <s:{name}>mot</s>")), "un mot");
+        for mark in ["- ", "- [ ] ", "> "] {
+            assert_eq!(
+                exported(&format!("{mark}<s:{name}>a</s>")),
+                format!("{mark}a")
+            );
+        }
+    }
+    assert_eq!(exported("<s:small>a</s>"), "a");
+    assert_eq!(exported("<s:h1>a</s><s:h2>b</s>"), "ab");
 }
 
 /// Enlève les protections, les marques et les espaces.

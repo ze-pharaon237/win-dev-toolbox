@@ -10,7 +10,7 @@ use super::{
     line_kind::LineKind,
     note_text::Lines,
     outline,
-    style::{Highlight, Size, Style, TextColor},
+    style::{Highlight, Style, TextColor},
 };
 
 mod markdown_file;
@@ -22,7 +22,8 @@ pub use markdown_file::marked_line;
 mod export_test;
 
 const JSON_FORMAT: &str = "ngblays-note-export";
-const JSON_VERSION: u32 = 1;
+/// RG-538 : la version 1 n'avait que deux titres, `title` et `large`.
+const JSON_VERSION: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ExportFormat {
@@ -199,12 +200,7 @@ fn entry<'a>(text: &'a str, style: Style, link: Option<&'a Address>) -> PartEntr
         code: style.code,
         color: style.color,
         highlight: style.highlight,
-        size: match style.size {
-            Size::Normal => None,
-            Size::Small => Some("small"),
-            Size::Large => Some("large"),
-            Size::Title => Some("title"),
-        },
+        size: style.size.written_name(),
         link: link.map(|link| &**link),
     }
 }

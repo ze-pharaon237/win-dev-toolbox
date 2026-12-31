@@ -209,13 +209,7 @@ fn a_menu_is_used_with_the_keyboard() {
     for (letter, shift, name, downs, expected) in [
         ('L', Modifiers::SHIFT, "Rouge", 4, blue),
         ('H', Modifiers::SHIFT, "Jaune", 2, green),
-        (
-            'M',
-            Modifiers::NONE,
-            "Petit",
-            2,
-            Formatting::Size(Size::Title),
-        ),
+        ('M', Modifiers::NONE, "Petit", 2, Formatting::Size(Size::H6)),
     ] {
         let mut bench = Bench::of("un deux\ntrois\n");
         bench.note().editing.select_word(Place::new(0, 4));

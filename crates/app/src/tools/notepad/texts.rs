@@ -93,8 +93,8 @@ pub struct Texts {
     pub size: String,
     pub size_small: String,
     pub size_normal: String,
-    pub size_large: String,
-    pub size_title: String,
+    /// RG-517 : `H1` à `H6`.
+    pub size_titles: [String; Size::TITLES.len()],
     pub color: String,
     pub choose_color: String,
     pub no_color: String,
@@ -190,6 +190,8 @@ pub struct Texts {
     json_help: String,
     pub choose_place: String,
     exported: String,
+    /// RG-566
+    pub files_renamed: String,
     pub export_failed: String,
     pub open: String,
     pub open_help: String,
@@ -376,11 +378,10 @@ impl Texts {
     }
 
     pub fn size_name(&self, size: Size) -> &str {
-        match size {
-            Size::Small => &self.size_small,
-            Size::Normal => &self.size_normal,
-            Size::Large => &self.size_large,
-            Size::Title => &self.size_title,
+        match size.title_level() {
+            Some(level) => &self.size_titles[level - 1],
+            None if size == Size::Small => &self.size_small,
+            None => &self.size_normal,
         }
     }
 

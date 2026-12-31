@@ -23,10 +23,14 @@ const LINE_WIDTH: f32 = 1.0;
 
 pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
     let points = match wanted.size {
-        Size::Small => 12.0,
+        Size::H1 => 24.0,
+        Size::H2 => 21.0,
+        Size::H3 => 19.0,
+        Size::H4 => 17.0,
         Size::Normal => 15.0,
-        Size::Large => 18.0,
-        Size::Title => 22.0,
+        Size::H5 => 14.0,
+        Size::H6 => 13.0,
+        Size::Small => 12.0,
     };
     // Du code en gras reste dans sa police : egui n'en a pas de version grasse.
     let font = if wanted.code {

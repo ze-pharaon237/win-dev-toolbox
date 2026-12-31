@@ -18,7 +18,7 @@ use super::{
     source::{Problem, ProblemKind, Source, SourceFormat},
     style::Style,
 };
-use tags::{color_name, has_unknown_value, highlight_name, is_open, read_tag, size_name};
+use tags::{color_name, has_unknown_value, highlight_name, is_open, read_tag};
 
 mod tags;
 
@@ -27,8 +27,9 @@ mod tags;
 mod note_format_test;
 
 const HEADER: &str = "ngblays-note: ";
-/// RG-381 : la version 1 n'avait pas de citation, et « > » y était un texte (RG-438).
-const VERSION: u32 = 2;
+/// RG-381 : la version 1 n'avait pas de citation, et « > » y était un texte (RG-438). La version 2 n'avait
+/// que deux titres (RG-521).
+const VERSION: u32 = 3;
 const FIRST_WITH_QUOTES: u32 = 2;
 const NAME: &str = "name: ";
 /// RG-469 : seulement quand le texte qui suit est à garder tel quel.
@@ -410,7 +411,7 @@ fn write_change(out: &mut String, from: Style, to: Style) {
     tag(from.color != to.color, 'c', to.color.map(color_name));
     let highlight = to.highlight.map(highlight_name);
     tag(from.highlight != to.highlight, 'm', highlight);
-    tag(from.size != to.size, 's', size_name(to.size));
+    tag(from.size != to.size, 's', to.size.written_name());
     if from.underline != to.underline {
         out.push_str(if to.underline { "<u>" } else { "</u>" });
     }

@@ -26,8 +26,10 @@ use crate::system::{
     folder::{CACHE, SESSION},
     safe_file,
 };
+use old_files::OLD_EXTENSION;
 
 mod backups;
+mod old_files;
 
 #[cfg(test)]
 #[path = "note_files_test.rs"]
@@ -36,7 +38,8 @@ mod note_files_test;
 const NOTES: &str = "notes";
 const TRASH: &str = "trash";
 const UNSAVED: &str = "unsaved";
-const EXTENSION: &str = "note";
+/// RG-563 : « NgBlays Markdown ».
+const EXTENSION: &str = "ngbmd";
 const INDEX: &str = "index.json";
 const TOOL: &str = "notepad";
 const TEMPORARY: &str = "writing.tmp";
@@ -95,6 +98,8 @@ pub struct Opening {
     pub notes: Vec<Entry>,
     pub trash: Vec<RemovedNote>,
     pub index: Index,
+    /// RG-566 : des fichiers `.note` viennent d'être renommés.
+    pub has_renamed_files: bool,
 }
 
 #[derive(Clone)]
@@ -108,6 +113,8 @@ pub struct NoteFiles {
     known: Arc<Mutex<BTreeMap<NoteId, Stamp>>>,
     /// RG-445 : partagé de même.
     outside: Arc<Mutex<BTreeMap<NoteId, Followed>>>,
+    /// RG-565 : le nom des fichiers qui n'ont pas pu être renommés. Partagé de même.
+    old_names: Arc<Mutex<BTreeMap<NoteId, String>>>,
 }
 
 /// Un fichier modifié sur place, et son texte tel qu'il est sur le disque.
@@ -128,13 +135,35 @@ impl NoteFiles {
             temporary: root.join(CACHE).join(TOOL).join(TEMPORARY),
             known: Arc::default(),
             outside: Arc::default(),
+            old_names: Arc::default(),
         }
+    }
+
+    fn old_names(&self) -> MutexGuard<'_, BTreeMap<NoteId, String>> {
+        self.old_names
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn file_name(&self, id: NoteId) -> String {
+        let old = self.old_names().get(&id).cloned();
+        old.unwrap_or_else(|| name_with(id, EXTENSION))
+    }
+
+    /// Les notes d'un dossier. Tout autre fichier est ignoré.
+    fn ids(&self, folder: &Path) -> Vec<NoteId> {
+        let mut ids = ids_with(folder, EXTENSION);
+        let old_names = self.old_names();
+        let old = old_names.iter();
+        let old = old.filter(|(_, name)| folder.join(name).exists());
+        ids.extend(old.map(|(id, _)| *id));
+        ids
     }
 
     fn path(&self, id: NoteId) -> PathBuf {
         match self.followed(id) {
             Some(followed) => followed.file.path().to_owned(),
-            None => self.notes.join(file_name(id)),
+            None => self.notes.join(self.file_name(id)),
         }
     }
 
@@ -188,7 +217,7 @@ impl NoteFiles {
     }
 
     fn trash_path(&self, id: NoteId) -> PathBuf {
-        self.trash.join(file_name(id))
+        self.trash.join(self.file_name(id))
     }
 
     fn known(&self) -> MutexGuard<'_, BTreeMap<NoteId, Stamp>> {
@@ -198,8 +227,9 @@ impl NoteFiles {
     /// Toutes les notes et la corbeille. RG-363 : ce qui y est depuis trop longtemps est effacé.
     pub fn open(&self, today: NaiveDate, kept: Kept) -> Opening {
         let index = Index::read(fs::read(self.notes.join(INDEX)).ok());
+        let has_renamed_files = self.rename_old_files(&index);
         let mut trash = Vec::new();
-        for id in ids(&self.trash) {
+        for id in self.ids(&self.trash) {
             let removed_on = index.removed.get(&id).copied().unwrap_or(today);
             // Si l'effacement échoue, la note reste visible, et un nouvel essai aura lieu.
             let days_left = trash::days_left(removed_on, today, kept);
@@ -210,7 +240,8 @@ impl NoteFiles {
                 entry(&self.trash_path(id), id).map(|entry| RemovedNote { entry, removed_on }),
             );
         }
-        let mut notes: Vec<Entry> = ids(&self.notes)
+        let mut notes: Vec<Entry> = self
+            .ids(&self.notes)
             .into_iter()
             .filter_map(|id| entry(&self.path(id), id))
             .collect();
@@ -227,13 +258,20 @@ impl NoteFiles {
             notes,
             trash,
             index,
+            has_renamed_files,
         }
     }
 
-    /// Le nombre de notes et leur taille, sans la corbeille.
+    /// Le nombre de notes et leur taille, sans la corbeille. Les réglages le demandent parfois avant la
+    /// première ouverture de l'outil : les anciens fichiers comptent aussi.
     pub fn measure(&self) -> (usize, u64) {
-        let stamps = ids(&self.notes).into_iter();
-        let stamps = stamps.filter_map(|id| Stamp::of(&self.path(id)).ok());
+        let names = [EXTENSION, OLD_EXTENSION]
+            .into_iter()
+            .flat_map(|extension| {
+                let ids = ids_with(&self.notes, extension).into_iter();
+                ids.map(move |id| name_with(id, extension))
+            });
+        let stamps = names.filter_map(|name| Stamp::of(&self.notes.join(name)).ok());
         stamps.fold((0, 0), |(count, size), stamp| {
             (count + 1, size + stamp.size)
         })
@@ -457,17 +495,19 @@ impl NoteFiles {
     }
 }
 
-fn file_name(id: NoteId) -> String {
-    format!("{id}.{EXTENSION}")
+fn name_with(id: NoteId, extension: &str) -> String {
+    format!("{id}.{extension}")
 }
 
-/// Les notes d'un dossier. Tout autre fichier est ignoré.
-fn ids(folder: &Path) -> Vec<NoteId> {
+fn ids_with(folder: &Path, extension: &str) -> Vec<NoteId> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     let ids = entries.filter_map(|entry| {
         let name = entry.file_name();
-        let id = name.to_str()?.strip_suffix(EXTENSION)?.strip_suffix('.')?;
-        id.parse().ok()
+        let name = name.to_str()?;
+        let id = name.strip_suffix(extension)?.strip_suffix('.')?;
+        // `03.ngbmd` n'est pas la note 3.
+        let id = id.parse().ok();
+        id.filter(|id| name_with(*id, extension) == name)
     });
     ids.collect()
 }
@@ -488,7 +528,8 @@ fn entry(path: &Path, id: NoteId) -> Option<Entry> {
         // RG-417 : sans nom lisible, celui du fichier.
         name: name
             .filter(|name| !name.trim().is_empty())
-            .unwrap_or_else(|| file_name(id)),
+            .or_else(|| Some(path.file_name()?.to_string_lossy().into_owned()))
+            .unwrap_or_default(),
         modified: stamp.seconds(),
         has_file: true,
         is_readable,

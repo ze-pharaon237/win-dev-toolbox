@@ -57,8 +57,7 @@ pub fn read_tag(rest: &str, mut style: Style) -> Option<(usize, Style)> {
                     style.highlight = Some(found);
                 }
                 "s" => {
-                    let mut all = Size::ALL.into_iter();
-                    style.size = all.find(|size| size_name(*size) == Some(name))?;
+                    style.size = read_size(name)?;
                 }
                 _ => return None,
             }
@@ -89,11 +88,14 @@ pub fn highlight_name(highlight: Highlight) -> &'static str {
     }
 }
 
-pub fn size_name(size: Size) -> Option<&'static str> {
-    match size {
-        Size::Small => Some("small"),
-        Size::Normal => None,
-        Size::Large => Some("large"),
-        Size::Title => Some("title"),
+/// RG-521 : jusqu'à la version 2, il n'y avait que deux titres.
+fn read_size(name: &str) -> Option<Size> {
+    match name {
+        "title" => Some(Size::H1),
+        "large" => Some(Size::H2),
+        _ => {
+            let mut all = Size::ALL.into_iter();
+            all.find(|size| size.written_name() == Some(name))
+        }
     }
 }

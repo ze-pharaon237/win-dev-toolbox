@@ -24,13 +24,13 @@ fn a_text_file_keeps_the_text_and_its_structure() {
 fn a_json_file_keeps_everything() {
     let mut note = lines(NOTE);
     note.extend(lines(
-        "<c:red><m:blue><s:title>a</s></m></c> <u>b</u> *c* ~~d~~ `e`",
+        "<c:red><m:blue><s:h1>a</s></m></c> <u>b</u> *c* ~~d~~ `e`",
     ));
     let text = write("Journal", &note, ExportFormat::Json);
     let found: serde_json::Value = serde_json::from_str(&text).expect("a JSON");
     let expected = serde_json::json!({
         "format": "ngblays-note-export",
-        "version": 1,
+        "version": 2,
         "name": "Journal",
         "lines": [
             { "type": "accordion", "level": 0, "open": true, "date": "2026-12-23",
@@ -42,7 +42,7 @@ fn a_json_file_keeps_everything() {
             ] },
             { "type": "code", "level": 2, "language": "java", "code": "return 1;\n// fin" },
             { "type": "text", "level": 0, "parts": [
-                { "text": "a", "color": "red", "highlight": "blue", "size": "title" },
+                { "text": "a", "color": "red", "highlight": "blue", "size": "h1" },
                 { "text": " " },
                 { "text": "b", "underline": true },
                 { "text": " " },
@@ -55,6 +55,17 @@ fn a_json_file_keeps_everything() {
         ],
     });
     assert_eq!(found, expected);
+}
+
+// RG-538 : chaque taille a son nom. La taille normale n'est pas écrite.
+#[test]
+fn a_json_file_names_every_size() {
+    for size in ["h1", "h2", "h3", "h4", "h5", "h6", "small"] {
+        let note = lines(&format!("<s:{size}>a</s>"));
+        let text = write("a", &note, ExportFormat::Json);
+        let found: serde_json::Value = serde_json::from_str(&text).expect("a JSON");
+        assert_eq!(found["lines"][0]["parts"][0]["size"], size);
+    }
 }
 
 // RG-366 : une sélection au milieu d'un accordéon remonte au premier niveau.

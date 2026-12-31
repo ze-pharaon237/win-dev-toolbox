@@ -392,7 +392,7 @@ fn a_removed_note_can_be_brought_back() {
         (bench.names(), bench.shown_name()),
         (vec!["Note 1".to_owned()], Some("Note 1".to_owned()))
     );
-    let removed = notes(&folder).join("trash").join("2.note");
+    let removed = notes(&folder).join("trash").join("2.ngbmd");
     let content = std::fs::read_to_string(&removed).expect("in the trash");
     assert!(content.ends_with("\ndeux suite\n"));
     bench.click("Annuler");
@@ -456,7 +456,7 @@ fn the_trash_restores_and_erases() {
     assert_eq!(bench.names().len(), 2);
     assert_eq!(bench.tabs(), ["Note 4"]);
 
-    let removed = |id| notes(&folder).join("trash").join(format!("{id}.note"));
+    let removed = |id| notes(&folder).join("trash").join(format!("{id}.ngbmd"));
     for (answer, left) in [("Annuler", 2), ("Effacer", 1)] {
         bench.click("Effacer : Note 3");
         assert!(bench.has("« Note 3 » ne pourra plus être retrouvée."));
@@ -499,7 +499,7 @@ fn an_old_note_leaves_the_trash() {
     bench.set_day(DAY);
     let place = bench.note_row("Note 1");
     bench.choose(place, "Supprimer");
-    let removed = notes(&folder).join("trash").join("1.note");
+    let removed = notes(&folder).join("trash").join("1.ngbmd");
     bench.set_day(DAY + Days::new(29));
     bench.click_trash();
     assert!(bench.has("Effacée dans 1 jour"));
@@ -591,7 +591,7 @@ fn other_files_are_shown_in_the_list() {
     bench.harness.run_steps(seconds(2.5));
     bench.settle();
     let outside = file(&folder, 1).replace("la mienne", "celle d'ailleurs");
-    std::fs::write(notes(&folder).join("1.note"), outside).expect("written");
+    std::fs::write(notes(&folder).join("1.ngbmd"), outside).expect("written");
     bench.type_text("!");
     // Fermer l'onglet cacherait la question.
     bench.harness.run_steps(seconds(2.5));
@@ -601,16 +601,16 @@ fn other_files_are_shown_in_the_list() {
     bench.settle();
     assert_eq!(bench.names(), ["Note 1", "Note 1"]);
 
-    std::fs::write(notes(&folder).join("7.note"), "abîmé").expect("written");
+    std::fs::write(notes(&folder).join("7.ngbmd"), "abîmé").expect("written");
     let mut bench = restart(bench, &folder);
-    let place = bench.note_row("7.note");
+    let place = bench.note_row("7.ngbmd");
     bench.double_click(place);
     bench.settle();
     assert!(bench.harness.state().renaming.is_none());
     assert!(bench.harness.state().unreadable.contains_key(&7));
-    let place = bench.note_row("7.note");
+    let place = bench.note_row("7.ngbmd");
     bench.choose(place, "Supprimer");
-    let left = std::fs::read_to_string(notes(&folder).join("trash").join("7.note"));
+    let left = std::fs::read_to_string(notes(&folder).join("trash").join("7.ngbmd"));
     assert_eq!(left.expect("in the trash"), "abîmé");
 }
 

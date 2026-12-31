@@ -25,10 +25,14 @@ pub const MARKS: [(&str, &[Formatting]); 8] = [
     ("~~", &[Formatting::Strike]),
     ("`", &[Formatting::Code]),
 ];
-/// Au début d'une ligne.
-pub const LINE_STARTS: [(&str, Formatting); 2] = [
-    ("# ", Formatting::Size(Size::Title)),
-    ("## ", Formatting::Size(Size::Large)),
+/// RG-518 : au début d'une ligne.
+pub const LINE_STARTS: [(&str, Formatting); 6] = [
+    ("# ", Formatting::Size(Size::H1)),
+    ("## ", Formatting::Size(Size::H2)),
+    ("### ", Formatting::Size(Size::H3)),
+    ("#### ", Formatting::Size(Size::H4)),
+    ("##### ", Formatting::Size(Size::H5)),
+    ("###### ", Formatting::Size(Size::H6)),
 ];
 /// RG-336 : au début d'une ligne, ce qui en change le type.
 pub const LINE_KINDS: [(&str, LineKind); 5] = [

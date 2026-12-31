@@ -258,6 +258,14 @@ impl Line {
         Some(self.restyled(whole, kept).with(kind, self.level))
     }
 
+    /// RG-538 : le niveau de titre d'un texte, si toute la ligne l'a.
+    pub fn title_level(&self) -> Option<usize> {
+        let size = self.runs.first()?.style.size;
+        let is_whole =
+            self.kind == LineKind::Text && self.runs.iter().all(|run| run.style.size == size);
+        size.title_level().filter(|_| is_whole)
+    }
+
     /// Du caractère juste avant `at`. Au début de la ligne, du premier.
     pub fn style_before(&self, at: usize) -> Style {
         let run = self.runs().find(|(range, _)| at <= range.end);

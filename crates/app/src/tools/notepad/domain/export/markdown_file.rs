@@ -82,13 +82,17 @@ impl MarkdownFile {
             self.out.push_str(RULE);
         }
         match line.kind() {
+            LineKind::Text if let Some(level) = line.title_level() => {
+                self.start(Last::Block, false);
+                self.write_title(line, level);
+            }
             LineKind::Text => {
                 self.start(Last::Paragraph, is_nested);
                 write_line(&mut self.out, line, false);
             }
             LineKind::Accordion(_) => {
                 self.start(Last::Block, false);
-                self.write_title(line);
+                self.write_accordion_title(line);
             }
             LineKind::Task { is_done } => {
                 self.start(Last::Item, is_nested);
@@ -155,13 +159,18 @@ impl MarkdownFile {
         self.last = next;
     }
 
-    fn write_title(&mut self, line: &Line) {
+    fn write_accordion_title(&mut self, line: &Line) {
         let above = self.containers.iter().filter(|each| each.is_accordion);
         let depth = above.count() + 1;
         if depth > DEEPEST_TITLE {
             return write_item(&mut self.out, line, true);
         }
-        self.out.push_str(&"#".repeat(depth));
+        self.write_title(line, depth);
+    }
+
+    /// `level` : le nombre de `#`.
+    fn write_title(&mut self, line: &Line, level: usize) {
+        self.out.push_str(&"#".repeat(level));
         self.out.push(' ');
         let start = self.out.len();
         write_item(&mut self.out, line, false);

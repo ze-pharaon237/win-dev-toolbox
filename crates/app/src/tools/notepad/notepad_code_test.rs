@@ -269,7 +269,7 @@ fn a_json_block_has_a_format_button() {
 fn markdown_is_formatted_when_pasted() {
     let mut bench = Bench::of("\n");
     bench.paste("## Un\n\n- __deux__");
-    assert_eq!(bench.body(), "<s:large>Un</s>\n\n- **deux**\n");
+    assert_eq!(bench.body(), "<s:h2>Un</s>\n\n- **deux**\n");
     bench.press(CTRL, Key::Z);
     assert_eq!(bench.text(), "## Un\n\n- __deux__");
     let mut bench = Bench::of("```\n\n```\n");

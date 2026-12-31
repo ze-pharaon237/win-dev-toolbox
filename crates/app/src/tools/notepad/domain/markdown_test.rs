@@ -78,7 +78,7 @@ fn ordinary_characters_stay_as_typed() {
         "rm *.log *.txt",
         "#3",
         "un # deux",
-        "### trois",
+        "####### sept",
         "** vide **",
         "~/a ~/b",
         "~un~",
@@ -103,6 +103,11 @@ fn code_is_left_alone() {
     let mut line = Line::styled("a *b", with(Formatting::Code));
     line.push("*", with(Formatting::Code));
     assert_eq!(convert(&line, line.text().len()), None);
+    // RG-518 : ni un titre dans un bloc de code.
+    for (mark, _) in LINE_STARTS {
+        let line = Line::plain(mark).with(LineKind::CODE, 0);
+        assert_eq!(convert(&line, mark.len()), None, "{mark}");
+    }
 }
 
 fn link(typed: &str) -> (String, Vec<(String, String)>) {

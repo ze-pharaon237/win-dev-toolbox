@@ -101,7 +101,9 @@ fn each_style_has_its_mark() {
         (Formatting::Code, "un `mot`"),
         (color, "un <c:orange>mot</c>"),
         (highlight, "un <m:yellow>mot</m>"),
-        (Formatting::Size(Size::Title), "un <s:title>mot</s>"),
+        (Formatting::Size(Size::H1), "un <s:h1>mot</s>"),
+        (Formatting::Size(Size::H6), "un <s:h6>mot</s>"),
+        (Formatting::Size(Size::Small), "un <s:small>mot</s>"),
     ] {
         let mut line = Line::plain("un ");
         line.push("mot", formatting.put(Style::default()));
@@ -132,7 +134,7 @@ fn a_file_that_is_not_a_note_is_refused() {
         assert_eq!(found, Err(FormatError::NotANote), "{source:?}");
     }
     assert_eq!(read(&[0xff, 0xfe, 0]), Err(FormatError::NotANote));
-    let newer = read(b"ngblays-note: 3\nname: a\n---\n");
+    let newer = read(b"ngblays-note: 4\nname: a\n---\n");
     assert_eq!(newer, Err(FormatError::Newer));
 }
 
@@ -165,7 +167,7 @@ fin
 // RG-333, RG-337, RG-341, RG-378 : chaque type de ligne, son niveau et ce qu'il retient.
 #[test]
 fn every_kind_of_line_is_written_and_read() {
-    let source = format!("ngblays-note: 2\nname: Journal\n---\n{EXAMPLE}");
+    let source = format!("ngblays-note: 3\nname: Journal\n---\n{EXAMPLE}");
     let found = read(source.as_bytes()).expect("a note");
     let date = NaiveDate::from_ymd_opt(2026, 12, 23);
     let code = |language: Option<&str>, starts_block| {
@@ -277,8 +279,24 @@ fn an_older_note_keeps_its_text() {
         ["> un", "__b__ _c_"].map(|text| (LineKind::Text, text.to_owned()))
     );
     let written = write(&old);
-    assert!(written.starts_with("ngblays-note: 2\n"));
+    assert!(written.starts_with("ngblays-note: 3\n"));
     assert!(written.contains("\\> un\n"));
     let again = read(written.as_bytes()).expect("a note");
     assert_eq!(texts(&again), texts(&old));
+}
+
+// RG-521 : les deux titres de la version 2, au nouveau format une fois la note réécrite.
+#[test]
+fn the_two_older_titles_become_h1_and_h2() {
+    let old =
+        b"ngblays-note: 2\nname: a\n---\n<s:title>un</s> <s:large>deux</s> <s:small>trois</s>\n";
+    let note = read(old).expect("a note");
+    let sizes = note.lines[0].parts().map(|part| part.style.size);
+    let normal = Size::Normal;
+    assert_eq!(
+        sizes.collect::<Vec<_>>(),
+        [Size::H1, normal, Size::H2, normal, Size::Small]
+    );
+    let expected = "<s:h1>un</s> <s:h2>deux</s> <s:small>trois</s>\n";
+    assert_eq!(body(&write(&note)), expected);
 }

@@ -25,7 +25,7 @@ pub(super) fn notes(folder: &TestFolder) -> PathBuf {
 }
 
 pub(super) fn file(folder: &TestFolder, id: u32) -> String {
-    let path = notes(folder).join(format!("{id}.note"));
+    let path = notes(folder).join(format!("{id}.ngbmd"));
     fs::read_to_string(path).expect("a note file")
 }
 
@@ -174,7 +174,7 @@ fn with_two_versions(folder: &TestFolder) -> Bench {
     bench.harness.run_steps(seconds(2.5));
     bench.wait_for_disk();
     let outside = file(folder, 1).replace("la mienne", "celle d'ailleurs");
-    fs::write(notes(folder).join("1.note"), outside).expect("written");
+    fs::write(notes(folder).join("1.ngbmd"), outside).expect("written");
     bench.type_text(" !");
     bench.harness.run_steps(seconds(2.5));
     bench.wait_for_disk();
@@ -209,7 +209,7 @@ fn the_other_version_can_be_taken() {
     bench.wait(|tool| tool.losses().is_empty());
     bench.harness.run_steps(2);
     assert_eq!(bench.text(), "celle d'ailleurs");
-    assert!(!notes(&folder).join("2.note").exists());
+    assert!(!notes(&folder).join("2.ngbmd").exists());
 }
 
 // RG-359, RG-417 : signalé, jamais modifié, et les autres notes s'ouvrent.
@@ -217,9 +217,9 @@ fn the_other_version_can_be_taken() {
 fn an_unreadable_note_is_announced_and_left_alone() {
     let folder = TestFolder::new();
     fs::create_dir_all(notes(&folder)).expect("folder");
-    fs::write(notes(&folder).join("1.note"), MARKER).expect("written");
+    fs::write(notes(&folder).join("1.ngbmd"), MARKER).expect("written");
     let mut bench = reopen(&folder);
-    bench.click("1.note : illisible");
+    bench.click("1.ngbmd : illisible");
     bench.wait(|tool| !tool.unreadable.is_empty());
     bench.harness.run_steps(2);
     let mut messages = bench.harness.get_all_by_role(Role::Label);
@@ -274,4 +274,33 @@ fn the_log_never_contains_the_text() {
     }
     assert!(log.contains("content not saved tool=notepad"), "{log}");
     assert!(!log.contains(MARKER) && !log.contains("Note 1"));
+}
+
+// RG-564, RG-566 : mes notes d'avant, à leur place, et un message. Il ne revient pas.
+#[test]
+fn renamed_files_are_announced_once() {
+    let folder = TestFolder::new();
+    let mut bench = open(&folder);
+    bench.type_text(MARKER);
+    assert_eq!(bench.close(), (None, true));
+    drop(bench);
+    let [old, new] = ["1.note", "1.ngbmd"].map(|name| notes(&folder).join(name));
+    fs::rename(&new, &old).expect("renamed");
+
+    let announced = &Texts::of(Language::French).files_renamed;
+    let mut bench = reopen(&folder);
+    bench.wait(|tool| tool.note.is_some());
+    bench.harness.run_steps(2);
+    assert_eq!(bench.text(), MARKER);
+    assert!(bench.has(announced));
+    assert!(new.exists() && !old.exists());
+    bench.harness.run_steps(seconds(9.0));
+    assert!(!bench.has(announced));
+    assert_eq!(bench.close(), (None, true));
+    drop(bench);
+
+    let mut bench = reopen(&folder);
+    bench.wait(|tool| tool.note.is_some());
+    bench.harness.run_steps(2);
+    assert!(!bench.has(announced));
 }

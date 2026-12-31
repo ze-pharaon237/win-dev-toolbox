@@ -355,19 +355,17 @@ fn read_quote(content: &str) -> Option<&str> {
     }
 }
 
+/// RG-518
 fn read_title(content: &str) -> Option<(Style, &str)> {
     let text = content.trim_start_matches('#');
-    let formatting = match content.len() - text.len() {
-        1 => Formatting::Size(Size::Title),
-        2 => Formatting::Size(Size::Large),
-        3..=6 => Formatting::Bold,
-        _ => return None,
-    };
+    let level = content.len() - text.len();
+    let size = *Size::TITLES.get(level.checked_sub(1)?)?;
     if !text.starts_with([' ', '\t']) {
         return None;
     }
     let text = text.trim_start();
-    (!without_closing(text.trim_end()).is_empty()).then(|| (formatting.put(Style::default()), text))
+    (!without_closing(text.trim_end()).is_empty())
+        .then(|| (Formatting::Size(size).put(Style::default()), text))
 }
 
 /// `# titre #` : la seconde marque ne compte pas.

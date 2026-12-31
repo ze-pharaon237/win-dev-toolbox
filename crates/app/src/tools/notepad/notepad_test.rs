@@ -617,10 +617,10 @@ fn a_button_repeats_the_last_choice() {
     bench.harness.get_by_label("Surlignage : Vert");
 
     bench.click("Taille : Normal");
-    bench.click("Titre");
-    let title = Formatting::Size(Size::Title);
+    bench.click("H1");
+    let title = Formatting::Size(Size::H1);
     assert_eq!(bench.formatted(title), ["un deux"]);
-    bench.harness.get_by_label("Taille : Titre");
+    bench.harness.get_by_label("Taille : H1");
 
     // Retenu à la fermeture.
     let tool = bench.harness.state_mut();
@@ -633,6 +633,32 @@ fn a_button_repeats_the_last_choice() {
     assert_eq!(other.load_settings(&saved), Ok(()));
     assert_eq!(other.settings.last_color, TextColor::Blue);
     assert_eq!(other.settings.last_highlight, Highlight::Green);
+}
+
+// RG-517, RG-519, RG-537 : un titre dans chaque type de ligne, jamais en gras. « Normal » l'enlève.
+#[test]
+fn every_kind_of_line_can_be_a_title() {
+    for (before, after) in [
+        ("", "\n"),
+        ("- [ ] ", "\n"),
+        ("- ", "\n"),
+        ("<details open><summary>", "</summary>\n</details>\n"),
+    ] {
+        let plain = format!("{before}mot{after}");
+        let mut bench = Bench::of(&plain);
+        bench.press(CTRL, Key::A);
+        let mut current = "Normal";
+        for (name, tag) in [("H3", "h3"), ("H5", "h5"), ("Petit", "small")] {
+            bench.click(&format!("Taille : {current}"));
+            bench.click(name);
+            let expected = format!("{before}<s:{tag}>mot</s>{after}");
+            assert_eq!(bench.body(), expected);
+            current = name;
+        }
+        bench.click(&format!("Taille : {current}"));
+        bench.click("Normal");
+        assert_eq!(bench.body(), plain);
+    }
 }
 
 // RG-392 : une zone d'au moins 28 pixels de haut et 24 de large, jusqu'à son bord.
@@ -817,7 +843,7 @@ fn the_help_shows_every_syntax() {
         let typed = [format!("{mark}texte"), (*mark).to_owned()];
         assert!(typed.iter().any(|typed| bench.has(typed)), "{mark}");
     }
-    for name in ["Souligné", "Barré", "Taille : Titre"] {
+    for name in ["Souligné", "Barré", "Taille : H1", "Taille : H6"] {
         assert!(bench.harness.query_all_by_label(name).next().is_some());
     }
     // Dans la plus petite fenêtre, la fin s'atteint avec la molette.

@@ -19,14 +19,16 @@ fn result(text: &str) -> String {
     written(&lines(text))
 }
 
-// RG-440, RG-438 : chaque élément, écrit comme dans un fichier `.note`.
+// RG-440, RG-438, RG-518, RG-519 : chaque élément, écrit comme dans un fichier de note.
 #[test]
 fn each_element_is_read() {
     for (source, expected) in [
-        ("# Un", "<s:title>Un</s>\n"),
-        ("## Un *mot* ##", "<s:large>Un *mot*</s>\n"),
-        ("### Un", "**Un**\n"),
-        ("###### Un", "**Un**\n"),
+        ("# Un", "<s:h1>Un</s>\n"),
+        ("## Un *mot* ##", "<s:h2>Un *mot*</s>\n"),
+        ("### Un", "<s:h3>Un</s>\n"),
+        ("#### Un", "<s:h4>Un</s>\n"),
+        ("##### **Un**", "<s:h5>**Un**</s>\n"),
+        ("###### Un", "<s:h6>Un</s>\n"),
         ("#3 et ####### sept", "\\#3 et ####### sept\n"),
         ("* un\n+ deux\n- trois", "- un\n- deux\n- trois\n"),
         ("- [ ] un\n- [X] deux", "- [ ] un\n- [x] deux\n"),
@@ -113,7 +115,7 @@ fn indented_code_stays_as_it_is() {
 #[test]
 fn an_exported_note_is_read_back() {
     let body = "\
-<s:title>Un</s>
+<s:h1>Un</s>
 
 du **gras *et* suite** et <u>souligné</u>
 
@@ -130,8 +132,8 @@ int a_b_ = 1;
     let lines_before = super::super::written_test::lines(body);
     let text = export::write("a", &lines_before, ExportFormat::Markdown);
     let found = result(text.trim_end());
-    // Le Markdown n'a pas de taille pour un texte.
-    assert_eq!(found, body.replace("<s:title>Un</s>", "Un"));
+    // RG-538 : un titre compris.
+    assert_eq!(found, body);
 }
 
 // Des notes au hasard : jamais d'arrêt, et chaque ligne a sa place.

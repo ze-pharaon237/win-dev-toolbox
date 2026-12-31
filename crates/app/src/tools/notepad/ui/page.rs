@@ -24,6 +24,9 @@ use crate::{
     ui::components::{brief_message::BriefMessage, message},
 };
 
+/// RG-566 : en secondes. Personne ne l'attend : il reste plus longtemps qu'un autre message.
+const RENAMED_DURATION: f64 = 8.0;
+
 impl NotepadTool {
     pub(in crate::tools::notepad) fn show(&mut self, ui: &mut Ui, texts: &Texts) -> Vec<Action> {
         let mut actions = Vec::new();
@@ -296,6 +299,10 @@ impl NotepadTool {
         let ctx = ui.ctx();
         if let Some(name) = self.exported.take() {
             self.message = Some(BriefMessage::new(ctx, &texts.exported(&name)));
+        }
+        if std::mem::take(&mut self.has_renamed_files) {
+            let message = BriefMessage::lasting(ctx, &texts.files_renamed, RENAMED_DURATION);
+            self.message = Some(message);
         }
         self.message.take_if(|message| !message.show(ctx));
         self.show_undo(ui, texts);

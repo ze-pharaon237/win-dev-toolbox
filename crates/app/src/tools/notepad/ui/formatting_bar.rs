@@ -243,7 +243,7 @@ impl Bar<'_> {
 
     // --- Taille, couleur et surlignage ---
 
-    /// RG-331
+    /// RG-517
     fn show_sizes(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let texts = self.texts;
         let current = texts.size_name(self.here.size);

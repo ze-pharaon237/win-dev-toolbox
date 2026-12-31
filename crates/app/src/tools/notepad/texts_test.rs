@@ -112,3 +112,14 @@ fn a_tooltip_gives_the_shortcut() {
         assert_eq!(found, expected);
     }
 }
+
+// RG-518 : la documentation cite les mêmes titres que l'aide.
+#[test]
+fn the_documentation_lists_every_title() {
+    let docs = include_str!("../../../../../docs/syntaxe-bloc-notes.md");
+    let texts = Texts::of(Language::French);
+    for (level, size) in (1..).zip(Size::TITLES) {
+        let (marks, name) = ("#".repeat(level), texts.size_name(size));
+        assert!(docs.contains(&format!("| `{marks} texte` | Titre `{name}` |")));
+    }
+}

@@ -250,7 +250,7 @@ fn write_a_note(harness: &mut Harness<'_, App>, root: &Path) {
     harness.event(egui::Event::Text(NOTE.to_owned()));
     harness.run_steps(8);
     click(harness, "Accueil");
-    let file = root.join(SESSION).join("notes").join("1.note");
+    let file = root.join(SESSION).join("notes").join("1.ngbmd");
     for _ in 0..2000 {
         if file.exists() {
             break;

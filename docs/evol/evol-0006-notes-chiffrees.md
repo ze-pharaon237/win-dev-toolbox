@@ -23,7 +23,7 @@ Une note est écrite en clair sur le disque. Je veux pouvoir y ranger un mot de 
 Dans les deux modes, le chiffrement est celui de Windows, lié à mon compte (DPAPI). Il sert déjà au mot de passe d'Ansible Vault (RG-237). L'appli n'écrit aucun chiffrement elle-même.
 
 ```text
-mot de passe Windows ──protège──▶ clé maîtresse ──donne──▶ clé de la note ──chiffre──▶ fichier .note
+mot de passe Windows ──protège──▶ clé maîtresse ──donne──▶ clé de la note ──chiffre──▶ fichier .ngbmd
    (jamais vu par l'appli)     (au hasard, gardée par Windows)   (une par enregistrement)
 ```
 

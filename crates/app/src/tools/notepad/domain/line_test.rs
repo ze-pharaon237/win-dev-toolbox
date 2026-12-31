@@ -51,7 +51,7 @@ fn common_ends_see_text_and_style() {
     assert_eq!(old.common_ends(&Line::plain("abcXdéfgh")), (3, 6));
     // « é » et « è » partagent un octet, jamais un demi-caractère.
     assert_eq!(old.common_ends(&Line::plain("abcdèfgh")), (4, 3));
-    let title = |style| Formatting::Size(Size::Title).put(style);
+    let title = |style| Formatting::Size(Size::H1).put(style);
     let styled = old.restyled(3..4, title);
     assert_eq!(old.common_ends(&styled).0, 3);
     let longer = old.restyled(3..6, title);

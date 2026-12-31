@@ -331,7 +331,7 @@ fn enter_starts_a_line_without_formatting() {
     editing.start_line();
     assert_eq!(editing.style_here(), Style::default());
     editing.type_text("suite");
-    let title = Formatting::Size(Size::Title);
+    let title = Formatting::Size(Size::H1);
     assert_eq!(formatted(&editing, title), ["Titre gras", ""]);
 }
 
@@ -420,7 +420,7 @@ fn pasted_markdown_is_formatted() {
             "",
             0,
             "# un\n- **deux**\nfin",
-            "<s:title>un</s>\n- **deux**\nfin\n",
+            "<s:h1>un</s>\n- **deux**\nfin\n",
         ),
         ("", 0, "- un", "- un\n"),
         ("- ", 0, "- un\n- deux", "- un\n- deux\n"),

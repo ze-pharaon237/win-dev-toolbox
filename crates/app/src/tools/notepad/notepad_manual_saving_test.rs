@@ -38,7 +38,7 @@ fn with_a_change(folder: &TestFolder) -> Bench {
 }
 
 fn backup(folder: &TestFolder, id: u32) -> PathBuf {
-    notes(folder).join("unsaved").join(format!("{id}.note"))
+    notes(folder).join("unsaved").join(format!("{id}.ngbmd"))
 }
 
 impl Bench {
@@ -207,7 +207,7 @@ fn closing_the_app_names_every_note() {
         assert!(bench.close_with(Some(saves)).1);
         drop(bench);
         assert!(file(&folder, 1).ends_with(if saves { "\nun!\n" } else { "\nun\n" }));
-        assert_eq!(notes(&folder).join("2.note").exists(), saves);
+        assert_eq!(notes(&folder).join("2.ngbmd").exists(), saves);
         let bench = reopen(&folder);
         assert_eq!(bench.list().iter().count(), if saves { 2 } else { 1 });
         assert!(bench.harness.state().waiting_notes().is_empty());
@@ -315,7 +315,7 @@ fn removing_keeps_what_i_typed() {
     let mut bench = with_a_change(&folder);
     bench.wait_for_backup();
     bench.choose(bench.note_row("Note 1"), "Supprimer");
-    let removed = notes(&folder).join("trash").join("1.note");
+    let removed = notes(&folder).join("trash").join("1.ngbmd");
     let content = fs::read_to_string(removed).expect("in the trash");
     assert!(content.ends_with("\nun!\n"));
     assert!(!backup(&folder, 1).exists());

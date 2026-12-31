@@ -126,7 +126,9 @@ impl NotepadTool {
             notes,
             trash,
             index,
+            has_renamed_files,
         } = opening;
+        self.has_renamed_files = has_renamed_files;
         self.is_panel_hidden = index.is_panel_hidden;
         self.panel = notes_panel::splitter(index.panel_size);
         self.list = Some(NoteList::new(notes, trash, &index));

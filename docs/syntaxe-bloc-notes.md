@@ -23,8 +23,12 @@ Une adresse `http://` ou `https://` devient aussi un lien, quand on tape une esp
 
 | Je tape | J'obtiens |
 |---|---|
-| `# texte` | Taille « titre » |
-| `## texte` | Taille « grand » |
+| `# texte` | Titre `H1` |
+| `## texte` | Titre `H2` |
+| `### texte` | Titre `H3` |
+| `#### texte` | Titre `H4` |
+| `##### texte` | Titre `H5` |
+| `###### texte` | Titre `H6` |
 | `[] texte` | Tâche |
 | `- texte` | Puce |
 | `> texte` | Citation |
@@ -41,7 +45,7 @@ Une adresse `http://` ou `https://` devient aussi un lien, quand on tape une esp
 ## Au collage
 
 - Un texte collé en Markdown est mis en forme aussitôt. `Ctrl` + `Z` juste après rend le texte brut, et `Ctrl` + `Maj` + `V` colle sans rien changer.
-- `# ` et `## ` donnent les tailles « titre » et « grand ». De `### ` à `###### `, la ligne est en gras.
+- De `# ` à `###### `, la ligne prend la taille `H1` à `H6`. Un titre ne met pas en gras.
 
 ## Dans un bloc de code
 
