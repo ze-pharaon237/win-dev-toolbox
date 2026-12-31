@@ -18,6 +18,7 @@ use crate::{
         folder::{AppFolder, CACHE, SESSION},
         safe_file,
     },
+    tools,
 };
 
 #[cfg(test)]
@@ -60,6 +61,33 @@ pub struct Role {
     pub key: &'static str,
 }
 
+impl Role {
+    pub const fn new(section: &'static str, key: &'static str) -> Self {
+        Self { section, key }
+    }
+}
+
+/// RG-627 : les couleurs générales dont un outil a besoin.
+pub const TEXT: Role = Role::new("colors", "text");
+pub const INFO: Role = Role::new("colors", "info");
+pub const BACKGROUND: Role = Role::new("colors", "background");
+pub const SURFACE: Role = Role::new("colors", "surface");
+pub const BORDER: Role = Role::new("colors", "border");
+/// La section de la coloration du code, commune à plusieurs outils.
+pub const SYNTAX: &str = "syntax";
+
+/// RG-626 : les couleurs d'un outil. Tout est dans son dossier `themes/`.
+pub struct ToolColors {
+    /// Ses sections pour chaque thème natif, sans l'en-tête d'un fichier de thème.
+    pub light: &'static str,
+    pub dark: &'static str,
+    pub dark_2: &'static str,
+    /// RG-607 : les fonds où il affiche ce texte, qui peut être un texte général.
+    pub backgrounds: fn(Role) -> Vec<Role>,
+    /// RG-616 : la couleur générale à prendre dans un thème créé avant cette section.
+    pub replaced_by: &'static [(Role, Role)],
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CustomTheme {
     /// RG-595 : le nom de son fichier, sans l'extension. Lui seul désigne un thème : deux thèmes peuvent
@@ -95,12 +123,24 @@ impl NativeTheme {
     /// Dans l'ordre de l'écran.
     pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::Dark2];
 
-    pub fn source(self) -> &'static str {
-        match self {
+    /// Les couleurs générales, puis celles de chaque outil (RG-627).
+    fn parts(self) -> impl Iterator<Item = &'static str> {
+        let general = match self {
             Self::Light => include_str!("../../themes/light.toml"),
             Self::Dark => include_str!("../../themes/dark.toml"),
             Self::Dark2 => include_str!("../../themes/dark-2.toml"),
-        }
+        };
+        let of_tools = tools::COLORS.into_iter().map(move |tool| match self {
+            Self::Light => tool.light,
+            Self::Dark => tool.dark,
+            Self::Dark2 => tool.dark_2,
+        });
+        std::iter::once(general).chain(of_tools)
+    }
+
+    /// Le thème entier, comme dans un fichier.
+    pub fn source(self) -> String {
+        self.parts().collect::<Vec<_>>().join("\n")
     }
 
     pub fn base(self) -> ThemeChoice {
@@ -110,13 +150,13 @@ impl NativeTheme {
         }
     }
 
-    /// Dans l'ordre de son fichier.
+    /// Dans l'ordre de ses fichiers.
     pub fn colors(self) -> Vec<(Role, Rgb)> {
-        colors_in(self.source())
+        self.parts().flat_map(colors_in).collect()
     }
 }
 
-/// Les couleurs d'un thème natif, qui peut venir d'un export : un commentaire peut suivre la valeur (RG-600).
+/// Une partie d'un thème natif peut venir d'un export : un commentaire peut suivre la valeur (RG-600).
 fn colors_in(source: &'static str) -> Vec<(Role, Rgb)> {
     let mut colors = Vec::new();
     let mut section = "";
@@ -222,23 +262,10 @@ impl CustomTheme {
             }
         }
         // RG-616 : un thème d'avant cette section garde l'aspect qu'il avait.
-        if !table.contains_key("accordion") {
-            for (key, model) in [
-                ("fill", "background"),
-                ("nested_fill", "surface"),
-                ("edge", "border"),
-            ] {
-                let find = |section, key| {
-                    let is_wanted = |(role, _): &&(Role, Rgb)| *role == Role { section, key };
-                    colors.iter().find(is_wanted).map(|(_, rgb)| *rgb)
-                };
-                let model = find("colors", model)?;
-                let wanted = Role {
-                    section: "accordion",
-                    key,
-                };
-                let color = colors.iter_mut().find(|(role, _)| *role == wanted);
-                color?.1 = model;
+        for (role, model) in tools::COLORS.iter().flat_map(|tool| tool.replaced_by) {
+            if !table.contains_key(role.section) {
+                let model = colors.iter().find(|(it, _)| it == model)?.1;
+                colors.iter_mut().find(|(it, _)| it == role)?.1 = model;
             }
         }
         Some(Self {

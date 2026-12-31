@@ -3,11 +3,7 @@
 
 use eframe::egui::{Id, Rect, Ui};
 
-use super::{
-    actions::Action,
-    encrypted_block::{MEMORY_PER_BYTE, too_long_message},
-    vault_colors,
-};
+use super::{actions::Action, encrypted_block::too_long_message, vault_colors};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
@@ -78,7 +74,7 @@ impl VaultTool {
                 bottom_messages(ui, self.has_clear_messages(), |ui| {
                     self.clear_messages(ui, texts, actions);
                 });
-                large_warning(ui, &self.clear, MEMORY_PER_BYTE, texts.fields());
+                large_warning(ui, &self.clear, None, texts.fields());
                 let options = Options {
                     access: if can_edit {
                         Access::Editable
@@ -106,7 +102,7 @@ impl VaultTool {
         if toggles {
             self.clear.toggle_lock();
         }
-        if clicks.apply(ui, &mut self.clear, id()) {
+        if clicks.apply(ui, &mut self.clear) {
             let text = self.with_line_ends(self.clear.text().to_owned());
             actions.push(Action::CopySecret(text));
         }

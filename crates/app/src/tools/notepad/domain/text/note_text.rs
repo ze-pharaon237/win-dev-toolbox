@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::{line::Line, line_kind::LineKind, visible_lines};
+use crate::core::spare_room;
 
 /// Un endroit du texte, en octets dans sa ligne.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -79,6 +80,11 @@ impl NoteText {
         self.bytes
     }
 
+    /// Ce que le texte occupe en mémoire, à peu près.
+    pub fn memory(&self) -> usize {
+        self.lines.iter().map(|line| line.memory()).sum()
+    }
+
     /// Avec les retours à la ligne.
     pub fn size(&self) -> usize {
         self.bytes + self.lines.len() - 1
@@ -119,7 +125,9 @@ impl NoteText {
                 .map(|(place, new)| std::mem::replace(place, new))
                 .collect()
         } else {
-            self.lines.splice(start..start + count, new).collect()
+            let old = self.lines.splice(start..start + count, new).collect();
+            spare_room::give_back(&mut self.lines);
+            old
         };
         self.characters -= characters(&old);
         self.bytes -= bytes(&old);

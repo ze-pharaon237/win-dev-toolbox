@@ -4,7 +4,12 @@
 use std::sync::Arc;
 
 use crate::{
-    core::{logger::Logger, settings::Settings},
+    core::{
+        logger::Logger,
+        settings::Settings,
+        theme_contrast::{LEAST, contrast},
+        themes::{NativeTheme, Role},
+    },
     system::folder::AppFolder,
 };
 
@@ -23,4 +28,24 @@ mod tool_window;
 /// Le journal de ce dossier, avec les réglages de départ.
 pub fn logger(folder: &AppFolder) -> Arc<Logger> {
     Arc::new(Logger::new(folder, &Settings::default()))
+}
+
+/// RG-40 : dans chaque thème natif, chacun de ces textes se lit sur chacun de ces fonds.
+pub fn assert_readable(texts: &[Role], backgrounds: &[Role]) {
+    for theme in NativeTheme::ALL {
+        let colors = theme.colors();
+        let find = |wanted: Role| {
+            let found = colors.iter().find(|(role, _)| *role == wanted);
+            found.map(|(_, rgb)| *rgb).expect("a color of the theme")
+        };
+        for text in texts {
+            for background in backgrounds {
+                let ratio = contrast(find(*text), find(*background));
+                assert!(
+                    ratio >= LEAST,
+                    "{theme:?}: {text:?} / {background:?}: {ratio:.2}"
+                );
+            }
+        }
+    }
 }

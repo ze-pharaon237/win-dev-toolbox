@@ -38,13 +38,13 @@ fn every_background_exists_in_a_theme() {
 #[test]
 fn a_text_like_its_background_is_reported() {
     let mut colors = NativeTheme::Dark.colors();
-    let surface = role("colors", "surface");
+    let surface = themes::SURFACE;
     for (role, rgb) in &mut colors {
         if *role == surface {
             *rgb = [255; 3];
         }
     }
-    let text = role("colors", "text");
+    let text = themes::TEXT;
     assert_eq!(hard_to_read_on(&colors, text), [surface]);
     assert!(hard_to_read_on(&colors, surface).is_empty());
 }

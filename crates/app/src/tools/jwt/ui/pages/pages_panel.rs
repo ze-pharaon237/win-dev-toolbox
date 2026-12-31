@@ -101,7 +101,7 @@ impl JwtTool {
     ) {
         match action {
             PageAction::New => {
-                self.close_page(ctx);
+                self.close_page();
                 self.add_page(texts);
             }
             // La page affichée se ferme quand la suivante s'ouvre.
@@ -128,7 +128,7 @@ impl JwtTool {
                 };
                 let name = texts.common().copy_name.replace("{name}", &entry.name);
                 // La copie part de ce qui est enregistré.
-                self.close_page(ctx);
+                self.close_page();
                 let keeps_all = self.keeps_all();
                 self.session
                     .duplicate(&mut self.worker, id, name, keeps_all);
@@ -146,7 +146,7 @@ impl JwtTool {
                 if entry.is_some_and(|entry| entry.is_pinned) {
                     self.confirmation = Some(Confirmation::DeletePage(id));
                 } else {
-                    self.delete_page(ctx, id);
+                    self.delete_page(id);
                 }
             }
             PageAction::TogglePanel => {
@@ -157,10 +157,10 @@ impl JwtTool {
         ctx.request_repaint();
     }
 
-    pub(in crate::tools::jwt::ui) fn delete_page(&mut self, ctx: &Context, id: PageId) {
+    pub(in crate::tools::jwt::ui) fn delete_page(&mut self, id: PageId) {
         if self.opened == Some(id) {
             // Rien n'est enregistré : la page disparaît.
-            self.empty_page(ctx);
+            self.empty_page();
             self.opened = None;
         }
         self.stash.remove(&id);

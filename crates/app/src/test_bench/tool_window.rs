@@ -3,12 +3,14 @@
 
 use std::{
     ops::{Deref, DerefMut},
+    sync::Arc,
     thread,
     time::Duration,
 };
 
 use eframe::egui::{
-    Context, Event, Modifiers, PointerButton, Pos2, Rect, Shape, Ui, Vec2, accesskit::Role, vec2,
+    Context, Event, Galley, Modifiers, PointerButton, Pos2, Rect, Shape, TextStyle, Ui, Vec2,
+    accesskit::Role, vec2,
 };
 use egui_kittest::{
     Harness, Node,
@@ -209,6 +211,36 @@ impl<T> ToolWindow<T> {
         for clipped in &self.harness.output().shapes {
             walk(&clipped.shape, &mut visit);
         }
+    }
+
+    /// Les rangées affichées d'un champ, de haut en bas : chacune est dessinée à part (RG-630). `text` est
+    /// celui du champ. S'il est trop long, seul son début se voit.
+    pub fn rows_of(&self, text: &str) -> Vec<Arc<Galley>> {
+        let font = TextStyle::Monospace.resolve(&self.harness.ctx.global_style());
+        let mut drawn = Vec::new();
+        self.each_shape(|shape| {
+            if let Shape::Text(shape) = shape
+                && !shape.galley.text().is_empty()
+                // Les numéros de ligne sont plus petits.
+                && shape.galley.job.sections[0].format.font_id == font
+            {
+                drawn.push(Arc::clone(&shape.galley));
+            }
+        });
+        // Un nom affiché ailleurs peut ressembler au début du texte : la plus longue suite est la bonne.
+        let runs = (0..drawn.len()).map(|start| {
+            let mut rest = text;
+            let mut rows = Vec::new();
+            for galley in &drawn[start..] {
+                let Some(after) = rest.strip_prefix(galley.text()) else {
+                    break;
+                };
+                rest = after.trim_start_matches(['\r', '\n']);
+                rows.push(Arc::clone(galley));
+            }
+            rows
+        });
+        runs.max_by_key(Vec::len).unwrap_or_default()
     }
 
     /// Tous les textes vraiment dessinés, bulles comprises.

@@ -191,7 +191,7 @@ Points faibles d'egui à traiter : l'aspect, seulement passable dans la démo, e
 - [x] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
 - [x] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
 - [x] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
-- [ ] Le budget de performance est de nouveau mesuré.
+- [x] Le budget de performance est de nouveau mesuré.
 - [ ] Je comprends le code produit et je peux y faire une petite modification seul.
 
 Le détail est dans la fiche [cadrage/01-fondations.md](cadrage/01-fondations.md).
@@ -311,3 +311,5 @@ Critères clés :
 | 2026-12-30 | Après la v1 : `yarn.lock` dans Trivy, thème réglable, échanges avec Teams | Finir d'abord l'interface |
 | 2026-12-31 | Un dossier par composant, et un dossier par famille de composants | Voir d'un coup d'œil ce qui va ensemble ([ADR 0054](adr/0054-un-dossier-par-composant.md)) |
 | 2026-12-31 | Thèmes personnalisés avant la v1. Remplace, pour le thème, la décision du 2026-12-30 | Le thème sombre est à revoir, autant faire les deux ensemble ([evol-0009](evol/evol-0009-themes-personnalises.md)) |
+| 2026-12-31 | Avant la v1 : voir et vider la mémoire, et les couleurs d'un outil dans son dossier. Après : un champ de texte ligne par ligne pour le JWT et Ansible Vault | Le champ est un gros chantier ([evol-0011](evol/evol-0011-memoire-liberable.md), [evol-0012](evol/evol-0012-couleurs-dans-les-outils.md), [evol-0013](evol/evol-0013-champ-ligne-par-ligne.md)) |
+| 2026-12-31 | Le champ de texte ligne par ligne passe avant la v1 | Même après la suppression d'un texte de 249 Ko, la RAM restait au-dessus de 100 Mo ([evol-0013](evol/evol-0013-champ-ligne-par-ligne.md), [ADR 0055](adr/0055-champ-de-texte-ligne-par-ligne.md)) |

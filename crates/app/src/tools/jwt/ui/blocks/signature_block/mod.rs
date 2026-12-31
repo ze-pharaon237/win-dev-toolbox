@@ -16,6 +16,7 @@ use crate::{
             },
         },
         texts::Texts,
+        themes,
         ui::actions::{Action, Copy},
     },
     ui::{
@@ -83,10 +84,11 @@ impl JwtTool {
         // Rien ne s'écrit dans un en-tête incorrect, ni dans un token chiffré (RG-101).
         let is_encrypted = self.kind == ContentKind::Encrypted;
         let can_choose = self.report.header.error.is_none() && !is_encrypted;
+        let color = theme::tool_color(ui.visuals(), themes::SIGNATURE);
         block::show(
             ui,
             area,
-            RichText::new(&texts.signature).color(theme::token(ui.visuals()).signature),
+            RichText::new(&texts.signature).color(color),
             |ui| {
                 chosen = algorithm_list::show(ui, texts, algorithm, can_choose);
                 if summary.is_some() {
@@ -146,7 +148,7 @@ impl JwtTool {
         } else {
             &mut self.secret
         };
-        if clicks.apply(ui, field, id) {
+        if clicks.apply(ui, field) {
             actions.push(Action::Copy(Copy::Secret));
         }
         if removes_key {

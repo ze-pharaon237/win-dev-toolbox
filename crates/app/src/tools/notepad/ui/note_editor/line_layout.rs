@@ -13,16 +13,19 @@ use super::{
     line_colors::LineColors,
     line_room::{Room, rooms},
 };
-use crate::tools::notepad::{
-    domain::{
-        editing::history::Splice,
-        text::{
-            line::Line,
-            note_text::{NoteText, Place},
-            outline,
+use crate::{
+    core::spare_room,
+    tools::notepad::{
+        domain::{
+            editing::history::Splice,
+            text::{
+                line::Line,
+                note_text::{NoteText, Place},
+                outline,
+            },
         },
+        ui::formatted_text,
     },
-    ui::formatted_text,
 };
 
 #[cfg(test)]
@@ -283,6 +286,7 @@ impl LineLayout {
             }
             untouched_end = untouched_end.min(self.lines.len() - start - added);
         }
+        spare_room::give_back(&mut self.lines);
         // Plusieurs modifications peuvent se suivre : seul l'état final compte.
         let last = self.lines.len() - untouched_end;
         for index in first..last {
@@ -490,6 +494,7 @@ impl LineLayout {
             top += f64::from(laid.whole_height());
         }
         self.tops.push(top);
+        spare_room::give_back(&mut self.tops);
     }
 
     /// La hauteur de toute la note, en partie estimée.

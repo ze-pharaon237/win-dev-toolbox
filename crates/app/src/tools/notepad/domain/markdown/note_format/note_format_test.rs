@@ -306,3 +306,18 @@ fn the_two_older_titles_become_h1_and_h2() {
     let expected = "<s:h1>un</s> <s:h2>deux</s> <s:small>trois</s>\n";
     assert_eq!(body(&write_clear(&note)), expected);
 }
+
+// fix-0017 : le temps d'écriture suit la taille du bloc de code, et non son carré.
+#[test]
+fn a_huge_code_block_is_written_quickly() {
+    let code = "  \"id\": 1,\n".repeat(150_000);
+    let source = format!("avant\n```json\n{code}```\naprès");
+    let lines = crate::tools::notepad::domain::written_test::lines(&source);
+    let mut out = String::new();
+    let begun = std::time::Instant::now();
+    write_lines(&mut out, &lines);
+    let elapsed = begun.elapsed();
+    assert_eq!(out.trim_end(), source);
+    // Quelques millisecondes en temps normal : la marge couvre un PC très chargé.
+    assert!(elapsed.as_secs() < 2, "{elapsed:?}");
+}

@@ -422,3 +422,24 @@ fn every_message_leaves_room_for_the_fields() {
         }
     }
 }
+
+// RG-621, RG-622 : les champs restent, et `Ctrl` + `Z` ne ramène rien. Les mots de passe aussi sont oubliés.
+#[test]
+fn clearing_the_undo_history_changes_no_text() {
+    let mut bench = Bench::new();
+    let bytes = |bench: &Bench| bench.tool().kept_data(Language::French)[0].bytes;
+    assert_eq!(bytes(&bench), 0);
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste("Clair", "un");
+    bench.paste_over("Clair", "deux");
+    assert!(bytes(&bench) > 0);
+    let key = crate::core::kept_data::UNDO_HISTORY;
+    bench.harness.state_mut().forget(key);
+    bench.settle();
+    assert_eq!(bytes(&bench), 0);
+    let harness = &mut bench.harness;
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Z);
+    bench.settle();
+    assert_eq!(bench.clear(), "deux");
+    assert_eq!(bench.tool().password.text(), PASSWORD);
+}

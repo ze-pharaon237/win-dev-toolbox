@@ -382,7 +382,9 @@ fn a_secret_is_hidden_until_i_ask() {
     assert!(!bench.shows(SECRET));
     assert_eq!(bench.copy("Copier : Signature").as_deref(), Some(SECRET));
     bench.click("Afficher le secret");
-    assert!(bench.shows(SECRET));
+    let rows = bench.harness.rows_of(SECRET);
+    let rows: Vec<_> = rows.iter().map(|row| row.text()).collect();
+    assert_eq!(rows.concat(), SECRET);
     bench.click("Masquer le secret");
     assert!(!bench.shows(SECRET));
 

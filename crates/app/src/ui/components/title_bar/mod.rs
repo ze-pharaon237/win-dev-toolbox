@@ -14,6 +14,7 @@ use {
     window_buttons::toggle_maximized,
 };
 
+mod memory_button;
 pub mod title_bar_button;
 pub mod window_buttons;
 
@@ -23,13 +24,13 @@ mod title_bar_test;
 
 /// RG-63 : largeur toujours laissée vide, pour attraper la fenêtre.
 const DRAG_WIDTH: f32 = 100.0;
-/// À droite : la cloche, Réglages, puis réduire, agrandir et fermer.
-const RIGHT_BUTTONS: f32 = 5.0;
+/// À droite : Mémoire, la cloche, Réglages, puis réduire, agrandir et fermer.
+const RIGHT_BUTTONS: f32 = 6.0;
 
 pub fn show(
     ui: &mut Ui,
     view: &mut View,
-    tools: &[Box<dyn Tool>],
+    tools: &mut [Box<dyn Tool>],
     notifications: &Notifications,
     language: Language,
 ) {
@@ -63,7 +64,7 @@ fn move_window(ui: &mut Ui) {
 fn content(
     ui: &mut Ui,
     view: &mut View,
-    tools: &[Box<dyn Tool>],
+    tools: &mut [Box<dyn Tool>],
     notifications: &Notifications,
     language: Language,
 ) {
@@ -106,6 +107,7 @@ fn content(
     }
 
     ui.add_space((ui.available_width() - right).max(0.0));
+    memory_button::show(ui, tools, language);
     if let Some(tool) = notification_bell::show(ui, notifications, language) {
         *view = View::Tool(tool);
     }

@@ -25,10 +25,6 @@ use crate::{
 pub mod form_button;
 pub mod name_row;
 
-/// RG-125 : RAM prise par un gros texte modifiable. Un vault a des lignes courtes, comme un JSON mis en
-/// forme : c'est la mesure faite pour le JWT.
-pub(super) const MEMORY_PER_BYTE: usize = 260;
-
 /// Un message ne cite pas plus de lignes.
 const SHOWN_LINES: usize = 5;
 
@@ -75,7 +71,7 @@ impl VaultTool {
                 bottom_messages(ui, self.has_messages(), |ui| {
                     self.encrypted_messages(ui, texts, actions);
                 });
-                large_warning(ui, &self.encrypted, MEMORY_PER_BYTE, texts.fields());
+                large_warning(ui, &self.encrypted, None, texts.fields());
                 let limit = self.settings.encrypted_limit();
                 let options = Options {
                     is_bare: true,
@@ -102,7 +98,7 @@ impl VaultTool {
         if toggles {
             self.encrypted.toggle_lock();
         }
-        if clicks.apply(ui, &mut self.encrypted, id()) {
+        if clicks.apply(ui, &mut self.encrypted) {
             actions.push(Action::CopyEncrypted);
         }
     }

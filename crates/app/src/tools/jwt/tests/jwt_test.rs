@@ -40,6 +40,8 @@ mod key;
 mod layout;
 #[path = "jwt_linked_test.rs"]
 mod linked;
+#[path = "jwt_memory_test.rs"]
+mod memory;
 #[path = "jwt_pages_test.rs"]
 mod pages;
 
@@ -602,7 +604,7 @@ fn a_large_text_is_read_only_until_i_unlock_it() {
         length(bench) - before
     };
     for name in ["Contenu", "Token"] {
-        assert!(bench.shows("peut ralentir l'application"));
+        assert!(bench.shows("Le cadenas le rend modifiable"));
         assert_eq!(type_a_letter(&mut bench, name), 0, "{name}");
         bench.click(&format!("{LOCKED} : {name}"));
         assert_eq!(type_a_letter(&mut bench, name), 1, "{name}");
@@ -626,6 +628,29 @@ fn a_large_text_is_read_only_until_i_unlock_it() {
     assert_eq!(bench.copy("Copier : Token"), Some(other));
     bench.paste("Token", &token);
     assert_eq!(bench.tool().token.text(), token);
+}
+
+// fix-0016 : la taille du texte collé, et pas seulement celle du texte mis en forme.
+#[test]
+fn a_large_text_gives_its_size_before_formatting() {
+    let mut bench = Bench::new();
+    let json = big_json(LOCKED_SIZE);
+    bench.paste("Contenu", &json);
+    let shown = bench.tool().content.text().len();
+    assert!(shown > json.len());
+    let kilobytes = |size: usize| size / 1024;
+    let sizes = format!(
+        "Ce texte fait {} Ko, et {} Ko une fois mis en forme.",
+        kilobytes(json.len()),
+        kilobytes(shown)
+    );
+    assert!(bench.shows(&sizes), "{sizes}");
+
+    // Un texte qui n'est pas du JSON n'est pas mis en forme : une seule taille.
+    let text = "x".repeat(LOCKED_SIZE);
+    bench.paste("Contenu", &text);
+    let size = format!("Ce texte fait {} Ko. Il s'ouvre", kilobytes(text.len()));
+    assert!(bench.shows(&size), "{size}");
 }
 
 // RG-155 : un numéro par ligne du texte, devant elle, même quand elle est coupée à l'écran.
@@ -799,15 +824,7 @@ fn clearing_the_page_leaves_nothing() {
 fn selecting_past_the_edge_scrolls() {
     let mut bench = Bench::new();
     bench.paste("Contenu", &big_json(4 * 1024));
-    let selected = |bench: &Bench| {
-        let id = egui::Id::unique("jwt_content");
-        let state = egui::TextEdit::load_state(&bench.harness.ctx, id);
-        let range = state.and_then(|state| state.cursor.char_range());
-        range.map_or(0, |range| {
-            let range = range.as_sorted_char_range();
-            range.end.0 - range.start.0
-        })
-    };
+    let selected = |bench: &Bench| bench.tool().content.selected().len();
     let top = |bench: &Bench| bench.area("Contenu").top();
     bench
         .harness

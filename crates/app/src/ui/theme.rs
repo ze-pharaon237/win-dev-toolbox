@@ -2,6 +2,7 @@
 
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeMap,
     sync::LazyLock,
 };
 
@@ -11,7 +12,7 @@ use serde::{Deserialize, Deserializer, de::Error as _};
 use crate::core::{
     code_colors::CodeToken,
     settings::ThemeChoice,
-    themes::{NativeTheme, Rgb, SCHEMA},
+    themes::{NativeTheme, Rgb, Role, SCHEMA},
 };
 
 #[cfg(test)]
@@ -37,7 +38,6 @@ enum Base {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Theme {
     schema: u32,
     // Lu par `core::themes`, affiché dans les Réglages.
@@ -45,81 +45,14 @@ struct Theme {
     name: String,
     base: Base,
     colors: Colors,
-    text_colors: TextColors,
-    highlights: Highlights,
-    code: Code,
-    accordion: Accordion,
     syntax: Syntax,
-    token: Token,
-    vault: Vault,
-    severity: SeverityColors,
-    trivy: TrivyColors,
+    /// RG-627 : toutes les autres sections, chacune à un outil.
+    #[serde(flatten)]
+    tools: BTreeMap<String, BTreeMap<String, HexColor>>,
 }
 
-/// RG-608 : les autres couleurs de Trivy.
 #[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TrivyColors {
-    #[serde(deserialize_with = "hex_color")]
-    pub fixed_version: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub fixed_fill: Color32,
-    /// RG-553 : ce que la recherche surligne.
-    #[serde(deserialize_with = "hex_color")]
-    pub found: Color32,
-}
-
-/// RG-331 : les couleurs d'un texte mis en forme.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TextColors {
-    #[serde(deserialize_with = "hex_color")]
-    pub red: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub orange: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub green: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub blue: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub gray: Color32,
-}
-
-/// RG-331 : les surlignages, derrière un texte.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Highlights {
-    #[serde(deserialize_with = "hex_color")]
-    pub yellow: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub green: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub blue: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub red: Color32,
-}
-
-/// RG-329 : le cadre du code dans le texte.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Code {
-    #[serde(deserialize_with = "hex_color")]
-    pub fill: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub edge: Color32,
-}
-
-/// RG-616 : le cadre d'un accordéon. Dans un autre accordéon, il prend le second fond, puis ils alternent.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Accordion {
-    #[serde(deserialize_with = "hex_color")]
-    pub fill: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub nested_fill: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub edge: Color32,
-}
+struct HexColor(#[serde(deserialize_with = "hex_color")] Color32);
 
 /// RG-343 : la coloration d'un bloc de code.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -140,49 +73,6 @@ pub struct Syntax {
     /// Un type ou une classe.
     #[serde(deserialize_with = "hex_color")]
     pub kind: Color32,
-}
-
-/// RG-504 : les trois parties d'un token.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Token {
-    #[serde(deserialize_with = "hex_color")]
-    pub header: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub content: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub signature: Color32,
-}
-
-/// RG-541 : un vault dans un YAML.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Vault {
-    /// Sa première ligne, `$ANSIBLE_VAULT;…`.
-    #[serde(deserialize_with = "hex_color")]
-    pub header: Color32,
-}
-
-/// RG-551 : les gravités d'une vulnérabilité. Un trait n'est pas un texte : il peut être plus vif.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SeverityColors {
-    #[serde(deserialize_with = "hex_color")]
-    pub critical: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub high: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub medium: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub low: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub critical_mark: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub high_mark: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub medium_mark: Color32,
-    #[serde(deserialize_with = "hex_color")]
-    pub low_mark: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -231,7 +121,7 @@ fn parse(source: &str) -> Result<Theme, toml::de::Error> {
 
 /// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.
 fn built_in(theme: NativeTheme) -> Theme {
-    parse(theme.source()).expect("built-in theme file is valid")
+    parse(&theme.source()).expect("built-in theme file is valid")
 }
 
 /// Donne les deux thèmes à egui.
@@ -300,35 +190,15 @@ pub fn line_number(visuals: &Visuals) -> Color32 {
     weak.lerp_to_gamma(visuals.window_fill, fading)
 }
 
-/// RG-583 : dans un bloc de code.
-pub fn block_line_number(visuals: &Visuals) -> Color32 {
+/// RG-583 : dans un bloc de code, qui a ce fond.
+pub fn block_line_number(visuals: &Visuals, fill: Color32) -> Color32 {
     let weak = visuals.weak_text_color();
-    weak.lerp_to_gamma(code(visuals).fill, 0.5)
+    weak.lerp_to_gamma(fill, 0.5)
 }
 
 /// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
 pub fn success(visuals: &Visuals) -> Color32 {
     shown(visuals, |theme| theme.colors.success)
-}
-
-/// RG-331
-pub fn text_colors(visuals: &Visuals) -> TextColors {
-    shown(visuals, |theme| theme.text_colors)
-}
-
-/// RG-331
-pub fn highlights(visuals: &Visuals) -> Highlights {
-    shown(visuals, |theme| theme.highlights)
-}
-
-/// RG-329
-pub fn code(visuals: &Visuals) -> Code {
-    shown(visuals, |theme| theme.code)
-}
-
-/// RG-616
-pub fn accordion(visuals: &Visuals) -> Accordion {
-    shown(visuals, |theme| theme.accordion)
 }
 
 /// RG-343
@@ -351,24 +221,15 @@ pub fn syntax_color(visuals: &Visuals, token: CodeToken) -> Color32 {
     }
 }
 
-/// RG-504
-pub fn token(visuals: &Visuals) -> Token {
-    shown(visuals, |theme| theme.token)
-}
-
-/// RG-541
-pub fn vault(visuals: &Visuals) -> Vault {
-    shown(visuals, |theme| theme.vault)
-}
-
-/// RG-551
-pub fn severity(visuals: &Visuals) -> SeverityColors {
-    shown(visuals, |theme| theme.severity)
-}
-
-/// RG-608
-pub fn trivy(visuals: &Visuals) -> TrivyColors {
-    shown(visuals, |theme| theme.trivy)
+/// RG-627 : une couleur d'un outil, donnée par son rôle dans le dossier de cet outil.
+pub fn tool_color(visuals: &Visuals, role: Role) -> Color32 {
+    let found = shown(visuals, |theme| {
+        let color = theme.tools.get(role.section)?.get(role.key);
+        color.map(|HexColor(color)| *color)
+    });
+    // Un thème affiché a toutes ses couleurs : seule une faute de frappe dans un rôle arrive ici.
+    debug_assert!(found.is_some(), "{role:?} is in no theme");
+    found.unwrap_or_else(|| visuals.text_color())
 }
 
 /// Une couleur ou un groupe du thème affiché.

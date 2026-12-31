@@ -250,8 +250,8 @@ fn a_tool_color_is_only_used_by_its_tool() {
     let colors = |harness: &Harness<'_, App>| {
         let visuals = &harness.ctx.global_style().visuals;
         (
-            theme::highlights(visuals).yellow,
-            theme::trivy(visuals).found,
+            theme::tool_color(visuals, tools::notepad::themes::YELLOW_MARK),
+            theme::tool_color(visuals, tools::trivy::themes::FOUND),
         )
     };
     let (yellow, found) = colors(&harness);

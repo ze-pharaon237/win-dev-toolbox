@@ -171,6 +171,11 @@ impl History {
     pub fn memory(&self) -> usize {
         self.memory
     }
+
+    /// RG-621 : ce que l'historique occupe, à peu près. 0 s'il n'y a rien à annuler ni à rétablir.
+    pub fn occupied(&self) -> usize {
+        self.memory + (self.undo.len() + self.redo.len()) * size_of::<Step>()
+    }
 }
 
 fn memory(lines: &Lines) -> usize {

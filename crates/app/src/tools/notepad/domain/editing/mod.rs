@@ -114,6 +114,15 @@ impl Editing {
         }
     }
 
+    pub fn undo_memory(&self) -> usize {
+        self.history.occupied()
+    }
+
+    /// RG-622 : la note ne change pas, mais rien de ce qui est déjà fait ne s'annule plus.
+    pub fn forget_undo(&mut self) {
+        self.history = History::default();
+    }
+
     /// RG-420 : la note quitte la mémoire, mais pas son historique.
     pub fn into_history(self) -> History {
         self.history

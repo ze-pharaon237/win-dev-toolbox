@@ -26,8 +26,9 @@ use crate::{
             text::{code_indent::CodeIndent, note_text::Place, outline},
         },
         texts::Texts,
+        themes,
     },
-    ui::{components::text_field::line_numbers, style},
+    ui::{components::text_field::line_numbers, style, theme},
 };
 use {
     line_buttons::{HeldMove, LineAction, LineButtons},
@@ -603,6 +604,7 @@ fn paint_code_numbers(
             continue;
         };
         let row = row.rect().translate(frame.text.min.to_vec2() + piece.text);
-        line_numbers::show_small_number(ui, visible, row, line - first + 1);
+        let fill = theme::tool_color(ui.visuals(), themes::CODE_FILL);
+        line_numbers::show_small_number(ui, visible, row, line - first + 1, fill);
     }
 }

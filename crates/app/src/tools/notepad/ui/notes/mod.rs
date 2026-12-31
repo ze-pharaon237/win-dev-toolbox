@@ -1,6 +1,7 @@
 //! La liste des notes, ses lignes et la corbeille.
 
 pub mod confirmation;
+mod kept_data;
 pub mod memory_band;
 pub mod note_actions;
 pub mod note_menu;

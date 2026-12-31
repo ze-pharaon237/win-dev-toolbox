@@ -3,11 +3,13 @@
 use std::sync::Arc;
 
 use super::{Editing, Selection};
-use crate::tools::notepad::domain::text::{
-    letters,
-    line::{Address, Line},
-    links::{self, Link},
-    note_text::Place,
+use crate::{
+    core::letters,
+    tools::notepad::domain::text::{
+        line::{Address, Line},
+        links::{self, Link},
+        note_text::Place,
+    },
 };
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ use eframe::egui::{Frame, Margin, Panel, ScrollArea, Ui};
 
 use super::message;
 use crate::{
-    core::i18n::{FieldTexts, MEGABYTE},
+    core::i18n::FieldTexts,
     ui::components::text_field::{TextField, line_height},
 };
 
@@ -18,22 +18,27 @@ fn room_for_messages(ui: &Ui, gap: f32) -> f32 {
     (ui.available_height() - line_height(ui) - gap).max(0.0)
 }
 
-/// RG-125 : au-dessus d'un gros texte, ce que coûte sa modification. Le choix est au cadenas. Rend sa
-/// hauteur en entier, même s'il défile.
+/// RG-125 : au-dessus d'un gros texte, pourquoi il s'ouvre en lecture seule. Le choix est au cadenas. Rend sa
+/// hauteur en entier, même s'il défile. fix-0016 : `compact_size` est la taille sans la mise en forme, si
+/// l'outil la connaît.
 pub fn large_warning(
     ui: &mut Ui,
     field: &TextField,
-    memory_per_byte: usize,
+    compact_size: Option<usize>,
     texts: &FieldTexts,
 ) -> f32 {
     if !field.is_large() {
         return 0.0;
     }
     let size = field.text().len();
-    // Arrondi à 10 Mo : ce n'est qu'une estimation.
-    let step = 10 * MEGABYTE;
-    let memory = (size * memory_per_byte).div_ceil(step) * step;
-    let text = texts.large.replace("{size}", &texts.size(size));
+    let size_name = texts.size(size);
+    let compact = compact_size.map(|size| texts.size(size));
+    // Deux tailles qui s'écrivent pareil n'apprennent rien.
+    let text = match compact.filter(|compact| *compact != size_name) {
+        Some(compact) => texts.large_formatted.replace("{compact}", &compact),
+        None => texts.large.clone(),
+    };
+    let text = text.replace("{size}", &size_name);
     // RG-138 : les messages du bas sont déjà placés.
     let gap = ui.spacing().item_spacing.y;
     let room = room_for_messages(ui, gap);
@@ -43,7 +48,7 @@ pub fn large_warning(
         .min_scrolled_height(0.0)
         .max_height(room)
         .show(ui, |ui| {
-            message::warning(ui, &text.replace("{memory}", &texts.size(memory)));
+            message::warning(ui, &text);
         });
     warning.content_size.y + gap
 }

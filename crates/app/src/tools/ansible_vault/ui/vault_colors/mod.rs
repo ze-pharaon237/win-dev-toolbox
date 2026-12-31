@@ -4,7 +4,7 @@ use eframe::egui::Visuals;
 
 use crate::{
     core::code_colors::CodeToken,
-    tools::ansible_vault::domain::vault::pasted_text::MARKER,
+    tools::ansible_vault::{domain::vault::pasted_text::MARKER, themes},
     ui::{
         components::text_field::{Colors, Pieces},
         theme::{self, Color},
@@ -44,7 +44,7 @@ fn whole_value(visuals: &Visuals, text: &str) -> Pieces {
 fn vault_line(visuals: &Visuals, line: &str, above: Option<Color>) -> Option<Color> {
     let line = line.trim();
     if line.starts_with(MARKER) {
-        return Some(theme::vault(visuals).header);
+        return Some(theme::tool_color(visuals, themes::HEADER));
     }
     let is_digits = !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_hexdigit());
     (above.is_some() && is_digits).then(|| visuals.weak_text_color())

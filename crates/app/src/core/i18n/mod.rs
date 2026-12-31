@@ -76,6 +76,7 @@ pub struct Texts {
     pub theme_colors: ColorTexts,
     pub notices: NoticeTexts,
     pub notifications: NotificationTexts,
+    pub memory: MemoryTexts,
     pub closing: ClosingTexts,
     pub update_failures: UpdateFailureTexts,
     pub fields: FieldTexts,
@@ -94,6 +95,23 @@ pub struct BarTexts {
     pub minimize: String,
     pub maximize: String,
     pub restore: String,
+}
+
+/// RG-620 à RG-623
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryTexts {
+    pub title: String,
+    /// Au survol du bouton.
+    pub help: String,
+    pub clear: String,
+    pub clear_all: String,
+    /// Pour un lecteur d'écran. `{tool}` et `{name}` sont remplacés par l'outil et la donnée.
+    pub clear_one: String,
+    pub none: String,
+    /// La même donnée dans plusieurs outils.
+    pub undo_history: String,
+    pub undo_history_loss: String,
 }
 
 #[derive(Deserialize)]

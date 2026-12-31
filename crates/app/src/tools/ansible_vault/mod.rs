@@ -10,6 +10,7 @@ use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{
         i18n::{ColorTexts, Language},
+        kept_data::{self, KeptData},
         logger::Logger,
         tool_settings::ToolSettings,
         worker::Worker,
@@ -31,6 +32,7 @@ use {
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 #[cfg(test)]
@@ -164,6 +166,30 @@ impl VaultTool {
         }
     }
 
+    fn fields(&self) -> impl Iterator<Item = &TextField> {
+        let fields = [
+            &self.encrypted,
+            &self.password,
+            &self.clear,
+            &self.name,
+            &self.clear_yaml,
+        ];
+        let passwords = self.label_passwords.iter().map(|row| &row.field);
+        fields.into_iter().chain(passwords)
+    }
+
+    fn fields_mut(&mut self) -> impl Iterator<Item = &mut TextField> {
+        let fields = [
+            &mut self.encrypted,
+            &mut self.password,
+            &mut self.clear,
+            &mut self.name,
+            &mut self.clear_yaml,
+        ];
+        let passwords = self.label_passwords.iter_mut().map(|row| &mut row.field);
+        fields.into_iter().chain(passwords)
+    }
+
     /// RG-198, RG-218
     fn copy_secret(&mut self, ui: &Ui, text: String) {
         self.is_copy_ordinary = !(self.copy_private)(&text);
@@ -203,11 +229,22 @@ impl Tool for VaultTool {
 
     /// RG-147, RG-197, RG-210 : le calcul est abandonné, et le contenu reste, en mémoire ou dans le
     /// cache.
-    fn hidden(&mut self, ctx: &Context) {
+    fn hidden(&mut self, _ctx: &Context) {
         if self.is_waiting() {
             self.abandon();
         }
-        self.go_away(ctx);
+        self.go_away();
+    }
+
+    fn kept_data(&self, language: Language) -> Vec<KeptData> {
+        let bytes = self.fields().map(TextField::undo_memory);
+        vec![kept_data::undo_history(language, bytes.sum())]
+    }
+
+    fn forget(&mut self, key: &'static str) {
+        if key == kept_data::UNDO_HISTORY {
+            self.fields_mut().for_each(TextField::forget_undo);
+        }
     }
 
     fn settings_name(&self) -> Option<&'static str> {

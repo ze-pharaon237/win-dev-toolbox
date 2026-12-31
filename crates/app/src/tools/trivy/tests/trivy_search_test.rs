@@ -6,7 +6,10 @@ use eframe::egui::{Event as Input, Key, Modifiers, Shape, accesskit::Role, vec2}
 use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::{Bench, trivy_detail_test::report};
-use crate::{tools::trivy::Texts, ui::theme};
+use crate::{
+    tools::trivy::{Texts, themes},
+    ui::theme,
+};
 
 const TOMCAT: &str = "Critique  tomcat  1 sans correctif  10.1.1 ->  10.1.10  1 CVE";
 
@@ -34,7 +37,7 @@ impl Bench {
 
     /// Combien de fonds de cette couleur sont derrière le texte du détail.
     fn highlights(&self) -> usize {
-        let mark = theme::highlights(&self.harness.ctx.global_style().visuals).yellow;
+        let mark = theme::tool_color(&self.harness.ctx.global_style().visuals, themes::FOUND);
         let shapes = self.harness.output().shapes.iter();
         let galleys = shapes.filter_map(|shape| match &shape.shape {
             Shape::Text(text) => Some(&text.galley),

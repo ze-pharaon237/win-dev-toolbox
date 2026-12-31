@@ -1,6 +1,6 @@
 //! Les boutons communs aux blocs : copier, coller et le cadenas (RG-139, RG-150, RG-152, RG-153).
 
-use eframe::egui::{Id, Ui};
+use eframe::egui::Ui;
 use egui_phosphor::regular as icons;
 
 use super::icon_button;
@@ -32,9 +32,9 @@ impl Clicks {
     }
 
     /// Colle dans le champ si c'est demandé. Rend vrai s'il faut copier le bloc.
-    pub fn apply(&self, ui: &Ui, field: &mut TextField, id: Id) -> bool {
+    pub fn apply(&self, ui: &Ui, field: &mut TextField) -> bool {
         if self.paste {
-            field.ask_replacement(ui, id);
+            field.ask_replacement(ui);
         }
         self.copy
     }

@@ -101,3 +101,73 @@ fn an_unsaved_note_stays_or_rests_in_its_backup() {
         assert!(file(&folder, 1).ends_with("\npremiere\n"));
     }
 }
+
+fn kept(bench: &Bench) -> [usize; 2] {
+    let data = bench.harness.state().kept_data(Language::French);
+    let bytes: Vec<_> = data.iter().map(|data| data.bytes).collect();
+    bytes.try_into().expect("two kinds of data")
+}
+
+fn forget(bench: &mut Bench, index: usize) {
+    let key = bench.harness.state().kept_data(Language::French)[index].key;
+    bench.harness.state_mut().forget(key);
+    bench.settle();
+}
+
+// RG-621, RG-622 : les notes enregistrées quittent la mémoire et reviennent telles quelles, avec leur
+// historique tant qu'il n'est pas vidé.
+#[test]
+fn hidden_notes_can_leave_the_memory() {
+    let folder = TestFolder::new();
+    let mut bench = with_notes(&folder, &["un", "deux", "trois"]);
+    bench.harness.run_steps(seconds(2.5));
+    bench.settle();
+    assert_eq!(loaded(&bench), [1, 2, 3]);
+    let [notes, history] = kept(&bench);
+    assert!(notes >= "undeux".len() && history > 0);
+    forget(&mut bench, 0);
+    assert_eq!((loaded(&bench), kept(&bench)[0]), (vec![3], 0));
+    assert_eq!(bench.text(), "trois");
+    let place = bench.tab("Note 1");
+    bench.click_at(place);
+    bench.settle();
+    assert_eq!(bench.text(), "un");
+    bench.press(CTRL, Key::Z);
+    assert_eq!(bench.text(), "");
+    bench.press(CTRL, Key::Y);
+
+    // L'historique, celui des notes hors de la mémoire compris.
+    forget(&mut bench, 1);
+    assert_eq!(kept(&bench)[1], 0);
+    for (name, text) in [("Note 1", "un"), ("Note 2", "deux"), ("Note 3", "trois")] {
+        let place = bench.tab(name);
+        bench.click_at(place);
+        bench.settle();
+        bench.press(CTRL, Key::Z);
+        assert_eq!(bench.text(), text);
+    }
+    bench.type_text("!");
+    bench.press(CTRL, Key::Z);
+    assert_eq!(bench.text(), "trois");
+}
+
+// RG-622 : avec l'enregistrement manuel, une note non enregistrée reste en mémoire et n'est pas proposée.
+#[test]
+fn an_unsaved_note_is_never_offered() {
+    let folder = TestFolder::new();
+    let mut bench = reopen(&folder);
+    bench.harness.state_mut().settings.saves_notes = false;
+    for text in ["premiere", "deuxieme"] {
+        bench.click("Nouvelle note");
+        bench.paste(text);
+    }
+    bench.harness.run_steps(seconds(3.0));
+    bench.settle();
+    assert_eq!(kept(&bench)[0], 0);
+    forget(&mut bench, 0);
+    forget(&mut bench, 1);
+    assert_eq!(loaded(&bench), [1, 2]);
+    let place = bench.tab("Note 1");
+    bench.click_at(place);
+    assert_eq!(bench.text(), "premiere");
+}

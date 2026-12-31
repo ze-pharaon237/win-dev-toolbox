@@ -11,16 +11,6 @@ fn bench(width: f32) -> Bench {
     bench
 }
 
-/// Le nombre de rangées à l'écran du champ qui contient `text`.
-fn rows(bench: &Bench, text: &str) -> usize {
-    let shapes = &bench.harness.output().shapes;
-    let mut fields = shapes.iter().filter_map(|clipped| match &clipped.shape {
-        Shape::Text(shown) if shown.galley.text() == text => Some(shown.galley.rows.len()),
-        _ => None,
-    });
-    fields.next().expect("a field")
-}
-
 // RG-511, RG-549 : une ligne si tout tient, sinon deux. Le mot de passe suit l'état, puis vient l'étiquette.
 #[test]
 fn the_bar_has_one_line_or_two() {
@@ -106,7 +96,9 @@ fn a_vault_is_never_wrapped() {
         bench.harness.state_mut().columns = page::columns(&Default::default()).with_size(Some(100));
         for vault in [FILE, NAMED] {
             bench.paste_over("Chiffré", vault);
-            assert_eq!(rows(&bench, vault), vault.split('\n').count());
+            let rows = bench.harness.rows_of(vault);
+            let rows: Vec<_> = rows.iter().map(|row| row.text()).collect();
+            assert_eq!(rows, vault.lines().collect::<Vec<_>>());
         }
         // Le cadenas est au bout de la carte. Un champ qui défile en largeur la dépasse.
         let lock = "Modifiable. Cliquer pour passer en lecture seule. : Chiffré";
@@ -169,7 +161,7 @@ fn a_locked_vault_is_never_wrapped() {
         });
         colors.next()
     };
-    let expected = theme::vault(&bench.harness.ctx.global_style().visuals).header;
+    let expected = theme::tool_color(&bench.harness.ctx.global_style().visuals, themes::HEADER);
     assert_eq!(header(&bench), Some(expected));
     bench.click("Modifiable. Cliquer pour passer en lecture seule. : Chiffré");
     assert_eq!(header(&bench), Some(expected));

@@ -16,7 +16,7 @@ impl JwtTool {
         let (name, help) = (&texts.history, &texts.history_help);
         match choices(ui, name, help, self.settings.has_history, states) {
             Some(true) => self.settings.has_history = true,
-            Some(false) if self.settings.has_history => self.ask_to_disable_history(ui),
+            Some(false) if self.settings.has_history => self.ask_to_disable_history(),
             _ => {}
         }
 
@@ -36,7 +36,7 @@ impl JwtTool {
         let (name, help) = (&texts.keep_secrets, &texts.keep_secrets_help);
         let keeps_secrets = choices(ui, name, help, self.settings.keep_secrets, states);
         if let Some(keeps_secrets) = keeps_secrets.filter(|it| *it != self.settings.keep_secrets) {
-            self.close_page(ui.ctx());
+            self.close_page();
             self.settings.keep_secrets = keeps_secrets;
             let keeps_all = self.keeps_all();
             self.session.open_now(&mut self.worker, keeps_all);
@@ -56,8 +56,8 @@ impl JwtTool {
     }
 
     /// RG-120 : une confirmation, s'il y a quelque chose à supprimer.
-    fn ask_to_disable_history(&mut self, ui: &Ui) {
-        self.close_page(ui.ctx());
+    fn ask_to_disable_history(&mut self) {
+        self.close_page();
         let keeps_all = self.keeps_all();
         self.session.open_now(&mut self.worker, keeps_all);
         let list = &self.session.list;
@@ -65,7 +65,7 @@ impl JwtTool {
         if list.iter().len() > 1 || has_old_tokens {
             self.confirmation = Some(Confirmation::DisableHistory);
         } else {
-            self.disable_history(ui.ctx());
+            self.disable_history();
         }
     }
 }

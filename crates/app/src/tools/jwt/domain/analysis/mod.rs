@@ -110,6 +110,8 @@ pub struct Field {
     /// RG-71
     pub duplicate: Option<(usize, usize)>,
     pub dates: Vec<DateMark>,
+    /// fix-0016 : sa taille sans la mise en forme, celle qu'il a dans le token. Vide si ce n'est pas du JSON.
+    pub compact_size: Option<usize>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -343,6 +345,7 @@ pub fn describe(
     Ok(Field {
         error,
         duplicate: findings.duplicate,
+        compact_size: Some(findings.compact_size),
         dates: findings.members.into_iter().map(DateMark::from).collect(),
         text: format.then_some(text),
     })

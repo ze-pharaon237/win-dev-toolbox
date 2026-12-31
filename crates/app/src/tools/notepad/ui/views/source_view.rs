@@ -67,6 +67,14 @@ impl SourceView {
         }
     }
 
+    pub(in crate::tools::notepad::ui) fn editing(&self) -> &Editing {
+        &self.editing
+    }
+
+    pub(in crate::tools::notepad::ui) fn forget_undo(&mut self) {
+        self.editing.forget_undo();
+    }
+
     /// Ce qui y est écrit. Les lignes sont partagées, pas recopiées.
     pub fn source(&self) -> Source {
         Source {

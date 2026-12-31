@@ -37,13 +37,32 @@ fn an_exported_theme_can_be_imported() {
         (theme.base, &theme.colors)
     );
     for native in NativeTheme::ALL {
-        let imported = read(native.source()).expect("a valid theme");
+        let imported = read(&native.source()).expect("a valid theme");
         assert_eq!(imported.base, native.base());
         assert_eq!(imported.colors, native.colors());
     }
     // Avec les retours à la ligne et la marque invisible du Bloc-notes de Windows.
     let windows = format!("\u{feff}{}", theme.to_toml().replace('\n', "\r\n"));
     assert_eq!(read(&windows), Ok(read_back));
+}
+
+// RG-628 : un thème exporté par la 0.35.0, où les sections étaient dans un autre ordre. C'est « Sombre 2 »,
+// dont trois couleurs ont changé.
+#[test]
+fn a_theme_exported_by_an_older_version_can_be_imported() {
+    let read_back = read(include_str!("../../themes/old/0.35.0.toml")).expect("a valid theme");
+    let mut expected = NativeTheme::Dark2.colors();
+    for (section, key, rgb) in [
+        ("colors", "text", [1, 2, 3]),
+        ("accordion", "fill", [4, 5, 6]),
+        ("trivy", "found", [7, 8, 9]),
+    ] {
+        let role = Role { section, key };
+        let color = expected.iter_mut().find(|(it, _)| *it == role);
+        color.expect("a color").1 = rgb;
+    }
+    assert_eq!(read_back.colors, expected);
+    assert_eq!(read_back.name, "Nuit");
 }
 
 // RG-612, RG-613 : chaque erreur, avec sa ligne.

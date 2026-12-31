@@ -12,6 +12,7 @@ use crate::{
     core::{
         code_colors::{self, Carried, CodeToken},
         i18n::MEGABYTE,
+        spare_room,
     },
     ui::theme::{self, Color},
 };
@@ -105,7 +106,11 @@ impl ReadLines {
         });
         self.lines.splice(first..last, changed);
         self.sure = self.sure.min(first);
+        spare_room::give_back(&mut self.lines);
         text.clone_into(&mut self.text);
+        if self.text.capacity() / 4 > text.len() {
+            self.text.shrink_to_fit();
+        }
         self.pieces.clear();
     }
 

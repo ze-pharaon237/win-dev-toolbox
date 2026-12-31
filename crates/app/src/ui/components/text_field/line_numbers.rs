@@ -3,7 +3,7 @@
 use eframe::egui::{Align2, FontId, Rect, TextStyle, Ui, pos2, vec2};
 
 use super::RADIUS;
-use crate::ui::theme;
+use crate::ui::theme::{self, Color};
 
 /// Autour d'un numéro marqué.
 const MARK_PADDING: f32 = 3.0;
@@ -37,20 +37,17 @@ pub fn count_breaks(text: &str) -> usize {
 /// `row` est la première rangée de la ligne. Une ligne trop longue, coupée à l'écran, n'a
 /// qu'un numéro.
 pub fn show_number(ui: &Ui, visible: Rect, row: Rect, number: usize) {
-    paint(ui, visible, row, number, false);
+    let color = theme::line_number(ui.visuals());
+    paint(ui, visible, row, number, (SCALE, color));
 }
 
-/// RG-583 : dans un bloc de code.
-pub fn show_small_number(ui: &Ui, visible: Rect, row: Rect, number: usize) {
-    paint(ui, visible, row, number, true);
+/// RG-583 : dans un bloc de code, qui a ce fond.
+pub fn show_small_number(ui: &Ui, visible: Rect, row: Rect, number: usize, fill: Color) {
+    let color = theme::block_line_number(ui.visuals(), fill);
+    paint(ui, visible, row, number, (SMALL_SCALE, color));
 }
 
-fn paint(ui: &Ui, visible: Rect, row: Rect, number: usize, is_in_block: bool) {
-    let (scale, color) = if is_in_block {
-        (SMALL_SCALE, theme::block_line_number(ui.visuals()))
-    } else {
-        (SCALE, theme::line_number(ui.visuals()))
-    };
+fn paint(ui: &Ui, visible: Rect, row: Rect, number: usize, (scale, color): (f32, Color)) {
     let font = font(ui, scale);
     let at = pos2(row.left() - NUMBER_GAP, row.center().y);
     let painter = ui.painter().with_clip_rect(visible);

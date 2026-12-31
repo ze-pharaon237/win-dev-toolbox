@@ -21,6 +21,7 @@ use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{
         i18n::{ColorTexts, Language},
+        kept_data::KeptData,
         logger::Logger,
         notifications::News,
         tool_settings::ToolSettings,
@@ -63,6 +64,7 @@ use {
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 #[cfg(test)]
@@ -336,6 +338,14 @@ impl Tool for NotepadTool {
 
     fn hidden(&mut self, ctx: &Context) {
         self.save_now(ctx);
+    }
+
+    fn kept_data(&self, language: Language) -> Vec<KeptData> {
+        self.list_kept_data(language)
+    }
+
+    fn forget(&mut self, key: &'static str) {
+        self.forget_kept_data(key);
     }
 
     fn settings_name(&self) -> Option<&'static str> {

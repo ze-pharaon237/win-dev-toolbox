@@ -35,7 +35,7 @@ impl Bench {
     /// Le nombre de résultats marqués à l'écran.
     fn marks(&self) -> usize {
         let visuals = self.harness.ctx.global_style().visuals.clone();
-        let color = theme::highlights(&visuals).yellow;
+        let color = theme::tool_color(&visuals, themes::YELLOW_MARK);
         let shapes = &self.harness.output().shapes;
         let marks = shapes.iter().filter(|shape| match &shape.shape {
             Shape::Rect(rect) => rect.fill == color,

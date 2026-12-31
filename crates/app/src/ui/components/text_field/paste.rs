@@ -1,19 +1,13 @@
 //! Le contrôle d'un texte collé dans un champ (RG-100, RG-113, RG-125).
 
-use std::ops::Range;
+use eframe::egui::{Event, Ui};
 
-use eframe::egui::{Event, Id, TextEdit, Ui};
-
-use super::{Access, EDIT_LIMIT, Options, TextField};
-
-#[cfg(test)]
-#[path = "paste_test.rs"]
-mod paste_test;
+use super::{Access, EDIT_LIMIT, Options, TextField, history::Edit};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Paste {
     None,
-    /// Le champ d'egui l'insère lui-même : `Ctrl` + `Z` l'annule.
+    /// Inséré comme une frappe, à la place de la sélection.
     LeftToEditor,
     Applied,
 }
@@ -45,7 +39,7 @@ impl TextField {
         let replaced = if replaces_all {
             0..self.text.len()
         } else {
-            self.selection(ui, options.id)
+            self.selection.range()
         };
         let was_replaced = replaced == (0..self.text.len());
         let size = self.text.len() - replaced.len() + pasted.len();
@@ -69,24 +63,14 @@ impl TextField {
         if is_too_long {
             return Paste::None;
         }
-        self.text.replace_range(replaced, &pasted);
-        self.touch();
+        let edit = Edit {
+            start: replaced.start,
+            added: pasted.len(),
+            removed: self.text[replaced.clone()].to_owned(),
+        };
+        self.history.changed_outside(edit, &self.text);
+        let edit = self.replace(replaced, &pasted);
+        self.move_to(edit.start + edit.added, false);
         Paste::Applied
     }
-
-    /// La sélection, en octets.
-    fn selection(&self, ui: &Ui, id: Id) -> Range<usize> {
-        let range = TextEdit::load_state(ui.ctx(), id)
-            .and_then(|state| state.cursor.char_range())
-            .unwrap_or_default()
-            .as_sorted_char_range();
-        byte_of(&self.text, range.start.0)..byte_of(&self.text, range.end.0)
-    }
-}
-
-/// La place en octets d'un caractère, ou la fin du texte.
-fn byte_of(text: &str, letter: usize) -> usize {
-    text.char_indices()
-        .nth(letter)
-        .map_or(text.len(), |(at, _)| at)
 }

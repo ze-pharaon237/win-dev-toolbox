@@ -1,4 +1,4 @@
-//! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all`.
+//! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all` et `COLORS`.
 //! RG-19 : sa logique va dans son dossier `domain/`, sans egui, et son affichage dans `ui/`. RG-20 : il n'utilise aucun autre outil.
 
 use std::sync::Arc;
@@ -8,8 +8,10 @@ use eframe::egui;
 use crate::{
     core::{
         i18n::{ColorTexts, Language},
+        kept_data::KeptData,
         logger::Logger,
         notifications::News,
+        themes::ToolColors,
         tool_settings::InvalidSettings,
     },
     system::folder::AppFolder,
@@ -46,6 +48,14 @@ pub trait Tool {
     fn is_working(&self) -> bool {
         false
     }
+
+    /// RG-625 : ce que l'outil garde en mémoire et peut perdre sans risque. Appelé à chaque image du panneau
+    /// « Mémoire », et seulement s'il est ouvert (RG-624).
+    fn kept_data(&self, _language: Language) -> Vec<KeptData> {
+        Vec::new()
+    }
+    /// RG-622, RG-623 : vide la donnée de ce nom, sans toucher à aucun texte.
+    fn forget(&mut self, _key: &'static str) {}
 
     /// ADR 0014 : le nom de sa section dans `settings.toml`. `None` : l'outil n'a pas de réglage.
     fn settings_name(&self) -> Option<&'static str> {
@@ -101,6 +111,14 @@ pub struct Answer {
     /// RG-103 : « Ne plus demander ».
     pub is_remembered: bool,
 }
+
+/// RG-627 : les couleurs de chaque outil, dans l'ordre des onglets.
+pub const COLORS: [ToolColors; 4] = [
+    jwt::themes::COLORS,
+    ansible_vault::themes::COLORS,
+    trivy::themes::COLORS,
+    notepad::themes::COLORS,
+];
 
 /// Les outils, dans l'ordre des onglets.
 pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {

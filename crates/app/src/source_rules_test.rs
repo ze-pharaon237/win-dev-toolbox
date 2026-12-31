@@ -143,6 +143,37 @@ fn colors_only_come_from_themes() {
     assert!(found.is_empty(), "{found:#?}");
 }
 
+/// Les noms des sections de ce fichier de thème.
+fn sections(theme: &Path) -> Vec<String> {
+    let source = fs::read_to_string(theme).expect("readable theme");
+    let names = source.lines().filter_map(|line| line.strip_prefix('['));
+    names.map(|name| name.replace(']', "")).collect()
+}
+
+// RG-626, RG-627 : les couleurs d'un outil ne sont citées que dans son dossier.
+#[test]
+fn the_colors_of_a_tool_stay_in_its_folder() {
+    let crate_folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let general = sections(&crate_folder.join("themes/dark.toml"));
+    assert_eq!(general, ["colors", "syntax"]);
+    let tools = fs::read_dir(crate_folder.join("src/tools")).expect("readable tools folder");
+    let mut seen = 0;
+    for tool in tools.map(|entry| entry.expect("readable entry").path()) {
+        if !tool.is_dir() {
+            continue;
+        }
+        let owner = format!("{}/", tool.display());
+        for section in sections(&tool.join("themes/dark.toml")) {
+            seen += 1;
+            let quoted = format!("\"{section}\"");
+            let found =
+                violations(|place, line| !place.starts_with(&owner) && line.contains(&quoted));
+            assert!(found.is_empty(), "{found:#?}");
+        }
+    }
+    assert_eq!(seen, 8);
+}
+
 // RG-60 : aucun texte affiché écrit directement dans le code.
 #[test]
 fn displayed_texts_only_come_from_locales() {

@@ -1,54 +1,43 @@
 //! Le menu du clic droit d'un champ (RG-149).
 
-use eframe::egui::{Button, Event, Id, Ui, ViewportCommand};
+use eframe::egui::{Button, Ui, ViewportCommand};
 
 use super::{Access, Options, TextField};
-use crate::ui::components::selection::kept_selection;
 
 impl TextField {
-    /// « Couper » choisi dans le menu, une fois le clavier revenu au champ.
-    pub(super) fn cut_if_asked(&mut self, ui: &Ui) {
-        if self.cuts && !self.kept.takes_focus() {
-            self.cuts = false;
-            // Le champ coupe lui-même : `Ctrl` + `Z` l'annule.
-            ui.input_mut(|input| input.events.push(Event::Cut));
-        }
-    }
-
     /// RG-149
     pub(super) fn editor_menu(&mut self, ui: &mut Ui, options: &Options<'_>) {
         let texts = options.texts;
-        let selection = kept_selection::selected(ui, options.id);
-        let has_selection = selection.is_some();
-        // Masqué, egui effacerait le texte sans le copier.
+        let has_selection = !self.selection.is_empty();
+        // Masqué, le texte serait effacé sans être copié.
         if menu_item(ui, &texts.cut, has_selection && !options.is_masked) {
+            // Fait une fois le clavier revenu au champ.
             self.cuts = true;
-            self.kept.ask_focus();
+            self.takes_focus = true;
         }
-        if menu_item(ui, &texts.copy, has_selection)
-            && let Some(selection) = selection
-        {
-            ui.copy_text(selection.slice_str(&self.text).to_owned());
-            self.kept.ask_focus();
+        if menu_item(ui, &texts.copy, has_selection) {
+            ui.copy_text(self.text[self.selection.range()].to_owned());
+            self.takes_focus = true;
         }
         if menu_item(ui, &texts.paste, true) {
             self.ask_paste(ui);
         }
         if menu_item(ui, &texts.select_all, !self.text.is_empty()) {
-            self.kept.select_all(ui, options.id, &self.text);
+            self.select_all();
+            self.takes_focus = true;
         }
     }
 
     /// RG-14 : la fenêtre lit le presse-papiers maintenant, et le texte arrive dans le champ comme
     /// avec `Ctrl` + `V`.
     fn ask_paste(&mut self, ui: &Ui) {
-        self.kept.ask_focus();
+        self.takes_focus = true;
         ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste);
     }
 
     /// RG-152 : comme « Tout sélectionner », puis `Ctrl` + `V`.
-    pub fn ask_replacement(&mut self, ui: &Ui, id: Id) {
-        self.kept.select_all(ui, id, &self.text);
+    pub fn ask_replacement(&mut self, ui: &Ui) {
+        self.select_all();
         self.ask_paste(ui);
     }
 

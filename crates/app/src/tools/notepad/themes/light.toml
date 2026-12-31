@@ -1,0 +1,24 @@
+# Bloc-notes : la note ne retient que le nom de la couleur (RG-331).
+[text_colors]
+red = "#b3261e"
+orange = "#8a5200"
+green = "#1a7440"
+blue = "#1f5fd0"
+gray = "#565e6c"
+
+[highlights]
+yellow = "#fff0a3"
+green = "#cdf3d8"
+blue = "#d9e8ff"
+red = "#ffe0dc"
+
+# Le cadre du code dans le texte.
+[code]
+fill = "#e8ebf0"
+edge = "#a9b1bf"
+
+# Les accordéons du bloc-notes : un sur deux quand ils sont imbriqués (RG-616).
+[accordion]
+fill = "#f6f7f9"
+nested_fill = "#ffffff"
+edge = "#cdd2da"

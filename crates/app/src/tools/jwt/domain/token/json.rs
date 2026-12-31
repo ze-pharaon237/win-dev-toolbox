@@ -245,6 +245,8 @@ pub struct Findings {
     pub members: Vec<Member>,
     /// RG-71 : les lignes du premier champ présent deux fois au même niveau.
     pub duplicate: Option<(usize, usize)>,
+    /// fix-0016 : la taille sans la mise en forme, en octets. C'est celle de `compact`.
+    pub compact_size: usize,
 }
 
 /// Parcourt un JSON déjà contrôlé.
@@ -264,6 +266,7 @@ pub fn inspect(
         if count.is_multiple_of(STEP) {
             cancel.check()?;
         }
+        findings.compact_size += token.text.len();
         match token.kind {
             Kind::Open => {
                 expects_name = token.text == "{";

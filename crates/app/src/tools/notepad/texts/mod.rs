@@ -270,6 +270,9 @@ pub struct Texts {
     pub saves_files_help: String,
     pub memory_limit: String,
     pub memory_limit_help: String,
+    /// RG-621
+    pub hidden_notes: String,
+    pub hidden_notes_loss: String,
     pub keeps_unsaved: String,
     pub keeps_unsaved_help: String,
     pub converts: String,

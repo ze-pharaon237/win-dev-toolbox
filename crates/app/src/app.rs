@@ -46,6 +46,9 @@ use crate::{
 #[path = "app_closing_test.rs"]
 mod app_closing_test;
 #[cfg(test)]
+#[path = "app_memory_test.rs"]
+mod app_memory_test;
+#[cfg(test)]
 #[path = "app_notifications_test.rs"]
 mod app_notifications_test;
 #[cfg(test)]
@@ -184,7 +187,8 @@ impl App {
         let before = self.view;
         let section_before = self.section;
         let notifications = &self.notifications;
-        title_bar::show(ui, &mut self.view, &self.tools, notifications, language);
+        let tools = &mut self.tools;
+        title_bar::show(ui, &mut self.view, tools, notifications, language);
         notice_bar::show(ui, &mut self.notices, language);
         if self.view == View::Settings {
             settings_menu::show(ui, &mut self.section, &self.tools, language);
@@ -589,7 +593,7 @@ fn apply_theme(ctx: &egui::Context, settings: &Settings, themes: &Themes) {
     let custom = custom.map(CustomTheme::to_toml);
     let is_dark_2 = settings.native_theme() == Some(NativeTheme::Dark2);
     let native = is_dark_2.then(|| NativeTheme::Dark2.source());
-    theme::show_instead(ctx, custom.as_deref().or(native));
+    theme::show_instead(ctx, custom.or(native).as_deref());
     theme::select(ctx, settings.theme);
 }
 

@@ -1,18 +1,19 @@
 //! Un champ de texte : modifiable, ou en lecture seule quand il est trop gros (RG-125, RG-143).
 //! Ses parties ont chacune leur fichier dans `text_field/`.
 
-use eframe::egui::{
-    Context, Frame, Id, Margin, Sense, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder,
-    text_edit::TextEditState, vec2,
-};
+use std::ops::Range;
 
-use crate::{
-    core::i18n::{FieldTexts, KILOBYTE},
-    ui::components::selection::kept_selection::KeptSelection,
-};
+use eframe::egui::{Frame, Id, Margin, Sense, StrokeKind, TextStyle, Ui, UiBuilder, vec2};
+
+use crate::core::i18n::{FieldTexts, KILOBYTE};
 use {
-    colors::ReadLines, line_bubble::ICON_WIDTH, line_numbers::count_breaks, paste::Paste,
-    read_only_view::Rows,
+    colors::ReadLines,
+    history::{Edit, History},
+    line_bubble::ICON_WIDTH,
+    line_numbers::count_breaks,
+    paste::Paste,
+    rows::{Changed, Rows},
+    selection::Selection,
 };
 
 pub use {
@@ -22,12 +23,19 @@ pub use {
 
 mod colors;
 mod context_menu;
-mod editor;
+mod history;
+mod keyboard;
 mod line_bubble;
 pub mod line_numbers;
+mod mouse;
 mod paste;
-mod read_only_view;
+mod rows;
+mod selection;
+mod visible_rows;
 
+#[cfg(test)]
+#[path = "editing_test.rs"]
+mod editing_test;
 #[cfg(test)]
 #[path = "text_field_test.rs"]
 mod text_field_test;
@@ -49,9 +57,24 @@ pub enum Change {
 #[derive(Default)]
 pub struct TextField {
     text: String,
-    /// Augmente à chaque changement : les lignes de la lecture seule sont alors recalculées.
+    /// Augmente à chaque changement.
     revision: u64,
+    /// RG-630 : où commence chaque rangée affichée.
     rows: Option<Rows>,
+    selection: Selection,
+    /// Le curseur est au bout d'une rangée coupée, et non au début de la suivante : c'est le même endroit
+    /// du texte.
+    is_at_row_end: bool,
+    /// La colonne visée par `↑` et `↓`, même à travers une rangée plus courte.
+    wanted_x: Option<f32>,
+    /// Le curseur doit être ramené à l'écran.
+    follows_cursor: bool,
+    /// La souris est en train de sélectionner.
+    is_selecting: bool,
+    /// La sélection est une saisie composée qui n'est pas encore validée.
+    is_composing: bool,
+    /// L'heure de la dernière action, pour le clignotement du curseur.
+    acted_at: f64,
     /// RG-505 : les couleurs déjà lues.
     read_lines: ReadLines,
     /// RG-155 : le nombre de retours à la ligne.
@@ -64,12 +87,15 @@ pub struct TextField {
     previous: Option<String>,
     /// RG-100 : le dernier collage a été refusé.
     pub too_long: bool,
-    /// RG-149 : celle que le clic droit ne doit pas perdre.
-    kept: KeptSelection,
+    /// RG-149 : le clavier revient au champ à l'image qui suit un choix dans le menu.
+    takes_focus: bool,
+    is_menu_open: bool,
     /// RG-158 : créé par l'outil. Un texte collé le remplace.
     is_placeholder: bool,
     /// RG-149 : « Couper » choisi dans le menu, fait à l'image suivante.
     cuts: bool,
+    /// RG-629
+    history: History,
 }
 
 /// Ce que je peux faire du texte.
@@ -231,20 +257,40 @@ impl TextField {
         self.previous.take()
     }
 
+    /// RG-629 : ce que `Ctrl` + `Z` garde en mémoire, en octets.
+    pub fn undo_memory(&self) -> usize {
+        self.history.memory()
+    }
+
+    /// RG-622 : le texte ne change pas, mais rien de ce qui est déjà fait ne s'annule plus.
+    pub fn forget_undo(&mut self) {
+        self.history = History::default();
+    }
+
     /// RG-98 : vide le champ, historique d'annulation compris.
-    pub fn erase(&mut self, ctx: &Context, id: Id) {
+    pub fn erase(&mut self) {
         *self = Self {
             revision: self.revision + 1,
             ..Self::default()
         };
-        TextEdit::store_state(ctx, id, TextEditState::default());
     }
 
     pub fn set(&mut self, text: String) {
         if self.text != text {
+            let edit = Edit::between(&self.text, &text);
+            let changed = edit.changed();
+            self.history.changed_outside(edit, &self.text);
             self.text = text;
-            self.touch();
+            // RG-634 : un texte calculé a jusqu'à deux fois la place qu'il lui faut.
+            self.text.shrink_to_fit();
+            self.follow(changed);
         }
+    }
+
+    /// Ce qui est sélectionné, en octets.
+    #[cfg(test)]
+    pub fn selected(&self) -> Range<usize> {
+        self.selection.range()
     }
 
     pub fn is_placeholder(&self) -> bool {
@@ -255,12 +301,37 @@ impl TextField {
         self.is_placeholder = true;
     }
 
-    fn touch(&mut self) {
+    /// Remplace une partie du texte. Le curseur est à placer ensuite.
+    fn replace(&mut self, part: Range<usize>, new: &str) -> Edit {
+        let edit = Edit {
+            start: part.start,
+            added: new.len(),
+            removed: self.text[part.clone()].to_owned(),
+        };
+        if part.is_empty() && new.is_empty() {
+            return edit;
+        }
+        self.text.replace_range(part, new);
+        self.follow(edit.changed());
+        edit
+    }
+
+    /// Le texte vient de changer à cet endroit.
+    fn follow(&mut self, changed: Changed) {
         self.is_placeholder = false;
         self.revision += 1;
         self.line_breaks = count_breaks(&self.text);
-        // La mémoire d'un gros texte remplacé est rendue tout de suite.
-        self.rows = None;
+        self.selection.stay_inside(&self.text);
+        if let Some(rows) = &mut self.rows
+            && !rows.wait_for(changed)
+        {
+            // Deux changements depuis la dernière image : tout est à recalculer.
+            self.rows = None;
+        }
+        // La mémoire d'un gros texte supprimé est rendue tout de suite.
+        if self.text.capacity() / 2 > self.text.len() + KILOBYTE {
+            self.text.shrink_to_fit();
+        }
     }
 
     /// La place à gauche du texte : l'icône, puis le numéro de ligne.
@@ -283,7 +354,11 @@ impl TextField {
         let is_read_only = |field: &Self| {
             options.access != Access::Editable || options.summary.is_some() || field.is_locked()
         };
-        self.kept.give_focus(ui, options.id);
+        // Pas pendant le clic lui-même : egui retire le clavier au champ quand on clique ailleurs.
+        if self.takes_focus && !ui.input(|input| input.pointer.any_click()) {
+            self.takes_focus = false;
+            ui.memory_mut(|memory| memory.request_focus(options.id));
+        }
         let paste = self.take_paste(ui, options, is_read_only(self));
         let has_focus = ui.memory(|memory| memory.has_focus(options.id));
         let widgets = &ui.visuals().widgets;
@@ -303,17 +378,9 @@ impl TextField {
         };
         let changed = Frame::new()
             .inner_margin(padding)
-            .show(ui, |ui| {
-                if is_read_only(self) {
-                    self.show_rows(ui, options);
-                    false
-                } else {
-                    self.show_editor(ui, options)
-                }
-            })
+            .show(ui, |ui| self.show_rows(ui, options, !is_read_only(self)))
             .inner;
         if changed {
-            self.touch();
             self.too_long = false;
         }
         match paste {

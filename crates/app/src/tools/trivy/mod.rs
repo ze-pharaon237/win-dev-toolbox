@@ -53,6 +53,7 @@ use {
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 /// Pour le parcours de toute l'appli aussi.

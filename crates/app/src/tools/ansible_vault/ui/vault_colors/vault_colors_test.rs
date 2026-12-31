@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn only_the_lines_of_a_vault_have_their_own_colors() {
     for visuals in [Visuals::dark(), Visuals::light()] {
-        let header = Some(theme::vault(&visuals).header);
+        let header = Some(theme::tool_color(&visuals, themes::HEADER));
         let digits = Some(visuals.weak_text_color());
         let mut above = None;
         for (line, expected) in [

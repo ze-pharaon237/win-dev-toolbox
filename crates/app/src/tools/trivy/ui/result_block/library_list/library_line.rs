@@ -11,7 +11,7 @@ use super::{
     lines::{self, Line, Piece},
 };
 use crate::{
-    tools::trivy::{domain::results::library_groups::LibraryGroup, ui::severity_color},
+    tools::trivy::{domain::results::library_groups::LibraryGroup, themes, ui::severity_color},
     ui::theme,
 };
 
@@ -40,7 +40,10 @@ impl Writer<'_> {
         let count_left = end - self.width_of(&count, &self.weak());
         let version_right = end - COUNT_WIDTH - BADGE_PADDING;
         let (version, version_format) = match &group.proposed {
-            Some(version) => (&**version, self.bold(theme::trivy(visuals).fixed_version)),
+            Some(version) => {
+                let color = theme::tool_color(visuals, themes::FIXED_VERSION);
+                (&**version, self.bold(color))
+            }
             None => (&*self.texts.no_fix, self.colored(warning)),
         };
         let version_left = version_right - self.width_of(version, &version_format);

@@ -123,3 +123,19 @@ fn a_huge_line_is_left_plain() {
     assert_eq!(tokens("java", &code, CodeToken::Number), ["2"]);
     assert_eq!(tokens("java", &code, CodeToken::Plain)[0], long);
 }
+
+// RG-634 : les lignes d'un JSON répétitif partagent quelques états, au lieu d'en avoir chacune une copie.
+#[test]
+fn repeated_lines_share_what_they_carry() {
+    let item = ["{", "\"a\": [", "1", "],", "\"b\": 2", "},"];
+    let mut states: Vec<Rc<State>> = Vec::new();
+    let mut carried = Carried::default();
+    for line in ["["].into_iter().chain(item.into_iter().cycle().take(600)) {
+        carried = read_line(Some("json"), line, &carried, |_, _| {});
+        let state = carried.0.clone().expect("a known language");
+        if !states.iter().any(|known| Rc::ptr_eq(known, &state)) {
+            states.push(state);
+        }
+    }
+    assert!(states.len() <= item.len() + 1, "{}", states.len());
+}

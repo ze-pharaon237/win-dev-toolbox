@@ -5,13 +5,16 @@ use eframe::egui::{CornerRadius, FontFamily, FontId, Margin, Stroke, TextFormat,
 
 use crate::{
     core::code_colors::CodeToken,
-    tools::notepad::domain::text::{
-        line_kind::LineKind,
-        style::{Highlight, Size, Style, TextColor},
+    tools::notepad::{
+        domain::text::{
+            line_kind::LineKind,
+            style::{Highlight, Size, Style, TextColor},
+        },
+        themes,
     },
     ui::{
         style,
-        theme::{self, Color},
+        theme::{self, Color, tool_color},
     },
 };
 
@@ -53,9 +56,8 @@ pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
     format.strikethrough = line(wanted.strike);
     if wanted.code {
         // Un cadre, comme une étiquette : la police seule ne se remarque pas assez.
-        let code = theme::code(visuals);
-        format.background = code.fill;
-        format.background_stroke = Stroke::new(1.0, code.edge);
+        format.background = tool_color(visuals, themes::CODE_FILL);
+        format.background_stroke = Stroke::new(1.0, tool_color(visuals, themes::CODE_EDGE));
         format.background_corner_radius = CornerRadius::same(4);
         format.background_margin = Margin::symmetric(2, 1);
     }
@@ -91,7 +93,7 @@ pub fn line_format(visuals: &Visuals, kind: &LineKind, mut wanted: Style) -> Tex
 pub fn link_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFormat {
     let mut format = line_format(visuals, kind, wanted);
     if wanted.color.is_none() && *kind != (LineKind::Task { is_done: true }) {
-        format.color = theme::text_colors(visuals).blue;
+        format.color = tool_color(visuals, themes::BLUE);
     }
     format.underline = Stroke::new(LINE_WIDTH, format.color);
     format
@@ -105,22 +107,22 @@ pub fn code_format(visuals: &Visuals, token: CodeToken) -> TextFormat {
 }
 
 pub fn text_color(visuals: &Visuals, color: TextColor) -> Color {
-    let colors = theme::text_colors(visuals);
-    match color {
-        TextColor::Red => colors.red,
-        TextColor::Orange => colors.orange,
-        TextColor::Green => colors.green,
-        TextColor::Blue => colors.blue,
-        TextColor::Gray => colors.gray,
-    }
+    let role = match color {
+        TextColor::Red => themes::RED,
+        TextColor::Orange => themes::ORANGE,
+        TextColor::Green => themes::GREEN,
+        TextColor::Blue => themes::BLUE,
+        TextColor::Gray => themes::GRAY,
+    };
+    tool_color(visuals, role)
 }
 
 pub fn highlight(visuals: &Visuals, highlight: Highlight) -> Color {
-    let colors = theme::highlights(visuals);
-    match highlight {
-        Highlight::Yellow => colors.yellow,
-        Highlight::Green => colors.green,
-        Highlight::Blue => colors.blue,
-        Highlight::Red => colors.red,
-    }
+    let role = match highlight {
+        Highlight::Yellow => themes::YELLOW_MARK,
+        Highlight::Green => themes::GREEN_MARK,
+        Highlight::Blue => themes::BLUE_MARK,
+        Highlight::Red => themes::RED_MARK,
+    };
+    tool_color(visuals, role)
 }

@@ -185,3 +185,21 @@ fn finishing_waits_for_the_tasks_and_drops_the_computation() {
     worker.finish();
     Worker::<(), ()>::new(|(), _| Ok(())).finish();
 }
+
+// RG-635 : une seule fois après un travail, puis le thread dort. Pas entre deux travaux qui se suivent.
+#[test]
+fn the_thread_rests_once_after_its_work() {
+    static RESTS: AtomicUsize = AtomicUsize::new(0);
+    let mut worker = Worker::<(), ()>::new(|(), _| Ok(()));
+    worker.rest = || {
+        RESTS.fetch_add(1, Ordering::Relaxed);
+    };
+    for expected in [1, 2] {
+        for _ in 0..5 {
+            worker.queue(|| {});
+        }
+        worker.finish();
+        thread::sleep(PAUSE * 6);
+        assert_eq!(RESTS.load(Ordering::Relaxed), expected);
+    }
+}

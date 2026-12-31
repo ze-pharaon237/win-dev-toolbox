@@ -21,10 +21,7 @@ use crate::{
             },
         },
         texts::Texts,
-        ui::{
-            actions::Need,
-            blocks::{content_block, header_block, signature_block, token_block},
-        },
+        ui::actions::Need,
     },
     ui::components::text_field::TextField,
 };
@@ -108,7 +105,7 @@ impl JwtTool {
             if self.opened == Some(current) {
                 return true;
             }
-            self.close_page(ui.ctx());
+            self.close_page();
             self.session.request_page(&mut self.worker);
             self.session.wait_for_page(PATIENCE);
             if let Some(loaded) = self.session.take_page() {
@@ -306,7 +303,7 @@ impl JwtTool {
 
     /// RG-132 : enregistre la page et la retire de la mémoire. RG-147 : son calcul est abandonné, et
     /// refait à la prochaine ouverture.
-    pub(in crate::tools::jwt) fn close_page(&mut self, ctx: &Context) {
+    pub(in crate::tools::jwt) fn close_page(&mut self) {
         if let Some(id) = self.opened {
             self.worker.cancel();
             if self.is_dirty() || !self.session.has_files() {
@@ -316,18 +313,18 @@ impl JwtTool {
                 self.stash.insert(id, std::mem::take(&mut self.wishes));
             }
         }
-        self.empty_page(ctx);
+        self.empty_page();
         self.opened = None;
     }
 
     /// RG-98 : vide tous les champs, historique d'annulation compris.
-    pub(in crate::tools::jwt) fn empty_page(&mut self, ctx: &Context) {
+    pub(in crate::tools::jwt) fn empty_page(&mut self) {
         self.worker.cancel();
-        self.token.erase(ctx, token_block::id());
-        self.header.erase(ctx, header_block::id());
-        self.content.erase(ctx, content_block::id());
-        self.secret.erase(ctx, signature_block::secret_id());
-        self.key.erase(ctx, signature_block::key_id());
+        self.token.erase();
+        self.header.erase();
+        self.content.erase();
+        self.secret.erase();
+        self.key.erase();
         self.encoding = Encoding::default();
         self.is_secret_shown = false;
         self.kind = ContentKind::default();

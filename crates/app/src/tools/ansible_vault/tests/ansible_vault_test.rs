@@ -400,7 +400,7 @@ fn a_big_vault_is_locked_until_i_ask() {
     let mut bench = Bench::new();
     let big = seal("ligne\n".repeat(15_000).as_bytes(), PASSWORD);
     bench.paste("Chiffré", &big);
-    assert!(bench.shows("Le rendre modifiable"));
+    assert!(bench.shows("Le cadenas le rend modifiable"));
     bench.harness.event(Input::Text("z".to_owned()));
     bench.settle();
     assert!(bench.tool().encrypted.text() == big);

@@ -1,5 +1,8 @@
 use super::*;
-use crate::core::theme_contrast;
+use crate::core::{
+    theme_contrast,
+    themes::{self, CustomTheme},
+};
 
 /// De 1 (même couleur) à 21 (noir sur blanc).
 fn contrast(a: Color32, b: Color32) -> f64 {
@@ -8,7 +11,7 @@ fn contrast(a: Color32, b: Color32) -> f64 {
 }
 
 fn natives() -> [Theme; 3] {
-    NativeTheme::ALL.map(|theme| parse(theme.source()).expect("built-in theme"))
+    NativeTheme::ALL.map(|theme| parse(&theme.source()).expect("built-in theme"))
 }
 
 // RG-39 : tous les rôles sont présents, et chaque fichier a la bonne base.
@@ -57,77 +60,36 @@ fn text_is_readable_in_every_native_theme() {
     }
 }
 
-// RG-331, RG-40 : chaque couleur sur les fonds de l'appli, puis chaque texte sur chaque surlignage
-// et sur le fond du code.
-#[test]
-fn formatted_text_is_readable_in_every_native_theme() {
-    for theme in natives() {
-        let (c, t, h) = (&theme.colors, &theme.text_colors, &theme.highlights);
-        let backgrounds = [c.background, c.surface, c.surface_hover];
-        let highlights = [h.yellow, h.green, h.blue, h.red, theme.code.fill];
-        for text in [c.text, t.red, t.orange, t.green, t.blue, t.gray] {
-            for background in backgrounds.into_iter().chain(highlights) {
-                let ratio = contrast(text, background);
-                let pair = format!("{}: {text:?} / {background:?}", theme.name);
-                assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
-            }
-        }
-    }
-}
-
-// RG-551, RG-40 : le nom d'une gravité sur les fonds de l'appli. RG-553 : ce que la recherche surligne, dont
-// l'identifiant, qui a l'aspect d'un lien. Un point et un trait ont toujours un nom à côté ou au survol.
-#[test]
-fn severities_are_readable_in_every_native_theme() {
-    for theme in natives() {
-        let (c, s) = (&theme.colors, &theme.severity);
-        let mut pairs = vec![
-            (c.info, theme.highlights.yellow),
-            (c.text, theme.highlights.yellow),
-        ];
-        for background in [c.background, c.surface, c.surface_hover] {
-            let severities = [s.critical, s.high, s.medium, s.low];
-            pairs.extend(severities.map(|color| (color, background)));
-        }
-        for (text, background) in pairs {
-            let ratio = contrast(text, background);
-            let pair = format!("{}: {text:?} / {background:?}", theme.name);
-            assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
-        }
-    }
-}
-
-// RG-343, RG-40 : le code, sur les fonds de l'appli et sur un résultat de recherche.
+// RG-343, RG-40 : le code, sur les fonds de l'appli. Ceux d'un outil sont vérifiés dans son dossier.
 #[test]
 fn code_is_readable_in_every_native_theme() {
     for theme in natives() {
         let (c, s) = (&theme.colors, &theme.syntax);
         for text in [
-            s.keyword,
-            s.text,
-            s.number,
-            s.comment,
-            s.key,
-            s.function,
-            s.kind,
-            // RG-504
-            theme.token.header,
-            theme.token.content,
-            theme.token.signature,
-            // RG-541
-            theme.vault.header,
+            s.keyword, s.text, s.number, s.comment, s.key, s.function, s.kind,
         ] {
-            for background in [
-                c.background,
-                c.surface,
-                c.surface_hover,
-                theme.highlights.yellow,
-                theme.code.fill,
-            ] {
+            for background in [c.background, c.surface, c.surface_hover] {
                 let ratio = contrast(text, background);
                 let pair = format!("{}: {text:?} / {background:?}", theme.name);
                 assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
             }
+        }
+    }
+}
+
+// RG-627 : le thème commun retrouve chaque couleur de chaque outil.
+#[test]
+fn every_tool_color_is_found() {
+    for (base, visuals) in [
+        (NativeTheme::Light, Visuals::light()),
+        (NativeTheme::Dark, Visuals::dark()),
+    ] {
+        let general = ["colors", themes::SYNTAX];
+        let mut colors = base.colors();
+        colors.retain(|(role, _)| !general.contains(&role.section));
+        assert_eq!(colors.len(), 29);
+        for (role, rgb) in colors {
+            assert_eq!(tool_color(&visuals, role), color(rgb), "{role:?}");
         }
     }
 }
@@ -156,7 +118,7 @@ fn line_numbers_are_visible_in_every_native_theme() {
     let ctx = egui::Context::default();
     install(&ctx);
     for theme in NativeTheme::ALL {
-        show_instead(&ctx, Some(theme.source()));
+        show_instead(&ctx, Some(&theme.source()));
         let base = match theme.base() {
             ThemeChoice::Light => egui::Theme::Light,
             ThemeChoice::Dark => egui::Theme::Dark,
@@ -175,15 +137,23 @@ fn a_theme_is_shown_instead_of_the_one_with_the_same_base() {
     let visuals = |base| ctx.style_of(base).visuals.clone();
     let [light, dark] = [egui::Theme::Light, egui::Theme::Dark].map(visuals);
     let before = [version(&light), version(&dark)];
-    // Une partie du token est changée : elle peut être la même dans deux thèmes natifs.
-    let start = "[token]\nheader = ";
-    let source = NativeTheme::Dark2.source();
-    let source = source.replace(start, &format!("{start}\"#010203\" # "));
+    // Une couleur d'un outil est changée : elle peut être la même dans deux thèmes natifs.
+    let mut colors = NativeTheme::Dark2.colors();
+    let (tool, rgb) = colors.last_mut().expect("a color");
+    *rgb = [1, 2, 3];
+    let tool = *tool;
+    let theme = CustomTheme {
+        id: String::new(),
+        name: String::new(),
+        base: ThemeChoice::Dark,
+        colors,
+    };
+    let source = theme.to_toml();
 
     show_instead(&ctx, Some(&source));
     assert_ne!(visuals(egui::Theme::Dark), dark);
     assert_eq!(visuals(egui::Theme::Light), light);
-    assert_eq!(token(&dark).header, color([1, 2, 3]));
+    assert_eq!(tool_color(&dark, tool), color([1, 2, 3]));
     // Un texte déjà coloré est à refaire, à chaque changement de couleur.
     let shown = version(&dark);
     assert!(!before.contains(&shown));

@@ -9,7 +9,7 @@ use egui_phosphor::regular as icons;
 
 use super::content::{Content, Kind, PILL_LEFT, PILL_WIDTH};
 use crate::{
-    tools::trivy::ui::severity_color,
+    tools::trivy::{themes, ui::severity_color},
     ui::{style, theme},
 };
 
@@ -98,7 +98,7 @@ pub fn behind(
         // Un nom sur plusieurs lignes : la version est sur la dernière.
         let badge = block.badge;
         if let Some(badge) = badge.and_then(|x| pill(content.last_line(index), x)) {
-            let fill = theme::trivy(visuals).fixed_fill;
+            let fill = theme::tool_color(visuals, themes::FIXED_FILL);
             shapes.push(Shape::rect_filled(badge, PILL_RADIUS, fill));
         }
     }

@@ -2,7 +2,12 @@
 //! La bibliothèque `syntect` lit une ligne à la fois, avec les grammaires de Sublime Text. Un code
 //! incorrect est au pire mal coloré, jamais modifié.
 
-use std::{rc::Rc, sync::LazyLock};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    rc::{Rc, Weak},
+    sync::LazyLock,
+};
 
 use serde::{Deserialize, Serialize};
 use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet};
@@ -248,6 +253,35 @@ impl PartialEq for Carried {
     }
 }
 
+/// Un JSON passe sans cesse par les mêmes états : au-delà, les moins récents sont oubliés.
+const REMEMBERED: usize = 32;
+
+thread_local! {
+    /// Les derniers états rencontrés. `Weak` ne les retient pas : ils partent avec le dernier texte.
+    static RECENT: RefCell<VecDeque<Weak<State>>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// RG-634 : l'exemplaire déjà en mémoire, s'il y en a un. Chaque ligne en garderait sinon une copie, bien
+/// plus lourde que son texte.
+fn shared(state: State) -> Rc<State> {
+    RECENT.with_borrow_mut(|recent| {
+        let known = recent.iter().enumerate().find_map(|(index, known)| {
+            let known = known.upgrade().filter(|known| **known == state)?;
+            Some((index, known))
+        });
+        let (index, state) = known.map_or_else(
+            || (None, Rc::new(state)),
+            |(index, state)| (Some(index), state),
+        );
+        if let Some(index) = index {
+            recent.remove(index);
+        }
+        recent.push_front(Rc::downgrade(&state));
+        recent.truncate(REMEMBERED);
+        state
+    })
+}
+
 /// Rien pour un texte brut, ou un langage que `syntect` ne connaît pas. Un langage absent du menu peut
 /// donc avoir des couleurs.
 fn grammar(written: &str) -> Option<&'static SyntaxReference> {
@@ -307,6 +341,6 @@ pub fn read_line(
     }
     match &carried.0 {
         Some(before) if **before == state => carried.clone(),
-        _ => Carried(Some(Rc::new(state))),
+        _ => Carried(Some(shared(state))),
     }
 }

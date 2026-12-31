@@ -17,6 +17,7 @@ use crate::{
         calculation_settings::OnClose,
         gap,
         i18n::{ColorTexts, Language},
+        kept_data::{self, KeptData},
         logger::{Event, Logger},
         tool_settings::ToolSettings,
         worker::Worker,
@@ -49,6 +50,7 @@ use {
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 #[cfg(test)]
@@ -211,6 +213,27 @@ impl JwtTool {
         }
     }
 
+    /// Les champs de la page affichée.
+    fn fields(&self) -> [&TextField; 5] {
+        [
+            &self.token,
+            &self.header,
+            &self.content,
+            &self.secret,
+            &self.key,
+        ]
+    }
+
+    fn fields_mut(&mut self) -> [&mut TextField; 5] {
+        [
+            &mut self.token,
+            &mut self.header,
+            &mut self.content,
+            &mut self.secret,
+            &mut self.key,
+        ]
+    }
+
     /// Le secret n'est pas compté : seul, il n'a rien à signer.
     fn is_empty(&self) -> bool {
         self.token.is_blank() && self.header.is_blank() && self.content.is_blank()
@@ -344,10 +367,23 @@ impl Tool for JwtTool {
     }
 
     /// RG-132, RG-147 : la page est enregistrée puis retirée de la mémoire, et son calcul abandonné.
-    fn hidden(&mut self, ctx: &Context) {
-        self.close_page(ctx);
+    fn hidden(&mut self, _ctx: &Context) {
+        self.close_page();
         self.renaming = None;
         self.confirmation = None;
+    }
+
+    fn kept_data(&self, language: Language) -> Vec<KeptData> {
+        let bytes = self.fields().map(TextField::undo_memory);
+        vec![kept_data::undo_history(language, bytes.into_iter().sum())]
+    }
+
+    fn forget(&mut self, key: &'static str) {
+        if key == kept_data::UNDO_HISTORY {
+            self.fields_mut()
+                .into_iter()
+                .for_each(TextField::forget_undo);
+        }
     }
 
     fn settings_name(&self) -> Option<&'static str> {
@@ -409,7 +445,7 @@ impl Tool for JwtTool {
         }
     }
 
-    fn close(&mut self, ctx: &Context, answer: Option<Answer>) -> bool {
+    fn close(&mut self, _ctx: &Context, answer: Option<Answer>) -> bool {
         let mut keeps_others = match answer {
             Some(answer) => {
                 // RG-103
@@ -435,7 +471,7 @@ impl Tool for JwtTool {
             self.session.open_now(&mut self.worker, false);
             keeps_others = !discards;
         }
-        self.close_page(ctx);
+        self.close_page();
         let keeps_secrets = self.settings.keep_secrets;
         // La liste a pu être demandée sans être encore arrivée.
         self.worker.finish();

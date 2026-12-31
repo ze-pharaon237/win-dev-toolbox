@@ -57,6 +57,10 @@ fn formatting_keeps_every_value_as_written() {
     // Déjà en forme, rien ne change. Et la forme courte redonne le texte de départ.
     assert_eq!(formatted(expected), expected);
     assert_eq!(compact(expected, &Cancel::default()), Ok(source.to_owned()));
+    // fix-0016 : la taille annoncée est celle de la forme courte, quelle que soit la mise en forme.
+    for text in [source, expected] {
+        assert_eq!(inspected(text).compact_size, source.len());
+    }
 }
 
 // Des milliers de listes imbriquées donneraient des gigaoctets d'indentation.
@@ -65,7 +69,13 @@ fn a_huge_result_is_refused() {
     let deep = "[".repeat(50_000) + &"]".repeat(50_000);
     assert_eq!(checked(&deep), Checked::Other);
     assert_eq!(pretty(&deep, &Cancel::default()), Ok(None));
-    assert_eq!(inspected(&deep), Findings::default());
+    assert_eq!(
+        inspected(&deep),
+        Findings {
+            compact_size: deep.len(),
+            ..Findings::default()
+        }
+    );
 }
 
 // RG-71 : au même niveau seulement, même avec une autre écriture du nom.

@@ -50,6 +50,8 @@ pub fn write_lines(out: &mut String, lines: &Lines) {
     // Le niveau des accordéons pas encore fermés.
     let mut open: Vec<u8> = Vec::new();
     let mut fence = String::new();
+    // fix-0017 : où finit le bloc de code en cours. Cherché une fois par bloc, et non à chaque ligne.
+    let mut block_end = 0;
     for (at, line) in lines.iter().enumerate() {
         while open.last().is_some_and(|level| *level >= line.level()) {
             close_accordion(out, &mut open);
@@ -57,9 +59,9 @@ pub fn write_lines(out: &mut String, lines: &Lines) {
         let indent = INDENT.repeat(usize::from(line.level() - base(&open)));
         match line.kind() {
             LineKind::Code(code) => {
-                let end = outline::block_end(lines, at);
                 if outline::starts_block(lines, at) {
-                    fence = format!("{indent}{}", fence_of(&lines[at..end]));
+                    block_end = outline::block_end(lines, at);
+                    fence = format!("{indent}{}", fence_of(&lines[at..block_end]));
                     out.push_str(&fence);
                     write_code_info(out, code);
                     out.push('\n');
@@ -67,7 +69,7 @@ pub fn write_lines(out: &mut String, lines: &Lines) {
                 // Tel quel, sans retrait ni échappement.
                 out.push_str(line.text());
                 out.push('\n');
-                if end == at + 1 {
+                if block_end == at + 1 {
                     out.push_str(&fence);
                     out.push('\n');
                 }

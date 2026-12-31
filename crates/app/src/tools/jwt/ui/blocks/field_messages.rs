@@ -13,9 +13,6 @@ use crate::{
     },
 };
 
-/// RG-125 : RAM prise par un JSON modifiable, mesurée au cadrage.
-pub const JSON_MEMORY_PER_BYTE: usize = 260;
-
 /// RG-71, RG-93 : ce qui ne va pas dans un JSON, sans jamais le citer (RG-15).
 pub fn json_messages(ui: &mut Ui, field: &TextField, report: &Field, limit: usize, texts: &Texts) {
     let has_messages = field.too_long || report.error.is_some() || report.duplicate.is_some();

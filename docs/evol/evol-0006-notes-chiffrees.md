@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30, détaillée le 2026-12-31
 **Concerne :** le bloc-notes. Ajoute **F-85**, que la fiche plaçait hors périmètre. Précise RG-352, RG-355, RG-361, RG-365, RG-366 et RG-458. Le format du fichier et l'appel à Windows sont dans l'[ADR 0053](../adr/0053-format-des-notes-chiffrees.md).
-**Statut :** validé le 2026-12-31. Livraisons 1 et 2 faites (0.31.0), essayées sous Windows. Reste l'essai avec un autre compte Windows.
+**Statut :** validé le 2026-12-31. Fait (0.31.0), essayé sous Windows. L'essai avec un autre compte Windows est abandonné, et l'évolution est gardée.
 
 ## Pourquoi
 
@@ -80,7 +80,7 @@ L'appli ne propose aucune méthode de récupération : c'est la responsabilité 
 - [x] Recherche avec une note verrouillée, puis déverrouillée (RG-530).
 - [x] Notes de 1 et de 50 Mo : durée du chiffrement et RAM mesurées.
 - [x] À la main, sous Windows : PIN demandé devant la fenêtre de l'appli, et texte copié absent de `Win` + `V` (RG-526, RG-531).
-- [ ] À la main : dossier copié sur un autre compte, note illisible (RG-533). **Mon essai décide si l'évolution est gardée.**
+- Abandonné le 2026-12-31, jamais essayé : ~~à la main, dossier copié sur un autre compte, note illisible (RG-533)~~.
 
 ## Livraisons
 

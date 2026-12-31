@@ -66,23 +66,16 @@ fn a_token_is_cut_at_the_edge_of_the_field() {
         );
     harness.run();
     let shapes = &harness.output().shapes;
-    let rows = shapes.iter().find_map(|clipped| match &clipped.shape {
-        eframe::egui::Shape::Text(text) if text.galley.text() == token => {
-            let rows = text.galley.rows.iter();
-            Some(
-                rows.map(|row| row.char_count_including_newline().0)
-                    .collect::<Vec<_>>(),
-            )
-        }
+    let rows = shapes.iter().filter_map(|clipped| match &clipped.shape {
+        eframe::egui::Shape::Text(text) => Some(text.galley.text()),
         _ => None,
     });
-    let rows = rows.expect("the painted token");
+    let rows: Vec<_> = rows.filter(|row| token.contains(*row)).collect();
+    // Les rangées se suivent, sans rien perdre du token.
+    assert_eq!(rows.concat(), token);
+    let rows: Vec<_> = rows.iter().map(|row| row.len()).collect();
     let (last, full) = rows.split_last().expect("a row");
     assert!(full.len() > 1, "{rows:?}");
-    // egui arrondit la place de chaque lettre : un caractère d'écart au plus.
-    assert!(
-        full.iter().all(|count| count.abs_diff(full[0]) <= 1),
-        "{rows:?}"
-    );
-    assert!(*last <= full[0] + 1, "{rows:?}");
+    assert!(full.iter().all(|count| *count == full[0]), "{rows:?}");
+    assert!(*last <= full[0], "{rows:?}");
 }

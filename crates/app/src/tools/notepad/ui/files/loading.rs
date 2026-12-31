@@ -78,6 +78,10 @@ pub struct Resting {
 }
 
 impl Resting {
+    pub(in crate::tools::notepad::ui) fn undo_memory(&self) -> usize {
+        self.history.occupied()
+    }
+
     fn new(editing: Editing) -> Self {
         Self {
             size: size(editing.text()),
@@ -342,15 +346,20 @@ impl NotepadTool {
                 }
                 return;
             }
-            if let Some(mut note) = self.others.remove(&id) {
-                if let Some(list) = &mut self.list {
-                    list.set_bytes(id, note.shown_editing().text().bytes());
-                }
-                // RG-466 : ce que le source a changé reste annulable. RG-469 : avec une erreur, la note se
-                // rouvrira dans le source, et cet historique n'est plus le sien.
-                if note.leave_source() {
-                    self.resting.insert(id, Resting::new(note.editing));
-                }
+            self.release(id);
+        }
+    }
+
+    /// Cette note quitte la mémoire. Elle est relue à son prochain affichage.
+    pub(in crate::tools::notepad::ui) fn release(&mut self, id: NoteId) {
+        if let Some(mut note) = self.others.remove(&id) {
+            if let Some(list) = &mut self.list {
+                list.set_bytes(id, note.shown_editing().text().bytes());
+            }
+            // RG-466 : ce que le source a changé reste annulable. RG-469 : avec une erreur, la note se
+            // rouvrira dans le source, et cet historique n'est plus le sien.
+            if note.leave_source() {
+                self.resting.insert(id, Resting::new(note.editing));
             }
         }
     }

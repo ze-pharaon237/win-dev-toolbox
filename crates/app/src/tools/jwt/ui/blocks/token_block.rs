@@ -25,10 +25,6 @@ use crate::{
     },
 };
 
-/// RG-125 : RAM prise par le token s'il est modifiable, mesurée au cadrage. Il tient sur une ligne :
-/// il en demande plus qu'un JSON.
-const MEMORY_PER_BYTE: usize = 380;
-
 /// RG-502
 const MOST_ROWS: usize = 3;
 
@@ -81,7 +77,7 @@ impl JwtTool {
                 let mut text_height = text_height(ui, self.token.text(), MOST_ROWS);
                 let messages = bottom_messages(ui, self.has_token_messages(), |ui| {
                     self.token_messages(ui, texts, actions);
-                }) + large_warning(ui, &self.token, MEMORY_PER_BYTE, texts.fields());
+                }) + large_warning(ui, &self.token, None, texts.fields());
                 if messages > 0.0 {
                     // Ce que les messages laissent toujours au champ (RG-138).
                     text_height = text_height.max(line_height(ui));
@@ -112,7 +108,7 @@ impl JwtTool {
         if wants_original {
             actions.push(Action::Original);
         }
-        if clicks.apply(ui, &mut self.token, id()) {
+        if clicks.apply(ui, &mut self.token) {
             actions.push(Action::Copy(Copy::Token));
         }
     }

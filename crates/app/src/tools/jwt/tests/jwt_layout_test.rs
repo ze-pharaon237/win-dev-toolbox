@@ -6,17 +6,20 @@ use super::*;
 
 /// La couleur de chaque morceau de ce champ, dans l'ordre du texte.
 fn colors(bench: &Bench, text: &str) -> Vec<(String, Color32)> {
-    let shapes = &bench.harness.output().shapes;
-    let mut galleys = shapes.iter().filter_map(|shape| match &shape.shape {
-        Shape::Text(shape) => Some(&shape.galley.job),
-        _ => None,
-    });
-    let job = galleys.find(|job| job.text == text).expect("a field");
-    let sections = job.sections.iter().map(|section| {
-        let range = section.byte_range.start.0..section.byte_range.end.0;
-        (job.text[range].to_owned(), section.format.color)
-    });
-    sections.collect()
+    let mut found: Vec<(String, Color32)> = Vec::new();
+    for row in bench.harness.rows_of(text) {
+        for section in &row.job.sections {
+            let range = section.byte_range.start.0..section.byte_range.end.0;
+            let part = &row.job.text[range];
+            match found.last_mut() {
+                // La suite du même morceau, sur la rangée suivante.
+                Some((whole, color)) if *color == section.format.color => whole.push_str(part),
+                _ => found.push((part.to_owned(), section.format.color)),
+            }
+        }
+    }
+    assert!(!found.is_empty(), "a field");
+    found
 }
 
 // RG-501 à RG-503 : le token au-dessus, sur toute la largeur, de une à trois lignes. Le contenu est à
@@ -111,10 +114,9 @@ fn the_tab_key_follows_the_screen() {
     assert_eq!(fields, ["token", "content", "header", "signature"]);
 }
 
-// RG-505, RG-506 : en lecture seule aussi, même au-delà de 250 Ko. Modifiable, un si gros texte n'a plus
-// de couleurs. Le texte copié ne change pas.
+// RG-505, RG-506 : même au-delà de 250 Ko, en lecture seule ou modifiable. Le texte copié ne change pas.
 #[test]
-fn a_big_json_has_colors_when_read_only() {
+fn a_big_json_has_colors() {
     let mut bench = Bench::new();
     bench.paste("Token", &token_with(&big_json(LOCKED_SIZE)));
     let syntax = crate::ui::theme::syntax(&bench.harness.ctx.global_style().visuals);
@@ -134,10 +136,7 @@ fn a_big_json_has_colors_when_read_only() {
     assert_eq!(bench.copy("Copier : Contenu").as_ref(), Some(&text));
     bench.click(&format!("{LOCKED} : Contenu"));
     bench.settle();
-    // L'en-tête, petit, garde les siennes.
-    let header = bench.tool().header.text().to_owned();
-    assert!(colors(&bench, &header).len() > 1);
-    assert_eq!(colors(&bench, &text).len(), 1);
+    assert!(!bench.tool().content.is_locked() && keys(&bench));
 }
 
 // RG-504, RG-505
@@ -147,13 +146,14 @@ fn the_token_and_the_json_have_colors() {
     let token = token_with(r#"{"a":12}"#);
     bench.paste("Token", &token);
     let visuals = bench.harness.ctx.global_style().visuals.clone();
-    let wanted = crate::ui::theme::token(&visuals);
+    let [header, content_color] =
+        [themes::HEADER, themes::CONTENT].map(|role| crate::ui::theme::tool_color(&visuals, role));
     let parts: Vec<_> = token.split('.').collect();
     let dot = (".".to_owned(), visuals.weak_text_color());
     let found = colors(&bench, &token);
-    assert_eq!(found[0], (parts[0].to_owned(), wanted.header));
+    assert_eq!(found[0], (parts[0].to_owned(), header));
     assert_eq!(found[1], dot);
-    assert_eq!(found[2], (parts[1].to_owned(), wanted.content));
+    assert_eq!(found[2], (parts[1].to_owned(), content_color));
     assert_eq!(found[3], dot);
     // Pareil en lecture seule, où chaque ligne est dessinée à part.
     bench.click(&format!("{UNLOCKED} : Token"));
@@ -165,7 +165,7 @@ fn the_token_and_the_json_have_colors() {
     let painted: Vec<_> = rows
         .flat_map(|job| job.sections.iter().map(|section| section.format.color))
         .collect();
-    assert!(painted.contains(&wanted.header) && painted.contains(&wanted.content));
+    assert!(painted.contains(&header) && painted.contains(&content_color));
     let content = bench.tool().content.text().to_owned();
     let found = colors(&bench, &content);
     let syntax = crate::ui::theme::syntax(&visuals);

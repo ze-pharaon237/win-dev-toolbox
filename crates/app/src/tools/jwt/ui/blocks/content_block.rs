@@ -3,12 +3,13 @@
 use eframe::egui::{Id, Rect, RichText, Ui};
 use egui_phosphor::regular as icons;
 
-use super::field_messages::{JSON_MEMORY_PER_BYTE, json_messages};
+use super::field_messages::json_messages;
 use crate::{
     tools::jwt::{
         JwtTool,
         domain::{analysis::ContentKind, token::dates::DateValue},
         texts::Texts,
+        themes,
         ui::{
             actions::{Action, Copy},
             dates::{date_bubble::bubbles, dates_menu},
@@ -43,6 +44,8 @@ impl JwtTool {
     ) {
         let mut clicks = Clicks::default();
         let limit = self.settings.text_limit();
+        // Pendant un calcul, ou s'il a échoué, le résultat est celui de l'ancien texte.
+        let is_current = !self.is_waiting() && self.interruption.is_none();
         let mut toggles = false;
         let mut formats = false;
         let mut lifetime = None;
@@ -54,8 +57,9 @@ impl JwtTool {
         let can_date = is_json && self.report.content.error.is_none();
         let field = &mut self.content;
         let report = &self.report.content;
+        let compact_size = report.compact_size.filter(|_| is_current);
         // RG-504 : la couleur de sa partie du token.
-        let color = theme::token(ui.visuals()).content;
+        let color = theme::tool_color(ui.visuals(), themes::CONTENT);
         block::show(
             ui,
             area,
@@ -70,7 +74,7 @@ impl JwtTool {
                 json_messages(ui, field, report, limit, texts);
                 match kind {
                     ContentKind::Json => {
-                        large_warning(ui, field, JSON_MEMORY_PER_BYTE, texts.fields());
+                        large_warning(ui, field, compact_size, texts.fields());
                     }
                     ContentKind::Text => message::info(ui, &texts.not_json),
                     ContentKind::Binary(size) => {
@@ -108,7 +112,7 @@ impl JwtTool {
         if toggles {
             self.content.toggle_lock();
         }
-        if clicks.apply(ui, &mut self.content, id()) {
+        if clicks.apply(ui, &mut self.content) {
             actions.push(Action::Copy(Copy::Content));
         }
     }

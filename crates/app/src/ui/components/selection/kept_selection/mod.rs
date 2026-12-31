@@ -20,11 +20,6 @@ impl KeptSelection {
         self.is_menu_open
     }
 
-    /// Vrai si le clavier n'est pas encore revenu au champ.
-    pub fn takes_focus(&self) -> bool {
-        self.takes_focus
-    }
-
     pub fn ask_focus(&mut self) {
         self.takes_focus = true;
     }

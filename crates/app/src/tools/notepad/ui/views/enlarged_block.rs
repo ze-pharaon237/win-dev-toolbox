@@ -12,6 +12,7 @@ use crate::{
     tools::notepad::{
         domain::{copied_text::CopiedText, editing::Editing, shortcuts::HeldKey, text::outline},
         texts::Texts,
+        themes,
         ui::{
             actions::{Action, ViewAction},
             formatting_bar::language_menu,
@@ -116,13 +117,14 @@ impl EnlargedBlock {
         let page_edge = visuals.widgets.noninteractive.bg_stroke;
         let page_fill = visuals.window_fill;
         let line = visuals.window_stroke;
-        let code = theme::code(visuals);
+        let code = [themes::CODE_FILL, themes::CODE_EDGE];
+        let [code_fill, code_edge] = code.map(|role| theme::tool_color(visuals, role));
         let block = area.shrink(PAGE_ROOM);
         let painter = ui.painter();
         let inside = StrokeKind::Inside;
         painter.rect(area, style::CARD_RADIUS, page_fill, page_edge, inside);
-        let edge = Stroke::new(1.0, code.edge);
-        painter.rect(block, BLOCK_RADIUS, code.fill, edge, inside);
+        let edge = Stroke::new(1.0, code_edge);
+        painter.rect(block, BLOCK_RADIUS, code_fill, edge, inside);
         let bottom = block.top() + HEADER;
         painter.hline(block.x_range(), bottom, line);
         let header = block.with_max_y(bottom).shrink2(vec2(HEADER_PADDING, 0.0));

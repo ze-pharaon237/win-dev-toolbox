@@ -1,6 +1,9 @@
 //! Un texte se lit-il sur son fond ? (RG-40, RG-607). Sans affichage.
 
-use crate::core::themes::{Rgb, Role};
+use crate::{
+    core::themes::{self, Rgb, Role},
+    tools,
+};
 
 #[cfg(test)]
 #[path = "theme_contrast_test.rs"]
@@ -10,41 +13,25 @@ mod theme_contrast_test;
 pub const LEAST: f64 = 4.5;
 
 /// Les fonds de l'appli.
-const MAIN: [Role; 3] = [
-    role("colors", "background"),
-    role("colors", "surface"),
-    role("colors", "surface_hover"),
+pub const MAIN: [Role; 3] = [
+    themes::BACKGROUND,
+    themes::SURFACE,
+    Role::new("colors", "surface_hover"),
 ];
-/// Ceux d'un texte dans une note, en plus des précédents.
-const IN_NOTES: [Role; 7] = [
-    role("highlights", "yellow"),
-    role("highlights", "green"),
-    role("highlights", "blue"),
-    role("highlights", "red"),
-    role("code", "fill"),
-    role("accordion", "fill"),
-    role("accordion", "nested_fill"),
-];
-const ON_CODE: [Role; 2] = [role("code", "fill"), role("highlights", "yellow")];
 
-const fn role(section: &'static str, key: &'static str) -> Role {
-    Role { section, key }
-}
-
-/// Les fonds où ce texte s'affiche. Vide pour ce qui n'est pas un texte.
+/// Les fonds où ce texte s'affiche, dans l'appli puis dans chaque outil (RG-626). Vide pour ce qui n'est
+/// pas un texte.
 fn backgrounds(text: Role) -> Vec<Role> {
-    match (text.section, text.key) {
-        ("colors", "text_on_accent") => vec![role("colors", "accent")],
-        ("colors", "text") => [&MAIN[..], &IN_NOTES, &[role("trivy", "found")]].concat(),
-        ("colors", "info") => [&MAIN[..], &[role("trivy", "found")]].concat(),
-        ("colors", "text_muted" | "success" | "warning" | "error") => MAIN.to_vec(),
-        ("text_colors", _) => [&MAIN[..], &IN_NOTES].concat(),
-        ("syntax", _) => [&MAIN[..], &ON_CODE].concat(),
-        ("token" | "vault", _) => MAIN.to_vec(),
-        ("severity", "critical" | "high" | "medium" | "low") => MAIN.to_vec(),
-        ("trivy", "fixed_version") => vec![role("trivy", "fixed_fill")],
+    let mut found = match (text.section, text.key) {
+        ("colors", "text_on_accent") => vec![Role::new("colors", "accent")],
+        ("colors", "text" | "text_muted" | "success" | "warning" | "error" | "info")
+        | (themes::SYNTAX, _) => MAIN.to_vec(),
         _ => Vec::new(),
+    };
+    for tool in tools::COLORS {
+        found.extend((tool.backgrounds)(text));
     }
+    found
 }
 
 /// RG-607 : les fonds de ce thème sur lesquels ce texte se lit mal.

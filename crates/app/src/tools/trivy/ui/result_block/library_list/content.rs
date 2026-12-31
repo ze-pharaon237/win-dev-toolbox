@@ -16,6 +16,7 @@ use crate::{
             version::Ecosystem,
         },
         texts::Texts,
+        themes,
     },
     ui::{
         style,
@@ -241,7 +242,7 @@ impl Writer<'_> {
     pub(super) fn marked(&self, piece: Piece, start: usize, found: &[Range<usize>]) -> Vec<Piece> {
         let letters: Vec<char> = piece.text.chars().collect();
         let inside = |at: usize| at.saturating_sub(start).min(letters.len());
-        let mark = theme::trivy(self.ui.visuals()).found;
+        let mark = theme::tool_color(self.ui.visuals(), themes::FOUND);
         let mut pieces = Vec::new();
         let mut left = piece.left;
         let mut add = |range: Range<usize>, is_found: bool| {

@@ -2,7 +2,10 @@
 
 use eframe::egui::Visuals;
 
-use crate::ui::{components::text_field::Pieces, theme};
+use crate::{
+    tools::jwt::themes,
+    ui::{components::text_field::Pieces, theme},
+};
 
 #[cfg(test)]
 #[path = "token_colors_test.rs"]
@@ -14,8 +17,10 @@ pub(super) fn pieces(visuals: &Visuals, text: &str) -> Pieces {
     if dots.is_empty() || dots.len() > 2 {
         return Pieces::new();
     }
-    let colors = theme::token(visuals);
-    let mut parts = [colors.header, colors.content, colors.signature].into_iter();
+    let parts = [themes::HEADER, themes::CONTENT, themes::SIGNATURE];
+    let mut parts = parts
+        .into_iter()
+        .map(|role| theme::tool_color(visuals, role));
     let mut pieces = Pieces::new();
     for dot in dots {
         pieces.extend(parts.next().map(|color| (dot, color)));

@@ -3,11 +3,13 @@
 use std::{ops::Range, sync::Arc};
 
 use super::Editing;
-use crate::tools::notepad::domain::text::{
-    letters,
-    line::Line,
-    note_text::{Lines, Place},
-    style::{Formatting, Style},
+use crate::{
+    core::letters,
+    tools::notepad::domain::text::{
+        line::Line,
+        note_text::{Lines, Place},
+        style::{Formatting, Style},
+    },
 };
 
 impl Editing {

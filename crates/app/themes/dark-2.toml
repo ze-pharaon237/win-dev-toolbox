@@ -18,32 +18,7 @@ warning = "#e8b454"
 error = "#ff8080"
 info = "#6fb3ff"
 
-# Bloc-notes : la note ne retient que le nom de la couleur (RG-331).
-[text_colors]
-red = "#ff9292"
-orange = "#eeb458"
-green = "#63d391"
-blue = "#82bcff"
-gray = "#adb3be"
-
-[highlights]
-yellow = "#4d4100"
-green = "#0f4a2a"
-blue = "#15406f"
-red = "#6a2626"
-
-# Le cadre du code dans le texte.
-[code]
-fill = "#343b49"
-edge = "#5d687c"
-
-# Les accordéons du bloc-notes : un sur deux quand ils sont imbriqués (RG-616).
-[accordion]
-fill = "#23262e"
-nested_fill = "#161617"
-edge = "#323437"
-
-# La coloration d'un bloc de code (RG-343).
+# La coloration du code (RG-343), utilisée par plusieurs outils (RG-627).
 [syntax]
 keyword = "#c4a5ff"
 text = "#63d391"
@@ -52,30 +27,3 @@ comment = "#adb3be"
 key = "#82bcff"
 function = "#f2a7d0"
 kind = "#6fd3dc"
-
-# Les trois parties d'un token (RG-504).
-[token]
-header = "#ff9f5a"
-content = "#6fd3dc"
-signature = "#c4a5ff"
-
-# La première ligne d'un vault (RG-541).
-[vault]
-header = "#ff9f5a"
-
-# Les gravités de Trivy : un texte, puis un trait ou un point (RG-551).
-[severity]
-critical = "#ff8080"
-high = "#ffa35c"
-medium = "#e6cf5a"
-low = "#a9b4c8"
-critical_mark = "#f0525f"
-high_mark = "#f08c3a"
-medium_mark = "#d9bf3c"
-low_mark = "#8592ab"
-
-# Le reste de Trivy (RG-608) : la version corrigée, son fond, et ce que la recherche surligne.
-[trivy]
-fixed_version = "#63d391"
-fixed_fill = "#0f4a2a"
-found = "#4d4100"

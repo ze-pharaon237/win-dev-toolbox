@@ -313,11 +313,11 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 - [x] L'icône clignote dans la barre des tâches (RG-34).
 - [x] Sans OpenGL, un message s'affiche (RG-17).
 - [ ] Installation puis mise à jour sur un PC restreint, sans droits administrateur.
-- [ ] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010).
+- [x] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010). Le 2026-12-31, version 0.35.0 : RAM 39 à 40 Mo après un redémarrage de l'appli, et 52,2 Mo après usage, au repos avec le bloc-notes ouvert sur une page. Ce léger dépassement du budget de 50 Mo est accepté. CPU 0 % au repos, ouverture rapide à l'œil, non chronométrée. 1 Mo puis 5 Mo collés dans le contenu d'un JWT : pas de gel visible, mais un traitement lent. Collés puis supprimés plusieurs fois : la RAM ne monte pas à chaque tour, sans redescendre complètement.
 
 **À la relecture du code**
 
-- [ ] Presse-papiers, séparation des outils et versions figées (RG-14, RG-18, RG-20, RG-24).
+- [x] Presse-papiers, séparation des outils et versions figées (RG-14, RG-18, RG-20, RG-24).
 - [ ] Je change seul un libellé et j'ajoute un outil vide en suivant le `README.md`.
 
 ## Découpage

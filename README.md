@@ -85,7 +85,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 
 | Je cherche | Où |
 |---|---|
-| Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar/` |
+| Barre de titre, onglets, bouton « Mémoire » et son panneau, boutons de la fenêtre | `ui/components/title_bar/` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
 | Page Réglages, son menu à gauche, la liste des thèmes et leurs couleurs, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
@@ -113,7 +113,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes, dans la note : flèches, cases, barre d'une citation et boutons d'une ligne ou d'un bloc, cadres des accordéons et des blocs, retraits | `tools/notepad/ui/note_editor/line_buttons.rs`, `card_frames.rs`, `line_room.rs` |
 | Bloc-notes, dans la note : couleurs du code, clic sur un lien, résultats marqués | `tools/notepad/ui/note_editor/line_colors.rs`, `link_click.rs`, `found_marks.rs` |
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor/` |
-| Champ de texte, son menu du clic droit, ses numéros de ligne, ses couleurs | `ui/components/text_field/` |
+| Champ de texte du JWT et d'Ansible Vault : son clavier, sa souris, son menu du clic droit, ses numéros de ligne, ses couleurs, son `Ctrl` + `Z` | `ui/components/text_field/` |
 | Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter/` |
 | Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher | `ui/components/buttons/` |
 | Message dans la page, sous un champ, qui s'efface seul, ou bandeau en haut | `ui/components/messages/` |
@@ -121,13 +121,13 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
 | Autres éléments communs : bloc, carte et barre, séparation à tirer, pastille d'état | `ui/components/` |
 | Logo, icône de l'exe et de la fenêtre | `crates/app/assets/`, posés par `crates/app/build.rs` et `main.rs` |
-| Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
+| Couleurs générales et coloration du code, puis couleurs d'un outil | `crates/app/themes/`, `tools/<outil>/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
 | Réglages, langues, journal, calculs, notifications, mises à jour, lecture des couleurs du code | `core/` |
-| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, programme lancé par l'appli | `system/` |
+| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, mémoire rendue à Windows, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil
 

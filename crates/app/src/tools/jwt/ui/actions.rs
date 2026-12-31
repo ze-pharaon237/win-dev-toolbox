@@ -2,7 +2,6 @@
 
 use eframe::egui::Ui;
 
-use super::blocks::signature_block;
 use crate::{
     core::logger::TaskEnd,
     tools::jwt::{
@@ -105,7 +104,7 @@ impl JwtTool {
                 change.into()
             }
             Action::RemoveKey => {
-                self.key.erase(ui.ctx(), signature_block::key_id());
+                self.key.erase();
                 self.report.key = KeyNotes::default();
                 Need::Now
             }
@@ -172,7 +171,7 @@ impl JwtTool {
             Action::Update => Need::Now,
             // RG-98 : son fichier et ses anciens tokens aussi, sans attendre.
             Action::Clear => {
-                self.empty_page(ui.ctx());
+                self.empty_page();
                 self.save_page();
                 Need::Nothing
             }
