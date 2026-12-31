@@ -2,18 +2,18 @@
 
 use std::{ops::Range, sync::Arc};
 
-use super::{Editing, Selection};
+use super::{Editing, Selection, history::Group, json_layout};
 use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::domain::{
-        code_indent::CodeIndent,
         copied_text,
-        history::Group,
-        json_layout,
-        line::Line,
-        line_kind::{CodeLine, LineKind},
-        note_text::{Lines, Place},
-        outline,
+        text::{
+            code_indent::CodeIndent,
+            line::Line,
+            line_kind::{CodeLine, LineKind},
+            note_text::{Lines, Place},
+            outline,
+        },
     },
 };
 

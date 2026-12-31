@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 
-pub use crate::core::random_test::{PIECES, Random};
+pub use crate::test_bench::{PIECES, Random};
 
-use super::{
+use super::text::{
     code_indent::CodeIndent,
     line::Line,
     line_kind::{Accordion, CodeLine, LineKind},

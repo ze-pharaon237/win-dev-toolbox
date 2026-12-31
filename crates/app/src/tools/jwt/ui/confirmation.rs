@@ -4,8 +4,8 @@
 use eframe::egui::{Context, Ui};
 
 use crate::{
-    tools::jwt::{JwtTool, domain::page_list::PageId, texts::Texts},
-    ui::components::dialog,
+    tools::jwt::{JwtTool, domain::pages::page_list::PageId, texts::Texts},
+    ui::components::dialogs::dialog,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl JwtTool {
             Confirmation::DeletePage(_) => (
                 &texts.delete_pinned_title,
                 &texts.delete_pinned,
-                &texts.delete,
+                &texts.common().delete,
             ),
             Confirmation::DisableHistory => (
                 &texts.disable_history_title,
@@ -31,7 +31,10 @@ impl JwtTool {
                 &texts.disable_and_delete,
             ),
         };
-        let buttons = [(true, action.as_str()), (false, texts.cancel.as_str())];
+        let buttons = [
+            (true, action.as_str()),
+            (false, texts.common().cancel.as_str()),
+        ];
         let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
             ui.label(text);
         });

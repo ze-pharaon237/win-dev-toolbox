@@ -1,9 +1,8 @@
 //! Des notes écrites comme dans un fichier de note : un test se lit ainsi d'un coup d'œil.
 
 use super::{
-    note_format::{self, Note},
-    note_text::Lines,
-    outline,
+    markdown::note_format::{self, Note},
+    text::{note_text::Lines, outline},
 };
 
 const HEADER: &str = "ngblays-note: 3\nname: a\n---\n";

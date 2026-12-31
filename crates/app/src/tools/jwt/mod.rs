@@ -11,35 +11,40 @@ use std::{
 use chrono::{DateTime, Utc};
 use eframe::egui::{Context, Id, Key, Modifiers, Ui};
 
-use self::{
+use super::{Answer, Closing, InvalidSettings, Tool};
+use crate::{
+    core::{
+        calculation_settings::OnClose,
+        gap,
+        i18n::Language,
+        logger::{Event, Logger},
+        tool_settings::ToolSettings,
+        worker::Worker,
+    },
+    ui::components::text_field::TextField,
+};
+use {
     domain::{
-        algorithm::{Algorithm, Named},
         analysis::{self, ContentKind, Report},
-        dates::{self, DateValue, Lifetime, Period, Validity},
-        old_tokens::OldTokens,
-        page_list::PageId,
-        secret::Encoding,
-        session::{Calculator, News, Session},
-        settings::{JwtSettings, OnClose},
+        pages::{
+            old_tokens::OldTokens,
+            page_list::PageId,
+            session::{Calculator, News, Session},
+        },
+        settings::JwtSettings,
+        signing::{
+            algorithm::{Algorithm, Named},
+            secret::Encoding,
+        },
+        token::dates::{self, DateValue, Lifetime, Period, Validity},
     },
     texts::Texts,
     ui::{
         actions::{Action, Copy, Need},
         confirmation::Confirmation,
-        displayed_page::Fingerprint,
         page::Splitters,
-        page_row::Renaming,
+        pages::{displayed_page::Fingerprint, page_row::Renaming},
     },
-};
-use super::{Answer, Closing, InvalidSettings, Tool};
-use crate::{
-    core::{
-        gap,
-        i18n::Language,
-        logger::{Event, Logger},
-        worker::Worker,
-    },
-    ui::components::text_field::TextField,
 };
 
 mod domain;
@@ -47,7 +52,7 @@ mod texts;
 mod ui;
 
 #[cfg(test)]
-#[path = "jwt_test.rs"]
+#[path = "tests/jwt_test.rs"]
 mod jwt_test;
 
 /// Son nom dans le journal et dans `settings.toml`.
@@ -128,9 +133,7 @@ pub struct JwtTool {
     was_shown: bool,
     renaming: Option<Renaming>,
     confirmation: Option<Confirmation>,
-    settings: JwtSettings,
-    /// Les réglages tels que l'appli les connaît.
-    known_settings: JwtSettings,
+    settings: ToolSettings<JwtSettings>,
     splitters: Splitters,
     /// RG-166 : ce qu'il faut au bloc « Signature » avec un secret sur une ligne.
     signature_height: Option<f32>,
@@ -164,7 +167,7 @@ impl JwtTool {
     }
 
     fn with(logger: Arc<Logger>, root: Option<&Path>, worker: Calculator, clock: Clock) -> Self {
-        let settings = JwtSettings::default();
+        let settings = ToolSettings::<JwtSettings>::default();
         Self {
             worker,
             logger,
@@ -204,7 +207,6 @@ impl JwtTool {
             token_height: None,
             is_token_enlarged: false,
             splitters: Splitters::new(&settings.sizes),
-            known_settings: settings.clone(),
             settings,
         }
     }
@@ -353,9 +355,7 @@ impl Tool for JwtTool {
     }
 
     fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
-        let settings: JwtSettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
-        self.known_settings = settings.clone();
-        self.settings = settings;
+        self.settings.load(values)?;
         self.splitters = Splitters::new(&self.settings.sizes);
         Ok(())
     }
@@ -367,11 +367,7 @@ impl Tool for JwtTool {
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {
-        if self.settings == self.known_settings {
-            return None;
-        }
-        self.known_settings = self.settings.clone();
-        toml::Value::try_from(&self.settings).ok()
+        self.settings.changed()
     }
 
     /// RG-121, RG-140

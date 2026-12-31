@@ -1,5 +1,5 @@
 use super::*;
-use crate::core::random_test::Random;
+use crate::test_bench::Random;
 
 /// Lit tout le texte, en autant de fois qu'il le faut.
 fn read(lines: &mut ReadLines, text: &str) -> Pieces {

@@ -3,14 +3,14 @@
 
 use eframe::egui::Ui;
 
-use super::{actions::Planned, export_dialog::Export};
+use super::{actions::Planned, result_block::export_dialog::Export};
 use crate::{
     tools::trivy::{
         TrivyTool,
         domain::{bases::Base, scan_list::EntryId, settings::MavenAccess},
         texts::Texts,
     },
-    ui::components::dialog,
+    ui::components::dialogs::dialog,
 };
 
 #[derive(Clone, Debug)]
@@ -125,7 +125,7 @@ impl TrivyTool {
         uses_maven: bool,
         bases: Vec<Base>,
     ) {
-        let buttons = [(true, &*texts.download), (false, &*texts.cancel)];
+        let buttons = [(true, &*texts.download), (false, &*texts.common().cancel)];
         let answer = dialog::show(ui.ctx(), &texts.download_title, buttons, false, |ui| {
             for &base in &bases {
                 ui.label(texts.base(base).0);
@@ -153,7 +153,7 @@ impl TrivyTool {
             Some(_) => &texts.still_valid_title,
             None => &texts.download_title,
         };
-        let buttons = [(true, &*texts.download), (false, &*texts.cancel)];
+        let buttons = [(true, &*texts.download), (false, &*texts.common().cancel)];
         let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
             ui.label(texts.base(base).0);
             if let Some(installed) = installed {
@@ -176,7 +176,10 @@ impl TrivyTool {
             Base::Vulnerabilities => &texts.clean_up_vulnerabilities,
             Base::Java => &texts.clean_up_java,
         };
-        let buttons = [(true, &*texts.remove), (false, &*texts.cancel)];
+        let buttons = [
+            (true, &*texts.common().delete),
+            (false, &*texts.common().cancel),
+        ];
         let bytes = self.space.base(base).map_or(0, |base| base.bytes);
         let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
             ui.label(texts.clean_up_help.replace("{size}", &texts.size(bytes)));
@@ -200,7 +203,10 @@ impl TrivyTool {
             What::Results => (texts.clean_up_results.clone(), &texts.clean_up_results_help),
         };
         let bytes = self.freed_by(&removal);
-        let buttons = [(true, &*texts.remove), (false, &*texts.cancel)];
+        let buttons = [
+            (true, &*texts.common().delete),
+            (false, &*texts.common().cancel),
+        ];
         let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
             ui.label(help.replace("{size}", &texts.size(bytes)));
         });

@@ -3,7 +3,7 @@ use crate::tools::notepad::domain::{
     copied_text::CopiedText,
     editing::{Editing, Reach},
     random_test::Random,
-    style::Formatting,
+    text::style::Formatting,
 };
 
 const WIDTH: f32 = 700.0;

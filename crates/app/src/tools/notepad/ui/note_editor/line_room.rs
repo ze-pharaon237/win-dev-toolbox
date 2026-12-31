@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use crate::tools::notepad::domain::{line::Line, line_kind::LineKind, outline, visible_lines};
+use crate::tools::notepad::domain::text::{
+    line::Line, line_kind::LineKind, outline, visible_lines,
+};
 
 /// Entre un cadre et ce qui l'entoure.
 pub const CARD_GAP: f32 = 4.0;

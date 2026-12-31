@@ -5,7 +5,7 @@ use egui_phosphor::regular as icons;
 
 use crate::{
     tools::notepad::{
-        domain::keeping::{Keeping, SaveState},
+        domain::notes::keeping::{Keeping, SaveState},
         texts::Texts,
     },
     ui::theme,

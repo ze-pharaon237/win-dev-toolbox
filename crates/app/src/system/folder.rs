@@ -9,7 +9,7 @@ use std::{
 
 #[cfg(test)]
 #[path = "folder_test.rs"]
-pub mod folder_test;
+mod folder_test;
 
 pub const SETTINGS_FILE: &str = "settings.toml";
 pub const LOGS: &str = "logs";

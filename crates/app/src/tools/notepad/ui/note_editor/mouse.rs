@@ -3,7 +3,7 @@
 use eframe::egui::{CursorIcon, PointerButton, Pos2, Response, Ui};
 
 use super::{Frame, NoteEditor, line_buttons::LineButtons, scroll::Shown};
-use crate::tools::notepad::domain::{editing::Editing, note_text::Place};
+use crate::tools::notepad::domain::{editing::Editing, text::note_text::Place};
 
 /// Au bord, la note défile d'autant plus vite que la souris est loin.
 const SCROLL_SHARE: f32 = 0.3;

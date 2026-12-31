@@ -1,5 +1,5 @@
 use super::*;
-use crate::system::folder::folder_test::TestFolder;
+use crate::test_bench::TestFolder;
 
 fn chosen() -> Settings {
     Settings {

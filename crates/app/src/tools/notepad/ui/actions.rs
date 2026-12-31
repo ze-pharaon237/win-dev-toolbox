@@ -1,231 +1,262 @@
 //! Ce que je demande dans la page, et son effet.
 
 use chrono::{Days, NaiveDate};
-use eframe::egui::Ui;
+use eframe::egui::{Context, Ui};
 
 use super::{
-    enlarged_block::EnlargedBlock, formatting_bar, link_bubble::LinkBubble,
-    note_actions::NoteAction, note_editor::NoteRequest, task_view::TaskView,
+    formatting_bar,
+    link_bubble::LinkBubble,
+    note_editor::NoteRequest,
+    notes::note_actions::NoteAction,
+    views::{enlarged_block::EnlargedBlock, task_view::TaskView},
 };
 use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::{
         NotepadTool, Undo, View,
         domain::{
-            line_kind::LineKind,
-            note_files::Access,
+            notes::note_files::Access,
             shortcuts::Shortcut,
-            style::{Formatting, Highlight, TextColor},
+            text::{
+                line_kind::LineKind,
+                style::{Formatting, Highlight, TextColor},
+            },
         },
         texts::Texts,
     },
-    ui::components::brief_message::BriefMessage,
+    ui::components::messages::brief_message::BriefMessage,
 };
 
 /// RG-361, RG-386 : le temps de lire le message et de cliquer.
 pub const UNDO_DURATION: f64 = 6.0;
 
+/// Une action, rangée par sorte : chacune n'est traitée qu'à un seul endroit.
 pub enum Action {
+    Edit(EditAction),
+    Day(DayAction),
+    View(ViewAction),
+    File(FileAction),
+    /// RG-344 à RG-346, RG-386 : un clic dans la note.
+    Note(NoteRequest),
+    /// RG-350 à RG-352 : la liste, les onglets et la corbeille.
+    Notes(NoteAction),
+    /// RG-422 : ouvre la bulle, ou la ferme.
+    OpenLink,
+    /// RG-426
+    Search,
+}
+
+/// Ce qui change le texte de la note.
+pub enum EditAction {
     /// Met la mise en forme, ou l'enlève si elle y est déjà.
     Toggle(Formatting),
     Put(Formatting),
     /// RG-388 : le bouton refera ce choix.
     ChooseColor(TextColor),
     ChooseHighlight(Highlight),
-    /// RG-340, RG-380
-    OpenToday,
-    OpenYesterday,
-    OpenTomorrow,
-    PickDay,
-    OpenDay(NaiveDate),
     /// RG-382, RG-409
     AddAccordion,
     ToggleKind(LineKind),
     ToggleCodeBlock,
     /// RG-425
     ChooseLanguage(CodeLanguage),
-    /// RG-422 : ouvre la bulle, ou la ferme.
-    OpenLink,
-    /// RG-462
-    ToggleSource,
-    /// RG-426
-    Search,
-    /// RG-366 : la note affichée.
-    Export,
+}
+
+/// RG-340, RG-380 : les jours du journal.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DayAction {
+    Today,
+    Yesterday,
+    Tomorrow,
+    /// Ouvre le calendrier.
+    Pick,
+    Open(NaiveDate),
+}
+
+/// Ce qui occupe la place de la note.
+pub enum ViewAction {
     /// RG-373, RG-375
     ShowTasks,
     ShowNote,
     GoToTask(usize),
-    /// RG-344 à RG-346, RG-386 : un clic dans la note.
-    Note(NoteRequest),
-    /// RG-350 à RG-352 : la liste, les onglets et la corbeille.
-    Notes(NoteAction),
+    /// RG-462
+    ToggleSource,
+}
+
+/// Le fichier de la note affichée.
+pub enum FileAction {
     /// RG-451, RG-456
     Save,
     /// RG-358
     KeepMine,
     TakeFile,
+    /// RG-366
+    Export,
 }
 
 impl NotepadTool {
     /// RG-370 : l'effet d'un raccourci. Un menu est ouvert par la barre elle-même.
     pub(in crate::tools::notepad) fn shortcut_action(&self, shortcut: Shortcut) -> Option<Action> {
         Some(match shortcut {
-            Shortcut::Today => Action::OpenToday,
-            Shortcut::Color => Action::Toggle(Formatting::Color(Some(self.settings.last_color))),
-            Shortcut::Highlight => {
-                Action::Toggle(Formatting::Highlight(Some(self.settings.last_highlight)))
-            }
-            Shortcut::Accordion => Action::AddAccordion,
-            Shortcut::Task => Action::ToggleKind(LineKind::TASK),
-            Shortcut::Bullet => Action::ToggleKind(LineKind::Bullet),
-            Shortcut::Quote => Action::ToggleKind(LineKind::Quote),
-            Shortcut::CodeBlock => Action::ToggleCodeBlock,
+            Shortcut::Today => Action::Day(DayAction::Today),
+            Shortcut::Color => Action::Edit(EditAction::Toggle(Formatting::Color(Some(
+                self.settings.last_color,
+            )))),
+            Shortcut::Highlight => Action::Edit(EditAction::Toggle(Formatting::Highlight(Some(
+                self.settings.last_highlight,
+            )))),
+            Shortcut::Accordion => Action::Edit(EditAction::AddAccordion),
+            Shortcut::Task => Action::Edit(EditAction::ToggleKind(LineKind::TASK)),
+            Shortcut::Bullet => Action::Edit(EditAction::ToggleKind(LineKind::Bullet)),
+            Shortcut::Quote => Action::Edit(EditAction::ToggleKind(LineKind::Quote)),
+            Shortcut::CodeBlock => Action::Edit(EditAction::ToggleCodeBlock),
             Shortcut::Link => Action::OpenLink,
             Shortcut::Search => Action::Search,
-            Shortcut::Export => Action::Export,
-            Shortcut::TasksLeft => Action::ShowTasks,
+            Shortcut::Export => Action::File(FileAction::Export),
+            Shortcut::TasksLeft => Action::View(ViewAction::ShowTasks),
             Shortcut::NewNote => Action::Notes(NoteAction::New),
-            _ => Action::Toggle(formatting_bar::formatting(shortcut)?),
+            _ => Action::Edit(EditAction::Toggle(formatting_bar::formatting(shortcut)?)),
         })
     }
 
     pub(in crate::tools::notepad) fn act(&mut self, ui: &Ui, action: Action, texts: &Texts) {
-        // RG-416
-        if matches!(action, Action::OpenToday) && self.has_no_note() {
-            self.create_note(ui.ctx(), texts.journal.clone());
+        let ctx = ui.ctx();
+        match action {
+            Action::Edit(action) => self.edit(action),
+            Action::Day(action) => self.act_on_days(ctx, action, texts),
+            Action::View(action) => self.change_view(ctx, action),
+            Action::File(action) => self.act_on_file(ctx, action),
+            Action::Note(request) => self.follow_request(ctx, request, texts),
+            Action::Notes(action) => self.act_on_notes(ctx, action, texts),
+            Action::OpenLink => self.toggle_link(),
+            Action::Search => self.open_search(),
         }
-        match &action {
-            Action::Notes(action) => {
-                return self.act_on_notes(ui.ctx(), action.clone(), texts);
+    }
+
+    fn edit(&mut self, action: EditAction) {
+        let Some(note) = &mut self.note else { return };
+        let editing = &mut note.editing;
+        match action {
+            // Ce qui ne fait que mettre en forme laisse la note là où elle est.
+            EditAction::Toggle(formatting) => {
+                editing.toggle(formatting);
+                return note.take_focus();
             }
-            Action::Save => return self.save_shown_note(ui.ctx()),
-            Action::KeepMine => return self.keep_mine(ui.ctx()),
-            Action::TakeFile => return self.take_file(ui.ctx()),
-            Action::ChooseColor(color) => self.settings.last_color = *color,
-            Action::ChooseHighlight(highlight) => self.settings.last_highlight = *highlight,
-            Action::ChooseLanguage(language) => self.settings.last_language = *language,
-            Action::Note(NoteRequest::LanguageChosen(language)) => {
-                self.settings.last_language = *language;
-                return;
+            EditAction::Put(formatting) => {
+                editing.put(formatting);
+                return note.take_focus();
             }
-            Action::Note(NoteRequest::IndentChosen(indent)) => {
-                self.settings.last_indent = *indent;
-                return;
+            EditAction::ChooseColor(color) => {
+                self.settings.last_color = color;
+                editing.put(Formatting::Color(Some(color)));
+                return note.take_focus();
             }
-            Action::Note(NoteRequest::JsonIncorrect(line)) => {
-                let text = texts.json_incorrect(*line);
-                self.message = Some(BriefMessage::error(ui.ctx(), &text));
-                return;
+            EditAction::ChooseHighlight(highlight) => {
+                self.settings.last_highlight = highlight;
+                editing.put(Formatting::Highlight(Some(highlight)));
+                return note.take_focus();
             }
-            Action::Note(NoteRequest::CodeCopied) => {
-                self.message = Some(BriefMessage::new(ui.ctx(), &texts.code_copied));
-                return;
+            EditAction::AddAccordion => editing.add_accordion(),
+            EditAction::ToggleKind(kind) => editing.toggle_kind(&kind),
+            EditAction::ToggleCodeBlock => editing.toggle_code_block(self.settings.last_language),
+            EditAction::ChooseLanguage(language) => {
+                self.settings.last_language = language;
+                editing.choose_language(language);
             }
-            Action::Note(NoteRequest::LinkCopied) => {
-                self.message = Some(BriefMessage::new(ui.ctx(), &texts.link_copied));
-                return;
-            }
-            Action::Note(NoteRequest::PasteRefused) => {
-                if let Some(note) = &mut self.note {
-                    note.refused_paste = Some(note.shown_editing().revision());
-                }
-                return;
-            }
-            Action::OpenLink => return self.toggle_link(),
-            Action::ToggleSource => return self.toggle_source(ui.ctx()),
-            Action::Search => return self.open_search(),
-            Action::Export => {
-                if let Some(id) = self.note.as_ref().map(|note| note.id) {
-                    self.ask_to_export(id, Access::Usual);
-                }
-                return;
-            }
-            _ => {}
+        }
+        note.editor.show_cursor();
+    }
+
+    fn act_on_days(&mut self, ctx: &Context, action: DayAction, texts: &Texts) {
+        // RG-416
+        if action == DayAction::Today && self.has_no_note() {
+            self.create_note(ctx, texts.journal.clone());
         }
         let today = (self.today)();
         let Some(note) = &mut self.note else { return };
-        let editing = &mut note.editing;
-        // Ce qui ne fait que mettre en forme laisse la note là où elle est.
-        let mut moves_cursor = true;
-        let mut day = None;
-        match action {
-            Action::Toggle(formatting) => {
-                editing.toggle(formatting);
-                moves_cursor = false;
-            }
-            Action::Put(formatting) => {
-                editing.put(formatting);
-                moves_cursor = false;
-            }
-            Action::ChooseColor(color) => {
-                editing.put(Formatting::Color(Some(color)));
-                moves_cursor = false;
-            }
-            Action::ChooseHighlight(highlight) => {
-                editing.put(Formatting::Highlight(Some(highlight)));
-                moves_cursor = false;
-            }
-            Action::OpenToday => day = Some(today),
-            Action::OpenYesterday => day = today.checked_sub_days(Days::new(1)),
-            Action::OpenTomorrow => day = today.checked_add_days(Days::new(1)),
-            Action::OpenDay(picked) => day = Some(picked),
-            Action::PickDay => {
+        let day = match action {
+            DayAction::Today => Some(today),
+            DayAction::Yesterday => today.checked_sub_days(Days::new(1)),
+            DayAction::Tomorrow => today.checked_add_days(Days::new(1)),
+            DayAction::Open(day) => Some(day),
+            DayAction::Pick => {
                 self.picked_day = Some(today);
-                moves_cursor = false;
+                return note.take_focus();
             }
-            Action::AddAccordion => editing.add_accordion(),
-            Action::ToggleKind(kind) => editing.toggle_kind(&kind),
-            Action::ToggleCodeBlock => editing.toggle_code_block(self.settings.last_language),
-            Action::ChooseLanguage(language) => editing.choose_language(language),
-            Action::ShowTasks => {
-                note.view = View::Tasks(TaskView::default());
-                return;
-            }
-            Action::ShowNote => {
-                // RG-345, RG-375 : la note est restée là où elle était.
-                note.view = View::Note;
-                moves_cursor = false;
-            }
-            Action::GoToTask(line) => {
-                note.view = View::Note;
-                editing.go_to(line);
-            }
-            Action::Note(NoteRequest::Enlarge(line)) => {
-                note.view = View::Enlarged(Box::new(EnlargedBlock::new(editing, line)));
-                return;
-            }
-            Action::Note(NoteRequest::Removed) => {
-                let message = BriefMessage::lasting(ui.ctx(), &texts.removed, UNDO_DURATION);
-                self.undo = Some((message, Undo::Accordion(editing.revision())));
-                return;
-            }
-            // Déjà traités plus haut.
-            Action::Note(
-                NoteRequest::CodeCopied
-                | NoteRequest::LinkCopied
-                | NoteRequest::PasteRefused
-                | NoteRequest::LanguageChosen(_)
-                | NoteRequest::IndentChosen(_)
-                | NoteRequest::JsonIncorrect(_),
-            )
-            | Action::OpenLink
-            | Action::ToggleSource
-            | Action::Search
-            | Action::Export
-            | Action::Notes(_)
-            | Action::Save
-            | Action::KeepMine
-            | Action::TakeFile => return,
-        }
+        };
         if let Some(day) = day {
             self.picked_day = None;
-            editing.open_day(day, today, &texts.day_title(day));
+            note.editing.open_day(day, today, &texts.day_title(day));
         }
-        if moves_cursor {
-            note.editor.show_cursor();
-        } else {
-            note.take_focus();
+        note.editor.show_cursor();
+    }
+
+    fn change_view(&mut self, ctx: &Context, action: ViewAction) {
+        if let ViewAction::ToggleSource = action {
+            return self.toggle_source(ctx);
+        }
+        let Some(note) = &mut self.note else { return };
+        match action {
+            ViewAction::ToggleSource => {}
+            ViewAction::ShowTasks => note.view = View::Tasks(TaskView::default()),
+            ViewAction::ShowNote => {
+                // RG-345, RG-375 : la note est restée là où elle était.
+                note.view = View::Note;
+                note.take_focus();
+            }
+            ViewAction::GoToTask(line) => {
+                note.view = View::Note;
+                note.editing.go_to(line);
+                note.editor.show_cursor();
+            }
+        }
+    }
+
+    fn act_on_file(&mut self, ctx: &Context, action: FileAction) {
+        match action {
+            FileAction::Save => self.save_shown_note(ctx),
+            FileAction::KeepMine => self.keep_mine(ctx),
+            FileAction::TakeFile => self.take_file(ctx),
+            FileAction::Export => {
+                if let Some(id) = self.note.as_ref().map(|note| note.id) {
+                    self.ask_to_export(id, Access::Usual);
+                }
+            }
+        }
+    }
+
+    /// Ce que la note vient de faire elle-même, et qui se voit ou se retient en dehors d'elle.
+    fn follow_request(&mut self, ctx: &Context, request: NoteRequest, texts: &Texts) {
+        match request {
+            NoteRequest::LanguageChosen(language) => self.settings.last_language = language,
+            NoteRequest::IndentChosen(indent) => self.settings.last_indent = indent,
+            NoteRequest::JsonIncorrect(line) => {
+                let text = texts.json_incorrect(line);
+                self.message = Some(BriefMessage::error(ctx, &text));
+            }
+            NoteRequest::CodeCopied => {
+                self.message = Some(BriefMessage::new(ctx, &texts.code_copied));
+            }
+            NoteRequest::LinkCopied => {
+                self.message = Some(BriefMessage::new(ctx, &texts.link_copied));
+            }
+            NoteRequest::PasteRefused => {
+                if let Some(note) = &mut self.note {
+                    note.refused_paste = Some(note.shown_editing().revision());
+                }
+            }
+            NoteRequest::Enlarge(line) => {
+                if let Some(note) = &mut self.note {
+                    let block = EnlargedBlock::new(&note.editing, line);
+                    note.view = View::Enlarged(Box::new(block));
+                }
+            }
+            NoteRequest::Removed => {
+                if let Some(note) = &self.note {
+                    let message = BriefMessage::lasting(ctx, &texts.removed, UNDO_DURATION);
+                    self.undo = Some((message, Undo::Accordion(note.editing.revision())));
+                }
+            }
         }
     }
 

@@ -14,7 +14,8 @@ use update_protocol::Version;
 use super::*;
 use crate::{
     core::updates::{State, updates_test::FakeUpdater},
-    system::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
+    system::folder::{CACHE, SETTINGS_FILE},
+    test_bench::TestFolder,
 };
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.
@@ -118,6 +119,8 @@ pub fn open_with_tools(
         .with_size(vec2(width, 600.0))
         // Images assez rapprochées pour un double-clic.
         .with_step_dt(0.05)
+        // La réponse d'un thread redessine la fenêtre à n'importe quel moment : 4 images ne suffisent pas.
+        .with_max_steps(20)
         .with_theme(ctx.theme())
         .with_context_setup(move |ctx| install_look(ctx, &values))
         .build_ui_state(

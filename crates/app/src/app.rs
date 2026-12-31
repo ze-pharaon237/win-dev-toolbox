@@ -28,9 +28,10 @@ use crate::{
     tools::{Answer, Tool},
     ui::{
         components::{
-            close_dialog::{self, Decision, Question},
-            notice_bar::{self, Notice},
-            notification_message, title_bar,
+            dialogs::close_dialog::{self, Decision, Question},
+            messages::notice_bar::{self, Notice},
+            notifications::notification_message,
+            title_bar,
         },
         pages::{
             home_page,

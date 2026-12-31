@@ -6,7 +6,7 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::{
-    core::{i18n::Language, logger::Logger, notifications::News},
+    core::{i18n::Language, logger::Logger, notifications::News, tool_settings::InvalidSettings},
     system::folder::AppFolder,
 };
 
@@ -70,10 +70,6 @@ pub trait Tool {
         true
     }
 }
-
-/// Une section de `settings.toml` que l'outil ne sait pas lire (RG-37).
-#[derive(Debug, PartialEq, Eq)]
-pub struct InvalidSettings;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Closing {

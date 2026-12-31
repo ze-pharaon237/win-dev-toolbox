@@ -3,7 +3,7 @@
 use eframe::egui::{RichText, Ui};
 
 use crate::{
-    tools::trivy::domain::report::Severity,
+    tools::trivy::domain::results::report::Severity,
     ui::theme::{self, Color},
 };
 

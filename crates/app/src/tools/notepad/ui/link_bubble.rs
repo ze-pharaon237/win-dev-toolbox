@@ -8,7 +8,7 @@ use eframe::egui::{
 use crate::tools::notepad::{
     domain::{
         editing::{LinkHere, Selection},
-        links,
+        text::links,
     },
     texts::Texts,
 };

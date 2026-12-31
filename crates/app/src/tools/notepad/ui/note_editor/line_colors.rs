@@ -8,7 +8,7 @@ use eframe::egui::{Visuals, text::LayoutJob};
 use crate::{
     core::code_colors::{self, Carried, CodeToken},
     tools::notepad::{
-        domain::{line::Line, line_kind::LineKind},
+        domain::text::{line::Line, line_kind::LineKind},
         ui::formatted_text,
     },
 };

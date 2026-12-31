@@ -12,7 +12,7 @@ use super::{
     scroll::Shown,
 };
 use crate::{
-    tools::notepad::domain::{line_kind::LineKind, note_text::NoteText, outline},
+    tools::notepad::domain::text::{line_kind::LineKind, note_text::NoteText, outline},
     ui::theme,
 };
 

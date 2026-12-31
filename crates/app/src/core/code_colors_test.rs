@@ -1,5 +1,5 @@
 use super::*;
-use crate::core::random_test::{PIECES, Random};
+use crate::test_bench::{PIECES, Random};
 
 /// Les morceaux de ces lignes qui sont `wanted`. Des morceaux voisins n'en font qu'un.
 fn tokens(language: &str, code: &str, wanted: CodeToken) -> Vec<String> {

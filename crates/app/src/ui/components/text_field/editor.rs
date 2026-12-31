@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui::{Frame, Galley, ScrollArea, TextBuffer, TextEdit, TextStyle, Ui, text::CCursor};
 
 use super::{Colors, Options, Pieces, TextField, colors::job, line_numbers::show_number};
-use crate::ui::components::selection_scroll::{Axes, follow_selection};
+use crate::ui::components::selection::selection_scroll::{Axes, follow_selection};
 
 impl TextField {
     /// Rend vrai si le texte a changé.
@@ -20,7 +20,8 @@ impl TextField {
                 // Sinon, egui impose la hauteur d'un bouton, et un champ d'une ligne défile (RG-166).
                 ui.spacing_mut().interact_size.y = 0.0;
                 let visible = ui.clip_rect();
-                self.prepare_menu(ui, options.id);
+                self.cut_if_asked(ui);
+                self.kept.before_field(ui, options.id);
                 let gutter = self.gutter(ui, options);
                 // RG-506 : egui remet tout le texte en page à chaque frappe. Des milliers de couleurs la
                 // ralentiraient.
@@ -88,9 +89,9 @@ impl TextField {
                     bubble.show_problem(ui, visible, start, gutter);
                     bubble.show(ui, visible, place(bubble.line_end));
                 }
-                self.keep_selection(ui, options.id);
+                self.kept.after_field(ui, options.id);
                 response.context_menu(|ui| self.editor_menu(ui, options));
-                self.is_menu_open = response.context_menu_opened();
+                self.kept.after_menu(&response);
                 response.changed()
             })
             .inner

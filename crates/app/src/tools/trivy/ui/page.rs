@@ -6,10 +6,10 @@ use super::actions::Action;
 use crate::{
     tools::trivy::{
         End, Refusal, TrivyTool,
-        domain::{scan::Failure, tag},
+        domain::{files::tag, scan::Failure},
         texts::Texts,
     },
-    ui::components::message,
+    ui::components::messages::message,
 };
 
 impl TrivyTool {

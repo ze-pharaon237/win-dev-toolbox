@@ -2,8 +2,8 @@
 //! case d'une tâche, l'en-tête d'un bloc de code (RG-337, RG-339, RG-344, RG-384, RG-392).
 
 use eframe::egui::{
-    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, WidgetInfo, accesskit::Role, pos2, vec2,
+    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, TextStyle, Ui,
+    WidgetInfo, accesskit::Role, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -20,21 +20,19 @@ use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::{
         domain::{
-            code_indent::CodeIndent,
             editing::{Direction, Editing},
-            line_kind::LineKind,
-            outline, visible_lines,
+            text::{code_indent::CodeIndent, line_kind::LineKind, outline, visible_lines},
         },
         texts::Texts,
-        ui::language_menu,
+        ui::formatting_bar::language_menu,
     },
+    ui::components::buttons::checkbox::Checkbox,
 };
 
 /// RG-392 : la flèche prend 30 pixels sur les 36 de la marge.
 const ARROW_WIDTH: f32 = 30.0;
 /// RG-392 : la hauteur d'un titre ou d'une tâche d'une seule rangée.
 const ROW: f32 = 28.0;
-const BOX: f32 = 16.0;
 const ICON: f32 = 16.0;
 const RADIUS: f32 = 4.0;
 const QUOTE_BAR: f32 = 3.0;
@@ -268,8 +266,8 @@ impl LineButtons {
         let is_json = editing.language(line) == Some(CodeLanguage::Json);
         let format = (LineAction::FormatJson(line), &texts.format_json);
         for (action, name) in [
-            (LineAction::Enlarge(line), &texts.enlarge),
-            (LineAction::CopyCode(line), &texts.copy_code),
+            (LineAction::Enlarge(line), &texts.common().enlarge),
+            (LineAction::CopyCode(line), &texts.fields().copy),
         ]
         .into_iter()
         .chain(is_json.then_some(format))
@@ -409,18 +407,12 @@ impl LineButtons {
                     painter.text(top.center(), Align2::CENTER_CENTER, icon, font, color);
                 }
                 Look::Checkbox(is_done) => {
-                    let place = Rect::from_center_size(rect.center(), vec2(BOX, BOX));
-                    if *is_done {
-                        let selection = visuals.selection;
-                        painter.rect_filled(place, RADIUS, selection.bg_fill);
-                        let font = FontId::proportional(BOX - 3.0);
-                        let color = selection.stroke.color;
-                        let center = place.center();
-                        painter.text(center, Align2::CENTER_CENTER, icons::CHECK, font, color);
-                    } else {
-                        let edge = Stroke::new(1.5, color);
-                        painter.rect_stroke(place, RADIUS, edge, StrokeKind::Inside);
-                    }
+                    let checkbox = Checkbox {
+                        is_checked: *is_done,
+                        is_hovered: button.is_hovered,
+                        is_enabled: button.is_enabled,
+                    };
+                    checkbox.paint(painter, visuals, rect);
                 }
                 Look::Text(text) => {
                     let font = TextStyle::Small.resolve(ui.style());

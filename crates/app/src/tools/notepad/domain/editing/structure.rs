@@ -3,7 +3,7 @@
 use std::{ops::Range, sync::Arc};
 
 use super::{Editing, Selection};
-use crate::tools::notepad::domain::{
+use crate::tools::notepad::domain::text::{
     line::Line,
     line_kind::LineKind,
     note_text::{Lines, Place},

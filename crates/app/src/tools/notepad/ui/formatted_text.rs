@@ -5,7 +5,7 @@ use eframe::egui::{CornerRadius, FontFamily, FontId, Margin, Stroke, TextFormat,
 
 use crate::{
     core::code_colors::CodeToken,
-    tools::notepad::domain::{
+    tools::notepad::domain::text::{
         line_kind::LineKind,
         style::{Highlight, Size, Style, TextColor},
     },

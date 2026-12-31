@@ -33,9 +33,13 @@ mod tools;
 mod ui;
 
 #[cfg(test)]
+mod locale_files_test;
+#[cfg(test)]
 mod main_test;
 #[cfg(test)]
 mod source_rules_test;
+#[cfg(test)]
+mod test_bench;
 
 pub const APP_NAME: &str = "NgBlays - Dev ToolBox";
 // RG-04 : taille à la première ouverture.

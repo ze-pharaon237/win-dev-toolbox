@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** evol-0007, des textes neutres dans toute l'appli, version 0.32.0.
+- **Dernière tâche réalisée :** les corrections fix-0007 à fix-0011, version 0.32.1.
 - **Tâche en cours :** aucune. Reste à essayer pour evol-0006 : une note chiffrée ouverte depuis un autre compte Windows.
-- **Tâche suivante :** les corrections à faire avant la v1, après l'analyse de l'état du code.
+- **Tâche suivante :** la version 1.

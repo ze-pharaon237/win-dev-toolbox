@@ -7,7 +7,7 @@ use super::{
     app_test::{click, click_tab, fake_tools, open_section, open_with_tools},
     *,
 };
-use crate::{system::folder::folder_test::TestFolder, tools};
+use crate::{test_bench::TestFolder, tools};
 
 /// Un outil avec des réglages, assez longs pour défiler.
 struct ConfigurableTool(&'static str);

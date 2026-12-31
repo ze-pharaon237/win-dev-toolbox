@@ -81,51 +81,56 @@ Ceux de l'installeur sont dans `installer/texts.nsh`. S'il en manque un, c'est `
 
 ### Trouver un élément de l'interface
 
-Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crates/app/src/`.
+Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un dossier s'il a des parties ou des tests : `mod.rs` y est alors le fichier principal. Tout est dans `crates/app/src/`.
 
 | Je cherche | Où |
 |---|---|
-| Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar.rs`, `title_bar_button.rs`, `window_buttons.rs` |
-| Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notification_bell.rs`, `notification_message.rs`, `notification_text.rs` |
+| Barre de titre, onglets, boutons de la fenêtre | `ui/components/title_bar/` |
+| Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages, son menu à gauche, et une de ses lignes | `ui/pages/settings_page.rs`, `ui/pages/settings_page/settings_menu.rs`, `ui/components/setting_row.rs` |
-| Un bloc de réglages : son titre et sa carte | `ui/components/setting_block.rs` |
-| Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
-| Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
-| JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
-| Ansible Vault, barre du haut : état et « Effacer », puis mot de passe et vault ID | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs` |
-| Ansible Vault : les deux blocs, bouton « Vault brut » ou « Valeur YAML », nom, couleurs | `tools/ansible_vault/ui/encrypted_block.rs`, `clear_block.rs`, `form_button.rs`, `name_row.rs`, `vault_colors.rs` |
-| Ansible Vault, valeurs d'un YAML : liste, vue « YAML », mots de passe par vault ID | `tools/ansible_vault/ui/value_list.rs`, `clear_yaml.rs`, `label_passwords.rs` |
-| Trivy : barre de la liste, fichiers à cocher, scan en cours | `tools/trivy/ui/file_bar.rs`, `files_to_scan.rs`, `progress_block.rs` |
-| Trivy : liste des projets, une de ses lignes, résultat ouvert et sa barre, avec la recherche | `tools/trivy/ui/project_list.rs`, `scan_row.rs`, `result_block.rs`, `result_bar.rs` |
-| Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/severity_filter.rs`, `library_list.rs` et `library_list/`, `export_dialog.rs` |
-| Trivy : messages, espace occupé et date des bases, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel.rs`, `kept_files_list.rs`, `questions.rs` |
-| Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/base_row.rs`, `scan_news.rs` |
-| Bloc-notes : panneau des notes, onglets et tâches restantes, clic droit sur une note, corbeille, questions et risques du chiffrement, note verrouillée et demande du PIN, bouton « Enregistrer » | `tools/notepad/ui/notes_panel.rs`, `note_tabs.rs`, `note_menu.rs`, `trash_view.rs`, `confirmation.rs`, `encryption_question.rs`, `locked_note.rs`, `pin_request.rs`, `unsaved_question.rs`, `save_button.rs` |
-| Bloc-notes : barre de mise en forme, aide « ? », barre du bas, messages, bande des onglets trop lourds | `tools/notepad/ui/formatting_bar.rs`, `help_bubble.rs`, `state_bar.rs`, `note_messages.rs`, `memory_band.rs` |
-| Bloc-notes : menus de la barre, choix d'une date, d'un langage ou de la tabulation, lettres des raccourcis | `tools/notepad/ui/bar_menu.rs`, `day_picker.rs`, `language_menu.rs`, `shortcut_keys.rs` |
-| Bloc-notes : bulle d'un lien, recherche dans la note et dans toutes, export, ouverture ou dépôt d'un fichier | `tools/notepad/ui/link_bubble.rs`, `search_bar.rs`, `search_everywhere.rs`, `export_dialog.rs`, `open_dialog.rs`, `dropped_file.rs` |
-| Bloc-notes : vue des tâches, code source de la note, bloc de code agrandi, réglages | `tools/notepad/ui/task_view.rs`, `source_view.rs`, `enlarged_block.rs`, `settings_group.rs` |
+| Page Réglages, son menu à gauche, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
+| Un bloc de réglages : son titre et sa carte. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/setting_block.rs`, `calculation_rows.rs` |
+| Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs`, ou le dossier `settings_group/` |
+| Question à la fermeture, et une fenêtre de question en général | `ui/components/dialogs/` |
+| JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages/` |
+| JWT : les blocs « Token », « En-tête », « Contenu » et « Signature », puis les dates | `tools/jwt/ui/blocks/`, `tools/jwt/ui/dates/` |
+| Ansible Vault, barre du haut : état et « Effacer », puis mot de passe, ou un par vault ID | `tools/ansible_vault/ui/status_bar/` |
+| Ansible Vault, « Chiffré » : le vault, bouton « Vault brut » ou « Valeur YAML », nom. Couleurs des deux blocs | `tools/ansible_vault/ui/encrypted_block/`, `vault_colors/` |
+| Ansible Vault, « Clair » : le texte, ou les valeurs d'un YAML en liste ou dans le fichier complet | `tools/ansible_vault/ui/clear_block/` |
+| Trivy : barre de la liste, fichiers à cocher, scan en cours | `tools/trivy/ui/files/` |
+| Trivy : liste des projets, une de ses lignes, résultat ouvert et sa barre, avec la recherche | `tools/trivy/ui/project_list/`, `result_block/` |
+| Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/result_block/` |
+| Trivy : messages, espace occupé et date des bases, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel/`, `questions.rs` |
+| Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/settings_group/base_row.rs`, `tools/trivy/ui/scan_news.rs` |
+| Bloc-notes : panneau des notes, onglets et tâches restantes, clic droit sur une note, corbeille, confirmations, bande des onglets trop lourds | `tools/notepad/ui/notes/` |
+| Bloc-notes : question et risques du chiffrement, note verrouillée, demande du PIN | `tools/notepad/ui/encryption/` |
+| Bloc-notes : barre de mise en forme et ses menus, choix d'une date, d'un langage ou de la tabulation | `tools/notepad/ui/formatting_bar/` |
+| Bloc-notes : aide « ? », bulle d'un lien, barre du bas, messages, lettres des raccourcis, réglages | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `note_messages.rs`, `shortcut_keys.rs`, `settings_group.rs` |
+| Bloc-notes : recherche dans la note et dans toutes | `tools/notepad/ui/search/` |
+| Bloc-notes : export, ouverture ou dépôt d'un fichier, bouton « Enregistrer », notes non enregistrées | `tools/notepad/ui/files/` |
+| Bloc-notes : vue des tâches, code source de la note, bloc de code agrandi | `tools/notepad/ui/views/` |
 | Bloc-notes, dans la note : flèches, cases, barre d'une citation et boutons d'une ligne ou d'un bloc, cadres des accordéons et des blocs, retraits | `tools/notepad/ui/note_editor/line_buttons.rs`, `card_frames.rs`, `line_room.rs` |
 | Bloc-notes, dans la note : couleurs du code, clic sur un lien, résultats marqués | `tools/notepad/ui/note_editor/line_colors.rs`, `link_click.rs`, `found_marks.rs` |
-| Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor.rs`, et le dossier `note_editor/` |
-| Champ de texte, son menu du clic droit, ses numéros de ligne, ses couleurs | `ui/components/text_field.rs`, et le dossier `text_field/` |
-| Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter.rs` |
-| Boutons « Copier », « Coller » et cadenas d'un bloc, messages sous un champ | `ui/components/block_buttons.rs`, `field_messages.rs` |
-| Texte à sélectionner d'une ligne à l'autre, message qui s'efface seul | `ui/components/selectable_text.rs`, `brief_message.rs` |
+| Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor/` |
+| Champ de texte, son menu du clic droit, ses numéros de ligne, ses couleurs | `ui/components/text_field/` |
+| Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter/` |
+| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, case à cocher | `ui/components/buttons/` |
+| Message dans la page, sous un champ, qui s'efface seul, ou bandeau en haut | `ui/components/messages/` |
+| Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
-| Autres éléments communs : bloc, carte et barre, séparation à tirer, bouton icône, pastille d'état, message, bandeau | `ui/components/` |
+| Autres éléments communs : bloc, carte et barre, séparation à tirer, pastille d'état | `ui/components/` |
 | Couleurs | `crates/app/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
-| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/token_block.rs` |
+| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
+| Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
 | Réglages, langues, journal, calculs, notifications, mises à jour, lecture des couleurs du code | `core/` |
 | Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil
 
 1. Créer le dossier `crates/app/src/tools/<outil>/`. Il contient tout ce qui concerne l'outil : ses règles dans `domain/`, sans egui, son affichage dans `ui/` et ses textes dans les deux langues, déclarés avec `locale_texts!`.
-2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Ses réglages et ce qu'il garde à la fermeture sont facultatifs, dans le même trait. Un calcul qui peut durer passe par `core/worker.rs`, et sa fin s'annonce avec `follow`, dans le même trait. Un message d'erreur passe par `ui/components/message.rs`.
+2. Y implémenter le trait `Tool`, décrit dans `crates/app/src/tools/mod.rs` : icône, nom, description et affichage. Ses réglages et ce qu'il garde à la fermeture sont facultatifs, dans le même trait. Un calcul qui peut durer passe par `core/worker.rs`, et sa fin s'annonce avec `follow`, dans le même trait. Un message d'erreur passe par `ui/components/messages/message.rs`.
 3. Déclarer le module et ajouter l'outil à la liste `all()`, dans ce même fichier `mod.rs`.
 
 L'accueil et la barre de titre l'affichent alors sans autre changement.

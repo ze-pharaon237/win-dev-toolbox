@@ -17,7 +17,6 @@ switch_form = "Passer en « {form} »"
 show_password = "Afficher le mot de passe"
 hide_password = "Masquer le mot de passe"
 erase = "Effacer"
-cancel = "Annuler"
 retry = "Réessayer"
 move_to_encrypted = "Déplacer dans « Chiffré »"
 
@@ -34,9 +33,7 @@ out_of_date = "Non à jour"
 failed = "Déchiffrement impossible"
 
 # Calcul
-computing = "Calcul en cours…"
 cancelled = "Calcul annulé. Les textes saisis sont conservés."
-crashed = "Une erreur inattendue a interrompu le calcul. Les textes saisis sont conservés."
 
 # Pourquoi un vault n'est pas lu
 not_a_vault = "Ce texte n'est pas un vault. Il doit contenir une ligne $ANSIBLE_VAULT."
@@ -56,7 +53,6 @@ forbidden_label = "Vault ID : lettres sans accent, chiffres, espaces et ponctuat
 final_line_break = "Le texte se termine par un retour à la ligne, chiffré avec lui. Dans un mot de passe, c'est souvent une erreur."
 crlf = "Fins de ligne Windows (CRLF), conservées dans le vault."
 unsaved = "Ansible Vault : le texte clair ou le mot de passe a changé depuis la dernière copie du vault. Ce changement sera perdu."
-too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}. Elle se change dans les réglages."
 ordinary_copy = "Copié, mais sans protection : ce secret peut apparaître dans l'historique du presse-papiers (Win + V)."
 
 # Valeurs d'un YAML
@@ -84,22 +80,9 @@ loading = "Restauration du contenu…"
 cache_lost = "Le contenu mis de côté est illisible : la page est vide. Coller de nouveau le texte."
 
 # Réglages
-on_close = "À la fermeture"
 on_close_help = "Conserve le contenu de « Chiffré », jamais les valeurs déchiffrées. Le reste d'un YAML est conservé tel quel"
-ask = "Demander"
-keep = "Conserver"
-discard = "Ne pas conserver"
 keep_password = "Conserver aussi le mot de passe"
 keep_password_help = "Avec le contenu conservé, dans le dossier de l'application"
 encrypt_password = "Chiffrer le mot de passe conservé"
 encrypt_password_help = "Avec le compte Windows : illisible sur un autre compte ou un autre PC. Non : en clair"
-yes = "Oui"
-no = "Non"
-update_delay = "Délai avant mise à jour"
-update_delay_help = "Après la dernière frappe"
-no_delay = "Aucun"
-millisecond = "ms"
-second = "s"
-max_text = "Taille maximale d'un texte"
 max_text_help = "Pour « Clair ». « Chiffré » accepte cinq fois plus"
-no_limit = "Sans limite"

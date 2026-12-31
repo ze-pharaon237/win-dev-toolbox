@@ -3,7 +3,7 @@
 
 use eframe::egui::{Id, Key, Modifiers, Popup, Rect, Ui, UiBuilder};
 
-use super::{actions::Action, pages_panel::PageAction};
+use super::{actions::Action, pages::pages_panel::PageAction};
 use crate::{
     tools::jwt::{JwtTool, domain::settings::Sizes, texts::Texts},
     ui::components::splitter::{Direction, Splitter},

@@ -14,9 +14,7 @@ use crate::{
         domain::{
             clear_text::ClearText,
             linked::{Known, Passwords, Report, Request, State},
-            progress::Progress,
-            reading::Content,
-            shape::Shape,
+            vault::{progress::Progress, reading::Content, shape::Shape},
         },
     },
     ui::components::text_field::Change,

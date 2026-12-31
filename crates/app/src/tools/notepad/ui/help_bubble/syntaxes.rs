@@ -5,9 +5,11 @@ use egui_phosphor::regular as icons;
 
 use crate::tools::notepad::{
     domain::{
-        line_kind::LineKind,
         markdown::{self, ESCAPE, LINE_KINDS, LINE_STARTS, LINK, MARKS, UNDERLINE},
-        style::{Formatting, Style},
+        text::{
+            line_kind::LineKind,
+            style::{Formatting, Style},
+        },
     },
     texts::Texts,
     ui::{formatted_text, formatting_bar::formatted},

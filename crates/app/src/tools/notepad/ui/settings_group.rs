@@ -3,20 +3,20 @@
 
 use eframe::egui::{Context, Ui};
 
-use super::loading::DiskEnd;
+use super::files::loading::DiskEnd;
 use crate::{
     core::logger::Event,
     system::folder,
     tools::notepad::{
         NotepadTool,
         domain::{
+            notes::trash::Kept,
             settings::{MemoryLimit, PinDelay, ShortBlock, SizeLimit},
             shortcuts::HeldKey,
-            trash::Kept,
         },
         texts::Texts,
     },
-    ui::components::{
+    ui::components::settings::{
         setting_block,
         setting_row::{choices, list, row},
     },
@@ -48,8 +48,9 @@ impl NotepadTool {
     }
 
     fn show_saving_rows(&mut self, ui: &mut Ui, texts: &Texts) {
-        let settings = &mut self.settings;
-        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        // Un seul emprunt des réglages : deux de leurs champs sont modifiables à la fois.
+        let settings = &mut *self.settings;
+        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         for (name, help, value) in [
             (
                 &texts.saves_notes,
@@ -70,7 +71,7 @@ impl NotepadTool {
 
     fn show_writing_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
-        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let (name, help) = (&texts.converts, &texts.converts_help);
         if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
             settings.converts_markdown = converts;
@@ -112,7 +113,7 @@ impl NotepadTool {
 
     fn show_memory_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
-        let states = [(true, &*texts.yes), (false, &*texts.no)];
+        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let limits = SizeLimit::ALL.map(|limit| (limit, texts.limit_name(limit)));
         let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
         let (name, help) = (&texts.size_limit, &texts.size_limit_help);

@@ -1,7 +1,7 @@
 use std::fs;
 
 use super::*;
-use crate::system::folder::folder_test::TestFolder;
+use crate::test_bench::TestFolder;
 
 // RG-05 : deux dossiers ont deux verrous, un même dossier écrit autrement n'en a qu'un.
 #[test]

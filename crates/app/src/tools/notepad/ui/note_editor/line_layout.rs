@@ -10,15 +10,19 @@ use std::{
 use eframe::egui::{Galley, Ui, Vec2, Visuals, text::LayoutJob, vec2};
 
 use super::{
-    super::formatted_text,
     line_colors::LineColors,
     line_room::{Room, rooms},
 };
-use crate::tools::notepad::domain::{
-    history::Splice,
-    line::Line,
-    note_text::{NoteText, Place},
-    outline,
+use crate::tools::notepad::{
+    domain::{
+        editing::history::Splice,
+        text::{
+            line::Line,
+            note_text::{NoteText, Place},
+            outline,
+        },
+    },
+    ui::formatted_text,
 };
 
 #[cfg(test)]

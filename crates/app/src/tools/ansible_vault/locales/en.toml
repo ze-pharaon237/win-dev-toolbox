@@ -17,7 +17,6 @@ switch_form = "Switch to “{form}”"
 show_password = "Show the password"
 hide_password = "Hide the password"
 erase = "Clear"
-cancel = "Cancel"
 retry = "Try again"
 move_to_encrypted = "Move to “Encrypted”"
 
@@ -34,9 +33,7 @@ out_of_date = "Out of date"
 failed = "Decryption failed"
 
 # Calcul
-computing = "Computing…"
 cancelled = "Computation cancelled. The entered text is kept."
-crashed = "An unexpected error interrupted the computation. The entered text is kept."
 
 # Pourquoi un vault n'est pas lu
 not_a_vault = "This text is not a vault. It must contain a $ANSIBLE_VAULT line."
@@ -56,7 +53,6 @@ forbidden_label = "Vault ID: unaccented letters, digits, spaces and punctuation,
 final_line_break = "The text ends with a line break, encrypted with it. In a password, this is often a mistake."
 crlf = "Windows line endings (CRLF), kept in the vault."
 unsaved = "Ansible Vault: the plain text or the password has changed since the vault was last copied. This change will be lost."
-too_long = "Text too long, nothing was pasted. The limit is {limit}. It can be changed in the settings."
 ordinary_copy = "Copied, but without protection: this secret may appear in the clipboard history (Win + V)."
 
 # Valeurs d'un YAML
@@ -84,22 +80,9 @@ loading = "Restoring the content…"
 cache_lost = "The content set aside is unreadable: the page is empty. Paste the text again."
 
 # Réglages
-on_close = "When closing"
 on_close_help = "Keeps the content of “Encrypted”, never the decrypted values. The rest of a YAML is kept as it is"
-ask = "Ask"
-keep = "Keep"
-discard = "Do not keep"
 keep_password = "Also keep the password"
 keep_password_help = "With the kept content, in the app folder"
 encrypt_password = "Encrypt the kept password"
 encrypt_password_help = "With the Windows account: unreadable from another account or PC. No: in clear text"
-yes = "Yes"
-no = "No"
-update_delay = "Delay before updating"
-update_delay_help = "After the last keystroke"
-no_delay = "None"
-millisecond = "ms"
-second = "s"
-max_text = "Maximum text size"
 max_text_help = "For “Plain text”. “Encrypted” accepts five times more"
-no_limit = "No limit"

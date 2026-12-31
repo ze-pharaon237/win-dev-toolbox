@@ -10,12 +10,16 @@ use super::{
     *,
 };
 use crate::{
-    core::updates::{
-        State,
-        updates_test::{DIGEST, FakeUpdater, version},
+    core::{
+        tool_settings::InvalidSettings,
+        updates::{
+            State,
+            updates_test::{DIGEST, FakeUpdater, version},
+        },
     },
-    system::folder::{SETTINGS_FILE, folder_test::TestFolder},
-    tools::{self, Closing, InvalidSettings},
+    system::folder::SETTINGS_FILE,
+    test_bench::TestFolder,
+    tools::{self, Closing},
 };
 
 const TITLE: &str = "Conserver ce contenu pour la prochaine ouverture ?";

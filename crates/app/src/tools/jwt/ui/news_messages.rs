@@ -5,8 +5,8 @@ use eframe::egui::{Align, Layout, Ui};
 use egui_phosphor::regular as icons;
 
 use crate::{
-    tools::jwt::{JwtTool, domain::session::News, texts::Texts},
-    ui::components::{card, icon_button, message},
+    tools::jwt::{JwtTool, domain::pages::session::News, texts::Texts},
+    ui::components::{buttons::icon_button, card, messages::message},
 };
 
 impl JwtTool {
@@ -35,7 +35,7 @@ impl JwtTool {
 fn closable(ui: &mut Ui, texts: &Texts, text: &str, show: fn(&mut Ui, &str)) -> bool {
     let line = |ui: &mut Ui| {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-            let is_clicked = icon_button::discreet(ui, icons::X, &texts.dismiss);
+            let is_clicked = icon_button::discreet(ui, icons::X, &texts.common().hide_message);
             ui.with_layout(Layout::top_down(Align::Min), |ui| show(ui, text));
             is_clicked
         })

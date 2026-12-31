@@ -4,11 +4,15 @@ use std::sync::Arc;
 
 use eframe::egui::Context;
 
-use super::{clear_block, clear_yaml, encrypted_block, keeping::Leftover, name_row};
+use super::{
+    clear_block::{self, clear_yaml},
+    encrypted_block::{self, name_row},
+    keeping::Leftover,
+};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{
+        domain::keeping::{
             page_cache::{AwayPage, CACHE_THRESHOLD},
             page_content::PageContent,
         },

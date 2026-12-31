@@ -5,8 +5,10 @@ use std::sync::Arc;
 use eframe::egui::{Context, Ui};
 
 use super::{
-    calculation::Interruption, clear_block, clear_yaml, encrypted_block, label_passwords, name_row,
-    password_row,
+    calculation::Interruption,
+    clear_block::{self, clear_yaml},
+    encrypted_block::{self, name_row},
+    status_bar::{label_passwords, password_row},
 };
 use crate::{
     core::logger::TaskEnd,
@@ -14,9 +16,8 @@ use crate::{
         VaultTool,
         domain::{
             linked::{Known, Secret, State},
-            password,
             settings::View,
-            shape::Form,
+            vault::{password, shape::Form},
         },
     },
     ui::components::text_field::Change,

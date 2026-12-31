@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::{Editing, Selection};
-use crate::tools::notepad::domain::{
+use crate::tools::notepad::domain::text::{
     letters,
     line::{Address, Line},
     links::{self, Link},

@@ -19,7 +19,8 @@ use crate::{
         State,
         updates_test::{DIGEST, FakeUpdater, version},
     },
-    system::folder::{SETTINGS_FILE, folder_test::TestFolder},
+    system::folder::SETTINGS_FILE,
+    test_bench::TestFolder,
 };
 
 const NETWORK: Reply = Reply::Failed(Failure::Network);

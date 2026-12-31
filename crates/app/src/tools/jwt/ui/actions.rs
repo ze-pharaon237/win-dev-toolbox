@@ -2,18 +2,19 @@
 
 use eframe::egui::Ui;
 
-use super::signature_block;
+use super::blocks::signature_block;
 use crate::{
     core::logger::TaskEnd,
     tools::jwt::{
         Interruption, JwtTool, Source, Wishes,
         domain::{
-            algorithm::{Algorithm, Named},
             analysis::ContentKind,
-            dates::Lifetime,
-            key::KeyNotes,
-            secret::Encoding,
-            token,
+            signing::{
+                algorithm::{Algorithm, Named},
+                key::KeyNotes,
+                secret::Encoding,
+            },
+            token::{self, dates::Lifetime},
         },
     },
     ui::components::text_field::Change,
@@ -80,24 +81,7 @@ impl From<Change> for Need {
 impl JwtTool {
     pub(in crate::tools::jwt) fn act(&mut self, ui: &Ui, action: Action, now: i64) -> Need {
         match action {
-            Action::Token(change) => {
-                // RG-118 : l'ancien token, avec ses modifications, rejoint l'historique de la page.
-                if let Some(previous) = self.token.take_previous()
-                    && change == Change::Pasted
-                {
-                    let pasted = self.token.text().to_owned();
-                    self.archive(previous, &pasted, now);
-                }
-                self.source = Source::Token;
-                self.wishes = Wishes::default();
-                if change == Change::Pasted && self.token.was_replaced {
-                    // RG-104 : un autre token est collé, il devient le token d'origine.
-                    self.original = Some(self.token.text().to_owned());
-                    // RG-143 : le choix est redemandé pour un autre token.
-                    self.forget_locks();
-                }
-                change.into()
-            }
+            Action::Token(change) => self.follow_token(change, now),
             Action::Header(change) => {
                 self.follow_json();
                 self.wishes.format_header = change == Change::Pasted;
@@ -147,27 +131,8 @@ impl JwtTool {
                 self.wishes.signs = true;
                 Need::Now
             }
-            Action::Original => {
-                let Some(original) = self.original.clone() else {
-                    return Need::Nothing;
-                };
-                self.archive(self.token.text().to_owned(), &original, now);
-                self.token.set(original);
-                self.source = Source::Token;
-                self.wishes = Wishes::default();
-                Need::Now
-            }
-            Action::Restore(index) => {
-                let Some(draft) = self.old_tokens.take(index) else {
-                    return Need::Nothing;
-                };
-                self.archive(self.token.text().to_owned(), &draft.token, now);
-                self.old_revision += 1;
-                self.show_draft(draft);
-                // RG-143 : le choix est redemandé pour un autre token.
-                self.forget_locks();
-                Need::Now
-            }
+            Action::Original => self.restore_original(now),
+            Action::Restore(index) => self.restore_old(index, now),
             Action::ForgetOld(index) => {
                 self.old_tokens.take(index);
                 self.old_revision += 1;
@@ -212,6 +177,49 @@ impl JwtTool {
                 Need::Nothing
             }
         }
+    }
+
+    /// Le token vient d'être tapé ou collé.
+    fn follow_token(&mut self, change: Change, now: i64) -> Need {
+        // RG-118 : l'ancien token, avec ses modifications, rejoint l'historique de la page.
+        if let Some(previous) = self.token.take_previous()
+            && change == Change::Pasted
+        {
+            let pasted = self.token.text().to_owned();
+            self.archive(previous, &pasted, now);
+        }
+        self.source = Source::Token;
+        self.wishes = Wishes::default();
+        if change == Change::Pasted && self.token.was_replaced {
+            // RG-104 : un autre token est collé, il devient le token d'origine.
+            self.original = Some(self.token.text().to_owned());
+            // RG-143 : le choix est redemandé pour un autre token.
+            self.forget_locks();
+        }
+        change.into()
+    }
+
+    fn restore_original(&mut self, now: i64) -> Need {
+        let Some(original) = self.original.clone() else {
+            return Need::Nothing;
+        };
+        self.archive(self.token.text().to_owned(), &original, now);
+        self.token.set(original);
+        self.source = Source::Token;
+        self.wishes = Wishes::default();
+        Need::Now
+    }
+
+    fn restore_old(&mut self, index: usize, now: i64) -> Need {
+        let Some(draft) = self.old_tokens.take(index) else {
+            return Need::Nothing;
+        };
+        self.archive(self.token.text().to_owned(), &draft.token, now);
+        self.old_revision += 1;
+        self.show_draft(draft);
+        // RG-143 : le choix est redemandé pour un autre token.
+        self.forget_locks();
+        Need::Now
     }
 
     fn forget_locks(&mut self) {

@@ -2,15 +2,15 @@
 
 use std::{ops::Range, sync::Arc};
 
-use super::{Editing, Selection};
+use super::{Editing, Selection, history::Splice};
 use crate::tools::notepad::domain::{
-    history::Splice,
-    line::Line,
-    line_kind::{Accordion, LineKind},
-    note_text::{Lines, Place},
-    outline,
     search::Found,
-    visible_lines,
+    text::{
+        line::Line,
+        line_kind::{Accordion, LineKind},
+        note_text::{Lines, Place},
+        outline, visible_lines,
+    },
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

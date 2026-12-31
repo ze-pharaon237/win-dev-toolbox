@@ -11,10 +11,6 @@ signature = "Signature"
 
 # Boutons
 format = "Mettre en forme (Ctrl + Maj + F)"
-enlarge = "Agrandir"
-reduce = "Réduire (Échap)"
-cancel = "Annuler"
-update = "Mettre à jour"
 clear = "Effacer la page"
 copy_bearer = "Copier avec le préfixe « Bearer »"
 original = "Original : revenir au token collé, sans les modifications"
@@ -56,15 +52,12 @@ not_yet = "Pas encore valide, le sera {gap}"
 no_expiry = "Sans expiration"
 
 # Dates
-date_format = "%d/%m/%Y %H:%M"
 date = "{date}, {gap}"
 milliseconds = "En millisecondes : {date}"
 invalid_date = "Date non valide"
 
 # Calcul
-computing = "Calcul en cours…"
 cancelled = "Calcul annulé : le token n'est pas à jour. Les textes saisis sont conservés."
-crashed = "Une erreur inattendue a interrompu le calcul. Les textes saisis sont conservés."
 
 # Token illisible
 part_count = "Un token a trois parties séparées par des points. Ici : {count}."
@@ -103,21 +96,14 @@ binary = "Ce contenu n'est pas du JSON et n'est pas lisible comme du texte. Tail
 encrypted = "Contenu chiffré, non pris en charge."
 
 # Tailles
-too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}. Elle se change dans les réglages."
 
 # Pages et anciens tokens
 old_tokens = "Anciens ({count})"
 old_tokens_help = "Les tokens remplacés dans cette page"
-delete = "Supprimer"
 new_page = "Nouveau"
 hide_pages = "Masquer les pages"
 show_pages = "Afficher les pages"
 page_name = "Token {number}"
-page_copy = "{name} (copie)"
-rename = "Renommer"
-duplicate_page = "Dupliquer"
-pin = "Épingler"
-unpin = "Retirer l'épingle"
 blank_page = "vide"
 short_current = "en cours"
 short_expired = "expiré"
@@ -125,8 +111,6 @@ short_not_yet = "pas encore valide"
 short_no_expiry = "sans expiration"
 
 # Messages de la session
-opening = "Ouverture…"
-dismiss = "Masquer ce message"
 restored = "L'application ne s'est pas fermée normalement. La dernière session est rouverte."
 set_aside = "Pages illisibles : {count}. Elles sont mises de côté dans le dossier de l'application, et les autres s'ouvrent normalement."
 not_saved = "L'enregistrement a échoué. Vérifier l'espace libre : les pages restent en mémoire tant que l'application est ouverte."
@@ -144,19 +128,7 @@ history = "Historique des tokens"
 history_help = "Une page par token. Désactivé : une seule page"
 enabled = "Activé"
 disabled = "Désactivé"
-on_close = "À la fermeture"
 on_close_help = "Pour les pages non épinglées. Le contenu est écrit en clair pendant la session, même s'il n'est pas conservé"
-ask = "Demander"
-keep = "Conserver"
-discard = "Ne pas conserver"
 keep_secrets = "Conserver aussi les secrets et les clés"
 keep_secrets_help = "En clair, dans le dossier de l'application"
-yes = "Oui"
-no = "Non"
-update_delay = "Délai avant mise à jour"
-update_delay_help = "Après la dernière frappe"
-no_delay = "Aucun"
-millisecond = "ms"
-max_text = "Taille maximale d'un texte"
 max_text_help = "Au-delà de 250 Ko, un texte s'ouvre en lecture seule"
-no_limit = "Sans limite"

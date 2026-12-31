@@ -5,7 +5,7 @@ use crate::{
     core::notifications::{News, NewsText, Outcome},
     tools::trivy::{
         TrivyTool,
-        domain::{bases::Base, series_summary},
+        domain::{bases::Base, scan::series_summary},
         texts::Texts,
     },
 };

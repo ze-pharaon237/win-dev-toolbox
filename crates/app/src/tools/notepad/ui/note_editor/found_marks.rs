@@ -6,7 +6,7 @@ use eframe::egui::{Galley, Painter, Rect, Visuals};
 
 use super::{Frame, NoteEditor, scroll::Shown};
 use crate::tools::notepad::{
-    domain::{search::Found, style::Highlight},
+    domain::{search::Found, text::style::Highlight},
     ui::formatted_text,
 };
 

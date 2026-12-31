@@ -5,23 +5,28 @@
 use eframe::egui::{Id, Key, Modifiers, Popup, Rect, Ui, UiBuilder, pos2};
 
 use super::{
-    actions::Action,
-    day_picker::{self, Picked},
-    formatting_bar::{self, Bar},
+    actions::{Action, DayAction, FileAction, ViewAction},
+    formatting_bar::{
+        self, Bar,
+        day_picker::{self, Picked},
+    },
     link_bubble::LinkEnd,
-    note_actions::NoteAction,
     note_editor::EditorOptions,
     note_messages,
-    search_bar::SearchBar,
+    notes::note_actions::NoteAction,
+    search::search_bar::SearchBar,
     state_bar,
 };
 use crate::{
     tools::notepad::{
         NotepadTool, OpenNote, Undo, View,
-        domain::{note_files::ReadProblem, note_list::NoteList, shortcuts::Shortcut},
+        domain::{
+            notes::{note_files::ReadProblem, note_list::NoteList},
+            shortcuts::Shortcut,
+        },
         texts::Texts,
     },
-    ui::components::{brief_message::BriefMessage, message},
+    ui::components::messages::{brief_message::BriefMessage, message},
 };
 
 /// RG-566 : en secondes. Personne ne l'attend : il reste plus longtemps qu'un autre message.
@@ -31,7 +36,7 @@ impl NotepadTool {
     pub(in crate::tools::notepad) fn show(&mut self, ui: &mut Ui, texts: &Texts) -> Vec<Action> {
         let mut actions = Vec::new();
         if self.list.is_none() {
-            ui.weak(&texts.opening);
+            ui.weak(&texts.common().opening);
             return actions;
         }
         let asked = self.take_shortcuts(ui, &mut actions);
@@ -39,41 +44,44 @@ impl NotepadTool {
         self.follow_drop(ui, area, texts, &mut actions);
         ui.advance_cursor_after_rect(area);
         // RG-350 : masqué, il se rouvre depuis les onglets.
-        if !self.is_panel_hidden {
-            let [panel, rest] = self.panel.show(ui, Id::unique("notes_panel"), area);
+        if !self.panel.is_hidden {
+            let [panel, rest] = self
+                .panel
+                .splitter
+                .show(ui, Id::unique("notes_panel"), area);
             // La taille est retenue une fois la souris relâchée.
             let is_released = !ui.input(|input| input.pointer.any_down());
             self.is_index_touched |=
-                is_released && self.panel.size() != self.written_index.panel_size;
+                is_released && self.panel.splitter.size() != self.written_index.panel_size;
             self.show_notes_panel(ui, panel, texts, &mut actions);
             area = rest;
         }
         ui.scope_builder(UiBuilder::new().max_rect(area).id_salt("note"), |ui| {
             self.show_tabs(ui, texts, &mut actions);
-            if self.renaming.is_some() {
+            if self.panel.renaming.is_some() {
                 // `Échap` ne quitte que le nom en cours de saisie.
                 ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
             }
-            if !self.is_trash_shown {
+            if !self.panel.is_trash_shown {
                 self.show_memory_band(ui, texts);
             }
             self.show_drop_refusal(ui, texts);
             if self.has_failed_action {
                 message::error(ui, &texts.action_failed);
             }
-            if self.is_encryption_refused {
+            if self.encryption.is_refused {
                 message::error(ui, &texts.encryption_refused);
             }
-            if let Some(problem) = self.pin_problem {
+            if let Some(problem) = self.encryption.pin_problem {
                 message::error(ui, texts.pin_problem(problem));
             }
-            if let Some(problem) = self.import_problem {
+            if let Some(problem) = self.opens.problem {
                 message::error(ui, texts.read_problem(problem, true));
             }
-            if self.has_failed_export {
+            if self.exports.has_failed {
                 message::error(ui, &texts.export_failed);
             }
-            if self.is_trash_shown {
+            if self.panel.is_trash_shown {
                 self.show_trash(ui, texts, &mut actions);
             } else if self.note.is_some() {
                 self.show_note_and_bars(ui, texts, asked, &mut actions);
@@ -95,7 +103,7 @@ impl NotepadTool {
                     texts.read_problem(*problem, self.format_of(id).is_some()),
                 ),
                 None => {
-                    ui.weak(&texts.opening);
+                    ui.weak(&texts.common().opening);
                 }
             }
         } else if self.has_no_note() {
@@ -196,14 +204,14 @@ impl NotepadTool {
     pub(super) fn has_dialog(&self) -> bool {
         self.confirmation.is_some()
             || self.unsaved_question.is_some()
-            || self.export.is_some()
-            || self.to_open.is_some()
+            || self.exports.asked.is_some()
+            || self.opens.asked.is_some()
     }
 
     /// Mise en forme, ou dans son source.
     fn is_note_shown(&self) -> bool {
         let view = self.note.as_ref().map(|note| &note.view);
-        !self.is_trash_shown && matches!(view, Some(View::Note | View::Source(_)))
+        !self.panel.is_trash_shown && matches!(view, Some(View::Note | View::Source(_)))
     }
 
     /// RG-370 : rend le menu à ouvrir. « Nouvelle note » agit partout. Hors de la note, « Tâches
@@ -214,8 +222,8 @@ impl NotepadTool {
         if self.has_dialog() {
             return None;
         }
-        if self.keys.is_save_asked() && self.note.is_some() && !self.is_trash_shown {
-            actions.push(Action::Save);
+        if self.keys.is_save_asked() && self.note.is_some() && !self.panel.is_trash_shown {
+            actions.push(Action::File(FileAction::Save));
         }
         for shortcut in shortcuts {
             if shortcut == Shortcut::NewNote {
@@ -240,11 +248,16 @@ impl NotepadTool {
                     }
                     None => menu = Some(shortcut),
                 }
-            } else if shortcut == Shortcut::TasksLeft && self.note.is_some() && !self.is_trash_shown
+            } else if shortcut == Shortcut::TasksLeft
+                && self.note.is_some()
+                && !self.panel.is_trash_shown
             {
-                actions.push(Action::ShowNote);
-            } else if shortcut == Shortcut::Today && self.has_no_note() && !self.is_trash_shown {
-                actions.push(Action::OpenToday);
+                actions.push(Action::View(ViewAction::ShowNote));
+            } else if shortcut == Shortcut::Today
+                && self.has_no_note()
+                && !self.panel.is_trash_shown
+            {
+                actions.push(Action::Day(DayAction::Today));
             }
         }
         menu
@@ -275,7 +288,7 @@ impl NotepadTool {
         let anchors = formatting_bar::show(ui, bar, actions);
         if let Some(day) = &mut self.picked_day {
             match day_picker::show(ui, &anchors.day_menu, texts, day, today) {
-                Some(Picked::Day(day)) => actions.push(Action::OpenDay(day)),
+                Some(Picked::Day(day)) => actions.push(Action::Day(DayAction::Open(day))),
                 Some(Picked::Closed) => self.picked_day = None,
                 None => {}
             }
@@ -304,7 +317,7 @@ impl NotepadTool {
     /// RG-346, RG-361, RG-386 : les messages qui s'effacent tout seuls.
     pub(in crate::tools::notepad) fn show_messages(&mut self, ui: &Ui, texts: &Texts) {
         let ctx = ui.ctx();
-        if let Some(name) = self.exported.take() {
+        if let Some(name) = self.exports.written.take() {
             self.message = Some(BriefMessage::new(ctx, &texts.exported(&name)));
         }
         if std::mem::take(&mut self.has_renamed_files) {

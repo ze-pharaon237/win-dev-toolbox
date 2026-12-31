@@ -1,5 +1,5 @@
 use super::*;
-use crate::system::folder::folder_test::TestFolder;
+use crate::test_bench::TestFolder;
 
 // RG-124 : les dossiers sont créés, le fichier est remplacé en entier et rien d'autre ne reste.
 #[test]

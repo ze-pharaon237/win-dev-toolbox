@@ -3,9 +3,11 @@
 use std::ops::Range;
 
 use crate::tools::notepad::domain::{
-    line::{Address, Line},
     markdown,
-    style::Style,
+    text::{
+        line::{Address, Line},
+        style::Style,
+    },
 };
 
 /// Garde un retrait, ou un élément vide, que le Markdown effacerait.
