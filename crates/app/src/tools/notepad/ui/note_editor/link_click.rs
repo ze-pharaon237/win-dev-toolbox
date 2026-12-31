@@ -72,7 +72,10 @@ impl NoteEditor {
         for row in &piece.galley.rows {
             let inside = position - row.pos.to_vec2();
             let mut glyphs = row.glyphs.iter();
-            if let Some(at) = glyphs.position(|glyph| glyph.logical_rect().contains(inside)) {
+            // Les lettres sont calées sur les pixels : un écart entre deux d'entre elles est à la suivante.
+            if row.rect().contains(position)
+                && let Some(at) = glyphs.position(|glyph| inside.x <= glyph.logical_rect().right())
+            {
                 let text = self.layout.text(piece.piece);
                 let (at, _) = text.char_indices().nth(letters + at)?;
                 let place = self.layout.place(piece.piece, at);

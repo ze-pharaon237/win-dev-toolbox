@@ -38,7 +38,7 @@ pub enum Action {
     File(FileAction),
     /// RG-344 à RG-346, RG-386 : un clic dans la note.
     Note(NoteRequest),
-    /// RG-350 à RG-352 : la liste, les onglets et la corbeille.
+    /// RG-350 à RG-352 : la liste et la corbeille.
     Notes(NoteAction),
     /// RG-422 : ouvre la bulle, ou la ferme.
     OpenLink,

@@ -79,7 +79,7 @@ fn a_file_is_changed_in_place() {
 
     // RG-443 : déjà ouvert, il s'affiche sans question.
     let mut bench = bench;
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.pick(&file);
     assert!(bench.harness.state().opens.asked.is_none());
     assert_eq!(bench.shown_name().as_deref(), Some("projet.md"));

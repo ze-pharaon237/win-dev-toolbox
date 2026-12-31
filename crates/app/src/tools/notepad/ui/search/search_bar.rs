@@ -2,7 +2,7 @@
 //! propre thread (F-73, RG-360, RG-364, RG-426).
 
 use eframe::egui::{
-    Align, Context, Key, Layout, Modifiers, Popup, TextEdit, Ui, WidgetInfo, accesskit::Role,
+    Button, Context, Key, Modifiers, Popup, TextEdit, Ui, WidgetInfo, accesskit::Role,
 };
 use egui_phosphor::regular as icons;
 
@@ -17,8 +17,8 @@ use crate::{
             text::note_text::Lines,
         },
         texts::Texts,
+        ui::formatting_bar::LEAST_BUTTON,
     },
-    ui::components::buttons::icon_button,
 };
 
 const FIELD_WIDTH: f32 = 260.0;
@@ -133,16 +133,15 @@ impl SearchBar {
                 (icons::ARROW_UP, &texts.previous_result, Step::Previous),
                 (icons::ARROW_DOWN, &texts.next_result, Step::Next),
             ] {
-                if icon_button::show(ui, icon, name, None, has_found) {
+                if show_button(ui, icon, name, has_found) {
                     step = Some(wanted);
                 }
             }
+            // RG-585 : à côté des flèches, pour ne pas traverser l'écran.
+            if show_button(ui, icons::X, &texts.close_search, true) {
+                is_open = false;
+            }
             ui.weak(self.state(texts, editing));
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if icon_button::show(ui, icons::X, &texts.close_search, None, true) {
-                    is_open = false;
-                }
-            });
         });
         (step, is_open)
     }
@@ -160,6 +159,13 @@ impl SearchBar {
             None => texts.results(count, count >= MOST),
         }
     }
+}
+
+/// RG-585 : de la taille des boutons de la barre du haut.
+fn show_button(ui: &mut Ui, icon: &str, name: &str, is_enabled: bool) -> bool {
+    let response = ui.add_enabled(is_enabled, Button::new(icon).min_size(LEAST_BUTTON));
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
+    response.on_hover_text(name).clicked()
 }
 
 impl NotepadTool {

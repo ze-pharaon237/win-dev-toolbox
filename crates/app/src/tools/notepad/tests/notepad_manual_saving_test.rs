@@ -29,7 +29,7 @@ fn set_manual(bench: &mut Bench) {
 /// Une note enregistrée, « un », puis changée en « un! » sans l'enregistrer.
 fn with_a_change(folder: &TestFolder) -> Bench {
     let mut bench = manual(folder);
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("un");
     bench.click("Enregistrer");
     bench.settle();
@@ -114,7 +114,7 @@ fn ctrl_s_always_saves() {
             let settings = &mut bench.harness.state_mut().settings;
             settings.saves_notes = is_automatic;
             settings.shortcut_key = key;
-            bench.click("Nouvelle");
+            bench.click("Nouvelle note");
             bench.type_text("un");
             bench.press(CTRL, Key::S);
             bench.settle();
@@ -142,7 +142,7 @@ fn the_last_save_is_dated() {
     let mut bench = reopen(&folder);
     assert!(bench.note().keeping.saved_at() >= Some(saved_at));
     // Jamais enregistrée : aucune date.
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     assert_eq!(bench.note().keeping.saved_at(), None);
 }
 
@@ -153,14 +153,14 @@ fn closing_a_tab_asks_first() {
         let folder = TestFolder::new();
         let mut bench = with_a_change(&folder);
         bench.wait_for_backup();
-        bench.click("Fermer l'onglet : Note 1");
+        bench.click("Fermer : Note 1");
         assert!(bench.has(QUESTION));
         bench.click("Annuler");
         assert_eq!(
             (bench.has(QUESTION), bench.text()),
             (false, "un!".to_owned())
         );
-        bench.click("Fermer l'onglet : Note 1");
+        bench.click("Fermer : Note 1");
         // Le bouton des onglets porte le même nom, sous la question.
         let buttons = bench.harness.get_all_by_label(answer);
         buttons.last().expect("a button").click();
@@ -179,15 +179,15 @@ fn closing_a_tab_asks_first() {
 fn a_new_note_can_be_refused() {
     let folder = TestFolder::new();
     let mut bench = manual(&folder);
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("a");
     bench.press(Modifiers::NONE, Key::Backspace);
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     assert!(!bench.has(QUESTION));
     assert!(bench.list().is_empty());
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("a");
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.click("Ne pas enregistrer");
     assert!(bench.list().is_empty());
     assert_eq!(bench.close_with(None), (Vec::new(), true));
@@ -199,7 +199,7 @@ fn closing_the_app_names_every_note() {
     for saves in [true, false] {
         let folder = TestFolder::new();
         let mut bench = with_a_change(&folder);
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         bench.type_text("deux");
         let (names, is_closed) = bench.close_with(None);
         assert_eq!((names.len(), is_closed), (2, false));
@@ -220,7 +220,7 @@ fn a_failed_answer_keeps_the_app_open() {
     let folder = TestFolder::new();
     let mut bench = manual(&folder);
     fs::write(folder.path().join("session"), "").expect("written");
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("un");
     assert!(!bench.close_with(Some(true)).1);
     bench.harness.run_steps(3);
@@ -235,7 +235,7 @@ fn a_crash_loses_nothing() {
     let folder = TestFolder::new();
     let mut bench = with_a_change(&folder);
     bench.wait_for_backup();
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("deux");
     bench.wait_for_backup();
     bench.settle();
@@ -248,7 +248,7 @@ fn a_crash_loses_nothing() {
     // RG-457 : la première n'est pas encore relue, mais elle attend aussi.
     let (names, _) = bench.close_with(None);
     assert_eq!(names.len(), 2);
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     let buttons = bench.harness.get_all_by_label("Enregistrer");
     buttons.last().expect("a button").click();
     bench.wait(|tool| tool.waiting_notes().len() == 1);
@@ -302,7 +302,7 @@ fn files_have_their_own_setting() {
     bench.wait(|tool| tool.list.as_ref().is_some_and(NoteList::is_empty));
     assert_eq!(read(), "* unX\r\n");
     // Les notes, elles, s'enregistrent toutes seules.
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("un");
     assert!(!bench.has("Enregistrer"));
     assert_eq!(bench.close_with(None), (Vec::new(), true));
@@ -319,24 +319,4 @@ fn removing_keeps_what_i_typed() {
     let content = fs::read_to_string(removed).expect("in the trash");
     assert!(content.ends_with("\nun!\n"));
     assert!(!backup(&folder, 1).exists());
-}
-
-// RG-421, RG-451 : à la taille minimale, le bouton ne cache rien.
-#[test]
-fn the_button_fits_beside_the_tabs() {
-    let folder = TestFolder::new();
-    let mut bench = with_a_change(&folder);
-    for _ in 0..4 {
-        bench.click("Nouvelle");
-    }
-    let names = ["Enregistrer", "0 à faire", "Nouvelle note"];
-    let places = names.map(|name| bench.rect(name));
-    for (at, place) in places.iter().enumerate() {
-        assert!(place.right() <= 852.0, "{}", names[at]);
-        assert!(
-            places[at + 1..]
-                .iter()
-                .all(|other| !place.intersects(*other))
-        );
-    }
 }

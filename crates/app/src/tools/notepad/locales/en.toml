@@ -12,13 +12,14 @@ paste_plain = "Paste as plain text"
 copy_address = "Copy the address"
 copy_link_text = "Copy the text"
 
-# Liste, onglets et corbeille
-new_note = "New"
+# Liste et corbeille
 new_note_help = "New note"
 hide_notes = "Hide notes"
 show_notes = "Show notes"
 unreadable = "unreadable"
-close_tab = "Close tab: {name}"
+close_tab = "Close: {name}"
+open_notes = "Open"
+all_notes = "All"
 no_note = "Create a note, or click Today."
 no_tab = "Click a note in the list to open it."
 note_removed = "Note deleted"
@@ -207,7 +208,7 @@ saves_notes = "Save notes automatically"
 saves_notes_help = "Otherwise, a “Save” button appears. Ctrl + S always saves immediately"
 saves_files = "Save files automatically"
 saves_files_help = "For .md and .txt files edited in place"
-memory_limit = "Size of the open tabs"
+memory_limit = "Size of the open notes"
 memory_limit_help = "Beyond it, a banner suggests closing some, and saved notes are read again when needed"
 keeps_unsaved = "Keep unsaved notes in memory"
 keeps_unsaved_help = "Even beyond this size. Otherwise, they are read again from their backup copy"
@@ -252,9 +253,9 @@ gestures = [
     [".md or .txt file dropped on the note", "Open it, as with the “Open” button"],
     ["Click on “to do”", "Show only the tasks. A click on one goes to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
-    ["Double-click on the name of a note", "Rename it, in the list or in its tab"],
-    ["Right-click on a note or a tab", "Rename, duplicate, export, pin or delete"],
-    ["Tab dragged with the mouse", "Change the order of the tabs"],
+    ["Double-click on the name of a note", "Rename it, in the list"],
+    ["Right-click on a note in the list", "Rename, duplicate, export, pin or delete"],
+    ["Note dragged with the mouse in the list", "Change the order of its group. Pinned notes stay at the top"],
 ]
 gesture_notes = [
     "A selection that starts above a folded accordion and reaches the end of its title also takes its hidden content.",
@@ -276,7 +277,7 @@ no_backup = "Not saved, and no backup copy: check the free space"
 last_saved = "Last saved: {date}"
 save_help = "Save the note (Ctrl + S)"
 unsaved_text = "“{name}” has unsaved changes."
-heavy_tabs = "The open tabs take {size}, for a limit of {limit}. Close those no longer needed."
+heavy_tabs = "The open notes take {size}, for a limit of {limit}. Close those no longer needed."
 not_saved = "Not saved: {reason}"
 read_only_folder = "the app folder is read-only"
 disk_full = "the disk is full"
@@ -284,6 +285,8 @@ write_failed = "the file could not be written"
 file_changed = "the file changed outside the app"
 one_character = "{count} character"
 characters = "{count} characters"
+one_selected = "{count} selected of {characters}"
+selected = "{count} selected of {characters}"
 
 # Fichier
 changed_outside = "The file of this note changed outside the app. It was not overwritten: choose the version to keep."
@@ -328,7 +331,7 @@ pin_unavailable = "Windows could not ask for the PIN. Try again, or check in Set
 pin_needs_windows_11 = "Available from Windows 11"
 encryption_block = "Encrypted notes"
 pin_delay = "Ask for the PIN again after"
-pin_delay_help = "Even if the note's tab has stayed open. The note is saved, then locked"
+pin_delay_help = "Even if the note has stayed open. The note is saved, then locked"
 one_hour = "{count} hour"
 hours = "{count} hours"
 one_day = "{count} day"

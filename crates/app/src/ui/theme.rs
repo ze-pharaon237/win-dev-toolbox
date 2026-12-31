@@ -221,6 +221,23 @@ pub fn select(ctx: &egui::Context, choice: Option<ThemeChoice>) {
 /// Une couleur du thème, pour la transmettre d'une fonction à l'autre sans en écrire une (RG-39).
 pub type Color = Color32;
 
+/// Un bouton sans fond (RG-592).
+pub const NO_FILL: Color32 = Color32::TRANSPARENT;
+
+/// RG-582 : un numéro de ligne, plus proche du fond qu'un texte. Sur un fond clair, un gris s'efface
+/// plus vite.
+pub fn line_number(visuals: &Visuals) -> Color32 {
+    let fading = if visuals.dark_mode { 0.4 } else { 0.3 };
+    let weak = visuals.weak_text_color();
+    weak.lerp_to_gamma(visuals.window_fill, fading)
+}
+
+/// RG-583 : dans un bloc de code.
+pub fn block_line_number(visuals: &Visuals) -> Color32 {
+    let weak = visuals.weak_text_color();
+    weak.lerp_to_gamma(code(visuals).fill, 0.5)
+}
+
 /// La couleur d'une réussite. egui n'a pas de place pour elle dans ses `Visuals`.
 pub fn success(visuals: &Visuals) -> Color32 {
     shown(visuals).colors.success

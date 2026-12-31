@@ -3,14 +3,14 @@
 //! l'aide.
 
 use eframe::egui::{
-    Button, Response, RichText, Stroke, Ui, Vec2, WidgetInfo, accesskit::Role, text::LayoutJob,
-    vec2,
+    Align2, Button, CornerRadius, FontId, Popup, Response, RichText, Sense, Shape, Stroke,
+    StrokeKind, Ui, Vec2, WidgetInfo, WidgetText, accesskit::Role, text::LayoutJob, vec2,
 };
 use egui_phosphor::regular as icons;
 
 use super::{
     actions::{Action, DayAction, EditAction, FileAction, ViewAction},
-    formatted_text, help_bubble,
+    color_icons, formatted_text, help_bubble,
     shortcut_keys::ShortcutKeys,
 };
 use crate::{
@@ -28,6 +28,7 @@ use crate::{
         },
         texts::Texts,
     },
+    ui::theme,
 };
 use bar_menu::Item;
 
@@ -37,13 +38,19 @@ pub mod language_menu;
 
 /// RG-392 : la plus petite zone à cliquer.
 pub const LEAST_BUTTON: Vec2 = vec2(28.0, 28.0);
-pub const LEAST_ARROW: Vec2 = vec2(24.0, 28.0);
+/// RG-588 : la flèche d'un bouton avec un menu, dans le même cadre que lui.
+const ARROW: Vec2 = vec2(21.0, 28.0);
+const ARROW_ICON: f32 = 14.0;
+/// Un peu plus de place à sa droite qu'à sa gauche.
+const ARROW_SHIFT: f32 = 2.5;
 /// RG-400
 const CODE_LETTERS: &str = "`a`";
 const SIZE_WIDTH: f32 = 84.0;
-const GROUP_SPACING: f32 = 8.0;
+/// De chaque côté d'un trait.
+pub const GROUP_SPACING: f32 = 7.0;
+const SEPARATOR: f32 = 18.0;
 /// Entre deux boutons d'un même groupe, et autour de leurs lettres.
-const SPACING: f32 = 3.0;
+const SPACING: f32 = 1.0;
 const PADDING: Vec2 = vec2(6.0, 4.0);
 
 /// Ce que la barre montre.
@@ -63,67 +70,92 @@ pub struct Bar<'a> {
     pub is_source: bool,
     /// Le menu dont le raccourci vient d'être pressé.
     pub asked: Option<Shortcut>,
+    /// RG-573 : une note est affichée. Sinon, tout est grisé.
+    pub is_active: bool,
+    /// RG-416 : « Aujourd'hui » peut créer la première note.
+    pub can_start: bool,
+    /// RG-572
+    pub is_tight: bool,
 }
 
-/// Les boutons sous lesquels s'ouvre une bulle : le calendrier et le lien.
-pub struct Anchors {
-    pub day_menu: Response,
-    pub link: Response,
+pub fn spacing(is_tight: bool) -> f32 {
+    if is_tight { 0.0 } else { SPACING }
 }
 
-pub fn show(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Anchors {
+/// RG-592 : un trait fin entre deux groupes de boutons.
+pub fn separator(ui: &mut Ui, is_tight: bool) {
+    let around = if is_tight { 3.0 } else { GROUP_SPACING };
+    let size = vec2(2.0 * around + 1.0, SEPARATOR);
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let line = ui.visuals().window_stroke;
+    ui.painter().vline(rect.center().x, rect.y_range(), line);
+}
+
+/// RG-592 : les boutons n'ont ni fond ni cadre, sauf sous la souris ou quand ils sont actifs.
+pub fn use_flat_buttons(ui: &mut Ui) {
+    let edge = hover_edge(ui);
+    let widgets = &mut ui.visuals_mut().widgets;
+    widgets.inactive.weak_bg_fill = theme::NO_FILL;
+    widgets.inactive.bg_stroke = Stroke::NONE;
+    for look in [&mut widgets.hovered, &mut widgets.active, &mut widgets.open] {
+        look.bg_stroke = edge;
+    }
+}
+
+/// La bordure d'un bouton sous la souris.
+fn hover_edge(ui: &Ui) -> Stroke {
+    Stroke::new(1.0, ui.visuals().weak_text_color().gamma_multiply(0.6))
+}
+
+pub fn padding(is_tight: bool) -> Vec2 {
+    vec2(if is_tight { 4.0 } else { PADDING.x }, PADDING.y)
+}
+
+/// RG-571 : la partie du centre. Rend le bouton du lien, sous lequel s'ouvre sa bulle.
+pub fn show_formatting(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) -> Response {
     let texts = bar.texts;
-    // RG-421 : sur deux lignes si le panneau et la fenêtre ne laissent pas assez de place.
-    let anchors = ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(SPACING);
-        ui.spacing_mut().button_padding = PADDING;
-        let day_menu = bar.show_days(ui, actions);
-        ui.add_space(GROUP_SPACING);
-        bar.show_sizes(ui, actions);
-        ui.add_space(GROUP_SPACING);
-        for (shortcut, letters, name) in [
-            (Shortcut::Bold, &*texts.bold_letter, &texts.bold),
-            (Shortcut::Italic, &texts.italic_letter, &texts.italic),
-            (
-                Shortcut::Underline,
-                &texts.underline_letter,
-                &texts.underline,
-            ),
-            (Shortcut::Strike, &texts.strike_letter, &texts.strike),
-            (Shortcut::Code, CODE_LETTERS, &texts.code),
-        ] {
-            let Some(formatting) = formatting(shortcut) else {
-                continue;
-            };
-            let look = formatting.put(Style::default());
-            let text = formatted(ui, letters, look);
-            if bar.toggle(ui, text, name, formatting.is_in(bar.here), shortcut) {
-                actions.push(Action::Edit(EditAction::Toggle(formatting)));
-            }
+    bar.show_sizes(ui, actions);
+    for (shortcut, letters, name) in [
+        (Shortcut::Bold, &*texts.bold_letter, &texts.bold),
+        (Shortcut::Italic, &texts.italic_letter, &texts.italic),
+        (
+            Shortcut::Underline,
+            &texts.underline_letter,
+            &texts.underline,
+        ),
+        (Shortcut::Strike, &texts.strike_letter, &texts.strike),
+        (Shortcut::Code, CODE_LETTERS, &texts.code),
+    ] {
+        let Some(formatting) = formatting(shortcut) else {
+            continue;
+        };
+        let look = formatting.put(Style::default());
+        let text = formatted(ui, letters, look);
+        if bar.toggle(ui, text, name, formatting.is_in(bar.here), shortcut) {
+            actions.push(Action::Edit(EditAction::Toggle(formatting)));
         }
-        let link = bar.show_link(ui, actions);
-        ui.add_space(GROUP_SPACING);
-        bar.show_colors(ui, actions);
-        ui.add_space(SPACING);
-        bar.show_highlights(ui, actions);
-        ui.add_space(GROUP_SPACING);
-        bar.show_line_kinds(ui, actions);
-        // Tout à droite de leur ligne, et toujours ensemble : la bulle d'aide s'aligne sur ce bord.
-        let count = if bar.has_source() { 4.0 } else { 3.0 };
-        let buttons = count * LEAST_BUTTON.x + (count - 1.0) * SPACING;
-        if ui.available_size_before_wrap().x < buttons {
-            ui.end_row();
-        }
-        let room = ui.available_size_before_wrap().x - buttons;
-        if room > 0.0 {
-            ui.add_space(room);
-        }
+    }
+    let link = bar.show_link(ui, actions);
+    separator(ui, bar.is_tight);
+    bar.show_colors(ui, actions);
+    bar.show_highlights(ui, actions);
+    separator(ui, bar.is_tight);
+    bar.show_line_kinds(ui, actions);
+    link
+}
+
+/// RG-571 : la partie de droite, sans « Enregistrer » ni les tâches restantes.
+pub fn show_other_buttons(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) {
+    ui.add_enabled_ui(bar.is_active, |ui| {
         bar.show_source(ui, actions);
         bar.show_search_and_export(ui, actions);
-        help_bubble::show(ui, texts, bar.settings);
-        Anchors { day_menu, link }
     });
-    anchors.inner
+    help_bubble::show(ui, bar.texts, bar.settings);
+}
+
+/// RG-340, RG-380. Rend le bouton sous lequel s'ouvre le calendrier.
+pub fn show_days(ui: &mut Ui, bar: Bar<'_>, is_short: bool, actions: &mut Vec<Action>) -> Response {
+    bar.show_days(ui, is_short, actions)
 }
 
 /// RG-340. Aussi affiché seul, quand il n'y a aucune note (RG-416).
@@ -172,9 +204,16 @@ pub fn allows(outside: Option<FileFormat>, is_source: bool, shortcut: Shortcut) 
     outside.is_none_or(|format| format.allows(shortcut)) && (!is_source || source::allows(shortcut))
 }
 
+/// L'aspect d'un bouton avec un menu.
+#[derive(Clone, Copy)]
+enum Joined {
+    On,
+    Off,
+}
+
 impl Bar<'_> {
     fn allows(&self, shortcut: Shortcut) -> bool {
-        allows(self.outside, self.is_source, shortcut)
+        self.is_active && allows(self.outside, self.is_source, shortcut)
     }
 
     /// Rend vrai si on a cliqué.
@@ -196,11 +235,18 @@ impl Bar<'_> {
         let mut button = Button::new(text).min_size(LEAST_BUTTON);
         if is_on {
             let visuals = ui.visuals();
-            let edge = Stroke::new(1.5, visuals.selection.bg_fill);
-            button = button.fill(visuals.faint_bg_color).stroke(edge);
+            button = button.fill(visuals.faint_bg_color);
         }
         let is_enabled = self.allows(shortcut);
         let response = ui.add_enabled(is_enabled, button);
+        if is_on {
+            // Par-dessus : celle d'egui changerait la largeur du bouton.
+            let visuals = ui.visuals();
+            let edge = Stroke::new(1.5, visuals.selection.bg_fill);
+            let radius = visuals.widgets.inactive.corner_radius;
+            ui.painter()
+                .rect_stroke(response.rect, radius, edge, StrokeKind::Inside);
+        }
         response.widget_info(|| WidgetInfo::selected(Role::Button, is_enabled, is_on, name));
         self.finish(ui, response, name, shortcut)
     }
@@ -214,37 +260,153 @@ impl Bar<'_> {
         help: &str,
         shortcut: Shortcut,
         items: Vec<Item<'_>>,
-    ) -> (Response, Option<usize>) {
+    ) -> Option<usize> {
+        let response = ui.add_enabled(self.allows(shortcut), button);
+        self.menu_under(ui, &response, name, help, shortcut, items)
+    }
+
+    fn menu_under(
+        &self,
+        ui: &Ui,
+        response: &Response,
+        name: &str,
+        help: &str,
+        shortcut: Shortcut,
+        items: Vec<Item<'_>>,
+    ) -> Option<usize> {
         let is_enabled = self.allows(shortcut);
-        let response = ui.add_enabled(is_enabled, button);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
         self.finish(ui, response.clone(), help, shortcut);
-        let is_asked = self.asked == Some(shortcut);
-        let chosen = bar_menu::show(ui, &response, is_asked, items);
-        (response, chosen)
+        bar_menu::show(ui, response, self.asked == Some(shortcut), items)
+    }
+
+    /// RG-588 : un seul bouton à l'écran, et deux zones : le dernier choix, puis la flèche du menu.
+    fn joined(
+        &self,
+        ui: &mut Ui,
+        text: impl Into<WidgetText>,
+        look: Joined,
+        shortcuts: [Shortcut; 2],
+    ) -> [Response; 2] {
+        let visuals = ui.visuals();
+        let accent = visuals.selection.bg_fill;
+        let lit = visuals.widgets.hovered.weak_bg_fill;
+        let whole = visuals.widgets.inactive.corner_radius;
+        let left = CornerRadius {
+            ne: 0,
+            se: 0,
+            ..whole
+        };
+        let right = CornerRadius {
+            nw: 0,
+            sw: 0,
+            ..whole
+        };
+        let caret = if self.allows(shortcuts[1]) {
+            visuals.text_color()
+        } else {
+            visuals.weak_text_color().gamma_multiply(0.5)
+        };
+        let button = |text: WidgetText, radius: CornerRadius, least: Vec2| {
+            Button::new(text).corner_radius(radius).min_size(least)
+        };
+        // La bordure est dessinée après, autour des deux zones. egui la compte dans la largeur d'un
+        // bouton : une zone qui en aurait une seulement sous la souris changerait de largeur.
+        let looks = visuals.widgets.clone();
+        let faint = visuals.faint_bg_color;
+        let widgets = &mut ui.visuals_mut().widgets;
+        for look in [
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+            &mut widgets.open,
+        ] {
+            look.bg_stroke = Stroke::NONE;
+        }
+        if matches!(look, Joined::On) {
+            widgets.inactive.weak_bg_fill = faint;
+        }
+        // Rempli après : le fond de la flèche, tant que son menu est ouvert.
+        let behind = ui.painter().add(Shape::Noop);
+        let is_first_enabled =
+            self.allows(shortcuts[0]) || (self.can_start && shortcuts[0] == Shortcut::Today);
+        let (gap, padding) = (ui.spacing().item_spacing.x, ui.spacing().button_padding.x);
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.spacing_mut().button_padding.x = padding.min(5.0);
+        let main = button(text.into(), left, vec2(24.0, LEAST_BUTTON.y));
+        let main = ui.add_enabled(is_first_enabled, main);
+        ui.spacing_mut().item_spacing.x = gap;
+        ui.spacing_mut().button_padding.x = 2.0;
+        let arrow = button(WidgetText::default(), right, ARROW);
+        let arrow = ui.add_enabled(self.allows(shortcuts[1]), arrow);
+        ui.spacing_mut().button_padding.x = padding;
+        ui.visuals_mut().widgets = looks;
+        // RG-588 : une seule bordure pour les deux zones, et seule celle sous la souris est éclairée.
+        let both = main.rect.union(arrow.rect);
+        let is_open = Popup::menu(&arrow).is_open();
+        if is_open {
+            ui.painter()
+                .set(behind, Shape::rect_filled(arrow.rect, right, lit));
+        }
+        let edge = match look {
+            Joined::On => Stroke::new(1.5, accent),
+            Joined::Off if is_open || main.hovered() || arrow.hovered() => hover_edge(ui),
+            Joined::Off => Stroke::NONE,
+        };
+        let font = FontId::proportional(ARROW_ICON);
+        let at = arrow.rect.center() - vec2(ARROW_SHIFT, 0.0);
+        ui.painter()
+            .text(at, Align2::CENTER_CENTER, icons::CARET_DOWN, font, caret);
+        ui.painter()
+            .rect_stroke(both, whole, edge, StrokeKind::Inside);
+        [main, arrow]
+    }
+
+    /// Le bouton qui refait le dernier choix, et sa flèche. Rend vrai s'il est cliqué.
+    fn toggle_with_arrow(
+        &self,
+        ui: &mut Ui,
+        text: LayoutJob,
+        name: &str,
+        is_on: bool,
+        shortcuts: [Shortcut; 2],
+    ) -> (bool, Response) {
+        let look = if is_on { Joined::On } else { Joined::Off };
+        let [main, arrow] = self.joined(ui, text, look, shortcuts);
+        let is_enabled = self.allows(shortcuts[0]);
+        main.widget_info(|| WidgetInfo::selected(Role::Button, is_enabled, is_on, name));
+        (self.finish(ui, main, name, shortcuts[0]), arrow)
     }
 
     // --- « Aujourd'hui » (RG-340, RG-380) ---
 
-    fn show_days(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
+    fn show_days(&self, ui: &mut Ui, is_short: bool, actions: &mut Vec<Action>) -> Response {
         let texts = self.texts;
-        ui.add_enabled_ui(self.allows(Shortcut::Today), |ui| {
-            show_today(ui, texts, self.keys, self.settings.shortcut_key, actions);
-        });
-        let arrow = main_button(ui, icons::CARET_DOWN.to_owned(), LEAST_ARROW);
+        let text = if is_short {
+            color_icons::TODAY.to_owned()
+        } else {
+            format!("{} {}", color_icons::TODAY, texts.today)
+        };
+        let shortcuts = [Shortcut::Today, Shortcut::DayMenu];
+        let [main, arrow] = self.joined(ui, text, Joined::Off, shortcuts);
+        let is_enabled = main.enabled();
+        main.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, &texts.today));
+        if self.finish(ui, main, &texts.today_help, Shortcut::Today) {
+            actions.push(Action::Day(DayAction::Today));
+        }
         let items = [&texts.yesterday, &texts.tomorrow, &texts.pick_day].map(|name| Item {
             name,
             text: formatted(ui, name, Style::default()),
             is_current: false,
         });
         let name = &texts.other_day;
-        let (response, chosen) = self.menu(ui, arrow, name, name, Shortcut::DayMenu, items.into());
+        let chosen = self.menu_under(ui, &arrow, name, name, Shortcut::DayMenu, items.into());
         actions.extend(chosen.map(|chosen| match chosen {
             0 => Action::Day(DayAction::Yesterday),
             1 => Action::Day(DayAction::Tomorrow),
             _ => Action::Day(DayAction::Pick),
         }));
-        response
+        arrow
     }
 
     // --- Taille, couleur et surlignage ---
@@ -259,7 +421,7 @@ impl Bar<'_> {
             Size::ALL.map(|size| self.item(ui, texts.size_name(size), Formatting::Size(size)));
         let name = format!("{} : {current}", texts.size);
         let shortcut = Shortcut::SizeMenu;
-        let (_, chosen) = self.menu(ui, button, &name, &texts.size, shortcut, items.into());
+        let chosen = self.menu(ui, button, &name, &texts.size, shortcut, items.into());
         actions.extend(
             chosen.map(|chosen| Action::Edit(EditAction::Put(Formatting::Size(Size::ALL[chosen])))),
         );
@@ -272,7 +434,10 @@ impl Bar<'_> {
         let look = Formatting::Color(Some(last));
         let name = format!("{} : {}", texts.color, texts.color_name(last));
         let text = formatted(ui, "A", look.put(Style::default()));
-        if self.toggle(ui, text, &name, look.is_in(self.here), Shortcut::Color) {
+        let shortcuts = [Shortcut::Color, Shortcut::ColorMenu];
+        let is_on = look.is_in(self.here);
+        let (is_clicked, arrow) = self.toggle_with_arrow(ui, text, &name, is_on, shortcuts);
+        if is_clicked {
             actions.push(Action::Edit(EditAction::Toggle(look)));
         }
         let mut items = vec![self.item(ui, &texts.no_color, Formatting::Color(None))];
@@ -281,8 +446,7 @@ impl Bar<'_> {
             self.item(ui, texts.color_name(color), look)
         }));
         let name = &texts.choose_color;
-        let arrow = Button::new(icons::CARET_DOWN).min_size(LEAST_ARROW);
-        let (_, chosen) = self.menu(ui, arrow, name, name, Shortcut::ColorMenu, items);
+        let chosen = self.menu_under(ui, &arrow, name, name, Shortcut::ColorMenu, items);
         actions.extend(chosen.map(|chosen| match chosen.checked_sub(1) {
             None => Action::Edit(EditAction::Put(Formatting::Color(None))),
             Some(chosen) => Action::Edit(EditAction::ChooseColor(TextColor::ALL[chosen])),
@@ -295,7 +459,10 @@ impl Bar<'_> {
         let look = Formatting::Highlight(Some(last));
         let name = format!("{} : {}", texts.highlight, texts.highlight_name(last));
         let text = formatted(ui, "ab", look.put(Style::default()));
-        if self.toggle(ui, text, &name, look.is_in(self.here), Shortcut::Highlight) {
+        let shortcuts = [Shortcut::Highlight, Shortcut::HighlightMenu];
+        let is_on = look.is_in(self.here);
+        let (is_clicked, arrow) = self.toggle_with_arrow(ui, text, &name, is_on, shortcuts);
+        if is_clicked {
             actions.push(Action::Edit(EditAction::Toggle(look)));
         }
         let mut items = vec![self.item(ui, &texts.common().none, Formatting::Highlight(None))];
@@ -304,8 +471,7 @@ impl Bar<'_> {
             self.item(ui, texts.highlight_name(highlight), look)
         }));
         let name = &texts.choose_highlight;
-        let arrow = Button::new(icons::CARET_DOWN).min_size(LEAST_ARROW);
-        let (_, chosen) = self.menu(ui, arrow, name, name, Shortcut::HighlightMenu, items);
+        let chosen = self.menu_under(ui, &arrow, name, name, Shortcut::HighlightMenu, items);
         actions.extend(chosen.map(|chosen| match chosen.checked_sub(1) {
             None => Action::Edit(EditAction::Put(Formatting::Highlight(None))),
             Some(chosen) => Action::Edit(EditAction::ChooseHighlight(Highlight::ALL[chosen])),
@@ -361,33 +527,31 @@ impl Bar<'_> {
                 *kind == LineKind::Quote,
                 Action::Edit(EditAction::ToggleKind(LineKind::Quote)),
             ),
-            (
-                Shortcut::CodeBlock,
-                icons::BRACKETS_CURLY,
-                &texts.code_block,
-                kind.is_code(),
-                Action::Edit(EditAction::ToggleCodeBlock),
-            ),
         ] {
             let text = formatted(ui, icon, Style::default());
             if self.toggle(ui, text, name, is_on, shortcut) {
                 actions.push(action);
             }
         }
-        self.show_languages(ui, actions);
+        let text = formatted(ui, icons::BRACKETS_CURLY, Style::default());
+        let shortcuts = [Shortcut::CodeBlock, Shortcut::CodeMenu];
+        let name = &texts.code_block;
+        let (is_clicked, arrow) = self.toggle_with_arrow(ui, text, name, kind.is_code(), shortcuts);
+        if is_clicked {
+            actions.push(Action::Edit(EditAction::ToggleCodeBlock));
+        }
+        self.show_languages(ui, &arrow, actions);
     }
 
     /// RG-387, RG-425
-    fn show_languages(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+    fn show_languages(&self, ui: &Ui, arrow: &Response, actions: &mut Vec<Action>) {
         let texts = self.texts;
         let name = &texts.choose_language;
         let is_enabled = self.allows(Shortcut::CodeMenu);
-        let arrow = Button::new(icons::CARET_DOWN).min_size(LEAST_ARROW);
-        let arrow = ui.add_enabled(is_enabled, arrow);
         arrow.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
         self.finish(ui, arrow.clone(), name, Shortcut::CodeMenu);
         let is_asked = self.asked == Some(Shortcut::CodeMenu);
-        let chosen = language_menu::show(ui, &arrow, is_asked, texts, self.language);
+        let chosen = language_menu::show(ui, arrow, is_asked, texts, self.language);
         actions.extend(chosen.map(|language| Action::Edit(EditAction::ChooseLanguage(language))));
     }
 
@@ -397,7 +561,7 @@ impl Bar<'_> {
     fn show_link(&self, ui: &mut Ui, actions: &mut Vec<Action>) -> Response {
         let name = &self.texts.link;
         let is_enabled = !self.kind.is_code() && self.allows(Shortcut::Link);
-        let button = Button::new(icons::LINK).min_size(LEAST_BUTTON);
+        let button = Button::new(color_icons::LINK).min_size(LEAST_BUTTON);
         let response = ui.add_enabled(is_enabled, button);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
         if self.finish(ui, response.clone(), name, Shortcut::Link) {
@@ -422,7 +586,8 @@ impl Bar<'_> {
             (icons::CODE, &self.texts.show_source)
         };
         let response = ui.add(Button::new(icon).min_size(LEAST_BUTTON));
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+        let is_enabled = response.enabled();
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
         if response.on_hover_text(name).clicked() {
             actions.push(Action::View(ViewAction::ToggleSource));
         }
@@ -445,7 +610,8 @@ impl Bar<'_> {
             ),
         ] {
             let response = ui.add(Button::new(icon).min_size(LEAST_BUTTON));
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
+            let is_enabled = response.enabled();
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
             if self.finish(ui, response, name, shortcut) {
                 actions.push(action);
             }

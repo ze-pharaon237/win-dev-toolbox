@@ -2,18 +2,23 @@
 //! qu'on ne devine pas.
 
 use eframe::egui::{
-    Button, Id, Popup, PopupCloseBehavior, RectAlign, ScrollArea, Ui, WidgetInfo, accesskit::Role,
+    Button, Id, Popup, PopupCloseBehavior, RectAlign, RichText, ScrollArea, Ui, WidgetInfo,
+    accesskit::Role,
 };
-use egui_phosphor::regular as icons;
 
 use super::formatting_bar::LEAST_BUTTON;
-use crate::tools::notepad::{domain::settings::NotepadSettings, texts::Texts};
+use crate::{
+    tools::notepad::{domain::settings::NotepadSettings, texts::Texts},
+    ui::style,
+};
 
 mod gestures;
 mod syntaxes;
 
 /// La même pour les deux pages : la bulle ne bouge pas de l'une à l'autre (RG-435).
 const WIDTH: f32 = 620.0;
+/// Une icône, la même dans toutes les langues : le nom du bouton est « Aide ».
+const HELP_ICON: &str = "?";
 /// Entre la bulle et le bas de la fenêtre.
 const MARGIN: f32 = 24.0;
 /// Même si le bouton est tout en bas.
@@ -27,7 +32,8 @@ enum HelpPage {
 }
 
 pub fn show(ui: &mut Ui, texts: &Texts, settings: &NotepadSettings) {
-    let response = ui.add(Button::new(icons::QUESTION).min_size(LEAST_BUTTON));
+    let response =
+        ui.add(Button::new(RichText::new(HELP_ICON).family(style::bold())).min_size(LEAST_BUTTON));
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &texts.help));
     let response = response.on_hover_text(&texts.help);
     Popup::from_toggle_button_response(&response)

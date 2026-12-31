@@ -23,6 +23,10 @@ pub trait Tool {
     /// Une phrase courte, affichée sur l'accueil.
     fn description(&self, language: Language) -> &str;
     fn ui(&mut self, ui: &mut egui::Ui, language: Language);
+    /// Autour de l'outil, en points.
+    fn page_margin(&self) -> i8 {
+        crate::ui::style::PAGE_MARGIN
+    }
     /// Appelé avant chaque image de l'outil affiché, et aussi quand la fenêtre est réduite.
     fn tick(&mut self, _ctx: &egui::Context) {}
     /// Appelé quand une autre page remplace l'outil à l'écran.

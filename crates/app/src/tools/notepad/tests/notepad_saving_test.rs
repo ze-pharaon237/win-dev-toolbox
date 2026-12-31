@@ -16,7 +16,7 @@ pub(super) fn reopen(folder: &TestFolder) -> Bench {
 /// Avec une nouvelle note.
 fn open(folder: &TestFolder) -> Bench {
     let mut bench = reopen(folder);
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench
 }
 
@@ -227,7 +227,7 @@ fn an_unreadable_note_is_announced_and_left_alone() {
     let mut messages = bench.harness.get_all_by_role(Role::Label);
     assert!(messages.any(|label| label.value().is_some_and(|text| text.contains("illisible"))));
     drop(messages);
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("nouvelle");
     assert_eq!(bench.close(), (None, true));
     assert_eq!(file(&folder, 1), MARKER);
@@ -246,7 +246,7 @@ fn a_slow_disk_never_blocks_typing() {
         }
     };
     let mut bench = Bench::with(&folder.app_folder(), Language::French, Arc::new(pause));
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     is_blocked.store(true, Ordering::Relaxed);
     bench.type_text("un");
     bench.harness.run_steps(seconds(2.5));

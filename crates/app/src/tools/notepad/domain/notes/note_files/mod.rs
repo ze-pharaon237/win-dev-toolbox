@@ -78,6 +78,21 @@ impl Stamp {
     fn bytes(self) -> usize {
         usize::try_from(self.size).unwrap_or(usize::MAX)
     }
+
+    fn state(self) -> FileState {
+        FileState {
+            modified: self.seconds(),
+            bytes: self.bytes(),
+        }
+    }
+}
+
+/// Ce que la liste montre d'un fichier (RG-577).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileState {
+    /// En secondes depuis 1970.
+    pub modified: i64,
+    pub bytes: usize,
 }
 
 /// Une note lue sur le disque.
@@ -86,10 +101,17 @@ pub struct Stored {
     pub note: Note,
     /// Le fichier est tel que l'appli l'a laissé (RG-420).
     pub is_unchanged: bool,
-    /// RG-452 : la date de son fichier, en secondes. Vide si elle n'a jamais été enregistrée.
-    pub saved_at: Option<i64>,
+    /// RG-452 : son fichier. Vide si elle n'a jamais été enregistrée.
+    pub file: Option<FileState>,
     /// RG-458 : ces lignes viennent de sa copie de secours.
     pub is_backup: bool,
+}
+
+impl Stored {
+    /// En secondes depuis 1970.
+    pub fn saved_at(&self) -> Option<i64> {
+        self.file.map(|file| file.modified)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -317,7 +339,7 @@ impl NoteFiles {
         Ok(Stored {
             note,
             is_unchanged: before == Some(stamp),
-            saved_at: Some(stamp.seconds()),
+            file: Some(stamp.state()),
             is_backup: false,
         })
     }
@@ -358,14 +380,14 @@ impl NoteFiles {
         }
     }
 
-    /// Rend la date du fichier, en secondes. La copie de secours ne sert plus (RG-458).
-    pub fn save(&self, id: NoteId, note: &Note) -> Result<i64, Failure> {
-        let saved_at = self.write(id, note)?;
+    /// La copie de secours ne sert plus (RG-458).
+    pub fn save(&self, id: NoteId, note: &Note) -> Result<FileState, Failure> {
+        let file = self.write(id, note)?;
         self.forget_backup(id);
-        Ok(saved_at)
+        Ok(file)
     }
 
-    fn write(&self, id: NoteId, note: &Note) -> Result<i64, Failure> {
+    fn write(&self, id: NoteId, note: &Note) -> Result<FileState, Failure> {
         let path = self.path(id);
         let known = self.known().get(&id).copied();
         match Stamp::of(&path) {
@@ -385,7 +407,7 @@ impl NoteFiles {
             .and_then(|()| Stamp::of(&path))
             .map_err(|error| failure(&error))?;
         self.known().insert(id, stamp);
-        Ok(stamp.seconds())
+        Ok(stamp.state())
     }
 
     fn save_outside(&self, id: NoteId, followed: &Followed, note: &Note) -> io::Result<()> {
@@ -412,8 +434,13 @@ impl NoteFiles {
     }
 
     /// Le nom est dans le fichier de la note, et change sans enregistrer le reste (RG-450). `is_open` : la
-    /// note est en mémoire. Rend la date du fichier, ou rien si elle n'a que sa copie de secours.
-    pub fn rename(&self, id: NoteId, name: String, is_open: bool) -> Result<Option<i64>, Failure> {
+    /// note est en mémoire. Rend son fichier, ou rien si elle n'a que sa copie de secours.
+    pub fn rename(
+        &self,
+        id: NoteId,
+        name: String,
+        is_open: bool,
+    ) -> Result<Option<FileState>, Failure> {
         self.change(id, is_open, |note| {
             note.name.clone_from(&name);
             Ok(())
@@ -428,7 +455,7 @@ impl NoteFiles {
         protection: Protection,
         is_open: bool,
         access: Access,
-    ) -> Result<Option<i64>, Failure> {
+    ) -> Result<Option<FileState>, Failure> {
         self.change(id, is_open, |note| {
             // RG-527
             self.check_lock(id, note.protection, access)
@@ -443,7 +470,7 @@ impl NoteFiles {
         id: NoteId,
         is_open: bool,
         change: impl Fn(&mut Note) -> Result<(), Failure>,
-    ) -> Result<Option<i64>, Failure> {
+    ) -> Result<Option<FileState>, Failure> {
         let backup = self.backup(id);
         let found = Stamp::of(&self.path(id)).ok();
         let expected = match &backup {
@@ -454,17 +481,17 @@ impl NoteFiles {
         if expected.is_some_and(|expected| expected != found) {
             return Err(Failure::ChangedOutside);
         }
-        let mut saved_at = None;
+        let mut file = None;
         if found.is_some() || backup.is_none() {
             let mut note = self.read(id).map_err(|_| Failure::Other)?.note;
             change(&mut note)?;
-            saved_at = Some(self.write(id, &note)?);
+            file = Some(self.write(id, &note)?);
         }
         if let Some(Backup { mut note, .. }) = backup {
             change(&mut note)?;
             self.back_up(id, &note)?;
         }
-        Ok(saved_at)
+        Ok(file)
     }
 
     /// RG-355. Sans gravité en cas d'échec : les notes seront toutes retrouvées.
@@ -583,6 +610,7 @@ fn entry(path: &Path, id: NoteId) -> Option<Entry> {
         has_file: true,
         is_readable,
         bytes: stamp.bytes(),
+        file_bytes: Some(stamp.bytes()),
         protection: protection.unwrap_or_default(),
         ..Entry::default()
     })
@@ -598,6 +626,7 @@ fn outside_entry(id: NoteId, file: OutsideFile) -> Entry {
         has_file: true,
         is_readable: stamp.is_some(),
         bytes: stamp.map_or(0, Stamp::bytes),
+        file_bytes: stamp.map(Stamp::bytes),
         outside: Some(file),
         ..Entry::default()
     }

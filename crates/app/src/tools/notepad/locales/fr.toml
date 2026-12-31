@@ -12,13 +12,14 @@ paste_plain = "Coller en texte brut"
 copy_address = "Copier l'adresse"
 copy_link_text = "Copier le texte"
 
-# Liste, onglets et corbeille
-new_note = "Nouvelle"
+# Liste et corbeille
 new_note_help = "Nouvelle note"
 hide_notes = "Masquer les notes"
 show_notes = "Afficher les notes"
 unreadable = "illisible"
-close_tab = "Fermer l'onglet : {name}"
+close_tab = "Fermer : {name}"
+open_notes = "Ouvertes"
+all_notes = "Toutes"
 no_note = "Créer une note, ou cliquer sur Aujourd'hui."
 no_tab = "Cliquer sur une note de la liste pour l'ouvrir."
 note_removed = "Note supprimée"
@@ -207,7 +208,7 @@ saves_notes = "Enregistrer les notes automatiquement"
 saves_notes_help = "Sinon, un bouton « Enregistrer » apparaît. Ctrl + S enregistre toujours immédiatement"
 saves_files = "Enregistrer les fichiers automatiquement"
 saves_files_help = "Pour les fichiers .md et .txt modifiés sur place"
-memory_limit = "Taille des onglets ouverts"
+memory_limit = "Taille des notes ouvertes"
 memory_limit_help = "Au-delà, un bandeau conseille d'en fermer, et les notes enregistrées sont relues au besoin"
 keeps_unsaved = "Conserver en mémoire les notes non enregistrées"
 keeps_unsaved_help = "Même au-delà de cette taille. Sinon, elles sont relues dans leur copie de secours"
@@ -252,9 +253,9 @@ gestures = [
     ["Fichier .md ou .txt déposé sur la note", "L'ouvrir, comme avec le bouton « Ouvrir »"],
     ["Clic sur « à faire »", "Afficher seulement les tâches. Un clic sur l'une d'elles y mène"],
     ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],
-    ["Double-clic sur le nom d'une note", "La renommer, dans la liste ou dans son onglet"],
-    ["Clic droit sur une note ou un onglet", "Renommer, dupliquer, exporter, épingler ou supprimer"],
-    ["Onglet déplacé avec la souris", "Changer l'ordre des onglets"],
+    ["Double-clic sur le nom d'une note", "La renommer, dans la liste"],
+    ["Clic droit sur une note de la liste", "Renommer, dupliquer, exporter, épingler ou supprimer"],
+    ["Note déplacée avec la souris dans la liste", "Changer l'ordre de son groupe. Les notes épinglées restent en haut"],
 ]
 gesture_notes = [
     "Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.",
@@ -276,7 +277,7 @@ no_backup = "Non enregistré, et sans copie de secours : vérifier l'espace libr
 last_saved = "Dernier enregistrement : {date}"
 save_help = "Enregistrer la note (Ctrl + S)"
 unsaved_text = "« {name} » a des changements non enregistrés."
-heavy_tabs = "Les onglets ouverts font {size}, pour une limite de {limit}. Fermer ceux qui ne sont plus nécessaires."
+heavy_tabs = "Les notes ouvertes font {size}, pour une limite de {limit}. Fermer celles qui ne sont plus nécessaires."
 not_saved = "Non enregistré : {reason}"
 read_only_folder = "le dossier de l'application n'est pas modifiable"
 disk_full = "le disque est plein"
@@ -284,6 +285,8 @@ write_failed = "le fichier n'a pas pu être écrit"
 file_changed = "le fichier a changé hors de l'application"
 one_character = "{count} caractère"
 characters = "{count} caractères"
+one_selected = "{count} sélectionné sur {characters}"
+selected = "{count} sélectionnés sur {characters}"
 
 # Fichier
 changed_outside = "Le fichier de cette note a changé hors de l'application. Il n'a pas été écrasé : choisir la version à conserver."
@@ -328,7 +331,7 @@ pin_unavailable = "Windows n'a pas pu demander le PIN. Réessayer, ou vérifier 
 pin_needs_windows_11 = "Disponible à partir de Windows 11"
 encryption_block = "Notes chiffrées"
 pin_delay = "Redemander le PIN après"
-pin_delay_help = "Même si l'onglet de la note est resté ouvert. La note est enregistrée, puis verrouillée"
+pin_delay_help = "Même si la note est restée ouverte. La note est enregistrée, puis verrouillée"
 one_hour = "{count} heure"
 hours = "{count} heures"
 one_day = "{count} jour"

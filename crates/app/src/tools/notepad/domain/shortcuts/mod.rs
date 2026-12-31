@@ -29,7 +29,7 @@ impl HeldKey {
     }
 }
 
-/// Ce que font les boutons de la barre, des onglets et du panneau.
+/// Ce que font les boutons de la barre du haut.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shortcut {
     Today,

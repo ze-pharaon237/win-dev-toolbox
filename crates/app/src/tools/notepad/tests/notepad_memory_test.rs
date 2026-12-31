@@ -15,16 +15,16 @@ fn loaded(bench: &Bench) -> Vec<u32> {
     ids
 }
 
-// RG-460 : tous les onglets comptent, même libérés. Fermée, la bande attend le prochain dépassement.
+// RG-460 : toutes les notes ouvertes comptent, même libérées. Fermée, la bande attend le prochain dépassement.
 #[test]
-fn heavy_tabs_are_announced() {
+fn heavy_notes_are_announced() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &["0123456789", "0123456789"]);
     bench.harness.state_mut().memory = Some(15);
     bench.harness.run_steps(seconds(2.5));
     bench.settle();
     assert_eq!(loaded(&bench), [2]);
-    let text = "Les onglets ouverts font 20 octets, pour une limite de 15 octets. Fermer ceux qui ne sont plus nécessaires.";
+    let text = "Les notes ouvertes font 20 octets, pour une limite de 15 octets. Fermer celles qui ne sont plus nécessaires.";
     assert!(bench.has(text));
     let band = bench.rect(text);
     assert!(band.right() <= 852.0 && band.bottom() < bench.editor().top());
@@ -32,15 +32,15 @@ fn heavy_tabs_are_announced() {
     bench.type_text("a");
     assert!(!bench.has(text));
 
-    // Un seul onglet : il n'y a rien à fermer.
-    bench.click("Fermer l'onglet : Note 1");
+    // Une seule note ouverte : il n'y a rien à fermer.
+    bench.click("Fermer : Note 1");
     assert!(!bench.has(CLOSE));
     bench.harness.state_mut().memory = Some(5);
     bench.harness.run_steps(3);
     assert!(!bench.has(CLOSE));
     bench.harness.state_mut().memory = Some(15);
     bench.harness.run_steps(3);
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     assert!(!bench.has(CLOSE));
     bench.type_text("bcdef");
     assert!(bench.has(CLOSE));
@@ -55,7 +55,7 @@ fn the_limit_follows_the_settings() {
     // 6 Mo par note.
     let text = vec![line.as_str(); 6000].join("\n");
     for _ in 0..2 {
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         bench.paste(&text);
     }
     bench.settle();
@@ -80,7 +80,7 @@ fn an_unsaved_note_stays_or_rests_in_its_backup() {
         tool.settings.saves_notes = false;
         tool.settings.keeps_unsaved = keeps_unsaved;
         for text in ["premiere", "deuxieme"] {
-            bench.click("Nouvelle");
+            bench.click("Nouvelle note");
             bench.paste(text);
             bench.type_text("!");
         }
@@ -88,7 +88,7 @@ fn an_unsaved_note_stays_or_rests_in_its_backup() {
         bench.settle();
         let expected: &[u32] = if keeps_unsaved { &[1, 2] } else { &[2] };
         assert_eq!(loaded(&bench), expected);
-        let place = bench.rect("Note 1").left_center() + vec2(12.0, 0.0);
+        let place = bench.tab("Note 1");
         bench.click_at(place);
         bench.settle();
         assert_eq!(bench.text(), "premiere!");

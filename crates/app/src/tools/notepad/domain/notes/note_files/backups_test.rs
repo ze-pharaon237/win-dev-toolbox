@@ -56,10 +56,10 @@ fn a_backup_survives_a_crash() {
             .all(|entry| entry.has_backup && entry.bytes > 0)
     );
     let stored = files.load(1).expect("a note");
-    assert!(stored.is_backup && stored.saved_at.is_some());
+    assert!(stored.is_backup && stored.saved_at().is_some());
     assert_eq!(first_line(&stored.note), "après");
     assert_eq!(first_line(&files.read(1).expect("a note").note), "avant");
-    assert_eq!(files.load(2).expect("a note").saved_at, None);
+    assert_eq!(files.load(2).expect("a note").saved_at(), None);
     // « Rechercher partout », exporter et dupliquer voient la même version que moi.
     assert_eq!(
         first_line(&files.read_copy(1, Access::Usual).expect("a note")),

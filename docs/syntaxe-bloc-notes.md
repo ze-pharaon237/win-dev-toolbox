@@ -77,9 +77,9 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 | Fichier .md ou .txt déposé sur la note | L'ouvrir, comme avec le bouton « Ouvrir » |
 | Clic sur « à faire » | Afficher seulement les tâches. Un clic sur l'une d'elles y mène |
 | Échap | Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille |
-| Double-clic sur le nom d'une note | La renommer, dans la liste ou dans son onglet |
-| Clic droit sur une note ou un onglet | Renommer, dupliquer, exporter, épingler ou supprimer |
-| Onglet déplacé avec la souris | Changer l'ordre des onglets |
+| Double-clic sur le nom d'une note | La renommer, dans la liste |
+| Clic droit sur une note de la liste | Renommer, dupliquer, exporter, épingler ou supprimer |
+| Note déplacée avec la souris dans la liste | Changer l'ordre de son groupe. Les notes épinglées restent en haut |
 
 - Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.
 - Ctrl + Z n'annule pas le repli d'un accordéon. Les touches des raccourcis se changent dans les réglages.

@@ -1,18 +1,19 @@
 //! Style de base commun à toute l'appli (F-05) : police, tailles et espacements, sans couleur.
 
 use std::{
-    env, fs,
+    env,
     path::PathBuf,
     sync::{Arc, LazyLock},
 };
 
 use eframe::egui::{
     self, FontData, FontDefinitions, FontFamily, FontId, TextStyle,
-    epaint::text::{FallbackRequest, FontInsert, Fonts, TextOptions},
+    epaint::text::{Blob, FallbackRequest, FontInsert, Fonts, TextOptions},
     vec2,
 };
 
 use super::theme::Color;
+use crate::system::mapped_file::MappedFile;
 
 #[cfg(test)]
 #[path = "style_test.rs"]
@@ -68,19 +69,19 @@ pub fn install(ctx: &egui::Context) {
     });
 }
 
-/// ADR 0005 : Segoe UI, lue dans Windows. Absente ou illisible, la police intégrée la remplace.
-fn system_font(file: &str) -> Option<Vec<u8>> {
+/// ADR 0005 : Segoe UI, lue dans Windows. Absente ou illisible, la police intégrée la remplace. Elle reste
+/// dans son fichier : celle des emojis pèse plusieurs Mo.
+fn system_font(file: &str) -> Option<Blob> {
     let windows = PathBuf::from(env::var_os("SystemRoot")?);
-    let bytes = fs::read(windows.join("Fonts").join(file)).ok()?;
-    is_truetype(&bytes).then_some(bytes)
+    let font = MappedFile::open(&windows.join("Fonts").join(file))?;
+    is_truetype(font.as_ref()).then(|| Arc::new(font) as Blob)
 }
 
 /// ADR 0037 : les emojis, en couleur. egui l'appelle quand un caractère manque à
 /// toutes les polices. Le fichier n'est donc lu que si je m'en sers, et une seule fois.
 fn emoji_font(_request: &FallbackRequest<'_>) -> Option<FontInsert> {
-    static BYTES: LazyLock<Option<Vec<u8>>> = LazyLock::new(|| system_font("seguiemj.ttf"));
-    let bytes = BYTES.as_deref()?;
-    let data = FontData::from_static(bytes);
+    static FONT: LazyLock<Option<Blob>> = LazyLock::new(|| system_font("seguiemj.ttf"));
+    let data = FontData::from_blob(Arc::clone(FONT.as_ref()?), 0);
     Some(FontInsert::new(EMOJI_FONT, data, Vec::new()))
 }
 
@@ -106,10 +107,10 @@ fn icons_offset(fonts: &FontDefinitions) -> f32 {
 
 /// La police du système passe en premier, puis les icônes, puis les polices intégrées. Sans la police
 /// grasse de Windows, le gras s'affiche en police normale.
-fn fonts(system: Option<Vec<u8>>, system_bold: Option<Vec<u8>>) -> FontDefinitions {
+fn fonts(system: Option<Blob>, system_bold: Option<Blob>) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
-    if let Some(bytes) = system {
-        let data = Arc::new(FontData::from_owned(bytes));
+    if let Some(font) = system {
+        let data = Arc::new(FontData::from_blob(font, 0));
         fonts.font_data.insert(SYSTEM_FONT.to_owned(), data);
         let family = fonts.families.entry(FontFamily::Proportional).or_default();
         family.insert(0, SYSTEM_FONT.to_owned());
@@ -120,8 +121,8 @@ fn fonts(system: Option<Vec<u8>>, system_bold: Option<Vec<u8>>) -> FontDefinitio
         Arc::make_mut(icons).tweak.y_offset_factor = icons_offset;
     }
     let mut names = fonts.families[&FontFamily::Proportional].clone();
-    if let Some(bytes) = system_bold {
-        let data = Arc::new(FontData::from_owned(bytes));
+    if let Some(font) = system_bold {
+        let data = Arc::new(FontData::from_blob(font, 0));
         fonts.font_data.insert(SYSTEM_BOLD_FONT.to_owned(), data);
         names.insert(0, SYSTEM_BOLD_FONT.to_owned());
     }

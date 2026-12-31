@@ -14,7 +14,7 @@ use crate::{
             markdown::note_format::Note,
             notes::{
                 keeping::{Failure, Keeping},
-                note_files::{NoteFiles, Opening, ReadProblem, Stored},
+                note_files::{FileState, NoteFiles, Opening, ReadProblem, Stored},
                 note_index::{NoteId, Position},
                 note_list::{Entry, NoteList},
                 outside_file::FileFormat,
@@ -22,7 +22,7 @@ use crate::{
             },
             text::note_text::{Lines, NoteText},
         },
-        ui::{note_editor::NoteEditor, notes::notes_panel},
+        ui::{note_editor::NoteEditor, notes::notes_panel, selected_count::SelectedCount},
     },
 };
 
@@ -36,8 +36,7 @@ pub enum DiskEnd {
         result: Box<Result<Note, ReadProblem>>,
         is_import: bool,
     },
-    /// Avec la date du fichier.
-    Saved(NoteId, Result<i64, Failure>),
+    Saved(NoteId, Result<FileState, Failure>),
     /// RG-458 : vrai si la copie de secours est écrite.
     BackedUp(NoteId, bool),
     BackupForgotten(NoteId),
@@ -45,22 +44,22 @@ pub enum DiskEnd {
         id: NoteId,
         /// L'ancien, puis le nouveau.
         names: [String; 2],
-        /// Sans date si elle n'a que sa copie de secours.
-        result: Result<Option<i64>, Failure>,
+        /// Rien si elle n'a que sa copie de secours.
+        result: Result<Option<FileState>, Failure>,
     },
     /// RG-522
     Protected {
         id: NoteId,
         /// L'ancien mode, puis le nouveau.
         modes: [Protection; 2],
-        result: Result<Option<i64>, Failure>,
+        result: Result<Option<FileState>, Failure>,
     },
     /// RG-358, « Utiliser le fichier », puis « Conserver la version affichée ».
     Taken(NoteId, Box<Result<Stored, ReadProblem>>),
     KeptMine {
         id: NoteId,
         other: Option<Entry>,
-        result: Result<i64, Failure>,
+        result: Result<FileState, Failure>,
     },
     Removed(NoteId, Result<(), Failure>),
     Restored(NoteId, Result<(), Failure>),
@@ -139,7 +138,9 @@ impl NotepadTool {
         } = opening;
         self.has_renamed_files = has_renamed_files;
         self.panel.is_hidden = index.is_panel_hidden;
-        self.panel.splitter = notes_panel::splitter(index.panel_size);
+        self.panel.splitter =
+            notes_panel::notes_splitter(index.panel_width).with_old_size(index.panel_size);
+        self.panel.is_folded = [index.is_open_folded, index.is_all_folded];
         self.list = Some(NoteList::new(notes, trash, &index));
         self.written_index = index;
         self.show_current_tab(ctx);
@@ -254,8 +255,13 @@ impl NotepadTool {
                 let position = list.position(id);
                 let resting = self.resting.remove(&id);
                 let format = list.format(id);
+                let saved_at = stored.saved_at();
                 let mut note = OpenNote::stored(id, stored.note, position, format);
-                note.keeping = Keeping::loaded(stored.saved_at, stored.is_backup);
+                note.keeping = Keeping::loaded(saved_at, stored.is_backup);
+                // RG-577 : il a pu changer hors de l'appli.
+                if let Some(file) = stored.file {
+                    list.saved(id, file);
+                }
                 list.set_backup(id, stored.is_backup);
                 if let Some(resting) = resting
                     && stored.is_unchanged
@@ -363,6 +369,7 @@ impl OpenNote {
             view: View::Note,
             last_source: None,
             tasks_left: TasksLeft::default(),
+            selected: SelectedCount::default(),
             search: None,
             refused_paste: None,
             outside: None,

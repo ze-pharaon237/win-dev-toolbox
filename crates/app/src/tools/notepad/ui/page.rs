@@ -1,4 +1,4 @@
-//! La page de l'outil : le panneau des notes, les onglets, puis la barre, la note et la barre du bas. La
+//! La page de l'outil : la barre du haut, le panneau des notes, puis la note et la barre du bas. La
 //! vue des tâches, un bloc agrandi ou la corbeille peut prendre la place de la note. Elle ne fait que
 //! placer les éléments.
 
@@ -6,11 +6,7 @@ use eframe::egui::{Id, Key, Modifiers, Popup, Rect, Ui, UiBuilder, pos2};
 
 use super::{
     actions::{Action, DayAction, FileAction, ViewAction},
-    formatting_bar::{
-        self, Bar,
-        day_picker::{self, Picked},
-    },
-    link_bubble::LinkEnd,
+    formatting_bar,
     note_editor::EditorOptions,
     note_messages,
     notes::note_actions::NoteAction,
@@ -43,7 +39,10 @@ impl NotepadTool {
         let mut area = ui.available_rect_before_wrap();
         self.follow_drop(ui, area, texts, &mut actions);
         ui.advance_cursor_after_rect(area);
-        // RG-350 : masqué, il se rouvre depuis les onglets.
+        let top = ui.scope_builder(UiBuilder::new().max_rect(area).id_salt("top"), |ui| {
+            self.show_top_bar(ui, texts, asked, &mut actions);
+        });
+        area.min.y = top.response.rect.bottom() + ui.spacing().item_spacing.y;
         if !self.panel.is_hidden {
             let [panel, rest] = self
                 .panel
@@ -52,12 +51,11 @@ impl NotepadTool {
             // La taille est retenue une fois la souris relâchée.
             let is_released = !ui.input(|input| input.pointer.any_down());
             self.is_index_touched |=
-                is_released && self.panel.splitter.size() != self.written_index.panel_size;
+                is_released && self.panel.splitter.size() != self.written_index.panel_width;
             self.show_notes_panel(ui, panel, texts, &mut actions);
             area = rest;
         }
         ui.scope_builder(UiBuilder::new().max_rect(area).id_salt("note"), |ui| {
-            self.show_tabs(ui, texts, &mut actions);
             if self.panel.renaming.is_some() {
                 // `Échap` ne quitte que le nom en cours de saisie.
                 ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
@@ -84,11 +82,12 @@ impl NotepadTool {
             if self.panel.is_trash_shown {
                 self.show_trash(ui, texts, &mut actions);
             } else if self.note.is_some() {
-                self.show_note_and_bars(ui, texts, asked, &mut actions);
+                self.show_note_and_bars(ui, texts, &mut actions);
             } else {
                 self.show_no_note(ui, texts, &mut actions);
             }
         });
+        self.join_shown_note(ui, area.left());
         actions
     }
 
@@ -115,17 +114,13 @@ impl NotepadTool {
         }
     }
 
-    fn show_note_and_bars(
-        &mut self,
-        ui: &mut Ui,
-        texts: &Texts,
-        asked: Option<Shortcut>,
-        actions: &mut Vec<Action>,
-    ) {
+    fn show_note_and_bars(&mut self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
         if self.is_note_shown() {
-            self.show_bar(ui, texts, asked, actions);
             // Une fenêtre ouverte par-dessus reçoit `Échap` elle-même.
-            ui.add_enabled_ui(!self.has_dialog(), |ui| self.show_search_bar(ui, texts));
+            // Fermée, elle ne doit pas laisser de vide : la note commence à la hauteur de la liste.
+            if self.note.as_ref().is_some_and(|note| note.search.is_some()) {
+                ui.add_enabled_ui(!self.has_dialog(), |ui| self.show_search_bar(ui, texts));
+            }
         }
         let (Some(note), Some(list)) = (&mut self.note, &self.list) else {
             return;
@@ -138,9 +133,6 @@ impl NotepadTool {
             && let Some(limit) = self.settings.size_limit.megabytes()
         {
             message::error(ui, &texts.paste_refused(limit));
-        }
-        if let View::Enlarged(block) = &mut note.view {
-            block.show_header(ui, texts, actions);
         }
         if let View::Source(source) = &mut note.view {
             source.show_problem(ui, texts);
@@ -188,16 +180,28 @@ impl NotepadTool {
                 actions.extend(request.map(Action::Note));
             }
             View::Enlarged(block) => {
-                let request = block.show(ui, field, editing, copied, texts, size_limit);
+                let request = block.show(ui, field, editing, copied, texts, size_limit, actions);
                 actions.extend(request.map(Action::Note));
             }
         }
         let is_help_shown = self.keys.is_shown();
-        ui.scope_builder(UiBuilder::new().max_rect(bottom), |ui| {
-            let characters = note.shown_editing().text().characters();
-            let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
-            state_bar::show(ui, texts, &note.keeping, help, characters);
-        });
+        // Sans lui réserver de place : si elle dépassait, toute la page défilerait.
+        let mut ui = ui.new_child(UiBuilder::new().max_rect(bottom));
+        // RG-586 : la vue des tâches n'a pas de sélection à l'écran.
+        let shown = match &note.view {
+            View::Tasks(_) => None,
+            View::Enlarged(block) => Some(block.editing()),
+            view => Some(view.editing(&note.editing)),
+        };
+        let selected = shown.and_then(|editing| note.selected.get(ui.ctx(), editing));
+        let characters = note.shown_editing().text().characters();
+        let characters = match selected {
+            Some(selected) => texts.selected(selected, characters),
+            None => texts.characters(characters),
+        };
+        let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
+        let name = self.panel.is_hidden.then_some(name);
+        state_bar::show(&mut ui, texts, &note.keeping, name, help, characters);
     }
 
     /// Une question est posée au milieu de l'appli.
@@ -209,7 +213,7 @@ impl NotepadTool {
     }
 
     /// Mise en forme, ou dans son source.
-    fn is_note_shown(&self) -> bool {
+    pub(super) fn is_note_shown(&self) -> bool {
         let view = self.note.as_ref().map(|note| &note.view);
         !self.panel.is_trash_shown && matches!(view, Some(View::Note | View::Source(_)))
     }
@@ -261,57 +265,6 @@ impl NotepadTool {
             }
         }
         menu
-    }
-
-    fn show_bar(
-        &mut self,
-        ui: &mut Ui,
-        texts: &Texts,
-        asked: Option<Shortcut>,
-        actions: &mut Vec<Action>,
-    ) {
-        let today = (self.today)();
-        let Some(note) = &mut self.note else { return };
-        let bar = Bar {
-            texts,
-            settings: &self.settings,
-            keys: &self.keys,
-            here: note.editing.style_here(),
-            kind: note.editing.kind_here(),
-            language: note.editing.language(note.editing.selection().start().line),
-            outside: note.outside,
-            is_source: note.view.is_source(),
-            asked,
-        };
-        // RG-389 : même refermé dans cette image, par `Échap` par exemple.
-        let was_open = Popup::is_any_open(ui.ctx()) || self.picked_day.is_some();
-        let anchors = formatting_bar::show(ui, bar, actions);
-        if let Some(day) = &mut self.picked_day {
-            match day_picker::show(ui, &anchors.day_menu, texts, day, today) {
-                Some(Picked::Day(day)) => actions.push(Action::Day(DayAction::Open(day))),
-                Some(Picked::Closed) => self.picked_day = None,
-                None => {}
-            }
-        }
-        // RG-389 : le clavier reste à la note, sinon les flèches iraient d'un bouton à l'autre.
-        if was_open || Popup::is_any_open(ui.ctx()) {
-            note.take_focus();
-        }
-        let bubble = self.link_bubble.as_mut();
-        match bubble.and_then(|bubble| bubble.show(ui, &anchors.link, texts)) {
-            Some(LinkEnd::Put { text, address }) => {
-                note.editing.put_link(&text, &address);
-                note.editor.show_cursor();
-                self.close_link(false);
-            }
-            Some(LinkEnd::Removed) => {
-                note.editing.remove_link();
-                note.take_focus();
-                self.close_link(false);
-            }
-            Some(LinkEnd::Closed(is_cancelled)) => self.close_link(is_cancelled),
-            None => {}
-        }
     }
 
     /// RG-346, RG-361, RG-386 : les messages qui s'effacent tout seuls.

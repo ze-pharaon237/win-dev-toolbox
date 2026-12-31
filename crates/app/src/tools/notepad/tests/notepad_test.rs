@@ -7,7 +7,8 @@ use std::{
 
 use eframe::egui::{
     Event as Input, Key, Modifiers, MouseWheelSource, MouseWheelUnit, OutputCommand, PointerButton,
-    Pos2, Rect, ScrollArea, TouchPhase, ViewportCommand, ViewportId, accesskit::Role, vec2,
+    Pos2, Rect, ScrollArea, Shape, TouchPhase, ViewportCommand, ViewportId, accesskit::Role, pos2,
+    vec2,
 };
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_phosphor::regular as icons;
@@ -31,6 +32,8 @@ use crate::{
     ui::theme,
 };
 
+#[path = "notepad_bar_test.rs"]
+mod notepad_bar_test;
 #[path = "notepad_code_test.rs"]
 mod notepad_code_test;
 #[path = "notepad_drop_test.rs"]
@@ -43,6 +46,8 @@ mod notepad_export_test;
 mod notepad_lines_test;
 #[path = "notepad_links_test.rs"]
 mod notepad_links_test;
+#[path = "notepad_list_test.rs"]
+mod notepad_list_test;
 #[path = "notepad_manual_saving_test.rs"]
 mod notepad_manual_saving_test;
 #[path = "notepad_memory_test.rs"]
@@ -66,6 +71,8 @@ mod notepad_source_test;
 #[path = "notepad_views_test.rs"]
 mod notepad_views_test;
 
+/// La place des numéros de ligne, jusqu'à 99 lignes (RG-581).
+const NUMBERS: f32 = 29.3;
 /// Le temps d'une image, en secondes.
 const STEP: f32 = 0.05;
 /// Windows envoie toujours les deux ensemble.
@@ -98,7 +105,7 @@ impl Bench {
     /// Une nouvelle note, sans dossier : rien n'est écrit.
     fn new(text: &str) -> Self {
         let mut bench = Self::with(&AppFolder::new(None), Language::French, Arc::new(|| {}));
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         // Le panneau a ses propres tests, dans `notepad_notes_test.rs`.
         bench.click("Masquer les notes");
         if !text.is_empty() {
@@ -260,7 +267,7 @@ impl Bench {
     /// Le milieu d'une ligne de l'écran, dans une note sans titre ni grande taille.
     fn row(&self, row: usize, x: f32) -> Pos2 {
         let height = 24.0;
-        self.editor().min + vec2(12.0 + x, 6.0 + height * (row as f32 + 0.4))
+        self.editor().min + vec2(12.0 + NUMBERS + x, 6.0 + height * (row as f32 + 0.4))
     }
 
     fn button(&mut self, at: Pos2, button: PointerButton, pressed: bool, modifiers: Modifiers) {
@@ -306,6 +313,12 @@ impl Bench {
         self.harness.run_steps(2);
         self.button(to, PointerButton::Primary, false, Modifiers::NONE);
         self.harness.run_steps(3);
+    }
+
+    /// Grisé, il ne répond pas.
+    fn is_grey(&self, name: &str) -> bool {
+        let button = self.harness.get_by_label(name);
+        button.accesskit_node().is_disabled()
     }
 
     fn click(&mut self, name: &str) {
@@ -699,7 +712,13 @@ fn every_button_is_large_enough() {
         "0 à faire",
     ] {
         let rect = bench.harness.get_by_label(name).rect();
-        assert!(rect.height() >= 28.0 && rect.width() >= 24.0, "{name}");
+        // RG-588 : une flèche est plus étroite, dans le même bouton que son dernier choix.
+        let least = if name.starts_with("Choisir") || name == "Un autre jour" {
+            20.0
+        } else {
+            24.0
+        };
+        assert!(rect.height() >= 28.0 && rect.width() >= least, "{name}");
     }
     bench.press(CTRL, Key::A);
     let rect = bench.harness.get_by_label("Gras").rect();
@@ -880,7 +899,7 @@ fn the_help_shows_what_cannot_be_guessed() {
         let folder = AppFolder::new(None);
         let mut bench = Bench::with(&folder, language, Arc::new(|| {}));
         let texts = Texts::of(language);
-        bench.click(&texts.new_note);
+        bench.click(&texts.new_note_help);
         bench.click(help);
         bench.click(page);
         let gestures = texts.gestures(&NotepadSettings::default());
@@ -977,7 +996,7 @@ fn composed_input_is_accepted() {
 fn the_tool_speaks_english_too() {
     let folder = AppFolder::new(None);
     let mut bench = Bench::with(&folder, Language::English, Arc::new(|| {}));
-    bench.click("New");
+    bench.click("New note");
     for name in ["Bold", "Underline", "Inline code", "Help"] {
         bench.harness.get_by_label(name);
     }

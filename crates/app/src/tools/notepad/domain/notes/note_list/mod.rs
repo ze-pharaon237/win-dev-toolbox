@@ -1,11 +1,13 @@
-//! La liste des notes, leurs onglets et leurs épingles (F-70, RG-350 à RG-352, RG-415, RG-419).
+//! La liste des notes, celles qui sont ouvertes et leurs épingles (F-70, RG-351, RG-352, RG-415, RG-419,
+//! RG-574, RG-578, RG-579). Le code appelle « onglet » (`Tab`) une note ouverte, comme l'index.
 //! Sans egui (RG-19).
 
-use std::cmp::Reverse;
+use std::{cmp::Reverse, collections::HashMap};
 
 use chrono::NaiveDate;
 
 use super::{
+    note_files::FileState,
     note_index::{Index, NoteId, Position, Tab},
     outside_file::{FileFormat, OutsideFile},
     protection::Protection,
@@ -15,6 +17,17 @@ use super::{
 #[cfg(test)]
 #[path = "note_list_test.rs"]
 mod note_list_test;
+
+/// RG-574 : les deux groupes de la liste. Une note ouverte est dans les deux.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Group {
+    Open,
+    All,
+}
+
+impl Group {
+    pub const BOTH: [Self; 2] = [Self::Open, Self::All];
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Entry {
@@ -32,6 +45,8 @@ pub struct Entry {
     pub has_backup: bool,
     /// RG-460 : sa taille quand elle n'est pas en mémoire, en octets.
     pub bytes: usize,
+    /// RG-577 : la taille de son fichier, en octets. Rien tant qu'il n'existe pas.
+    pub file_bytes: Option<usize>,
     /// RG-522
     pub protection: Protection,
 }
@@ -48,16 +63,24 @@ impl Entry {
 pub struct Taken {
     pub entry: Entry,
     pub was_shown: bool,
+    /// Ses rangs dans `NoteList`.
+    place: usize,
     pin: Option<usize>,
     tab: Option<(usize, Tab)>,
+    open_pin: Option<usize>,
 }
 
 #[derive(Debug, Default)]
 pub struct NoteList {
-    /// Dans l'ordre du panneau.
+    /// L'ordre de « Toutes », sans tenir compte des épingles : une épinglée y garde sa place, et la
+    /// retrouve sans son épingle (RG-578). L'ordre de l'écran est donné par `ids`.
     entries: Vec<Entry>,
+    /// Les épinglées, dans l'ordre où « Toutes » les montre.
     pins: Vec<NoteId>,
+    /// Comme `entries`, pour « Ouvertes ».
     tabs: Vec<Tab>,
+    /// Comme `pins`, pour « Ouvertes ».
+    open_pins: Vec<NoteId>,
     shown: Option<NoteId>,
     /// La dernière supprimée en premier (RG-414).
     trash: Vec<RemovedNote>,
@@ -67,7 +90,7 @@ pub struct NoteList {
 
 impl NoteList {
     /// Ce que le disque contient. L'index peut citer des notes qui n'existent plus.
-    pub fn new(entries: Vec<Entry>, mut trash: Vec<RemovedNote>, index: &Index) -> Self {
+    pub fn new(mut entries: Vec<Entry>, mut trash: Vec<RemovedNote>, index: &Index) -> Self {
         let exists = |id: NoteId| entries.iter().any(|entry| entry.id == id);
         let mut tabs = index.tabs.clone();
         tabs.retain(|tab| exists(tab.id));
@@ -82,22 +105,31 @@ impl NoteList {
         }
         let mut pins = index.pins.clone();
         pins.retain(|id| exists(*id));
-        let shown = index
-            .shown
-            .filter(|id| tabs.iter().any(|tab| tab.id == *id))
-            .or_else(|| tabs.first().map(|tab| tab.id));
+        // RG-578 : l'ordre retenu. Une note qu'il ne cite pas passe devant, la plus récente en premier :
+        // c'est aussi ce qui range les notes d'une version précédente, qui n'avait pas d'ordre.
+        let ranks: HashMap<NoteId, usize> = index.order.iter().copied().zip(0..).collect();
+        entries.sort_by_key(|entry| {
+            let rank = ranks.get(&entry.id).copied();
+            (rank, Reverse((entry.modified, entry.id)))
+        });
+        // RG-578 : l'ordre d'« Ouvertes » n'est pas retenu. Au départ, c'est celui de « Toutes ».
+        tabs.sort_by_key(|tab| entries.iter().position(|entry| entry.id == tab.id));
         trash.sort_by_key(|removed| Reverse((removed.removed_on, removed.entry.id)));
         let ids = entries.iter().chain(trash.iter().map(|each| &each.entry));
         let last_id = ids.map(|entry| entry.id).max().unwrap_or(0);
+        let is_open = |id: &NoteId| tabs.iter().any(|tab| tab.id == *id);
+        let open_pins = pins.iter().copied().filter(is_open).collect();
         let mut list = Self {
             entries,
             pins,
             tabs,
-            shown,
+            open_pins,
+            shown: None,
             trash,
             last_id,
         };
-        list.sort();
+        let first = list.ids(Group::Open).first().copied();
+        list.shown = index.shown.filter(|id| list.has_tab(*id)).or(first);
         list
     }
 
@@ -121,6 +153,12 @@ impl NoteList {
                 .copied()
                 .filter(|id| has_file(*id))
                 .collect(),
+            order: self
+                .entries
+                .iter()
+                .map(|entry| entry.id)
+                .filter(|id| has_file(*id))
+                .collect(),
             removed: self
                 .trash
                 .iter()
@@ -135,18 +173,65 @@ impl NoteList {
         }
     }
 
-    /// RG-350, RG-415 : les épinglées, puis les autres, la plus récente en premier.
-    fn sort(&mut self) {
-        let pins = &self.pins;
-        self.entries.sort_by_key(|entry| {
-            let pin = pins.iter().position(|id| *id == entry.id);
-            let age = Reverse((entry.modified, entry.id));
-            (pin.unwrap_or(usize::MAX), pin.is_none().then_some(age))
-        });
+    // --- Les deux groupes (RG-574, RG-578) ---
+
+    /// Dans l'ordre de l'écran : les épinglées en haut (RG-415), puis les autres.
+    pub fn ids(&self, group: Group) -> Vec<NoteId> {
+        let (pins, all): (_, Vec<_>) = match group {
+            Group::Open => (
+                &self.open_pins,
+                self.tabs.iter().map(|tab| tab.id).collect(),
+            ),
+            Group::All => (
+                &self.pins,
+                self.entries.iter().map(|entry| entry.id).collect(),
+            ),
+        };
+        let others = all.into_iter().filter(|id| !self.is_pinned(*id));
+        pins.iter().copied().chain(others).collect()
     }
 
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = &Entry> {
-        self.entries.iter()
+    /// Le rang le plus proche de `to` où cette note peut aller : les épinglées restent en haut.
+    pub fn allowed_rank(&self, group: Group, id: NoteId, to: usize) -> usize {
+        let ids = self.ids(group);
+        let pinned = ids.iter().filter(|id| self.is_pinned(**id)).count();
+        if self.is_pinned(id) {
+            to.min(pinned.saturating_sub(1))
+        } else {
+            to.max(pinned).min(ids.len().saturating_sub(1))
+        }
+    }
+
+    /// Glisse une note jusqu'au rang `to` de ce groupe. L'autre groupe ne change pas.
+    pub fn move_to(&mut self, group: Group, id: NoteId, to: usize) {
+        let to = self.allowed_rank(group, id, to);
+        let mut ids = self.ids(group);
+        let Some(from) = ids.iter().position(|each| *each == id) else {
+            return;
+        };
+        ids.remove(from);
+        if self.is_pinned(id) {
+            let pins = match group {
+                Group::Open => &mut self.open_pins,
+                Group::All => &mut self.pins,
+            };
+            pins.retain(|pin| *pin != id);
+            pins.insert(to, id);
+            return;
+        }
+        // Juste avant celle qui la suivra à l'écran, ou tout en bas.
+        let next = ids.get(to).copied();
+        match group {
+            Group::Open => move_before(&mut self.tabs, |tab| tab.id, id, next),
+            Group::All => move_before(&mut self.entries, |entry| entry.id, id, next),
+        }
+    }
+
+    /// Dans l'ordre de « Toutes ».
+    pub fn iter(&self) -> impl Iterator<Item = &Entry> {
+        self.ids(Group::All)
+            .into_iter()
+            .filter_map(|id| self.get(id))
     }
 
     pub fn is_empty(&self) -> bool {
@@ -204,18 +289,18 @@ impl NoteList {
         id
     }
 
+    /// RG-579 : en haut, sous les épinglées.
     pub fn add(&mut self, entry: Entry) {
-        self.entries.push(entry);
-        self.sort();
+        self.entries.insert(0, entry);
     }
 
     /// Son fichier vient d'être écrit.
-    pub fn saved(&mut self, id: NoteId, modified: i64) {
+    pub fn saved(&mut self, id: NoteId, file: FileState) {
         if let Some(entry) = self.get_mut(id) {
-            entry.modified = modified;
+            entry.modified = file.modified;
+            entry.file_bytes = Some(file.bytes);
             entry.has_file = true;
         }
-        self.sort();
     }
 
     /// RG-458
@@ -266,16 +351,19 @@ impl NoteList {
         self.pins.contains(&id)
     }
 
-    /// RG-415 : la dernière du groupe.
+    /// RG-415 : la dernière des épinglées. Sans son épingle, elle retrouve sa place (RG-578).
     pub fn set_pinned(&mut self, id: NoteId, is_pinned: bool) {
         self.pins.retain(|pin| *pin != id);
+        self.open_pins.retain(|pin| *pin != id);
         if is_pinned {
             self.pins.push(id);
+            if self.has_tab(id) {
+                self.open_pins.push(id);
+            }
         }
-        self.sort();
     }
 
-    // --- Onglets ---
+    // --- Notes ouvertes ---
 
     pub fn tabs(&self) -> &[Tab] {
         &self.tabs
@@ -289,34 +377,29 @@ impl NoteList {
         self.tabs.iter().any(|tab| tab.id == id)
     }
 
-    /// RG-351, RG-419 : à la fin, si elle n'en a pas déjà un.
+    /// RG-579 : en haut sous les épinglées, si elle n'est pas déjà ouverte.
     pub fn show(&mut self, id: NoteId) {
         if !self.has_tab(id) {
-            self.tabs.push(Tab {
-                id,
-                position: Position::default(),
-            });
+            let position = Position::default();
+            self.tabs.insert(0, Tab { id, position });
+            if self.is_pinned(id) {
+                self.open_pins.insert(0, id);
+            }
         }
         self.shown = Some(id);
     }
 
     /// RG-419 : si elle était affichée, son voisin la remplace.
     pub fn close_tab(&mut self, id: NoteId) {
-        let Some(place) = self.tabs.iter().position(|tab| tab.id == id) else {
+        let mut ids = self.ids(Group::Open);
+        let Some(place) = ids.iter().position(|each| *each == id) else {
             return;
         };
-        self.tabs.remove(place);
+        ids.remove(place);
+        self.tabs.retain(|tab| tab.id != id);
+        self.open_pins.retain(|pin| *pin != id);
         if self.shown == Some(id) {
-            let next = self.tabs.get(place).or(self.tabs.last());
-            self.shown = next.map(|tab| tab.id);
-        }
-    }
-
-    /// Glisse un onglet jusqu'au rang `to`.
-    pub fn move_tab(&mut self, id: NoteId, to: usize) {
-        if let Some(from) = self.tabs.iter().position(|tab| tab.id == id) {
-            let tab = self.tabs.remove(from);
-            self.tabs.insert(to.min(self.tabs.len()), tab);
+            self.shown = ids.get(place).or(ids.last()).copied();
         }
     }
 
@@ -343,12 +426,14 @@ impl NoteList {
         let tab = self.tabs.iter().position(|tab| tab.id == id);
         let taken = Taken {
             entry: self.entries.remove(place),
+            place,
             was_shown: self.shown == Some(id),
             pin: self.pins.iter().position(|pin| *pin == id),
             tab: tab.map(|place| (place, self.tabs[place])),
+            open_pin: self.open_pins.iter().position(|pin| *pin == id),
         };
-        self.pins.retain(|pin| *pin != id);
         self.close_tab(id);
+        self.pins.retain(|pin| *pin != id);
         Some(taken)
     }
 
@@ -366,17 +451,20 @@ impl NoteList {
     pub fn put_back(&mut self, taken: Taken) {
         let id = taken.entry.id;
         self.trash.retain(|removed| removed.entry.id != id);
-        self.entries.push(taken.entry);
+        let place = taken.place.min(self.entries.len());
+        self.entries.insert(place, taken.entry);
         if let Some(place) = taken.pin {
             self.pins.insert(place.min(self.pins.len()), id);
         }
         if let Some((place, tab)) = taken.tab {
             self.tabs.insert(place.min(self.tabs.len()), tab);
         }
-        self.sort();
+        if let Some(place) = taken.open_pin {
+            self.open_pins.insert(place.min(self.open_pins.len()), id);
+        }
     }
 
-    /// RG-414 : sans onglet ni épingle.
+    /// RG-414 : fermée et sans épingle.
     pub fn restore(&mut self, id: NoteId) {
         if let Some(removed) = self.erase(id) {
             self.add(removed.entry);
@@ -388,4 +476,19 @@ impl NoteList {
         let place = self.trash.iter().position(|each| each.entry.id == id)?;
         Some(self.trash.remove(place))
     }
+}
+
+/// Déplace l'élément `id` juste avant l'élément `next`, ou tout en bas.
+fn move_before<T>(
+    items: &mut Vec<T>,
+    id_of: impl Fn(&T) -> NoteId,
+    id: NoteId,
+    next: Option<NoteId>,
+) {
+    let Some(from) = items.iter().position(|item| id_of(item) == id) else {
+        return;
+    };
+    let item = items.remove(from);
+    let to = items.iter().position(|item| Some(id_of(item)) == next);
+    items.insert(to.unwrap_or(items.len()), item);
 }

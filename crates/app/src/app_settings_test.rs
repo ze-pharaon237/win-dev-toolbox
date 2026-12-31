@@ -220,7 +220,7 @@ fn long_settings_are_grouped_in_blocks() {
             "Taille et mémoire",
             &[
                 "Taille maximale d'une note",
-                "Taille des onglets ouverts",
+                "Taille des notes ouvertes",
                 "Conserver en mémoire les notes non enregistrées",
             ],
         ),

@@ -27,6 +27,9 @@ pub const CODE_MARGIN: f32 = 12.0;
 /// L'en-tête d'un bloc de code, et sa dernière rangée s'il est long (RG-344).
 pub const CODE_HEADER: f32 = 30.0;
 pub const CODE_FOOTER: f32 = 28.0;
+/// RG-583 : un chiffre, puis l'écart avec le code.
+const CODE_DIGIT: f32 = 7.0;
+const CODE_NUMBER_GAP: f32 = 16.0;
 
 /// En points. `left` et `right` partent des bords de la note.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -35,6 +38,8 @@ pub struct Room {
     pub right: f32,
     pub above: f32,
     pub below: f32,
+    /// RG-583 : celle des numéros d'un bloc de code, déjà comptée dans `left`.
+    pub numbers: f32,
     pub is_hidden: bool,
 }
 
@@ -73,8 +78,11 @@ pub fn rooms(lines: &[Arc<Line>], short_block: usize) -> Vec<Room> {
             } else {
                 end - at
             };
+            let digits = (end - at).to_string().len();
+            let numbers = digits as f32 * CODE_DIGIT + CODE_NUMBER_GAP;
             for (index, room) in rooms[at..end].iter_mut().enumerate() {
-                room.left = left + CODE_MARGIN;
+                room.left = left + CODE_MARGIN + numbers;
+                room.numbers = numbers;
                 room.right = right + CODE_MARGIN;
                 room.is_hidden = index >= shown;
             }

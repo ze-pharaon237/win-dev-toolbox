@@ -54,12 +54,13 @@ pub struct Texts {
     pub paste_plain: String,
     pub copy_address: String,
     pub copy_link_text: String,
-    pub new_note: String,
     pub new_note_help: String,
     pub hide_notes: String,
     pub show_notes: String,
     pub unreadable: String,
     close_tab: String,
+    pub open_notes: String,
+    pub all_notes: String,
     pub encrypt: String,
     pub stop_encrypting: String,
     pub encrypt_title: String,
@@ -315,6 +316,8 @@ pub struct Texts {
     pub file_changed: String,
     pub one_character: String,
     pub characters: String,
+    one_selected: String,
+    selected: String,
     pub changed_outside: String,
     pub keep_mine: String,
     pub keep_mine_help: String,
@@ -348,7 +351,7 @@ impl Texts {
         &self.language.texts().fields
     }
 
-    // --- Notes, onglets et corbeille (RG-352, RG-414) ---
+    // --- Notes et corbeille (RG-352, RG-414) ---
 
     pub fn note_name(&self, number: u32) -> String {
         self.note_name.replace("{number}", &number.to_string())
@@ -791,7 +794,7 @@ impl Texts {
         self.unsaved_text.replace("{name}", name)
     }
 
-    /// RG-460 : la taille des onglets, puis la limite.
+    /// RG-460 : la taille des notes ouvertes, puis la limite.
     pub fn heavy_tabs(&self, bytes: usize, limit: usize) -> String {
         let text = self
             .heavy_tabs
@@ -813,6 +816,20 @@ impl Texts {
 
     pub fn characters(&self, count: usize) -> String {
         self.counted(count, &self.one_character, &self.characters)
+    }
+
+    /// RG-586
+    pub fn selected(&self, count: usize, characters: usize) -> String {
+        let text = self.counted(count, &self.one_selected, &self.selected);
+        text.replace("{characters}", &self.characters(characters))
+    }
+
+    /// RG-577 : sous le nom d'une note. Sans taille tant qu'elle n'a pas de fichier.
+    pub fn age_and_size(&self, age: String, bytes: Option<usize>) -> String {
+        match bytes {
+            Some(bytes) => format!("{age} · {}", self.fields().size(bytes)),
+            None => age,
+        }
     }
 
     fn counted(&self, count: usize, one: &str, many: &str) -> String {

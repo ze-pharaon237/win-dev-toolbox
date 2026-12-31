@@ -72,7 +72,7 @@ pub fn left_of(layout: &LineLayout, text: &NoteText, line: usize) -> f32 {
         LineKind::Task { .. } => TASK_MARGIN,
         LineKind::Bullet => BULLET_MARGIN,
         LineKind::Quote => QUOTE_MARGIN,
-        LineKind::Code(_) => CODE_MARGIN,
+        LineKind::Code(_) => CODE_MARGIN + layout.room(line).numbers,
     };
     layout.room(line).left - margin
 }

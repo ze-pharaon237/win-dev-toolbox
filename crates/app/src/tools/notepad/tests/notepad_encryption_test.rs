@@ -93,7 +93,7 @@ fn a_duplicate_is_encrypted_too() {
     bench.encrypt("Note 1");
     for (copy, closes_first) in [(2, false), (3, true)] {
         if closes_first {
-            bench.click("Fermer l'onglet : Note 1");
+            bench.click("Fermer : Note 1");
             bench.settle();
         }
         let row = bench.note_row("Note 1");
@@ -147,7 +147,7 @@ fn a_refusal_for_a_closed_note_is_told() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &[""]);
     bench.paste(REFUSED);
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     bench.encrypt("Note 1");
     bench.wait(|tool| tool.encryption.is_refused);
@@ -163,7 +163,7 @@ fn an_encrypted_note_is_searched() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &[MARKER]);
     bench.encrypt("Note 1");
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     bench.harness.state_mut().searches.everywhere.text = MARKER.to_owned();
     bench.harness.run_steps(3);

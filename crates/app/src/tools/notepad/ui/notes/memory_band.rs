@@ -1,4 +1,4 @@
-//! La bande qui conseille de fermer des onglets, au-dessus de la note (RG-459, RG-460).
+//! La bande qui conseille de fermer des notes, au-dessus de la note (RG-459, RG-460).
 
 use eframe::egui::{Align, Frame, Label, Layout, Margin, RichText, Ui};
 use egui_phosphor::regular as icons;
@@ -16,7 +16,7 @@ impl NotepadTool {
         self.memory.or(self.settings.memory_limit.bytes())
     }
 
-    /// Le texte de tous les onglets, en mémoire ou non.
+    /// Le texte de toutes les notes ouvertes, en mémoire ou non.
     fn tabs_bytes(&self) -> usize {
         let Some(list) = &self.list else { return 0 };
         let tabs = list.tabs().iter().map(|tab| {

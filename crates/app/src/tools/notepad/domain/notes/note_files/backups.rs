@@ -7,7 +7,9 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use super::{Access, NoteFiles, ReadProblem, Stamp, Stored, failure, read_name, read_original};
+use super::{
+    Access, FileState, NoteFiles, ReadProblem, Stamp, Stored, failure, read_name, read_original,
+};
 use crate::{
     system::safe_file,
     tools::notepad::domain::{
@@ -108,8 +110,8 @@ impl NoteFiles {
         };
         // Un fichier changé depuis sera vu au moment d'enregistrer (RG-358).
         self.set_known(id, backup.base);
-        let (name, saved_at) = match read {
-            Ok(stored) => (stored.note.name, stored.saved_at),
+        let (name, file) = match read {
+            Ok(stored) => (stored.note.name, stored.file),
             Err(_) => (backup.note.name.clone(), None),
         };
         Ok(Stored {
@@ -118,13 +120,13 @@ impl NoteFiles {
                 ..backup.note
             },
             is_unchanged: before == backup.base,
-            saved_at,
+            file,
             is_backup: true,
         })
     }
 
     /// RG-457 : enregistrer une note qui n'est pas en mémoire.
-    pub fn save_backup(&self, id: NoteId) -> Result<i64, Failure> {
+    pub fn save_backup(&self, id: NoteId) -> Result<FileState, Failure> {
         let backup = self.backup(id).ok_or(Failure::Other)?;
         self.set_known(id, backup.base);
         if let Some(followed) = self.followed(id)

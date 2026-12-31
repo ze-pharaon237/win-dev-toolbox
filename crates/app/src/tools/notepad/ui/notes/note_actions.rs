@@ -1,14 +1,11 @@
-//! Ce que je demande dans la liste, les onglets et la corbeille, et son effet (RG-350 à RG-352, RG-416).
+//! Ce que je demande dans la liste et la corbeille, et son effet (RG-350 à RG-352, RG-416).
 
 use std::path::PathBuf;
 
 use chrono::Local;
 use eframe::egui::Context;
 
-use super::{
-    confirmation::Confirmation,
-    renaming::{NamePlace, Renaming},
-};
+use super::{confirmation::Confirmation, renaming::Renaming};
 use crate::{
     core::logger::Event,
     tools::notepad::{
@@ -17,9 +14,9 @@ use crate::{
             markdown::note_format::Note,
             notes::{
                 keeping::Failure,
-                note_files::{Access, ReadProblem},
+                note_files::{Access, FileState, ReadProblem},
                 note_index::NoteId,
-                note_list::NoteList,
+                note_list::{Group, NoteList},
                 protection::Protection,
             },
         },
@@ -40,9 +37,9 @@ pub enum NoteAction {
     ShowFound(NoteId),
     Export(NoteId),
     CloseTab(NoteId),
-    /// Jusqu'à ce rang.
-    MoveTab(NoteId, usize),
-    StartRenaming(NoteId, NamePlace),
+    /// RG-578 : jusqu'à ce rang.
+    Move(Group, NoteId, usize),
+    StartRenaming(NoteId, Group),
     CancelRenaming,
     Rename(NoteId, String),
     Duplicate(NoteId),
@@ -95,15 +92,19 @@ impl NotepadTool {
             }
             NoteAction::Export(id) => self.with_pin(ctx, id, AfterPin::Export, texts),
             NoteAction::CloseTab(id) => self.close_tab(ctx, id),
-            NoteAction::MoveTab(id, to) => {
+            NoteAction::Move(group, id, to) => {
                 if let Some(list) = &mut self.list {
-                    list.move_tab(id, to);
+                    list.move_to(group, id, to);
                 }
                 self.focus_note();
             }
-            NoteAction::StartRenaming(id, place) => {
+            NoteAction::StartRenaming(id, group) => {
                 let name = self.list.as_ref().map(|list| list.name(id).to_owned());
-                self.panel.renaming = name.map(|name| Renaming::new(id, place, name));
+                self.panel.renaming = name.map(|name| Renaming::new(id, group, name));
+                // Le menu du clic droit vient de rendre le clavier à la note : elle le prendrait au champ.
+                if let Some(note) = &mut self.note {
+                    note.view.editor_mut(&mut note.editor).leave_focus();
+                }
             }
             NoteAction::CancelRenaming => {
                 self.panel.renaming = None;
@@ -241,19 +242,19 @@ impl NotepadTool {
         &mut self,
         id: NoteId,
         [old_name, name]: &[String; 2],
-        result: Result<Option<i64>, Failure>,
+        result: Result<Option<FileState>, Failure>,
     ) -> bool {
         self.is_index_touched = true;
         let Some(list) = &mut self.list else {
             return false;
         };
-        if let Ok(modified) = result {
+        if let Ok(file) = result {
             // La note a pu être lue juste avant, avec son ancien nom.
             list.rename(id, name);
-            if let Some(modified) = modified {
-                list.saved(id, modified);
+            if let Some(file) = file {
+                list.saved(id, file);
                 if let Some(note) = self.loaded_note(id) {
-                    note.keeping.saved_on(modified);
+                    note.keeping.saved_on(file.modified);
                 }
             }
             return false;
@@ -264,7 +265,7 @@ impl NotepadTool {
         true
     }
 
-    /// RG-352 : la copie s'ouvre dans un nouvel onglet, et s'enregistre comme une nouvelle note.
+    /// RG-352 : la copie s'ouvre, et s'enregistre comme une nouvelle note.
     pub(in crate::tools::notepad::ui) fn duplicate_note(
         &mut self,
         ctx: &Context,

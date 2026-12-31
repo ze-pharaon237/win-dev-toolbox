@@ -129,7 +129,7 @@ fn one_window_offers_both_modes() {
         let texts = Texts::of(language);
         let folder = TestFolder::new();
         let mut bench = Bench::with(&folder.app_folder(), language, Arc::new(|| {}));
-        bench.click(&texts.new_note);
+        bench.click(&texts.new_note_help);
         let windows = FakeWindows::install(&mut bench);
         let row = bench.note_row(&texts.note_name(1));
         bench.click_with(row, PointerButton::Secondary, Modifiers::NONE);
@@ -219,7 +219,7 @@ fn the_note_opens_with_the_pin() {
     assert!(!file(&folder, 1).contains(MARKER) && !file(&folder, 1).contains("suite"));
 
     // Un autre onglet, puis libérée de la mémoire : le PIN n'est pas redemandé.
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.harness.state_mut().memory = Some(0);
     bench.let_it_save();
     assert!(!bench.harness.state().others.contains_key(&1));
@@ -229,8 +229,8 @@ fn the_note_opens_with_the_pin() {
     bench.settle();
     assert!(bench.text().starts_with(MARKER));
 
-    // Fermer l'onglet la verrouille.
-    bench.click("Fermer l'onglet : Note 1");
+    // Fermer la note la verrouille.
+    bench.click("Fermer : Note 1");
     bench.let_it_save();
     assert!(bench.is_locked(1));
     let row = bench.note_row("Note 1");

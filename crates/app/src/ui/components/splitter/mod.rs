@@ -7,7 +7,7 @@ use eframe::egui::{CursorIcon, Id, Rect, Sense, Ui, pos2};
 mod splitter_test;
 
 /// Épaisseur d'une séparation, assez large pour être attrapée.
-const HANDLE: f32 = 10.0;
+pub const HANDLE: f32 = 10.0;
 /// RG-138 : aucun bloc ne peut disparaître.
 const MIN_WIDTH: f32 = 280.0;
 const MIN_HEIGHT: f32 = 120.0;
@@ -32,6 +32,11 @@ pub struct Splitter {
     minimums: [f32; 2],
     /// RG-510 : la largeur que la première zone garde, si la seconde a encore son minimum.
     wanted_first: f32,
+    /// RG-590 : la première zone garde sa largeur en points quand la fenêtre change. `share` et
+    /// `default_share` sont alors des points.
+    is_in_points: bool,
+    /// RG-590 : la part d'une version précédente, à changer en points dès que la place est connue.
+    old_share: Option<f32>,
 }
 
 impl Splitter {
@@ -47,7 +52,16 @@ impl Splitter {
             second_size: None,
             minimums: [minimum; 2],
             wanted_first: 0.0,
+            is_in_points: false,
+            old_share: None,
         }
+    }
+
+    /// RG-590
+    pub fn in_points(mut self, default: f32) -> Self {
+        self.is_in_points = true;
+        self.default_share = default;
+        self
     }
 
     pub fn with_minimums(mut self, minimums: [f32; 2]) -> Self {
@@ -57,13 +71,26 @@ impl Splitter {
 
     /// RG-138 : la taille retenue d'une ouverture à l'autre, en millièmes.
     pub fn with_size(mut self, size: Option<u16>) -> Self {
-        self.share = size.map(|size| f32::from(size.min(1000)) / 1000.0);
+        self.share = size.map(|size| {
+            if self.is_in_points {
+                f32::from(size)
+            } else {
+                f32::from(size.min(1000)) / 1000.0
+            }
+        });
+        self
+    }
+
+    /// RG-590 : la taille retenue par une version précédente, en millièmes. Un choix en points l'emporte.
+    pub fn with_old_size(mut self, size: Option<u16>) -> Self {
+        self.old_share = size.map(|size| f32::from(size.min(1000)) / 1000.0);
         self
     }
 
     pub fn size(&self) -> Option<u16> {
         // Une part est toujours entre 0 et 1.
-        self.share.map(|share| (share * 1000.0).round() as u16)
+        let unit = if self.is_in_points { 1.0 } else { 1000.0 };
+        self.share.map(|share| (share * unit).round() as u16)
     }
 
     /// Ce que la seconde zone occupe tant que je ne tire pas la séparation.
@@ -88,11 +115,22 @@ impl Splitter {
             (None, Some(second)) => (room - second) / room.max(1.0),
             (None, None) => self.default_share,
         };
+        let share = if self.is_in_points {
+            share / room.max(1.0)
+        } else {
+            share
+        };
         first_size(room, share, self.minimums(room))
     }
 
     /// Coupe `area` en deux et gère la souris sur la séparation.
     pub fn show(&mut self, ui: &Ui, id: Id, area: Rect) -> [Rect; 2] {
+        if let Some(share) = self.old_share.take()
+            && self.share.is_none()
+        {
+            let room = (area.width() - HANDLE).max(0.0);
+            self.share = Some(first_size(room, share, self.minimums(room)));
+        }
         // Sans FOCUSABLE : la touche Tab ne s'arrête pas sur la séparation.
         let [_, handle, _] = self.cut(area);
         let response = ui.interact(handle, id, Sense::CLICK | Sense::DRAG);
@@ -109,7 +147,11 @@ impl Splitter {
             };
             let room = (total - HANDLE).max(1.0);
             let first = first_size(room, (at - HANDLE / 2.0) / room, self.minimums(room));
-            self.share = Some(first / room);
+            self.share = Some(if self.is_in_points {
+                first
+            } else {
+                first / room
+            });
         }
         if response.hovered() || response.dragged() {
             ui.ctx().set_cursor_icon(if is_columns {

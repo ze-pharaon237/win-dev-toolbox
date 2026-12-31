@@ -8,7 +8,7 @@ const ALT: Modifiers = Modifiers::ALT;
 
 impl Bench {
     /// Ce qui est copié par un clic à cet endroit.
-    fn copied_at(&mut self, at: Pos2) -> Option<String> {
+    pub(super) fn copied_at(&mut self, at: Pos2) -> Option<String> {
         self.button(at, PointerButton::Primary, true, Modifiers::NONE);
         self.copied_by(Input::PointerButton {
             pos: at,

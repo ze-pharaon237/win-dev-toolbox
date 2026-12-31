@@ -43,12 +43,20 @@ pub struct Index {
     pub tabs: Vec<Tab>,
     /// RG-415 : dans l'ordre d'épinglage.
     pub pins: Vec<NoteId>,
+    /// RG-578 : l'ordre de « Toutes ». Vide jusqu'à la version 0.32.1.
+    pub order: Vec<NoteId>,
     /// RG-363
     pub removed: BTreeMap<NoteId, NaiveDate>,
     /// RG-445 : le chemin des fichiers modifiés sur place.
     pub outside: BTreeMap<NoteId, String>,
     pub is_panel_hidden: bool,
-    /// En millièmes de la largeur.
+    /// RG-574 : les groupes repliés.
+    pub is_open_folded: bool,
+    pub is_all_folded: bool,
+    /// RG-590 : en points.
+    pub panel_width: Option<u16>,
+    /// Jusqu'à la version 0.32.1 : en millièmes de la largeur. Lue, jamais écrite.
+    #[serde(skip_serializing)]
     pub panel_size: Option<u16>,
     /// Jusqu'à la version 0.19.0 : la position de la seule note, avant les onglets. Lue, jamais écrite.
     #[serde(skip_serializing)]

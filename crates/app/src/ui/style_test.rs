@@ -9,7 +9,7 @@ fn proportional(fonts: &FontDefinitions) -> &[String] {
 fn system_font_comes_first_when_present() {
     // N'importe quelle vraie police : elle est mesurée (fix-0005).
     let system = egui_phosphor::Variant::Regular.font_bytes().to_vec();
-    let fonts = fonts(Some(system), None);
+    let fonts = fonts(Some(Arc::new(system)), None);
     assert_eq!(proportional(&fonts)[..2], [SYSTEM_FONT, ICONS_FONT]);
 }
 
@@ -27,7 +27,7 @@ fn built_in_font_is_the_fallback() {
 fn bold_falls_back_to_the_ordinary_font() {
     let without = fonts(None, None);
     assert_eq!(without.families[&bold()], proportional(&without));
-    let with = fonts(None, Some(vec![0, 1, 0, 0]));
+    let with = fonts(None, Some(Arc::new(vec![0, 1, 0, 0])));
     assert_eq!(with.families[&bold()][0], SYSTEM_BOLD_FONT);
 }
 

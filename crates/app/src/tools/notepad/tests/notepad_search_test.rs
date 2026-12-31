@@ -172,7 +172,7 @@ fn a_slow_search_never_blocks() {
         }
     };
     let mut bench = Bench::with(&AppFolder::new(None), Language::French, Arc::new(pause));
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("un mot");
     is_blocked.store(true, Ordering::Relaxed);
     bench.shortcut(ALT, 'F');

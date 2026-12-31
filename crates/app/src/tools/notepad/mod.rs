@@ -52,6 +52,7 @@ use {
         note_editor::NoteEditor,
         notes::{confirmation::Confirmation, notes_panel::PanelState, removing::Removing},
         search::{search_bar::SearchBar, search_everywhere::Searches},
+        selected_count::SelectedCount,
         shortcut_keys::ShortcutKeys,
         views::{enlarged_block::EnlargedBlock, source_view::SourceView, task_view::TaskView},
     },
@@ -116,6 +117,8 @@ struct OpenNote {
     /// RG-466 : celui que je viens de quitter, avec son historique.
     last_source: Option<Box<SourceView>>,
     tasks_left: TasksLeft,
+    /// RG-586
+    selected: SelectedCount,
     /// RG-426 : ouverte sous les boutons.
     search: Option<SearchBar>,
     /// RG-369 : la version de la note au moment du refus. Le message s'efface à la modification suivante.
@@ -284,6 +287,11 @@ impl OpenNote {
 impl Tool for NotepadTool {
     fn icon(&self) -> &'static str {
         egui_phosphor::regular::NOTE_PENCIL
+    }
+
+    /// RG-587
+    fn page_margin(&self) -> i8 {
+        12
     }
 
     fn name(&self, language: Language) -> &str {

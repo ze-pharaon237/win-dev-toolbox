@@ -14,6 +14,7 @@ use crate::{
             markdown::note_format::Note,
             notes::{
                 keeping::{Failure, Keeping},
+                note_files::FileState,
                 note_index::{Index, NoteId, Position},
             },
         },
@@ -144,7 +145,9 @@ impl NotepadTool {
         }
         let index = Index {
             is_panel_hidden: self.panel.is_hidden,
-            panel_size: self.panel.splitter.size(),
+            panel_width: self.panel.splitter.size(),
+            is_open_folded: self.panel.is_folded[0],
+            is_all_folded: self.panel.is_folded[1],
             ..list.index()
         };
         if index != self.written_index {
@@ -189,9 +192,13 @@ impl NotepadTool {
                         let shown_at = note.shown_at;
                         let outside = note.outside;
                         let position = Position::default();
+                        let saved_at = stored.saved_at();
+                        if let Some(file) = stored.file {
+                            list.saved(id, file);
+                        }
                         *note = OpenNote::stored(id, stored.note, position, outside);
                         note.shown_at = shown_at;
-                        note.keeping = Keeping::loaded(stored.saved_at, false);
+                        note.keeping = Keeping::loaded(saved_at, false);
                     }
                 }
                 Err(problem) => {
@@ -217,12 +224,12 @@ impl NotepadTool {
         false
     }
 
-    fn was_saved(&mut self, ctx: &Context, id: NoteId, result: Result<i64, Failure>) -> bool {
+    fn was_saved(&mut self, ctx: &Context, id: NoteId, result: Result<FileState, Failure>) -> bool {
         self.is_index_touched = true;
         if let Some(note) = self.loaded_note(id) {
             note.keeping.finished(result.map(drop));
-            if let Ok(modified) = result {
-                note.keeping.saved_on(modified);
+            if let Ok(file) = result {
+                note.keeping.saved_on(file.modified);
             }
         }
         let Some(list) = &mut self.list else {
@@ -230,8 +237,8 @@ impl NotepadTool {
         };
         let (has_tab, has_backup) = (list.has_tab(id), list.has_backup(id));
         match result {
-            Ok(modified) => {
-                list.saved(id, modified);
+            Ok(file) => {
+                list.saved(id, file);
                 list.set_backup(id, false);
             }
             Err(_) => {

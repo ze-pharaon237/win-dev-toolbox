@@ -176,9 +176,13 @@ impl App {
         if self.view == View::Settings {
             settings_menu::show(ui, &mut self.section, &self.tools, language);
         }
+        let margin = match self.view {
+            View::Tool(index) => self.tools.get(index).map(|tool| tool.page_margin()),
+            _ => None,
+        };
         let frame = Frame::new()
             .fill(ui.visuals().panel_fill)
-            .inner_margin(Margin::same(style::PAGE_MARGIN));
+            .inner_margin(Margin::same(margin.unwrap_or(style::PAGE_MARGIN)));
         CentralPanel::default().frame(frame).show(ui, |ui| {
             // Chaque page a sa propre position de défilement, et chaque rubrique des Réglages (RG-492).
             ScrollArea::vertical()

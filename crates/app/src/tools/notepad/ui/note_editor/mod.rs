@@ -84,8 +84,8 @@ pub struct NoteEditor {
     is_menu_open: bool,
     /// RG-432 : celui du dernier clic droit.
     menu_link: Option<ClickedLink>,
-    /// RG-463 : les numéros de ligne à gauche du texte.
-    has_numbers: bool,
+    /// RG-345, RG-583 : un bloc de code agrandi, posé sur le fond du bloc, avec ses propres numéros.
+    is_block: bool,
 }
 
 /// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
@@ -153,6 +153,7 @@ impl NoteEditor {
     pub fn bare() -> Self {
         Self {
             layout: LineLayout::bare(),
+            is_block: true,
             takes_focus: true,
             ..Self::default()
         }
@@ -162,7 +163,7 @@ impl NoteEditor {
     pub fn numbered(line: usize) -> Self {
         Self {
             scroll: Scroll::at_line(line),
-            has_numbers: true,
+            is_block: false,
             ..Self::bare()
         }
     }
@@ -202,11 +203,8 @@ impl NoteEditor {
     ) -> Option<NoteRequest> {
         let id = Id::unique("note_editor");
         let inside = area.shrink(1.0);
-        let numbers = if self.has_numbers {
-            line_numbers::width(ui, editing.text().lines().len())
-        } else {
-            0.0
-        };
+        // RG-463, RG-581, RG-583
+        let numbers = line_numbers::width(ui, editing.text().lines().len());
         let text = Rect::from_min_max(
             inside.min + vec2(PADDING + numbers, PADDING / 2.0),
             inside.max - vec2(PADDING.max(scroll_bar::WIDTH), 0.0),
@@ -217,8 +215,10 @@ impl NoteEditor {
         );
         let frame = Frame { id, text, texts };
         let view = text.height();
-        ui.painter()
-            .rect_filled(area, style::CARD_RADIUS, ui.visuals().window_fill);
+        if !self.is_block {
+            let fill = ui.visuals().window_fill;
+            ui.painter().rect_filled(area, style::CARD_RADIUS, fill);
+        }
         let response = ui.interact(field, id, Sense::click_and_drag());
 
         // Pas pendant le clic lui-même : egui retire le clavier à la note quand on clique ailleurs.
@@ -452,14 +452,12 @@ impl NoteEditor {
         has_focus: bool,
     ) {
         let visuals = ui.visuals();
-        let edge = if has_focus {
-            visuals.selection.bg_fill
-        } else {
-            visuals.widgets.noninteractive.bg_stroke.color
-        };
-        let edge = Stroke::new(1.0, edge);
-        ui.painter()
-            .rect_stroke(area, style::CARD_RADIUS, edge, StrokeKind::Inside);
+        // RG-584 : une seule zone de texte, sa bordure ne dit pas où est le clavier.
+        let edge = Stroke::new(1.0, visuals.widgets.noninteractive.bg_stroke.color);
+        if !self.is_block {
+            ui.painter()
+                .rect_stroke(area, style::CARD_RADIUS, edge, StrokeKind::Inside);
+        }
         let painter = ui.painter().with_clip_rect(Rect::from_min_max(
             pos2(area.left() + 1.0, area.top() + 1.0),
             pos2(area.right() - scroll_bar::WIDTH, area.bottom() - 1.0),
@@ -469,8 +467,11 @@ impl NoteEditor {
             let moved = self.moved_line(editing);
             card_frames::paint(&painter, visuals, frame, layout, text, shown, moved);
             line_buttons::paint_marks(ui, &painter, frame, shown, self, editing);
+            paint_code_numbers(ui, painter.clip_rect(), frame, shown, editing);
         }
-        if self.has_numbers {
+        if self.is_block {
+            paint_code_numbers(ui, painter.clip_rect(), frame, shown, editing);
+        } else {
             paint_numbers(ui, painter.clip_rect(), frame, shown, options.marked_line);
         }
         self.paint_found(&painter, visuals, frame, shown, options.found);
@@ -566,11 +567,42 @@ fn paint_numbers(
             continue;
         };
         let row = row.rect().translate(frame.text.min.to_vec2() + piece.text);
+        // RG-581 : dans la marge, quel que soit le retrait de la ligne.
+        let row = row.with_min_x(frame.text.left());
         let line = piece.piece.line;
         if marked_line == Some(line) {
             line_numbers::show_marked_number(ui, visible, row, line + 1);
         } else {
             line_numbers::show_number(ui, visible, row, line + 1);
         }
+    }
+}
+
+/// RG-583 : les numéros d'un bloc de code, à partir de 1.
+fn paint_code_numbers(
+    ui: &Ui,
+    visible: Rect,
+    frame: &Frame<'_>,
+    shown: &[Shown],
+    editing: &Editing,
+) {
+    let lines = editing.text().lines();
+    // Le début du bloc : cherché une fois par bloc affiché.
+    let mut start = None;
+    for piece in shown.iter().filter(|shown| shown.piece.slice == 0) {
+        let line = piece.piece.line;
+        if !lines[line].kind().is_code() {
+            start = None;
+            continue;
+        }
+        if outline::starts_block(lines, line) {
+            start = Some(line);
+        }
+        let first = *start.get_or_insert_with(|| outline::block(lines, line).start);
+        let Some(row) = piece.galley.rows.first() else {
+            continue;
+        };
+        let row = row.rect().translate(frame.text.min.to_vec2() + piece.text);
+        line_numbers::show_small_number(ui, visible, row, line - first + 1);
     }
 }

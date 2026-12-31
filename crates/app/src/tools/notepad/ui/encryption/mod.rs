@@ -13,7 +13,10 @@ use crate::{
     tools::notepad::{
         NotepadTool,
         domain::notes::{
-            keeping::Failure, note_files::Access, note_index::NoteId, protection::Protection,
+            keeping::Failure,
+            note_files::{Access, FileState},
+            note_index::NoteId,
+            protection::Protection,
         },
         texts::Texts,
     },
@@ -114,20 +117,20 @@ impl NotepadTool {
         ctx: &Context,
         id: NoteId,
         [before, protection]: [Protection; 2],
-        result: Result<Option<i64>, Failure>,
+        result: Result<Option<FileState>, Failure>,
     ) -> bool {
         self.is_index_touched = true;
         let Some(list) = &mut self.list else {
             return false;
         };
         match result {
-            Ok(modified) => {
+            Ok(file) => {
                 // La note a pu être lue juste avant, avec son ancien mode.
                 list.set_protection(id, protection);
-                if let Some(modified) = modified {
-                    list.saved(id, modified);
+                if let Some(file) = file {
+                    list.saved(id, file);
                     if let Some(note) = self.loaded_note(id) {
-                        note.keeping.saved_on(modified);
+                        note.keeping.saved_on(file.modified);
                     }
                 }
                 // Elle était verrouillée, et ne demande plus le PIN.

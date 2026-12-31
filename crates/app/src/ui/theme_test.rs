@@ -166,3 +166,15 @@ fn theme_follows_the_system_until_one_is_chosen() {
     select(&ctx, Some(ThemeChoice::Light));
     assert_eq!(ctx.theme(), egui::Theme::Light);
 }
+
+// RG-582 : dans tous les outils. Plus discrets qu'un texte, sans disparaître.
+#[test]
+fn line_numbers_are_visible_in_both_themes() {
+    let ctx = egui::Context::default();
+    install(&ctx);
+    for theme in [egui::Theme::Light, egui::Theme::Dark] {
+        let visuals = ctx.style_of(theme).visuals.clone();
+        let ratio = contrast(line_number(&visuals), visuals.window_fill);
+        assert!((3.0..4.5).contains(&ratio), "{theme:?}: {ratio:.2}");
+    }
+}

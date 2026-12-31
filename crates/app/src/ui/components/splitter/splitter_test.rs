@@ -56,3 +56,21 @@ fn the_first_side_keeps_the_wanted_size() {
     splitter.keep_first(760.0);
     assert_eq!(splitter.first(2000.0), 1400.0);
 }
+
+// RG-590 : la même largeur quand la fenêtre change. Trop étroite, elle la réduit sans l'oublier.
+#[test]
+fn a_size_in_points_does_not_follow_the_window() {
+    let splitter = Splitter::new(Direction::Columns, 0.0)
+        .in_points(212.0)
+        .with_minimums([150.0, 400.0]);
+    assert_eq!(
+        (splitter.first(866.0), splitter.first(1900.0)),
+        (212.0, 212.0)
+    );
+    assert_eq!(splitter.size(), None);
+    let splitter = splitter.with_size(Some(320));
+    for (room, expected) in [(866.0, 320.0), (600.0, 200.0), (1900.0, 320.0)] {
+        assert_eq!(splitter.first(room), expected);
+    }
+    assert_eq!(splitter.size(), Some(320));
+}

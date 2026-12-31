@@ -36,7 +36,7 @@ fn a_dropped_file_opens() {
         bench.wait(|tool| tool.reading.is_empty() && tool.note.is_some());
         assert_eq!(bench.shown_name().as_deref(), Some(expected));
         if choice == IN_PLACE {
-            bench.click("Nouvelle");
+            bench.click("Nouvelle note");
             bench.drop_files(&[&file]);
             assert!(bench.harness.state().opens.asked.is_none());
             assert_eq!(bench.shown_name().as_deref(), Some(expected));
@@ -61,7 +61,7 @@ fn other_drops_are_refused() {
         assert!(bench.has(message), "{message}");
         assert!(bench.harness.state().opens.asked.is_none());
     }
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     assert!(!bench.has(wrong));
 
     // RG-41 : rien ne pourrait être gardé.

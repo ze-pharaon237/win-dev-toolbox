@@ -123,7 +123,8 @@ fn a_block_is_changed_in_the_whole_space() {
     assert!(
         bench.has(&format!("Java {}", icons::CARET_DOWN))
             && bench.has("30 lignes")
-            && !bench.has("Gras")
+            // RG-573 : la barre reste, grisée.
+            && bench.is_grey("Gras")
     );
     // Tout le bloc, sans la limite de 20 lignes, et rien d'autre de la note.
     bench.press(CTRL, Key::A);
@@ -143,4 +144,26 @@ fn a_block_is_changed_in_the_whole_space() {
     // Une seule action dans la note, et le clavier lui est revenu.
     bench.press(CTRL, Key::Z);
     assert_eq!(bench.body(), body);
+}
+
+// RG-591 : l'en-tête d'un bloc agrandi a tous ses boutons.
+#[test]
+fn an_enlarged_block_keeps_its_buttons() {
+    let mut bench = Bench::of("```json\n{\"a\":[1]}\n```\nfin\n");
+    let menu = |name: &str| format!("{name} {}", icons::CARET_DOWN);
+    bench.click("Agrandir");
+    bench.click("Formater");
+    let place = bench.rect("Copier").center();
+    let copied = bench.copied_at(place).expect("a text");
+    assert_eq!(copied, "{\n    \"a\": [\n        1\n    ]\n}");
+    bench.click(&menu("Tab : 4"));
+    bench.click("2 espaces");
+    bench.click("Formater");
+    bench.click(&menu("JSON"));
+    bench.click("Java");
+    // Le formatage n'existe que pour du JSON.
+    assert!(bench.has(&menu("Java")) && !bench.has("Formater"));
+    bench.click("Réduire (Échap)");
+    assert!(bench.has("Agrandir") && bench.body().contains("\n  \"a\": ["));
+    assert!(bench.body().starts_with("```java"));
 }

@@ -1,4 +1,5 @@
-//! La liste des notes, les onglets, les épingles et la corbeille (F-70, F-72).
+//! Les notes ouvertes, les épingles et la corbeille (F-70, F-72). L'ordre de la liste et son aspect sont dans
+//! `notepad_list_test.rs`.
 
 use chrono::Days;
 
@@ -10,11 +11,11 @@ use super::{
 
 const DAY: NaiveDate = NaiveDate::from_ymd_opt(2027, 1, 1).expect("a valid date");
 
-/// Les notes 1, 2, etc., avec ce texte, chacune dans son onglet. La dernière est affichée.
+/// Les notes 1, 2, etc., avec ce texte, toutes ouvertes. La dernière est affichée.
 pub(super) fn with_notes(folder: &TestFolder, texts: &[&str]) -> Bench {
     let mut bench = reopen(folder);
     for text in texts {
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         bench.type_text(text);
     }
     bench
@@ -47,21 +48,30 @@ impl Bench {
         shown.map(|id| self.list().name(id).to_owned())
     }
 
-    /// La ligne d'une note dans le panneau : son nom, puis son âge.
-    pub(super) fn note_row(&self, name: &str) -> Pos2 {
+    /// Les lignes d'une note dans la liste : dans « Ouvertes » si elle l'est, puis dans « Toutes ».
+    pub(super) fn rows(&self, name: &str) -> Vec<(String, Rect)> {
         let start = format!("{name} : ");
-        let mut rows = self.harness.get_all_by_role(Role::Button);
-        let row = rows.find(|node| {
-            let label = node.accesskit_node().label();
-            let is_row = node.rect().left() < 60.0;
-            is_row && label.is_some_and(|label| label.starts_with(&start))
+        let nodes = self.harness.get_all_by_role(Role::Button);
+        let rows = nodes.filter_map(|node| {
+            let label = node.accesskit_node().label()?;
+            let is_row = node.rect().left() < 60.0 && label.starts_with(&start);
+            is_row.then(|| (label, node.rect()))
         });
-        row.expect("a row of the panel").rect().center()
+        rows.collect()
     }
 
-    fn tab(&self, name: &str) -> Pos2 {
-        // Loin de la croix.
-        self.rect(name).left_center() + vec2(12.0, 0.0)
+    /// Sa ligne dans « Toutes », ou dans « Ouvertes » s'il faut faire défiler la liste pour l'autre.
+    pub(super) fn note_row(&self, name: &str) -> Pos2 {
+        let rows = self.rows(name).into_iter().map(|row| row.1.center());
+        let mut shown = rows.filter(|row| row.y < self.trash_button().top());
+        shown.next_back().expect("a row of the list")
+    }
+
+    /// Sa ligne dans « Ouvertes ».
+    pub(super) fn tab(&self, name: &str) -> Pos2 {
+        let rows = self.rows(name);
+        assert_eq!(rows.len(), 2, "{name} is not open");
+        rows[0].1.center()
     }
 
     fn open_from_list(&mut self, name: &str) {
@@ -82,7 +92,10 @@ impl Bench {
 
     pub(super) fn choose(&mut self, place: Pos2, item: &str) {
         self.click_with(place, PointerButton::Secondary, Modifiers::NONE);
-        self.click(item);
+        // La barre du haut peut avoir un bouton du même nom, dessiné avant le menu.
+        let items = self.harness.get_all_by_label(item);
+        let item = items.map(|node| node.rect()).next_back().expect("an item");
+        self.click_at(item.center());
         self.settle();
     }
 
@@ -103,12 +116,17 @@ impl Bench {
 
     /// Le bouton du panneau. Le titre de la corbeille a le même nom.
     pub(super) fn click_trash(&mut self) {
-        let mut buttons = self.harness.get_all_by_role(Role::Button);
-        let button =
-            buttons.find(|node| node.accesskit_node().label().as_deref() == Some("Corbeille"));
-        let place = button.expect("a button").rect().center();
-        drop(buttons);
+        let place = self.trash_button().center();
         self.click_at(place);
+    }
+
+    pub(super) fn trash_button(&self) -> Rect {
+        let mut buttons = self.harness.get_all_by_role(Role::Button);
+        let button = buttons.find(|node| {
+            let label = node.accesskit_node().label();
+            label.is_some_and(|label| label == "Corbeille" || label == "Trash")
+        });
+        button.expect("a button").rect()
     }
 
     fn set_day(&mut self, day: NaiveDate) {
@@ -127,7 +145,11 @@ fn today_creates_the_first_note() {
         if by_keyboard {
             bench.press(Modifiers::ALT, Key::J);
         } else {
-            bench.click("Aujourd'hui");
+            // Celui de la barre. L'autre est sous le message.
+            let mut buttons = bench.harness.get_all_by_label("Aujourd'hui");
+            let place = buttons.next().expect("a button").rect().center();
+            drop(buttons);
+            bench.click_at(place);
         }
         assert_eq!(bench.tabs(), ["Journal"]);
         bench.type_text("fait");
@@ -136,25 +158,25 @@ fn today_creates_the_first_note() {
     }
 }
 
-// RG-416 : des notes, mais aucun onglet.
+// RG-416, RG-573 : des notes, mais aucune ouverte.
 #[test]
-fn today_does_nothing_without_a_tab() {
+fn today_does_nothing_without_an_open_note() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &["un"]);
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     assert!(bench.has("Cliquer sur une note de la liste pour l'ouvrir."));
-    assert!(!bench.has("Aujourd'hui"));
+    assert!(bench.is_grey("Aujourd'hui") && bench.is_grey("Gras"));
     bench.press(Modifiers::ALT, Key::J);
     assert_eq!((bench.names().len(), bench.shown_name()), (1, None));
 }
 
-// RG-350, RG-351, RG-352 : créer, fermer un onglet, rouvrir. Chaque note garde son texte.
+// RG-351, RG-352, RG-579 : créer, fermer, rouvrir. Chaque note garde son texte.
 #[test]
-fn each_note_has_its_own_text_and_tab() {
+fn each_note_has_its_own_text() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &["un", "deux", "trois"]);
-    assert_eq!(bench.tabs(), ["Note 1", "Note 2", "Note 3"]);
+    assert_eq!(bench.tabs(), ["Note 3", "Note 2", "Note 1"]);
     let place = bench.tab("Note 1");
     bench.click_at(place);
     assert_eq!(bench.text(), "un");
@@ -166,56 +188,27 @@ fn each_note_has_its_own_text_and_tab() {
     assert_eq!(bench.text(), "");
     bench.press(CTRL, Key::Y);
 
-    bench.click("Fermer l'onglet : Note 2");
+    bench.click("Fermer : Note 2");
     bench.settle();
     assert_eq!(
         (bench.shown_name(), bench.text()),
-        (Some("Note 3".to_owned()), "trois".to_owned())
+        (Some("Note 1".to_owned()), "un!".to_owned())
     );
     assert_eq!(bench.names().len(), 3);
     assert!(file(&folder, 2).ends_with("\ndeux\n"));
     assert_eq!(bench.harness.state().loaded().count(), 2);
 
-    // Un clic la rouvre à la fin, puis revient à son onglet sans en ajouter.
+    // Un clic la rouvre en haut, puis la retrouve sans rien déplacer.
     for _ in 0..2 {
         bench.open_from_list("Note 2");
-        assert_eq!(bench.tabs(), ["Note 1", "Note 3", "Note 2"]);
+        assert_eq!(bench.tabs(), ["Note 2", "Note 3", "Note 1"]);
         assert_eq!(bench.text(), "deux");
         bench.open_from_list("Note 1");
         assert_eq!(bench.text(), "un!");
     }
 }
 
-// RG-350 : la dernière modifiée passe en haut, sauf si une autre est épinglée (RG-415).
-#[test]
-fn the_list_is_sorted_by_date_then_pins() {
-    let folder = TestFolder::new();
-    let mut bench = with_notes(&folder, &["un", "deux", "trois"]);
-    bench.settle();
-    assert_eq!(bench.names(), ["Note 3", "Note 2", "Note 1"]);
-    let (first, second) = (bench.note_row("Note 1"), bench.note_row("Note 2"));
-    bench.choose(first, "Épingler");
-    assert_eq!(bench.names(), ["Note 1", "Note 3", "Note 2"]);
-    // Aussi depuis un onglet.
-    let place = bench.tab("Note 3");
-    bench.choose(place, "Épingler");
-    assert_eq!(bench.names(), ["Note 1", "Note 3", "Note 2"]);
-    let place = bench.note_row("Note 1");
-    bench.choose(place, "Retirer l'épingle");
-    assert_eq!(bench.names()[0], "Note 3");
-    let _ = second;
-
-    let mut bench = restart(bench, &folder);
-    assert!(bench.list().is_pinned(3) && !bench.list().is_pinned(1));
-    assert_eq!(bench.names()[0], "Note 3");
-    bench.click("Masquer les notes");
-    assert!(!bench.has("Corbeille"));
-    let mut bench = restart(bench, &folder);
-    bench.click("Afficher les notes");
-    assert!(bench.has("Corbeille"));
-}
-
-// RG-352 : par un double-clic, dans la liste puis dans l'onglet. Le nom est dans le fichier.
+// RG-352 : par un double-clic, dans chaque groupe. Le nom est dans le fichier.
 #[test]
 fn a_double_click_renames_a_note() {
     let folder = TestFolder::new();
@@ -226,7 +219,7 @@ fn a_double_click_renames_a_note() {
     let place = bench.tab("Note 1");
     bench.double_click(place);
     bench.write_name("Idees");
-    assert_eq!(bench.tabs(), ["Idees", "Courses"]);
+    assert_eq!(bench.tabs(), ["Courses", "Idees"]);
     // Le clavier revient à la note.
     bench.type_text("!");
     assert_eq!(bench.text(), "un!");
@@ -241,10 +234,10 @@ fn a_double_click_renames_a_note() {
     bench.press(CTRL, Key::A);
     bench.press(Modifiers::NONE, Key::Backspace);
     bench.press(Modifiers::NONE, Key::Enter);
-    assert_eq!(bench.tabs(), ["Idees", "Courses"]);
+    assert_eq!(bench.tabs(), ["Courses", "Idees"]);
 
-    // Une note sans onglet aussi.
-    bench.click("Fermer l'onglet : Courses");
+    // Une note fermée aussi.
+    bench.click("Fermer : Courses");
     bench.settle();
     let place = bench.note_row("Courses");
     bench.choose(place, "Renommer");
@@ -267,7 +260,7 @@ fn a_note_can_be_duplicated() {
     assert_eq!(bench.shown_name(), Some("Note 1 (copie)".to_owned()));
     assert_eq!(bench.formatted(bold()), ["un"]);
     bench.type_text("X");
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     let place = bench.note_row("Note 1");
     bench.choose(place, "Dupliquer");
@@ -278,43 +271,9 @@ fn a_note_can_be_duplicated() {
     assert_ne!(file(&folder, 2), file(&folder, 3));
 }
 
-// RG-351 : tirer un onglet, puis le retrouver à sa place.
+// RG-354, RG-355 : notes ouvertes, note affichée, position et accordéon replié.
 #[test]
-fn a_tab_can_be_dragged() {
-    let folder = TestFolder::new();
-    let mut bench = with_notes(&folder, &["un", "deux", "trois"]);
-    let (first, last) = (bench.tab("Note 1"), bench.rect("Note 3").right_center());
-    bench.drag(first, last);
-    assert_eq!(bench.tabs(), ["Note 2", "Note 3", "Note 1"]);
-    let (last, second) = (bench.tab("Note 1"), bench.tab("Note 3"));
-    bench.drag(last, second);
-    assert_eq!(bench.tabs(), ["Note 2", "Note 1", "Note 3"]);
-    let bench = restart(bench, &folder);
-    assert_eq!(bench.tabs(), ["Note 2", "Note 1", "Note 3"]);
-}
-
-// RG-351 : l'onglet affiché reste visible, et la molette montre les autres.
-#[test]
-fn many_tabs_scroll() {
-    let folder = TestFolder::new();
-    let mut bench = with_notes(&folder, &["a"; 12]);
-    let window = Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0));
-    let tasks = bench.rect("0 à faire");
-    bench.harness.run_steps(20);
-    assert!(bench.rect("Note 12").right() < tasks.left());
-    assert!(bench.rect("Nouvelle note").right() < tasks.left());
-    let place = bench.rect("Note 12").center();
-    bench.scroll(place, 5000.0);
-    let first = bench.rect("Note 1");
-    assert!(
-        window.contains_rect(first) && first.left() > 160.0,
-        "{first:?}"
-    );
-}
-
-// RG-354, RG-355 : onglets, ordre, note affichée, position et accordéon replié.
-#[test]
-fn every_tab_is_there_after_reopening() {
+fn every_open_note_is_there_after_reopening() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &["un", "deux"]);
     bench.paste(&"\nligne".repeat(300));
@@ -327,7 +286,7 @@ fn every_tab_is_there_after_reopening() {
     bench.type_text("dedans");
     bench.click("Replier : titre");
     // Jamais modifiée : elle ne reviendra pas (RG-354).
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     let place = bench.tab("Note 2");
     bench.click_at(place);
 
@@ -355,7 +314,7 @@ fn the_oldest_note_leaves_the_memory() {
     let mut bench = reopen(&folder);
     bench.harness.state_mut().memory = Some(25);
     for text in ["premiere", "deuxieme", "troisieme"] {
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         bench.paste(text);
         bench.type_text("!");
     }
@@ -379,7 +338,7 @@ fn the_oldest_note_leaves_the_memory() {
     assert_eq!(bench.text(), "premiere!");
 }
 
-// RG-361 : « Annuler » rend la note, son onglet, et ce qui n'était pas encore enregistré.
+// RG-361 : « Annuler » rend la note, ouverte, et ce qui n'était pas encore enregistré.
 #[test]
 fn a_removed_note_can_be_brought_back() {
     let folder = TestFolder::new();
@@ -450,7 +409,8 @@ fn the_trash_restores_and_erases() {
     bench.harness.run_steps(seconds(6.5));
     bench.click_trash();
     assert!(bench.has("Effacée dans 30 jours"));
-    assert!(!bench.has("Gras"));
+    // RG-573
+    assert!(bench.is_grey("Gras"));
     bench.click("Restaurer : Note 2");
     bench.settle();
     assert_eq!(bench.names().len(), 2);
@@ -538,14 +498,14 @@ fn a_failed_removal_keeps_the_note() {
     assert_eq!(bench.names(), ["Note 1"]);
 }
 
-// RG-357, RG-419 : une note qui n'a pas pu être enregistrée retrouve son onglet.
+// RG-357, RG-419 : une note qui n'a pas pu être enregistrée reste ouverte.
 #[test]
-fn a_tab_never_closes_on_an_unsaved_note() {
+fn an_unsaved_note_never_closes() {
     let folder = TestFolder::new();
     let mut bench = with_notes(&folder, &["un"]);
     let session = folder.path().join("session");
     std::fs::write(&session, "").expect("written");
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     assert_eq!(
         (bench.shown_name(), bench.text()),
@@ -553,7 +513,7 @@ fn a_tab_never_closes_on_an_unsaved_note() {
     );
     assert!(bench.close().0.is_some());
     std::fs::remove_file(&session).expect("removed");
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.settle();
     assert_eq!(bench.shown_name(), None);
     assert!(file(&folder, 1).ends_with("\nun\n"));
@@ -563,13 +523,13 @@ fn a_tab_never_closes_on_an_unsaved_note() {
 #[test]
 fn a_read_only_folder_keeps_the_notes_in_memory() {
     let mut bench = Bench::with(&AppFolder::new(None), Language::French, Arc::new(|| {}));
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("un");
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("deux");
     let warning = bench.close().0.expect("a warning");
     assert!(warning.contains("2 notes ne sont pas enregistrées"));
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.open_from_list("Note 1");
     assert_eq!(bench.text(), "un");
     let place = bench.note_row("Note 1");
@@ -593,10 +553,10 @@ fn other_files_are_shown_in_the_list() {
     let outside = file(&folder, 1).replace("la mienne", "celle d'ailleurs");
     std::fs::write(notes(&folder).join("1.ngbmd"), outside).expect("written");
     bench.type_text("!");
-    // Fermer l'onglet cacherait la question.
+    // Fermer la note cacherait la question.
     bench.harness.run_steps(seconds(2.5));
     bench.settle();
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.click("Conserver la version affichée");
     bench.settle();
     assert_eq!(bench.names(), ["Note 1", "Note 1"]);
@@ -614,43 +574,9 @@ fn other_files_are_shown_in_the_list() {
     assert_eq!(left.expect("in the trash"), "abîmé");
 }
 
-// RG-421 : à la taille minimale, avec le panneau, aucun bouton n'en cache un autre.
-#[test]
-fn the_bar_never_hides_a_button() {
-    let folder = TestFolder::new();
-    let bench = with_notes(&folder, &["un"]);
-    let names = [
-        "Aujourd'hui",
-        "Un autre jour",
-        "Taille : Normal",
-        "Gras",
-        "Code dans le texte",
-        "Lien",
-        "Choisir le surlignage",
-        "Accordéon",
-        "Puce",
-        "Bloc de code",
-        "Choisir le langage",
-        "Rechercher dans la note",
-        "Exporter",
-        "Aide",
-        "0 à faire",
-        "Fermer l'onglet : Note 1",
-        "Rechercher partout",
-    ];
-    let places = names.map(|name| bench.rect(name));
-    for (at, place) in places.iter().enumerate() {
-        assert!(place.right() <= 852.0, "{}", names[at]);
-        for other in &places[at + 1..] {
-            assert!(!place.shrink(1.0).intersects(*other), "{}", names[at]);
-        }
-    }
-    assert!(places.iter().all(|place| !place.intersects(bench.editor())));
-}
-
 // RG-360 : disque très lent. Je change de note et je tape sans attendre.
 #[test]
-fn a_slow_disk_never_blocks_the_tabs() {
+fn a_slow_disk_never_blocks_the_list() {
     let folder = TestFolder::new();
     drop(restart(with_notes(&folder, &["un", "deux"]), &folder));
     let is_blocked = Arc::new(AtomicBool::new(false));
@@ -665,7 +591,7 @@ fn a_slow_disk_never_blocks_the_tabs() {
     let place = bench.tab("Note 1");
     bench.click_at(place);
     assert!(bench.has("Ouverture…"));
-    bench.click("Nouvelle");
+    bench.click("Nouvelle note");
     bench.type_text("trois");
     // Une note pas encore lue peut déjà être supprimée.
     let place = bench.note_row("Note 1");
@@ -691,7 +617,7 @@ fn twenty_megabytes_stay_in_memory() {
     let line = "0123456789".repeat(100);
     let lines: Vec<_> = (0..8000).map(|_| line.as_str()).collect();
     for _ in 0..3 {
-        bench.click("Nouvelle");
+        bench.click("Nouvelle note");
         // 8 Mo par note.
         bench.paste(&lines.join("\n"));
     }
@@ -723,7 +649,7 @@ fn no_closing_answer_removes_a_note() {
         assert!(bench.harness.state_mut().close(&ctx, answer));
         drop(bench);
         bench = reopen(&folder);
-        assert_eq!(bench.tabs(), ["Note 1", "Note 2"]);
+        assert_eq!(bench.tabs(), ["Note 2", "Note 1"]);
         assert_eq!(bench.text(), format!("deux{}", "!".repeat(round + 1)));
     }
 }

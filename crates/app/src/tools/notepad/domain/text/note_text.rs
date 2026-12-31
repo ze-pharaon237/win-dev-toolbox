@@ -63,6 +63,18 @@ impl NoteText {
         self.characters
     }
 
+    /// RG-586 : entre deux endroits, compté comme `characters`. Parcourt tout ce qui est entre les deux.
+    pub fn characters_between(&self, start: Place, end: Place) -> usize {
+        let lines = &self.lines[start.line..=end.line];
+        let count = |(line, text): (usize, &str)| {
+            let from = if line == start.line { start.at } else { 0 };
+            let to = if line == end.line { end.at } else { text.len() };
+            text[from..to].chars().count()
+        };
+        let texts = lines.iter().map(|line| line.text());
+        (start.line..).zip(texts).map(count).sum()
+    }
+
     pub fn bytes(&self) -> usize {
         self.bytes
     }

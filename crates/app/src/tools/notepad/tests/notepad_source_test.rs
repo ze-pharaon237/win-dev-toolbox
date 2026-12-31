@@ -72,11 +72,6 @@ impl Bench {
             })
             .collect()
     }
-
-    fn is_grey(&self, name: &str) -> bool {
-        let button = self.harness.get_by_label(name);
-        button.accesskit_node().is_disabled()
-    }
 }
 
 // RG-462, RG-463 : le bouton dit où il mène, à gauche de la loupe. La barre est grisée dans le source.
@@ -107,16 +102,20 @@ fn the_button_shows_the_source_and_back() {
 #[test]
 fn source_lines_are_numbered() {
     let mut bench = Bench::of(&format!("un\n{}\ntrois\n", "mot ".repeat(100)));
-    assert!(bench.numbers().is_empty());
-    bench.click(SHOW);
-    let numbers = bench.numbers();
-    let texts: Vec<_> = numbers.iter().map(|(text, ..)| &**text).collect();
-    assert_eq!(texts, ["1", "2", "3"]);
-    let gaps: Vec<_> = numbers
-        .windows(2)
-        .map(|pair| pair[1].1 - pair[0].1)
-        .collect();
-    assert!(gaps[1] > 1.5 * gaps[0], "{gaps:?}");
+    // RG-581 : dans la note aussi.
+    for is_source in [false, true] {
+        if is_source {
+            bench.click(SHOW);
+        }
+        let numbers = bench.numbers();
+        let texts: Vec<_> = numbers.iter().map(|(text, ..)| &**text).collect();
+        assert_eq!(texts, ["1", "2", "3"]);
+        let gaps: Vec<_> = numbers
+            .windows(2)
+            .map(|pair| pair[1].1 - pair[0].1)
+            .collect();
+        assert!(gaps[1] > 1.5 * gaps[0], "{gaps:?}");
+    }
 }
 
 // RG-465 : le retour est refusé, le message mène à la ligne, et rien de tapé ne change.
@@ -295,7 +294,7 @@ fn a_problem_survives_closing() {
     let message = bench.problem().expect("a message");
     assert!(message.starts_with("Ligne 1 : "), "{message}");
     // Ni le nom, ni la copie ne perdent l'erreur.
-    bench.click("Fermer l'onglet : Note 1");
+    bench.click("Fermer : Note 1");
     bench.wait_for_disk();
     let mut bench = restart(bench, &folder);
     let row = bench.note_row("Note 1");
@@ -324,17 +323,17 @@ fn a_freed_source_can_still_be_undone() {
     let mut bench = with_notes(&folder, &["premiere", "deuxieme"]);
     bench.click(SHOW);
     bench.rewrite("**troisieme**");
-    let place = bench.rect("Note 1").left_center() + vec2(12.0, 0.0);
+    let place = bench.tab("Note 1");
     bench.click_at(place);
     bench.wait_for_disk();
-    // Dans l'autre onglet, le source attend.
+    // Dans l'autre note, le source attend.
     assert!(matches!(
         bench.harness.state().others[&2].view,
         View::Source(_)
     ));
     bench.harness.state_mut().memory = Some(10);
     bench.wait(|tool| !tool.others.contains_key(&2));
-    let place = bench.rect("Note 2").left_center() + vec2(12.0, 0.0);
+    let place = bench.tab("Note 2");
     bench.click_at(place);
     bench.wait(|tool| tool.reading.is_empty());
     bench.harness.run_steps(4);

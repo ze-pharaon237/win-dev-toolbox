@@ -22,7 +22,7 @@ use crate::{
 /// En secondes : un délai de plusieurs jours est revu de temps en temps.
 const LONGEST_WAIT: f64 = 3600.0;
 
-/// RG-522 : le dessin devant le nom, dans la liste et sur l'onglet.
+/// RG-522 : le dessin devant le nom, dans la liste.
 pub fn icon(protection: Protection, is_locked: bool) -> Option<&'static str> {
     match protection {
         Protection::None => None,

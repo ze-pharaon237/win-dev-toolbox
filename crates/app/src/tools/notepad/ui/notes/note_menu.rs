@@ -1,10 +1,13 @@
-//! Le menu du clic droit sur une note, dans la liste ou sur son onglet (RG-352, RG-522).
+//! Le menu du clic droit sur une note, dans l'un des deux groupes de la liste (RG-352, RG-522).
 
 use eframe::egui::{Button, Response, Ui};
 
-use super::{note_actions::NoteAction, renaming::NamePlace};
+use super::note_actions::NoteAction;
 use crate::tools::notepad::{
-    domain::notes::{note_list::Entry, protection::Protection},
+    domain::notes::{
+        note_list::{Entry, Group},
+        protection::Protection,
+    },
     texts::Texts,
     ui::actions::Action,
 };
@@ -24,7 +27,7 @@ pub struct NoteMenu<'a> {
 }
 
 impl NoteMenu<'_> {
-    pub fn show(self, response: &Response, place: NamePlace, actions: &mut Vec<Action>) {
+    pub fn show(self, response: &Response, group: Group, actions: &mut Vec<Action>) {
         let (texts, id) = (self.texts, self.entry.id);
         response.context_menu(|ui| {
             let pin = if self.is_pinned {
@@ -45,7 +48,7 @@ impl NoteMenu<'_> {
                 (
                     &texts.common().rename,
                     is_readable && !is_outside,
-                    NoteAction::StartRenaming(id, place),
+                    NoteAction::StartRenaming(id, group),
                 ),
                 (
                     &texts.common().duplicate,

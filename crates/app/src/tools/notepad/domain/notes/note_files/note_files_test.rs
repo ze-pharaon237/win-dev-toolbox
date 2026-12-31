@@ -41,8 +41,10 @@ fn every_note_is_listed_with_its_name_and_date() {
     // Ouvrir n'écrit rien (RG-354).
     assert!(folder.names().is_empty());
 
-    let modified = files.save(1, &note("bonjour")).expect("saved");
+    let saved = files.save(1, &note("bonjour")).expect("saved");
     let size = fs::metadata(files.path(1)).expect("a file").len();
+    // RG-577
+    assert_eq!(u64::try_from(saved.bytes), Ok(size));
     files.save(7, &note(&"é".repeat(5000))).expect("saved");
     let tab = Tab {
         id: 7,
@@ -57,7 +59,9 @@ fn every_note_is_listed_with_its_name_and_date() {
         tabs: vec![tab],
         pins: vec![1],
         is_panel_hidden: true,
-        panel_size: Some(250),
+        order: vec![7, 1],
+        is_all_folded: true,
+        panel_width: Some(250),
         ..Index::default()
     };
     files.save_index(&index);
@@ -68,10 +72,11 @@ fn every_note_is_listed_with_its_name_and_date() {
     let expected = Entry {
         id: 1,
         name: "Note 1".to_owned(),
-        modified,
+        modified: saved.modified,
         has_file: true,
         is_readable: true,
-        bytes: usize::try_from(size).expect("a small file"),
+        bytes: saved.bytes,
+        file_bytes: Some(saved.bytes),
         ..Entry::default()
     };
     assert_eq!(first, Some(&expected));

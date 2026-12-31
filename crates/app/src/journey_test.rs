@@ -242,10 +242,13 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
 
 /// Bloc-notes : une note écrite, enregistrée en quittant l'outil.
 fn write_a_note(harness: &mut Harness<'_, App>, root: &Path) {
+    // RG-593 : ses emojis viennent d'une police de Windows, absente ici.
+    let ctx = &harness.ctx;
+    ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
     click_tab(harness, "Bloc-notes");
     // La lecture du dossier se fait dans un thread.
-    wait_for_state(harness, "Nouvelle");
-    click(harness, "Nouvelle");
+    wait_for_state(harness, "Nouvelle note");
+    click(harness, "Nouvelle note");
     wait_for_state(harness, "0 caractère");
     harness.event(egui::Event::Text(NOTE.to_owned()));
     harness.run_steps(8);

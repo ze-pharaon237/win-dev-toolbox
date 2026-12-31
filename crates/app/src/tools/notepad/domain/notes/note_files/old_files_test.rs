@@ -53,7 +53,7 @@ fn found(opening: &Opening) -> Vec<(NoteId, &str)> {
 fn old_files_are_renamed_once() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
-    let saved_at = files.save(1, &note("un")).expect("saved");
+    let saved = files.save(1, &note("un")).expect("saved");
     files.back_up(1, &note("un, la suite")).expect("backed up");
     files.save(2, &note("deux")).expect("saved");
     files.remove(2, None).expect("removed");
@@ -93,7 +93,7 @@ fn old_files_are_renamed_once() {
         assert!(!old.exists(), "{old:?}");
     }
     let stored = files.load(1).expect("a note");
-    assert_eq!(stored.saved_at, Some(saved_at));
+    assert_eq!(stored.file, Some(saved));
     // RG-358 : la copie de secours part toujours du même fichier. Elle s'enregistre sans question.
     assert_eq!(stored.note.lines[0].text(), "un, la suite");
     files.save(1, &stored.note).expect("saved");
