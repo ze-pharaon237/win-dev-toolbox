@@ -41,6 +41,7 @@ pub fn show(
         details: &texts.page_details(&entry.summary, now),
         is_current,
         is_pinned: entry.is_pinned,
+        icon: None,
     };
     let response = row.show(ui);
     // RG-169 : le premier clic a déjà ouvert la page.

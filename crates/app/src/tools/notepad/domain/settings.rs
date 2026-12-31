@@ -117,6 +117,54 @@ impl ShortBlock {
     }
 }
 
+/// RG-567 : au-delà de ce délai, une note déverrouillée redemande le PIN.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PinDelay {
+    #[serde(rename = "1_hour")]
+    Hour,
+    #[serde(rename = "4_hours")]
+    FourHours,
+    #[serde(rename = "8_hours")]
+    EightHours,
+    #[default]
+    #[serde(rename = "1_day")]
+    Day,
+    #[serde(rename = "2_days")]
+    TwoDays,
+    #[serde(rename = "7_days")]
+    Week,
+    #[serde(rename = "30_days")]
+    Month,
+}
+
+impl PinDelay {
+    pub const ALL: [Self; 7] = [
+        Self::Hour,
+        Self::FourHours,
+        Self::EightHours,
+        Self::Day,
+        Self::TwoDays,
+        Self::Week,
+        Self::Month,
+    ];
+
+    pub fn hours(self) -> u32 {
+        match self {
+            Self::Hour => 1,
+            Self::FourHours => 4,
+            Self::EightHours => 8,
+            Self::Day => 24,
+            Self::TwoDays => 48,
+            Self::Week => 7 * 24,
+            Self::Month => 30 * 24,
+        }
+    }
+
+    pub fn seconds(self) -> f64 {
+        f64::from(self.hours()) * 3600.0
+    }
+}
+
 /// Ces noms sont ceux du fichier : ils ne changent plus.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -139,6 +187,7 @@ pub struct NotepadSettings {
     pub memory_limit: MemoryLimit,
     /// RG-461 : au-delà de cette limite, une note non enregistrée reste en mémoire.
     pub keeps_unsaved: bool,
+    pub pin_delay: PinDelay,
 }
 
 impl Default for NotepadSettings {
@@ -158,6 +207,7 @@ impl Default for NotepadSettings {
             saves_files: true,
             memory_limit: MemoryLimit::default(),
             keeps_unsaved: true,
+            pin_delay: PinDelay::default(),
         }
     }
 }

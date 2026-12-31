@@ -35,7 +35,7 @@ fn any_text_is_read_back_unchanged() {
     let mut random = Random::new();
     for round in 0..ROUNDS {
         let note = random_note(&mut random);
-        let written = write(&note);
+        let written = write_clear(&note);
         let windows = format!("\u{feff}{}", written.replace('\n', "\r\n"));
         for source in [&written, &windows] {
             let found = read(source.as_bytes());
@@ -50,7 +50,7 @@ fn any_text_is_read_back_unchanged() {
 fn a_damaged_file_never_crashes() {
     let mut random = Random::new();
     for round in 0..ROUNDS {
-        let mut source = write(&random_note(&mut random));
+        let mut source = write_clear(&random_note(&mut random));
         for _ in 0..1 + random.below(5) {
             let at = random.place(&source);
             if random.below(2) == 0 {
@@ -60,7 +60,7 @@ fn a_damaged_file_never_crashes() {
             }
         }
         if let Ok(note) = read(source.as_bytes()) {
-            let again = read(write(&note).as_bytes());
+            let again = read(write_clear(&note).as_bytes());
             assert_eq!(again, Ok(note), "round {round}:\n{source}");
         }
     }
@@ -84,7 +84,7 @@ fn ordinary_text_is_written_as_it_is() {
         ("</details>", "\\</details>"),
         ("```", "\\`\\`\\`"),
     ] {
-        let source = write(&note([Line::plain(text)]));
+        let source = write_clear(&note([Line::plain(text)]));
         assert_eq!(body(&source), format!("{written}\n"), "{text}");
     }
 }
@@ -107,7 +107,7 @@ fn each_style_has_its_mark() {
     ] {
         let mut line = Line::plain("un ");
         line.push("mot", formatting.put(Style::default()));
-        assert_eq!(body(&write(&note([line]))), format!("{written}\n"));
+        assert_eq!(body(&write_clear(&note([line]))), format!("{written}\n"));
     }
 }
 
@@ -117,7 +117,7 @@ fn an_unknown_tag_is_only_text() {
     let source = "ngblays-note: 1\nname: Journal\n---\n<c:violet>un</c> <img src=x>\n";
     let read_note = read(source.as_bytes()).expect("a note");
     assert_eq!(read_note.lines[0].text(), "<c:violet>un <img src=x>");
-    let written = write(&read_note);
+    let written = write_clear(&read_note);
     assert!(written.contains("<c:violet>un"));
     assert!(written.contains("<img src=x>"));
 }
@@ -134,7 +134,7 @@ fn a_file_that_is_not_a_note_is_refused() {
         assert_eq!(found, Err(FormatError::NotANote), "{source:?}");
     }
     assert_eq!(read(&[0xff, 0xfe, 0]), Err(FormatError::NotANote));
-    let newer = read(b"ngblays-note: 4\nname: a\n---\n");
+    let newer = read(b"ngblays-note: 5\nname: a\n---\n");
     assert_eq!(newer, Err(FormatError::Newer));
 }
 
@@ -202,7 +202,7 @@ fn every_kind_of_line_is_written_and_read() {
         .map(|line| (line.level(), line.kind().clone(), line.text()))
         .collect();
     assert_eq!(lines, expected);
-    assert_eq!(write(&found), source);
+    assert_eq!(write_clear(&found), source);
 }
 
 // Un éditeur enlève souvent les espaces en fin de ligne. Et un fichier coupé garde ce qu'il a.
@@ -230,7 +230,7 @@ fn a_file_changed_by_hand_is_understood() {
     ] {
         let file = format!("ngblays-note: 1\nname: a\n---\n{source}");
         let found = read(file.as_bytes()).expect("a note");
-        assert_eq!(body(&write(&found)), expected, "{source}");
+        assert_eq!(body(&write_clear(&found)), expected, "{source}");
     }
 }
 
@@ -278,7 +278,7 @@ fn an_older_note_keeps_its_text() {
         texts(&old),
         ["> un", "__b__ _c_"].map(|text| (LineKind::Text, text.to_owned()))
     );
-    let written = write(&old);
+    let written = write_clear(&old);
     assert!(written.starts_with("ngblays-note: 3\n"));
     assert!(written.contains("\\> un\n"));
     let again = read(written.as_bytes()).expect("a note");
@@ -298,5 +298,5 @@ fn the_two_older_titles_become_h1_and_h2() {
         [Size::H1, normal, Size::H2, normal, Size::Small]
     );
     let expected = "<s:h1>un</s> <s:h2>deux</s> <s:small>trois</s>\n";
-    assert_eq!(body(&write(&note)), expected);
+    assert_eq!(body(&write_clear(&note)), expected);
 }

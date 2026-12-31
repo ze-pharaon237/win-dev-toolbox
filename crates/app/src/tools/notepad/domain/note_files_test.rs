@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::{
-    system::folder::folder_test::TestFolder,
+    system::{folder::folder_test::TestFolder, user_secret::REFUSED},
     tools::notepad::domain::{
         line::Line,
         note_index::{Position, Tab},
@@ -18,7 +18,7 @@ fn note(text: &str) -> Note {
 }
 
 fn text(files: &NoteFiles, id: NoteId) -> String {
-    let note = files.read_copy(id).expect("a readable note");
+    let note = files.read_copy(id, Access::Usual).expect("a readable note");
     note.lines[0].text().to_owned()
 }
 
@@ -120,7 +120,7 @@ fn a_file_changed_outside_is_not_overwritten() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("la mienne")).expect("saved");
-    let outside = note_format::write(&note("celle d'ailleurs"));
+    let outside = note_format::write(&note("celle d'ailleurs")).expect("written");
     fs::write(files.path(1), outside).expect("written");
     // Supprimer ne contourne pas la question.
     let mine = note("ma suite");
@@ -142,7 +142,7 @@ fn a_note_read_again_says_if_it_changed() {
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("un")).expect("saved");
     assert!(files.read(1).expect("a note").is_unchanged);
-    let outside = note_format::write(&note("changée"));
+    let outside = note_format::write(&note("changée")).expect("written");
     fs::write(files.path(1), outside).expect("written");
     assert!(!files.read(1).expect("a note").is_unchanged);
     assert!(files.read(1).expect("a note").is_unchanged);
@@ -294,4 +294,173 @@ fn a_full_disk_is_recognized() {
     assert_eq!(failure(&full), Failure::DiskFull);
     let denied = io::Error::from(io::ErrorKind::PermissionDenied);
     assert_eq!(failure(&denied), Failure::Other);
+}
+
+fn is_encrypted(files: &NoteFiles, id: NoteId) -> bool {
+    let read = files.read_copy(id, Access::Usual).expect("a readable note");
+    read.protection.is_encrypted()
+}
+
+/// Tous les fichiers de l'appli, l'un après l'autre.
+fn everything(folder: &TestFolder) -> String {
+    let mut found = String::new();
+    let mut folders = vec![folder.path().to_owned()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).expect("a folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let bytes = fs::read(path).expect("a file");
+                found.push_str(&String::from_utf8_lossy(&bytes));
+            }
+        }
+    }
+    found
+}
+
+// RG-522, RG-524 : le fichier et sa copie de secours, sans enregistrer les changements, puis l'inverse.
+#[test]
+fn encrypting_a_closed_note_leaves_nothing_in_clear() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("repere-fichier")).expect("saved");
+    files
+        .back_up(1, &note("repere-secours"))
+        .expect("backed up");
+    assert!(everything(&folder).contains("repere-"));
+
+    files
+        .protect(1, Protection::Encrypted, false, Access::Usual)
+        .expect("done");
+    assert!(!everything(&folder).contains("repere-"));
+    let opening = files.open(day(1), Kept::Month);
+    assert!(opening.notes[0].protection.is_encrypted());
+    assert!(opening.notes[0].has_backup);
+    assert_eq!(text(&files, 1), "repere-secours");
+    let stored = files.read(1).expect("a note").note;
+    assert_eq!(stored.lines[0].text(), "repere-fichier");
+
+    // Renommer garde le mode. La corbeille aussi.
+    files.rename(1, "b".to_owned(), false).expect("renamed");
+    assert!(is_encrypted(&files, 1));
+    files.remove(1, None).expect("removed");
+    assert!(!everything(&folder).contains("repere-"));
+    files.restore(1).expect("restored");
+    assert!(is_encrypted(&files, 1));
+
+    files
+        .protect(1, Protection::None, false, Access::Usual)
+        .expect("done");
+    assert!(everything(&folder).contains("repere-secours"));
+    assert!(!is_encrypted(&files, 1));
+}
+
+// RG-524 : un seul des deux fichiers a changé de mode. La suite ne retourne jamais en clair.
+#[test]
+fn the_most_protected_of_the_two_files_wins() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    let secret = Note {
+        protection: Protection::Encrypted,
+        ..note("un")
+    };
+    files.save(1, &secret).expect("saved");
+    files.back_up(1, &note("deux")).expect("backed up");
+    let loaded = files.load(1).expect("a note").note;
+    assert!(loaded.protection.is_encrypted());
+    files.save_backup(1).expect("saved");
+    assert!(is_encrypted(&files, 1));
+}
+
+// RG-525
+#[test]
+fn a_refused_encryption_changes_nothing() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note(REFUSED)).expect("saved");
+    let before = fs::read(files.path(1)).expect("a file");
+    let refused = files.protect(1, Protection::Encrypted, false, Access::Usual);
+    assert_eq!(refused, Err(Failure::NotEncrypted));
+    let secret = Note {
+        protection: Protection::Encrypted,
+        ..note(REFUSED)
+    };
+    assert_eq!(files.save(1, &secret), Err(Failure::NotEncrypted));
+    assert_eq!(files.back_up(1, &secret), Err(Failure::NotEncrypted));
+    assert_eq!(fs::read(files.path(1)).expect("a file"), before);
+    assert!(files.backup(1).is_none());
+}
+
+// RG-533 : elle reste dans la liste, avec son nom, et son fichier ne change pas.
+#[test]
+fn an_undecipherable_note_is_kept_as_it_is() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    files.save(1, &note("un")).expect("saved");
+    let foreign = "ngblays-note: 4\nname: Ailleurs\nencrypted: windows\n---\nYXV0cmU=\n";
+    fs::write(files.path(1), foreign).expect("written");
+    let opening = files.open(day(1), Kept::Month);
+    assert_eq!(opening.notes[0].name, "Ailleurs");
+    let problem = ReadProblem::Format(FormatError::Undecipherable);
+    assert_eq!(files.load(1).expect_err("unreadable"), problem);
+    assert!(files.rename(1, "b".to_owned(), false).is_err());
+    assert!(
+        files
+            .protect(1, Protection::None, false, Access::Usual)
+            .is_err()
+    );
+    let after = fs::read_to_string(files.path(1)).expect("a file");
+    assert_eq!(after, foreign);
+}
+
+// RG-524, RG-526 à RG-528 : verrouillée, aucun chemin ne rend son texte. Rien n'est en clair, corbeille
+// comprise.
+#[test]
+fn a_locked_note_gives_nothing() {
+    let folder = TestFolder::new();
+    let files = NoteFiles::new(folder.path());
+    let secret = |text: &str| Note {
+        protection: Protection::Pin,
+        ..note(text)
+    };
+    files.save(1, &secret("repere-fichier")).expect("saved");
+    files
+        .back_up(1, &secret("repere-secours"))
+        .expect("backed up");
+    assert!(!everything(&folder).contains("repere-"));
+    let opening = files.open(day(1), Kept::Month);
+    assert_eq!(opening.notes[0].protection, Protection::Pin);
+
+    // L'en-tête, puis seulement la partie chiffrée, disent que le PIN est demandé.
+    for changes_header in [false, true] {
+        if changes_header {
+            for path in [
+                files.path(1),
+                folder.path().join("session/notes/unsaved/1.ngbmd"),
+            ] {
+                let changed = fs::read_to_string(&path).expect("a file");
+                let changed = changed.replace("encrypted: windows-pin", "encrypted: windows");
+                fs::write(path, changed).expect("written");
+            }
+        }
+        assert_eq!(files.load(1).expect_err("locked"), ReadProblem::Locked);
+        assert_eq!(files.take(1).expect_err("locked"), ReadProblem::Locked);
+        let copy = files.read_copy(1, Access::Usual);
+        assert_eq!(copy.expect_err("locked"), ReadProblem::Locked);
+        let copy = files.read_copy(1, Access::PinAccepted).expect("a note");
+        assert_eq!(copy.lines[0].text(), "repere-secours");
+    }
+    // Sans la copie de secours, dont l'état de départ ne correspond plus au fichier changé à la main.
+    files.forget_backup(1);
+    let refused = files.protect(1, Protection::None, false, Access::Usual);
+    assert_eq!(refused, Err(Failure::Locked));
+
+    files.unlock(1, 0.0);
+    assert_eq!(text(&files, 1), "repere-fichier");
+    files.lock(1);
+    files.remove(1, None).expect("removed");
+    assert!(!everything(&folder).contains("repere-"));
+    files.restore(1).expect("restored");
+    assert_eq!(files.load(1).expect_err("locked"), ReadProblem::Locked);
 }

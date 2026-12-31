@@ -11,8 +11,8 @@ use eframe::egui::{
 use egui_phosphor::regular as icons;
 
 use super::{
-    actions::Action, formatting_bar::LEAST_BUTTON, note_actions::NoteAction, note_menu::NoteMenu,
-    renaming::NamePlace, search_everywhere::Match,
+    actions::Action, formatting_bar::LEAST_BUTTON, locked_note, note_actions::NoteAction,
+    note_menu::NoteMenu, renaming::NamePlace, search_everywhere::Match,
 };
 use crate::{
     core::i18n::GapTexts,
@@ -131,7 +131,8 @@ impl NotepadTool {
                     GapTexts::age_changes_in(at, now)
                 };
                 changes_in = changes_in.into_iter().chain(change).min();
-                let age = texts.modified_at(at, now);
+                let mut age = texts.modified_at(at, now);
+                age = texts.protected_note(entry.protection, age);
                 match &entry.outside {
                     Some(_) => texts.outside_file(&age),
                     None => age,
@@ -146,6 +147,8 @@ impl NotepadTool {
                 details: &details,
                 is_current,
                 is_pinned,
+                // RG-522
+                icon: locked_note::icon(entry.protection, self.is_locked(id)),
             };
             let mut response = ui.push_id(id, |ui| row.show(ui)).inner;
             if let Some(file) = &entry.outside {
@@ -164,7 +167,9 @@ impl NotepadTool {
                 texts,
                 entry,
                 is_pinned,
-                can_pin: self.files.is_some(),
+                has_folder: self.files.is_some(),
+                is_locked: self.is_locked(id),
+                has_pin: self.has_pin,
             };
             menu.show(&response, NamePlace::List, actions);
         }

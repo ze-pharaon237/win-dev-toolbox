@@ -9,8 +9,8 @@ use eframe::egui::{
 use egui_phosphor::regular as icons;
 
 use super::{
-    actions::Action, formatting_bar::LEAST_BUTTON, note_actions::NoteAction, note_menu::NoteMenu,
-    renaming::NamePlace,
+    actions::Action, formatting_bar::LEAST_BUTTON, locked_note, note_actions::NoteAction,
+    note_menu::NoteMenu, renaming::NamePlace,
 };
 use crate::{
     tools::notepad::{
@@ -117,8 +117,11 @@ impl NotepadTool {
                 continue;
             }
             let is_current = !self.is_trash_shown && shown == Some(entry.id);
+            let is_locked = self.is_locked(entry.id);
             let (response, is_closed) = ui
-                .push_id(entry.id, |ui| show_tab(ui, texts, entry, is_current))
+                .push_id(entry.id, |ui| {
+                    show_tab(ui, texts, entry, is_current, is_locked)
+                })
                 .inner;
             if is_new && shown == Some(entry.id) {
                 response.scroll_to_me(None);
@@ -138,7 +141,9 @@ impl NotepadTool {
                 texts,
                 entry,
                 is_pinned: list.is_pinned(entry.id),
-                can_pin: self.files.is_some(),
+                has_folder: self.files.is_some(),
+                is_locked,
+                has_pin: self.has_pin,
             };
             menu.show(&response, NamePlace::Tab, actions);
             places.push(response.rect);
@@ -161,8 +166,19 @@ fn rank_at(places: &[Rect], from: usize, x: f32) -> usize {
 }
 
 /// Rend vrai si sa croix est cliquée.
-fn show_tab(ui: &mut Ui, texts: &Texts, entry: &Entry, is_current: bool) -> (Response, bool) {
-    let name = WidgetText::from(RichText::new(&entry.name));
+fn show_tab(
+    ui: &mut Ui,
+    texts: &Texts,
+    entry: &Entry,
+    is_current: bool,
+    is_locked: bool,
+) -> (Response, bool) {
+    // RG-522
+    let name = match locked_note::icon(entry.protection, is_locked) {
+        Some(icon) => format!("{icon} {}", entry.name),
+        None => entry.name.clone(),
+    };
+    let name = WidgetText::from(RichText::new(name));
     let name = name.into_galley(
         ui,
         Some(TextWrapMode::Truncate),

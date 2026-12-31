@@ -20,6 +20,7 @@ use crate::{
             note_list::{Entry, NoteList},
             note_text::{Lines, NoteText},
             outside_file::FileFormat,
+            protection::Protection,
         },
     },
 };
@@ -44,6 +45,13 @@ pub enum DiskEnd {
         /// L'ancien, puis le nouveau.
         names: [String; 2],
         /// Sans date si elle n'a que sa copie de secours.
+        result: Result<Option<i64>, Failure>,
+    },
+    /// RG-522
+    Protected {
+        id: NoteId,
+        /// L'ancien mode, puis le nouveau.
+        modes: [Protection; 2],
         result: Result<Option<i64>, Failure>,
     },
     /// RG-358, « Prendre le fichier », puis « Garder ma version ».
@@ -161,6 +169,10 @@ impl NotepadTool {
         // RG-356 : sans attendre le délai.
         self.save_now(ctx);
         let Some(id) = shown else { return };
+        // RG-526 : elle attend seulement d'être enregistrée.
+        if self.locking.contains_key(&id) {
+            return;
+        }
         match self.others.remove(&id) {
             Some(note) => self.display(note),
             None => self.read(ctx, id),
@@ -217,11 +229,27 @@ impl NotepadTool {
         if is_loaded {
             return;
         }
+        // Le PIN n'est plus valable depuis que la lecture a commencé.
+        let is_locked = |stored: &Stored| {
+            let files = self.files.as_ref();
+            stored.note.protection == Protection::Pin
+                && files.is_none_or(|files| files.unlocked_at(id).is_none())
+        };
+        let result = match result {
+            Ok(stored) if is_locked(&stored) => Err(ReadProblem::Locked),
+            result => result,
+        };
         match result {
+            // RG-526
+            Err(ReadProblem::Locked) => {
+                list.set_protection(id, Protection::Pin);
+                self.unreadable.insert(id, ReadProblem::Locked);
+            }
             Ok(stored) => {
                 if !stored.note.name.trim().is_empty() {
                     list.rename(id, &stored.note.name);
                 }
+                list.set_protection(id, stored.note.protection);
                 let position = list.position(id);
                 let resting = self.resting.remove(&id);
                 let format = list.format(id);

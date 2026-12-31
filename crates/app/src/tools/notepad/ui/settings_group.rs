@@ -1,5 +1,5 @@
 //! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434,
-//! RG-450, RG-459, RG-461, RG-496).
+//! RG-450, RG-459, RG-461, RG-496, RG-567).
 
 use eframe::egui::{Context, Ui};
 
@@ -10,7 +10,7 @@ use crate::{
     tools::notepad::{
         NotepadTool,
         domain::{
-            settings::{MemoryLimit, ShortBlock, SizeLimit},
+            settings::{MemoryLimit, PinDelay, ShortBlock, SizeLimit},
             shortcuts::HeldKey,
             trash::Kept,
         },
@@ -18,7 +18,7 @@ use crate::{
     },
     ui::components::{
         setting_block,
-        setting_row::{choices, row},
+        setting_row::{choices, list, row},
     },
 };
 
@@ -37,6 +37,9 @@ impl NotepadTool {
         });
         setting_block::show(ui, &texts.memory_block, |ui| {
             self.show_memory_rows(ui, texts)
+        });
+        setting_block::show(ui, &texts.encryption_block, |ui| {
+            self.show_pin_row(ui, texts);
         });
         setting_block::show(ui, &texts.storage_block, |ui| {
             self.show_trash_row(ui, texts);
@@ -138,6 +141,16 @@ impl NotepadTool {
         let (name, help) = (&texts.keeps_unsaved, &texts.keeps_unsaved_help);
         if let Some(keeps) = choices(ui, name, help, settings.keeps_unsaved, states) {
             settings.keeps_unsaved = keeps;
+        }
+    }
+
+    fn show_pin_row(&mut self, ui: &mut Ui, texts: &Texts) {
+        let delays = PinDelay::ALL.map(|delay| (delay, texts.delay_name(delay)));
+        let current = self.settings.pin_delay;
+        let shown = texts.delay_name(current);
+        let (name, help) = (&texts.pin_delay, &texts.pin_delay_help);
+        if let Some(delay) = list(ui, name, help, (current, &shown), &delays) {
+            self.settings.pin_delay = delay;
         }
     }
 

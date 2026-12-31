@@ -19,6 +19,7 @@ use super::{
     note_list::Entry,
     note_text::Lines,
     outside_file::{FileFormat, Original, OutsideFile},
+    protection::Protection,
     source::Source,
     trash::{self, Kept, RemovedNote},
 };
@@ -26,9 +27,12 @@ use crate::system::{
     folder::{CACHE, SESSION},
     safe_file,
 };
+use backups::Backup;
+pub use locks::Access;
 use old_files::OLD_EXTENSION;
 
 mod backups;
+mod locks;
 mod old_files;
 
 #[cfg(test)]
@@ -90,6 +94,8 @@ pub enum ReadProblem {
     NotText,
     /// Le disque ou les droits.
     Unreachable,
+    /// RG-526 : elle demande le PIN.
+    Locked,
 }
 
 /// Ce qui est trouvé à l'ouverture de l'outil. Le texte des notes n'est pas lu.
@@ -115,6 +121,8 @@ pub struct NoteFiles {
     outside: Arc<Mutex<BTreeMap<NoteId, Followed>>>,
     /// RG-565 : le nom des fichiers qui n'ont pas pu être renommés. Partagé de même.
     old_names: Arc<Mutex<BTreeMap<NoteId, String>>>,
+    /// RG-526 : les notes déverrouillées, et l'heure du PIN. Partagé de même.
+    unlocked: Arc<Mutex<BTreeMap<NoteId, f64>>>,
 }
 
 /// Un fichier modifié sur place, et son texte tel qu'il est sur le disque.
@@ -136,6 +144,7 @@ impl NoteFiles {
             known: Arc::default(),
             outside: Arc::default(),
             old_names: Arc::default(),
+            unlocked: Arc::default(),
         }
     }
 
@@ -311,12 +320,21 @@ impl NoteFiles {
     /// RG-358, « Prendre le fichier » : ma version disparaît, copie de secours comprise.
     pub fn take(&self, id: NoteId) -> Result<Stored, ReadProblem> {
         let stored = self.read(id)?;
+        self.check_lock(id, stored.note.protection, Access::Usual)?;
         self.forget_backup(id);
         Ok(stored)
     }
 
     /// RG-352, « Dupliquer » : le contenu seul.
-    pub fn read_copy(&self, id: NoteId) -> Result<Note, ReadProblem> {
+    pub fn read_copy(&self, id: NoteId, access: Access) -> Result<Note, ReadProblem> {
+        self.check_lock(id, self.shown_protection(id), access)?;
+        let note = self.read_any_copy(id)?;
+        // RG-528 : ce mode-là vient de la partie chiffrée.
+        self.check_lock(id, note.protection, access)?;
+        Ok(note)
+    }
+
+    fn read_any_copy(&self, id: NoteId) -> Result<Note, ReadProblem> {
         let followed = self.followed(id);
         // RG-458 : la version que je vois est dans la copie de secours.
         if let Some(backup) = self.backup(id) {
@@ -352,7 +370,8 @@ impl NoteFiles {
         }
         let result = match self.followed(id) {
             None => {
-                let written = note_format::write(note);
+                // RG-525 : jamais en clair à la place.
+                let written = note_format::write(note).ok_or(Failure::NotEncrypted)?;
                 safe_file::replace(&self.temporary, &path, written.as_bytes())
             }
             Some(followed) => self.save_outside(id, &followed, note),
@@ -390,6 +409,36 @@ impl NoteFiles {
     /// Le nom est dans le fichier de la note, et change sans enregistrer le reste (RG-450). `is_open` : la
     /// note est en mémoire. Rend la date du fichier, ou rien si elle n'a que sa copie de secours.
     pub fn rename(&self, id: NoteId, name: String, is_open: bool) -> Result<Option<i64>, Failure> {
+        self.change(id, is_open, |note| {
+            note.name.clone_from(&name);
+            Ok(())
+        })
+    }
+
+    /// RG-522, RG-524 : le fichier et sa copie de secours, chacun de son côté. Comme `rename`, sans
+    /// enregistrer le reste.
+    pub fn protect(
+        &self,
+        id: NoteId,
+        protection: Protection,
+        is_open: bool,
+        access: Access,
+    ) -> Result<Option<i64>, Failure> {
+        self.change(id, is_open, |note| {
+            // RG-527
+            self.check_lock(id, note.protection, access)
+                .map_err(|_| Failure::Locked)?;
+            note.protection = protection;
+            Ok(())
+        })
+    }
+
+    fn change(
+        &self,
+        id: NoteId,
+        is_open: bool,
+        change: impl Fn(&mut Note) -> Result<(), Failure>,
+    ) -> Result<Option<i64>, Failure> {
         let backup = self.backup(id);
         let found = Stamp::of(&self.path(id)).ok();
         let expected = match &backup {
@@ -402,19 +451,13 @@ impl NoteFiles {
         }
         let mut saved_at = None;
         if found.is_some() || backup.is_none() {
-            let stored = self.read(id).map_err(|_| Failure::Other)?;
-            let note = Note {
-                name: name.clone(),
-                ..stored.note
-            };
+            let mut note = self.read(id).map_err(|_| Failure::Other)?.note;
+            change(&mut note)?;
             saved_at = Some(self.write(id, &note)?);
         }
-        if let Some(backup) = backup {
-            let note = Note {
-                name,
-                ..backup.note
-            };
-            self.back_up(id, &note).map_err(|error| failure(&error))?;
+        if let Some(Backup { mut note, .. }) = backup {
+            change(&mut note)?;
+            self.back_up(id, &note)?;
         }
         Ok(saved_at)
     }
@@ -521,8 +564,9 @@ fn read_note(path: &Path) -> Result<Note, ReadProblem> {
 fn entry(path: &Path, id: NoteId) -> Option<Entry> {
     // Disparu entre-temps.
     let stamp = Stamp::of(path).ok()?;
-    let name = read_name(path);
-    let is_readable = name.is_some();
+    let start = read_name(path);
+    let is_readable = start.is_some();
+    let (name, protection) = start.unzip();
     Some(Entry {
         id,
         // RG-417 : sans nom lisible, celui du fichier.
@@ -534,6 +578,7 @@ fn entry(path: &Path, id: NoteId) -> Option<Entry> {
         has_file: true,
         is_readable,
         bytes: stamp.bytes(),
+        protection: protection.unwrap_or_default(),
         ..Entry::default()
     })
 }
@@ -558,7 +603,7 @@ fn read_original(path: &Path) -> Result<Original, ReadProblem> {
     Original::read(&bytes).ok_or(ReadProblem::NotText)
 }
 
-fn read_name(path: &Path) -> Option<String> {
+fn read_name(path: &Path) -> Option<(String, Protection)> {
     note_format::read_name(&read_start(path)?).ok()
 }
 

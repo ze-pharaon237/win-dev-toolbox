@@ -20,6 +20,7 @@ pub mod note_list;
 pub mod note_text;
 pub mod outline;
 pub mod outside_file;
+pub mod protection;
 pub mod search;
 pub mod settings;
 pub mod shortcuts;

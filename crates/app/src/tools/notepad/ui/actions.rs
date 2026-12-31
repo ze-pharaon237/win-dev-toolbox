@@ -13,6 +13,7 @@ use crate::{
         NotepadTool, Undo, View,
         domain::{
             line_kind::LineKind,
+            note_files::Access,
             shortcuts::Shortcut,
             style::{Formatting, Highlight, TextColor},
         },
@@ -136,7 +137,7 @@ impl NotepadTool {
             Action::Search => return self.open_search(),
             Action::Export => {
                 if let Some(id) = self.note.as_ref().map(|note| note.id) {
-                    self.ask_to_export(id);
+                    self.ask_to_export(id, Access::Usual);
                 }
                 return;
             }

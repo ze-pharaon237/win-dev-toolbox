@@ -71,6 +71,7 @@ fn row(
         details: "",
         is_current: *section == choice,
         is_pinned: false,
+        icon: None,
     };
     if row.show(ui).clicked() {
         *section = choice;

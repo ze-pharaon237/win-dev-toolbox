@@ -8,14 +8,19 @@ use eframe::egui::Context;
 use super::{
     confirmation::Confirmation,
     loading::DiskEnd,
+    pin_request::AfterPin,
     renaming::{NamePlace, Renaming},
 };
 use crate::core::logger::Event;
 use crate::tools::notepad::{
     NAME, NotepadTool, OpenNote,
     domain::{
-        keeping::Failure, note_files::ReadProblem, note_format::Note, note_index::NoteId,
+        keeping::Failure,
+        note_files::{Access, ReadProblem},
+        note_format::Note,
+        note_index::NoteId,
         note_list::NoteList,
+        protection::Protection,
     },
     texts::Texts,
 };
@@ -38,7 +43,12 @@ pub enum NoteAction {
     CancelRenaming,
     Rename(NoteId, String),
     Duplicate(NoteId),
+    /// RG-526
+    Unlock(NoteId),
+    Lock(NoteId),
     Pin(NoteId, bool),
+    /// RG-522 : avec la fenêtre des risques avant de chiffrer (RG-539).
+    AskToProtect(NoteId, Protection),
     /// RG-361 : avec une confirmation si elle est épinglée.
     AskToRemove(NoteId),
     TogglePanel,
@@ -56,6 +66,8 @@ impl NotepadTool {
         texts: &Texts,
     ) {
         self.has_failed_action = false;
+        self.is_encryption_refused = false;
+        self.pin_problem = None;
         self.has_failed_export = false;
         self.import_problem = None;
         self.drop_refusal = None;
@@ -73,7 +85,7 @@ impl NotepadTool {
                 self.show_note(ctx, id);
                 self.wanted_search = Some((id, self.everywhere.text.clone()));
             }
-            NoteAction::Export(id) => self.ask_to_export(id),
+            NoteAction::Export(id) => self.with_pin(ctx, id, AfterPin::Export, texts),
             NoteAction::CloseTab(id) => self.close_tab(ctx, id),
             NoteAction::MoveTab(id, to) => {
                 if let Some(list) = &mut self.list {
@@ -94,12 +106,25 @@ impl NotepadTool {
                 self.rename_note(ctx, id, &name);
                 self.focus_note();
             }
-            NoteAction::Duplicate(id) => self.duplicate_note(ctx, id, texts),
+            NoteAction::Duplicate(id) => self.with_pin(ctx, id, AfterPin::Duplicate, texts),
+            NoteAction::Unlock(id) => self.with_pin(ctx, id, AfterPin::Show, texts),
+            NoteAction::Lock(id) => self.lock_note(ctx, id),
             NoteAction::Pin(id, is_pinned) => {
                 if let Some(list) = &mut self.list {
                     list.set_pinned(id, is_pinned);
                 }
                 self.focus_note();
+            }
+            NoteAction::AskToProtect(id, protection) => {
+                let before = self.list.as_ref().map(|list| list.protection(id));
+                match (before, protection) {
+                    (Some(Protection::None), _) => {
+                        self.confirmation = Some(Confirmation::Encrypt(id));
+                    }
+                    (_, Protection::Pin) => self.confirmation = Some(Confirmation::AddPin(id)),
+                    // Moins protégée : les risques ont déjà été acceptés.
+                    _ => self.with_pin(ctx, id, AfterPin::Protect(protection), texts),
+                }
             }
             NoteAction::AskToRemove(id) => {
                 let is_pinned = self.list.as_ref().is_some_and(|list| list.is_pinned(id));
@@ -133,7 +158,7 @@ impl NotepadTool {
         ctx.request_repaint();
     }
 
-    fn focus_note(&mut self) {
+    pub(super) fn focus_note(&mut self) {
         if let Some(note) = &mut self.note {
             note.take_focus();
         }
@@ -232,10 +257,27 @@ impl NotepadTool {
     }
 
     /// RG-352 : la copie s'ouvre dans un nouvel onglet, et s'enregistre comme une nouvelle note.
-    fn duplicate_note(&mut self, ctx: &Context, id: NoteId, texts: &Texts) {
+    pub(super) fn duplicate_note(
+        &mut self,
+        ctx: &Context,
+        id: NoteId,
+        texts: &Texts,
+        access: Access,
+    ) {
         let Some(list) = &mut self.list else { return };
         let name = texts.note_copy(list.name(id));
         let copy = list.create(name, Local::now().timestamp());
+        // RG-524
+        list.set_protection(copy, list.protection(id));
+        if let Some(files) = self
+            .files
+            .as_ref()
+            .filter(|_| list.protection(id) == Protection::Pin)
+        {
+            // Son texte est affiché : le délai part du même PIN que l'originale (RG-567).
+            let now = ctx.input(|input| input.time);
+            files.unlock(copy, files.unlocked_at(id).unwrap_or(now));
+        }
         let copied = self.loaded().find(|note| note.id == id);
         if let Some(copied) = copied.map(|note| note.copy(copy)) {
             self.add_copy(ctx, copy, copied);
@@ -245,7 +287,7 @@ impl NotepadTool {
         self.reading.insert(copy);
         self.queue(ctx, move |files| DiskEnd::Copied {
             id: copy,
-            result: Box::new(files.read_copy(id)),
+            result: Box::new(files.read_copy(id, access)),
             is_import: false,
         });
         self.show_note(ctx, copy);

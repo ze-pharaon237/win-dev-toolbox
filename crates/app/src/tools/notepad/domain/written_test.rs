@@ -19,7 +19,7 @@ pub fn written(lines: &Lines) -> String {
         lines: lines.clone(),
         ..Note::default()
     };
-    let file = note_format::write(&note);
+    let file = note_format::write(&note).expect("written");
     file.strip_prefix(HEADER).expect("a header").to_owned()
 }
 

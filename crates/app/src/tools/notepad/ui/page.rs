@@ -18,7 +18,7 @@ use super::{
 use crate::{
     tools::notepad::{
         NotepadTool, OpenNote, Undo, View,
-        domain::{note_list::NoteList, shortcuts::Shortcut},
+        domain::{note_files::ReadProblem, note_list::NoteList, shortcuts::Shortcut},
         texts::Texts,
     },
     ui::components::{brief_message::BriefMessage, message},
@@ -61,6 +61,12 @@ impl NotepadTool {
             if self.has_failed_action {
                 message::error(ui, &texts.action_failed);
             }
+            if self.is_encryption_refused {
+                message::error(ui, &texts.encryption_refused);
+            }
+            if let Some(problem) = self.pin_problem {
+                message::error(ui, texts.pin_problem(problem));
+            }
             if let Some(problem) = self.import_problem {
                 message::error(ui, texts.read_problem(problem, true));
             }
@@ -82,6 +88,7 @@ impl NotepadTool {
         let shown = self.list.as_ref().and_then(NoteList::shown);
         if let Some(id) = shown {
             match self.unreadable.get(&id) {
+                Some(ReadProblem::Locked) => self.show_locked_note(ui, id, texts, actions),
                 // RG-359, RG-417
                 Some(problem) => message::error(
                     ui,

@@ -12,15 +12,19 @@ use super::domain::{
     note_files::ReadProblem,
     note_format::FormatError,
     outside_file::FileFormat,
-    settings::{MemoryLimit, NotepadSettings, ShortBlock, SizeLimit},
+    protection::Protection,
+    settings::{MemoryLimit, NotepadSettings, PinDelay, ShortBlock, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
     source::{Problem, ProblemKind},
     style::{Formatting, Highlight, Size, TextColor},
     trash::Kept,
 };
-use crate::core::{
-    code_colors::CodeLanguage,
-    i18n::{FieldTexts, Language},
+use crate::{
+    core::{
+        code_colors::CodeLanguage,
+        i18n::{FieldTexts, Language},
+    },
+    system::windows_pin::Verification,
 };
 
 #[cfg(test)]
@@ -57,6 +61,38 @@ pub struct Texts {
     close_tab: String,
     pub rename: String,
     pub duplicate: String,
+    pub encrypt: String,
+    pub stop_encrypting: String,
+    pub encrypt_title: String,
+    encrypt_text: String,
+    pub encrypt_loss: String,
+    encrypted_note: String,
+    pub encrypt_file: String,
+    pub encrypt_file_help: String,
+    pub encrypt_with_pin: String,
+    pub encrypt_with_pin_help: String,
+    pub encrypt_with_pin_title: String,
+    pub stop_asking_pin: String,
+    pin_note: String,
+    pub lock: String,
+    pub unlock: String,
+    pub locked_note: String,
+    pin_message: String,
+    pin_missing: String,
+    pin_too_many_tries: String,
+    pin_unavailable: String,
+    pub pin_needs_windows_11: String,
+    pub encryption_block: String,
+    pub pin_delay: String,
+    pub pin_delay_help: String,
+    one_hour: String,
+    hours: String,
+    one_day: String,
+    pub encryption_refused: String,
+    pub export_is_clear: String,
+    pub ordinary_copy: String,
+    pub not_encrypted: String,
+    pub undecipherable_note: String,
     pub pin: String,
     pub unpin: String,
     pub delete: String,
@@ -363,6 +399,45 @@ impl Texts {
 
     pub fn delete_pinned(&self, name: &str) -> String {
         self.delete_pinned.replace("{name}", name)
+    }
+
+    pub fn encrypt_text(&self, name: &str) -> String {
+        self.encrypt_text.replace("{name}", name)
+    }
+
+    /// RG-522 : dans la liste, avec son âge.
+    pub fn protected_note(&self, protection: Protection, age: String) -> String {
+        match protection {
+            Protection::None => age,
+            Protection::Encrypted => self.encrypted_note.replace("{age}", &age),
+            Protection::Pin => self.pin_note.replace("{age}", &age),
+        }
+    }
+
+    /// Ce que Windows affiche au-dessus de sa demande.
+    pub fn pin_message(&self, name: &str) -> String {
+        self.pin_message.replace("{name}", name)
+    }
+
+    /// RG-529
+    pub fn pin_problem(&self, problem: Verification) -> &str {
+        match problem {
+            Verification::NotConfigured => &self.pin_missing,
+            Verification::TooManyTries => &self.pin_too_many_tries,
+            _ => &self.pin_unavailable,
+        }
+    }
+
+    /// RG-567 : en heures, ou en jours si le compte est rond.
+    pub fn delay_name(&self, delay: PinDelay) -> String {
+        let hours = delay.hours();
+        let (count, one, many) = if hours.is_multiple_of(24) {
+            (hours / 24, &self.one_day, &self.days)
+        } else {
+            (hours, &self.one_hour, &self.hours)
+        };
+        let text = if count == 1 { one } else { many };
+        text.replace("{count}", &count.to_string())
     }
 
     pub fn delete_for_good(&self, name: &str) -> String {
@@ -706,6 +781,8 @@ impl Texts {
             Failure::DiskFull => &self.disk_full,
             Failure::Other => &self.write_failed,
             Failure::ChangedOutside => &self.file_changed,
+            Failure::NotEncrypted => &self.not_encrypted,
+            Failure::Locked => &self.locked_note,
         }
     }
 
@@ -762,9 +839,11 @@ impl Texts {
     pub fn read_problem(&self, problem: ReadProblem, is_outside: bool) -> &str {
         match problem {
             ReadProblem::NotText => &self.not_text,
+            ReadProblem::Locked => &self.locked_note,
             ReadProblem::Unreachable if is_outside => &self.unreachable_file,
             ReadProblem::Format(FormatError::NotANote) => &self.not_a_note,
             ReadProblem::Format(FormatError::Newer) => &self.newer_note,
+            ReadProblem::Format(FormatError::Undecipherable) => &self.undecipherable_note,
             ReadProblem::Unreachable => &self.unreachable_note,
         }
     }

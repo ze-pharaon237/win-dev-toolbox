@@ -20,6 +20,10 @@ pub enum Failure {
     Other,
     /// RG-358 : le fichier a changé hors de l'appli.
     ChangedOutside,
+    /// RG-525 : Windows a refusé de chiffrer. Rien n'a été écrit.
+    NotEncrypted,
+    /// RG-527 : la note demande le PIN.
+    Locked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

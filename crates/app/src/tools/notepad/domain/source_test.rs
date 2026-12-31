@@ -122,7 +122,8 @@ fn a_broken_source_is_kept_as_it_is() {
             name: "a".to_owned(),
             source: Some(source.clone()),
             ..Note::default()
-        });
+        })
+        .expect("written");
         let found = note_format::read(file.as_bytes()).expect("a note");
         assert_eq!(found.name, "a");
         assert_eq!(found.lines, lines, "round {round}:\n{text}");

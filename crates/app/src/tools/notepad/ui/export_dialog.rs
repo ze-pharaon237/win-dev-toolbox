@@ -15,14 +15,14 @@ use crate::{
         NAME, NotepadTool, OpenNote, View,
         domain::{
             export::{self, ExportFormat},
-            note_files::NoteFiles,
+            note_files::{Access, NoteFiles},
             note_index::NoteId,
             note_text::Lines,
             source::Source,
         },
         texts::Texts,
     },
-    ui::components::dialog,
+    ui::components::{dialog, message},
 };
 
 /// Ce que la fenêtre de Windows doit proposer.
@@ -65,6 +65,10 @@ pub struct Export {
     selection: Option<Content>,
     takes_selection: bool,
     format: ExportFormat,
+    /// RG-532
+    is_encrypted: bool,
+    /// RG-527
+    access: Access,
 }
 
 pub enum Exported {
@@ -75,6 +79,10 @@ pub enum Exported {
 }
 
 impl Export {
+    pub(super) fn is_of(&self, id: NoteId) -> bool {
+        self.id == id
+    }
+
     /// Ce qui est écrit, dans le thread de l'export.
     fn write(&self, file: &Path, files: Option<&NoteFiles>) -> Exported {
         let chosen = if self.takes_selection {
@@ -83,7 +91,7 @@ impl Export {
             &self.note
         };
         let lines = chosen.as_ref().map(Content::read);
-        let lines = lines.or_else(|| Some(files?.read_copy(self.id).ok()?.lines));
+        let lines = lines.or_else(|| Some(files?.read_copy(self.id, self.access).ok()?.lines));
         let Some(lines) = lines else {
             return Exported::Failed;
         };
@@ -116,9 +124,10 @@ impl OpenNote {
 
 impl NotepadTool {
     /// La sélection n'est proposée que pour la note affichée.
-    pub(super) fn ask_to_export(&mut self, id: NoteId) {
+    pub(super) fn ask_to_export(&mut self, id: NoteId, access: Access) {
         let Some(list) = &self.list else { return };
         let name = list.name(id).to_owned();
+        let is_encrypted = list.protection(id).is_encrypted();
         let shown = self.note.as_ref().filter(|note| note.id == id);
         let selection = shown.and_then(OpenNote::selection_to_export);
         let note = self.loaded().find(|note| note.id == id);
@@ -129,6 +138,8 @@ impl NotepadTool {
             selection,
             takes_selection: false,
             format: ExportFormat::default(),
+            is_encrypted,
+            access,
         });
     }
 
@@ -205,6 +216,10 @@ impl NotepadTool {
 }
 
 fn show_choices(ui: &mut Ui, texts: &Texts, export: &mut Export) {
+    if export.is_encrypted {
+        message::warning(ui, &texts.export_is_clear);
+        ui.add_space(8.0);
+    }
     if export.selection.is_some() {
         ui.horizontal(|ui| {
             for (value, name) in [(false, &texts.whole_note), (true, &texts.selection)] {

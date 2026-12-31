@@ -34,6 +34,8 @@ use crate::{
 mod notepad_code_test;
 #[path = "notepad_drop_test.rs"]
 mod notepad_drop_test;
+#[path = "notepad_encryption_test.rs"]
+mod notepad_encryption_test;
 #[path = "notepad_export_test.rs"]
 mod notepad_export_test;
 #[path = "notepad_lines_test.rs"]
@@ -48,6 +50,8 @@ mod notepad_memory_test;
 mod notepad_notes_test;
 #[path = "notepad_open_test.rs"]
 mod notepad_open_test;
+#[path = "notepad_pin_test.rs"]
+mod notepad_pin_test;
 #[path = "notepad_saving_test.rs"]
 mod notepad_saving_test;
 #[path = "notepad_search_test.rs"]

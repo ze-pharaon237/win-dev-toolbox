@@ -93,6 +93,12 @@ impl NotepadTool {
                 _ => None,
             },
             file_text: note.editing.file_text().cloned(),
+            // RG-524
+            protection: self
+                .list
+                .as_ref()
+                .map(|list| list.protection(note.id))
+                .unwrap_or_default(),
         }
     }
 
@@ -167,6 +173,9 @@ impl NotepadTool {
                 self.is_index_touched = true;
             }
             DiskEnd::Renamed { id, names, result } => return self.was_renamed(id, &names, result),
+            DiskEnd::Protected { id, modes, result } => {
+                return self.was_protected(ctx, id, modes, result);
+            }
             DiskEnd::Taken(id, result) => match *result {
                 Ok(stored) => {
                     if let (Some(list), Some(note)) = (&mut self.list, &mut self.note)
@@ -174,6 +183,7 @@ impl NotepadTool {
                     {
                         list.rename(id, &stored.note.name);
                         list.set_backup(id, false);
+                        list.set_protection(id, stored.note.protection);
                         let shown_at = note.shown_at;
                         let outside = note.outside;
                         let position = Position::default();

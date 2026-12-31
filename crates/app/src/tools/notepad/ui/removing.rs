@@ -116,8 +116,9 @@ impl NotepadTool {
 
     /// « Annuler ».
     pub(super) fn undo_removal(&mut self, ctx: &Context, id: NoteId) {
-        self.put_back(ctx, id);
+        // Avant de l'afficher : une note qui n'est pas en mémoire est relue (RG-526).
         self.queue(ctx, move |files| DiskEnd::Restored(id, files.restore(id)));
+        self.put_back(ctx, id);
     }
 
     fn put_back(&mut self, ctx: &Context, id: NoteId) {

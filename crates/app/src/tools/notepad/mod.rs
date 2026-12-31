@@ -1,6 +1,7 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
 //! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045), puis l'enregistrement au choix
-//! et le dépôt d'un fichier (ADR 0046, ADR 0047). Le code source d'une note : ADR 0048.
+//! et le dépôt d'un fichier (ADR 0046, ADR 0047). Le code source d'une note : ADR 0048. Les notes
+//! chiffrées : evol-0006 et ADR 0053.
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
@@ -40,6 +41,7 @@ use self::{
         note_editor::NoteEditor,
         notes_panel,
         open_dialog::{self, FileToOpen},
+        pin_request::PinRequest,
         removing::Removing,
         renaming::Renaming,
         search_bar::{NoteSearch, SearchBar},
@@ -53,7 +55,11 @@ use self::{
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
     core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
-    ui::components::{brief_message::BriefMessage, splitter::Splitter},
+    system::{
+        clipboard,
+        windows_pin::{self, AppWindow, Verification},
+    },
+    ui::components::{brief_message::BriefMessage, private_copy, splitter::Splitter},
 };
 
 mod domain;
@@ -77,6 +83,12 @@ type Pick = dyn Fn(&NewFile) -> Option<PathBuf> + Send + Sync;
 
 /// Comme `Pick`, pour un fichier à ouvrir.
 type PickOpened = dyn Fn(&str) -> Option<PathBuf> + Send + Sync;
+
+/// Affiche la demande de Windows devant l'appli, et attend ma réponse.
+type AskPin = dyn Fn(AppWindow, &str) -> Verification + Send + Sync;
+
+/// Rend faux si la copie a échoué.
+type PrivateCopy = Box<dyn Fn(&str) -> bool>;
 
 /// Ce qui occupe la place de la note.
 enum View {
@@ -185,6 +197,18 @@ pub struct NotepadTool {
     drop_refusal: Option<DropRefusal>,
     /// Le dernier changement demandé sur un fichier a échoué.
     has_failed_action: bool,
+    /// RG-525
+    is_encryption_refused: bool,
+    /// RG-526 : la demande de Windows, qu'un test remplace, puis pourquoi elle n'a pas abouti.
+    ask_pin: Arc<AskPin>,
+    pin: Option<PinRequest>,
+    pin_problem: Option<Verification>,
+    /// RG-529 : cette version de Windows sait demander le PIN.
+    has_pin: bool,
+    /// Verrouillées, mais pas encore enregistrées, avec l'heure de leur PIN.
+    locking: BTreeMap<NoteId, f64>,
+    /// RG-531 : un test la remplace.
+    copy_private: PrivateCopy,
     /// RG-448 : le fichier à importer n'a pas pu l'être.
     import_problem: Option<ReadProblem>,
     was_shown: bool,
@@ -290,6 +314,13 @@ impl NotepadTool {
             saves_at_closing: None,
             drop_refusal: None,
             has_failed_action: false,
+            is_encryption_refused: false,
+            ask_pin: Arc::new(windows_pin::ask),
+            pin: None,
+            pin_problem: None,
+            has_pin: windows_pin::is_supported(),
+            locking: BTreeMap::new(),
+            copy_private: Box::new(clipboard::copy_private),
             import_problem: None,
             was_shown: false,
             copied: CopiedText::default(),
@@ -350,7 +381,11 @@ impl Tool for NotepadTool {
     fn ui(&mut self, ui: &mut Ui, language: Language) {
         let texts = Texts::of(language);
         self.open_once(ui.ctx());
-        let actions = self.show(ui, texts);
+        self.follow_pin(ui.ctx(), texts);
+        let (actions, copied) = private_copy::catch(ui, |ui| self.show(ui, texts));
+        if let Some(text) = copied {
+            self.copy(ui.ctx(), text, texts);
+        }
         for action in actions {
             self.act(ui, action, texts);
         }
@@ -364,6 +399,7 @@ impl Tool for NotepadTool {
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
     fn follow(&mut self, ctx: &Context) -> Option<News> {
         self.follow_disk(ctx);
+        self.follow_locks(ctx);
         self.follow_search(ctx);
         self.follow_everywhere(ctx);
         self.follow_export();

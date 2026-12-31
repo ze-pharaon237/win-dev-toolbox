@@ -15,11 +15,13 @@ use super::{
     links,
     note_text::Lines,
     outline::{self, DEEPEST},
+    protection::Protection,
     source::{Problem, ProblemKind, Source, SourceFormat},
     style::Style,
 };
 use tags::{color_name, has_unknown_value, highlight_name, is_open, read_tag};
 
+mod encrypted;
 mod tags;
 
 #[cfg(test)]
@@ -28,12 +30,14 @@ mod note_format_test;
 
 const HEADER: &str = "ngblays-note: ";
 /// RG-381 : la version 1 n'avait pas de citation, et « > » y était un texte (RG-438). La version 2 n'avait
-/// que deux titres (RG-521).
+/// que deux titres (RG-521). Une note chiffrée a la sienne (ADR 0053).
 const VERSION: u32 = 3;
 const FIRST_WITH_QUOTES: u32 = 2;
 const NAME: &str = "name: ";
 /// RG-469 : seulement quand le texte qui suit est à garder tel quel.
 const SOURCE: &str = "source: ";
+/// RG-522 : le mode de chiffrement.
+const ENCRYPTED: &str = "encrypted: ";
 const HEADER_END: &str = "---";
 /// Bien plus que la version et le nom.
 pub const LONGEST_HEADER: usize = 4096;
@@ -63,6 +67,8 @@ pub struct Note {
     pub source: Option<Source>,
     /// RG-464 : le texte d'où viennent les lignes d'un `.md`, s'il a changé dans le source.
     pub file_text: Option<Arc<str>>,
+    /// RG-522
+    pub protection: Protection,
 }
 
 /// Pourquoi un fichier n'est pas lu. RG-15 : son contenu n'est pas cité.
@@ -71,12 +77,25 @@ pub enum FormatError {
     NotANote,
     /// Écrit par une version plus récente de l'appli.
     Newer,
+    /// RG-533 : chiffré par un autre compte ou un autre PC, ou abîmé.
+    Undecipherable,
 }
 
-pub fn write(note: &Note) -> String {
+/// Le contenu du fichier. RG-525 : `None` si Windows refuse de chiffrer.
+pub fn write(note: &Note) -> Option<String> {
+    let clear = write_clear(note);
+    if note.protection.is_encrypted() {
+        encrypted::write(note, clear)
+    } else {
+        Some(clear)
+    }
+}
+
+/// RG-524 : pour une note chiffrée, ce texte ne va jamais sur le disque.
+fn write_clear(note: &Note) -> String {
     let size: usize = note.lines.iter().map(|line| line.text().len() + 1).sum();
     let mut out = String::with_capacity(size + size / 8);
-    out.push_str(&format!("{HEADER}{VERSION}\n{NAME}{}\n", note.name));
+    write_header(&mut out, VERSION, note);
     if let Some(mark) = note.source.as_ref().and_then(Source::mark) {
         out.push_str(&format!("{SOURCE}{mark}\n"));
     }
@@ -89,6 +108,13 @@ pub fn write(note: &Note) -> String {
         None => write_lines(&mut out, &note.lines),
     }
     out
+}
+
+fn write_header(out: &mut String, version: u32, note: &Note) {
+    out.push_str(&format!("{HEADER}{version}\n{NAME}{}\n", note.name));
+    if let Some(mark) = note.protection.mark() {
+        out.push_str(&format!("{ENCRYPTED}{mark}\n"));
+    }
 }
 
 /// RG-464 : le source de ces lignes, sans l'en-tête du fichier.
@@ -105,28 +131,36 @@ pub fn read_source<'a>(source: impl Iterator<Item = &'a str>) -> (Lines, Option<
     Reader::read(source, true)
 }
 
-/// Le nom d'une note, sans lire son texte. `start` : le début du fichier, au moins `LONGEST_HEADER` octets
+/// Le nom d'une note et son chiffrement, sans lire son texte. `start` : le début du fichier, au moins `LONGEST_HEADER` octets
 /// s'il en a autant.
-pub fn read_name(start: &[u8]) -> Result<String, FormatError> {
+pub fn read_name(start: &[u8]) -> Result<(String, Protection), FormatError> {
     let text = match str::from_utf8(start) {
         Ok(text) => text,
         // Le dernier caractère est peut-être coupé.
         Err(error) => str::from_utf8(&start[..error.valid_up_to()]).unwrap_or_default(),
     };
-    read_header(&mut lines_of(text)).map(|header| header.name)
+    read_header(&mut lines_of(text)).map(|header| (header.name, header.protection))
 }
 
 pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     let text = str::from_utf8(bytes).map_err(|_| FormatError::NotANote)?;
     let mut lines = lines_of(text);
     let header = read_header(&mut lines)?;
+    if header.protection.is_encrypted() {
+        return encrypted::read(header, lines);
+    }
+    Ok(read_body(header, lines))
+}
+
+/// `lines` : ce qui suit l'en-tête.
+fn read_body<'a>(header: Header, lines: impl Iterator<Item = &'a str>) -> Note {
     let mut note = Note {
         name: header.name,
         ..Note::default()
     };
     let Some(format) = header.source else {
         (note.lines, _) = Reader::read(lines, header.version >= FIRST_WITH_QUOTES);
-        return Ok(note);
+        return note;
     };
     let source = Source::new(format, lines);
     let problem;
@@ -134,7 +168,7 @@ pub fn read(bytes: &[u8]) -> Result<Note, FormatError> {
     // Une note a pu être corrigée dans un autre éditeur.
     let is_kept = problem.is_some() || format == SourceFormat::Markdown;
     note.source = is_kept.then_some(source);
-    Ok(note)
+    note
 }
 
 fn lines_of(text: &str) -> impl Iterator<Item = &str> {
@@ -152,6 +186,7 @@ struct Header {
     version: u32,
     name: String,
     source: Option<SourceFormat>,
+    protection: Protection,
 }
 
 /// Laisse `lines` au début du texte.
@@ -160,13 +195,14 @@ fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<Header, 
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
         .ok_or(FormatError::NotANote)?;
-    if version > VERSION {
+    if version > encrypted::VERSION {
         return Err(FormatError::Newer);
     }
     let mut header = Header {
         version,
         name: String::new(),
         source: None,
+        protection: Protection::None,
     };
     loop {
         let line = lines.next().ok_or(FormatError::NotANote)?;
@@ -177,6 +213,9 @@ fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<Header, 
             header.name = written.to_owned();
         } else if let Some(mark) = line.strip_prefix(SOURCE) {
             header.source = SourceFormat::find(mark);
+        } else if let Some(mark) = line.strip_prefix(ENCRYPTED) {
+            // Un mode inconnu : une appli plus récente l'a écrit.
+            header.protection = Protection::find(mark).ok_or(FormatError::Newer)?;
         }
     }
 }

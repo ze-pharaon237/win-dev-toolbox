@@ -9,7 +9,7 @@ use crate::{
     tools::notepad::{
         NotepadTool,
         domain::{
-            note_files::NoteFiles,
+            note_files::{Access, NoteFiles},
             note_index::NoteId,
             note_text::Lines,
             search::{self, Query},
@@ -33,8 +33,8 @@ impl EverywhereSearch {
         for (id, lines) in self.notes {
             cancel.check()?;
             let lines = lines.or_else(|| {
-                // RG-417 : une note illisible est ignorée.
-                let note = self.files.as_ref()?.read_copy(id).ok()?;
+                // RG-417, RG-530 : une note illisible ou verrouillée est ignorée.
+                let note = self.files.as_ref()?.read_copy(id, Access::Usual).ok()?;
                 // RG-469 : ce que je verrai en l'ouvrant.
                 Some(note.source.map_or(note.lines, |source| source.lines))
             });
@@ -103,6 +103,11 @@ impl Everywhere {
         by_name.chain(by_content).collect()
     }
 
+    /// RG-530 : une note vient d'être verrouillée ou déverrouillée.
+    pub fn search_again(&mut self) {
+        self.asked.clear();
+    }
+
     pub fn is_waiting(&self) -> bool {
         self.found.is_none() && Query::new(&self.text).is_some()
     }
@@ -125,7 +130,9 @@ impl NotepadTool {
             return self.everywhere_searcher.cancel();
         };
         let notes = list.iter().map(|entry| {
-            let note = self.loaded().find(|note| note.id == entry.id);
+            // RG-530 : verrouillée, son texte peut être encore en mémoire, le temps d'être enregistré.
+            let is_shown = !self.is_locked(entry.id);
+            let note = self.loaded().find(|note| is_shown && note.id == entry.id);
             let lines = note.map(|note| note.shown_editing().text().lines().clone());
             (entry.id, lines)
         });

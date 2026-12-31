@@ -1,0 +1,50 @@
+//! Une note chiffrée : la version, le nom et le mode en clair, puis la note entière chiffrée par Windows
+//! (RG-523, ADR 0053). Sans egui (RG-19).
+
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+
+use super::{FormatError, HEADER_END, Header, Note, read_body, read_header, write_header};
+use crate::{system::user_secret, tools::notepad::domain::note_format::lines_of};
+
+#[cfg(test)]
+#[path = "encrypted_test.rs"]
+mod encrypted_test;
+
+/// Une appli plus ancienne refuse cette version, et ne modifie donc pas la note.
+pub(super) const VERSION: u32 = 4;
+
+/// `clear` : la note au format habituel. RG-525 : `None` si Windows refuse.
+pub(super) fn write(note: &Note, clear: String) -> Option<String> {
+    let sealed = user_secret::protect(clear.as_bytes())?;
+    // Une note de 50 Mo : elle n'est jamais en trois exemplaires.
+    drop(clear);
+    let mut out = String::with_capacity(sealed.len() / 3 * 4 + note.name.len() + 64);
+    write_header(&mut out, VERSION, note);
+    out.push_str(&format!("{HEADER_END}\n"));
+    STANDARD.encode_string(&sealed, &mut out);
+    out.push('\n');
+    Some(out)
+}
+
+/// `lines` : ce qui suit l'en-tête. RG-533 : une erreur si Windows refuse, ou si le fichier est abîmé.
+pub(super) fn read<'a>(
+    header: Header,
+    lines: impl Iterator<Item = &'a str>,
+) -> Result<Note, FormatError> {
+    let sealed: String = lines.collect();
+    let sealed = STANDARD.decode(sealed.trim_end());
+    let clear = sealed
+        .ok()
+        .and_then(|sealed| user_secret::unprotect(&sealed));
+    let clear = clear.and_then(|clear| String::from_utf8(clear).ok());
+    let clear = clear.ok_or(FormatError::Undecipherable)?;
+    let mut lines = lines_of(&clear);
+    let inside = read_header(&mut lines)?;
+    Ok(Note {
+        // Celui de la liste.
+        name: header.name,
+        // RG-528 : le mode chiffré avec le texte compte, pas celui qui est lisible.
+        protection: inside.protection.max(header.protection),
+        ..read_body(inside, lines)
+    })
+}

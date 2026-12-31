@@ -60,7 +60,10 @@ fn a_backup_survives_a_crash() {
     assert_eq!(first_line(&files.read(1).expect("a note").note), "avant");
     assert_eq!(files.load(2).expect("a note").saved_at, None);
     // « Chercher partout », exporter et dupliquer voient la même version que moi.
-    assert_eq!(first_line(&files.read_copy(1).expect("a note")), "après");
+    assert_eq!(
+        first_line(&files.read_copy(1, Access::Usual).expect("a note")),
+        "après"
+    );
 
     for id in [1, 2] {
         files.save_backup(id).expect("saved");
@@ -76,7 +79,7 @@ fn a_backup_never_overwrites_another_version() {
     let files = NoteFiles::new(folder.path());
     files.save(1, &note("avant")).expect("saved");
     files.back_up(1, &note("la mienne")).expect("backed up");
-    let other = note_format::write(&note("une autre version"));
+    let other = note_format::write(&note("une autre version")).expect("written");
     fs::write(files.path(1), other).expect("written");
 
     let (files, _) = reopen(&folder);

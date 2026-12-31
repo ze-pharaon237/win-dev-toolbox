@@ -1,6 +1,6 @@
 use super::*;
 
-// RG-363, RG-369, RG-388, RG-395, RG-434, RG-450, RG-459, RG-461 : les valeurs de départ, puis chaque choix relu.
+// RG-363, RG-369, RG-388, RG-395, RG-434, RG-450, RG-459, RG-461, RG-567 : les valeurs de départ, puis chaque choix relu.
 #[test]
 fn every_choice_is_read_back() {
     let settings: NotepadSettings = toml::from_str("").expect("the defaults");
@@ -12,6 +12,15 @@ fn every_choice_is_read_back() {
     assert!(settings.saves_notes && settings.saves_files && settings.keeps_unsaved);
     assert_eq!(settings.memory_limit.megabytes(), Some(20));
     assert_eq!(MemoryLimit::None.bytes(), None);
+    assert_eq!(settings.pin_delay.hours(), 24);
+    for pin_delay in PinDelay::ALL {
+        let settings = NotepadSettings {
+            pin_delay,
+            ..NotepadSettings::default()
+        };
+        let written = toml::to_string(&settings).expect("a TOML");
+        assert_eq!(toml::from_str(&written), Ok(settings), "{written}");
+    }
 
     let limits = SizeLimit::ALL.into_iter().zip(MemoryLimit::ALL);
     let kept = Kept::ALL.into_iter().cycle();

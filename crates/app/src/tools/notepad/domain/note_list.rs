@@ -8,6 +8,7 @@ use chrono::NaiveDate;
 use super::{
     note_index::{Index, NoteId, Position, Tab},
     outside_file::{FileFormat, OutsideFile},
+    protection::Protection,
     trash::RemovedNote,
 };
 
@@ -31,6 +32,8 @@ pub struct Entry {
     pub has_backup: bool,
     /// RG-460 : sa taille quand elle n'est pas en mémoire, en octets.
     pub bytes: usize,
+    /// RG-522
+    pub protection: Protection,
 }
 
 impl Entry {
@@ -224,6 +227,18 @@ impl NoteList {
 
     pub fn has_backup(&self, id: NoteId) -> bool {
         self.get(id).is_some_and(|entry| entry.has_backup)
+    }
+
+    /// RG-522
+    pub fn protection(&self, id: NoteId) -> Protection {
+        self.get(id)
+            .map_or(Protection::None, |entry| entry.protection)
+    }
+
+    pub fn set_protection(&mut self, id: NoteId, protection: Protection) {
+        if let Some(entry) = self.get_mut(id) {
+            entry.protection = protection;
+        }
     }
 
     /// RG-460 : elle quitte la mémoire.

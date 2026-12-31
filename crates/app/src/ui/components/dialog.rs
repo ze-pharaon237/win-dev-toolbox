@@ -1,8 +1,12 @@
 //! Une fenêtre de question au milieu de l'appli. Le reste ne répond plus tant qu'elle est ouverte.
 
-use eframe::egui::{Align, Button, Context, Frame, Id, Layout, Margin, Modal, RichText, Ui};
+use eframe::egui::{Align, Button, Context, Frame, Id, Layout, Margin, Modal, RichText, Ui, vec2};
 
 use crate::ui::style;
+
+#[cfg(test)]
+#[path = "dialog_test.rs"]
+mod dialog_test;
 
 const WIDTH: f32 = 440.0;
 const PADDING: Margin = Margin::same(20);
@@ -15,6 +19,19 @@ pub fn show<T: Copy, const COUNT: usize>(
     cancel: T,
     body: impl FnOnce(&mut Ui),
 ) -> Option<T> {
+    let buttons = buttons.map(|(value, text)| (value, text, None));
+    show_choices(ctx, title, WIDTH, buttons, cancel, body)
+}
+
+/// Comme `show`, avec une autre largeur. Un bouton suivi d'une raison est grisé, et la montre au survol.
+pub fn show_choices<T: Copy, const COUNT: usize>(
+    ctx: &Context,
+    title: &str,
+    width: f32,
+    buttons: [(T, &str, Option<&str>); COUNT],
+    cancel: T,
+    body: impl FnOnce(&mut Ui),
+) -> Option<T> {
     let visuals = ctx.global_style().visuals.clone();
     let frame = Frame::new()
         .fill(visuals.window_fill)
@@ -23,20 +40,26 @@ pub fn show<T: Copy, const COUNT: usize>(
         .inner_margin(PADDING);
     let modal = Modal::new(Id::unique("dialog")).frame(frame);
     let response = modal.show(ctx, |ui| {
-        ui.set_width(WIDTH);
+        ui.set_width(width);
         ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
         body(ui);
         ui.add_space(style::SECTION_SPACING);
         let mut clicked = None;
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            for (index, (value, text)) in buttons.into_iter().enumerate() {
+        // fix-0006 : une ligne, pas toute la hauteur que la fenêtre précédente avait prise.
+        let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
+            for (index, (value, text, problem)) in buttons.into_iter().enumerate() {
                 let button = if index == 0 {
                     let text = RichText::new(text).color(visuals.selection.stroke.color);
                     Button::new(text).fill(visuals.selection.bg_fill)
                 } else {
                     Button::new(text)
                 };
-                if ui.add(button).clicked() {
+                let mut response = ui.add_enabled(problem.is_none(), button);
+                if let Some(problem) = problem {
+                    response = response.on_disabled_hover_text(problem);
+                }
+                if response.clicked() {
                     clicked = Some(value);
                 }
             }

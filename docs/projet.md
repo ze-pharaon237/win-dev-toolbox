@@ -105,7 +105,7 @@ Trivy est mesuré à part : il consomme ses propres ressources pendant un scan.
 
 - [ ] L'appli n'ouvre elle-même aucune connexion réseau. Deux exceptions, dans des programmes séparés : la mise à jour et Trivy.
 - [ ] Aucun token, clé, mot de passe ou contenu collé n'est écrit dans les logs.
-- [ ] Le contenu saisi peut être gardé sur le disque, en clair, uniquement dans le dossier de l'appli. Un réglage permet de tout effacer à la fermeture. La protection du dossier revient à l'utilisateur.
+- [ ] Le contenu saisi peut être gardé sur le disque, en clair, uniquement dans le dossier de l'appli. Exception : une note chiffrée n'y est jamais écrite en clair (evol-0006). Un réglage permet de tout effacer à la fermeture. La protection du dossier revient à l'utilisateur.
 - [ ] Les primitives cryptographiques viennent de bibliothèques reconnues, jamais de code maison.
 - [ ] Un secret n'est jamais passé en argument de ligne de commande, car il serait visible des autres processus.
 - [ ] Le développement et les tests utilisent **uniquement de fausses données**.
