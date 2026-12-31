@@ -171,7 +171,7 @@ pub fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
 fn new_app_opens_on_home() {
     let harness = harness(1);
     assert_eq!(harness.state().view, View::Home);
-    harness.get_by_label("Choisis un outil");
+    harness.get_by_label("Choisir un outil");
     assert!(!is_selected(&harness, "Exemple"));
 }
 
@@ -587,7 +587,7 @@ fn the_log_can_be_configured_and_disabled() {
     let test = TestFolder::new();
     let mut harness = open(test.app_folder(), 0, 900.0);
     open_section(&mut harness, "Journal");
-    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Infos"));
+    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Informations"));
     assert!(!test.names().contains(&LOGS.to_owned()));
     click(&mut harness, "Débogage");
     let before = log(&test);

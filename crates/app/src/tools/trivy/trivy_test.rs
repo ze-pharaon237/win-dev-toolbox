@@ -263,12 +263,12 @@ pub fn button(icon: &str, text: &str) -> String {
 #[test]
 fn a_dropped_file_is_scanned() {
     let mut bench = Bench::new();
-    assert!(bench.has("dépose-le ici"));
+    assert!(bench.has("le déposer ici"));
     bench.drop_file("package-lock.json", "{}");
     bench.settle();
     assert!(bench.has(CLEAN_STATE));
     assert!(bench.has("package-lock.json"));
-    assert!(!bench.has("dépose-le ici"));
+    assert!(!bench.has("le déposer ici"));
 }
 
 // RG-240 : choisi avec la fenêtre de Windows, qui peut aussi être annulée.
@@ -501,7 +501,7 @@ fn a_lack_of_space_opens_the_space_panel() {
     bench.free.store(5 * GIGABYTE, Ordering::Relaxed);
     bench.drop_file("package-lock.json", "{}");
     bench.settle();
-    assert!(bench.has("pas assez de place sur le disque"));
+    assert!(bench.has("espace insuffisant sur le disque"));
     assert!(bench.has("5 Go libres sur le disque"));
     assert!(bench.has("Base Java"));
     assert!(bench.fake.steps().is_empty());
@@ -519,7 +519,7 @@ fn the_space_is_explained_and_can_be_cleaned() {
     assert!(bench.space_label().starts_with("Espace occupé : 3 Mo"));
     bench.open_space();
     assert!(bench.has("100 Go libres sur le disque"));
-    assert!(bench.has("Sert à reconnaître les bibliothèques"));
+    assert!(bench.has("Identifie les bibliothèques"));
     let clean = |bench: &mut Bench| {
         let buttons: Vec<_> = bench.harness.get_all_by_label("Nettoyer").collect();
         buttons[1].click();
@@ -590,7 +590,7 @@ fn settings_change_the_next_scan() {
             |ui, tool: &mut TrivyTool| tool.show_settings(ui, Language::French),
             tool,
         );
-    for choice in ["20 Go", "À la main", "Jamais"] {
+    for choice in ["20 Go", "Manuelle", "Jamais"] {
         page.get_by_label(choice).click();
         page.run();
     }
@@ -625,7 +625,7 @@ fn settings_change_the_next_scan() {
     bench.settle();
     assert_eq!(bench.fake.steps(), ["scan"]);
     assert!(!bench.fake.noted("calls").contains("--include-dev-deps"));
-    assert!(bench.has("réglée sur « À la main »"));
+    assert!(bench.has("réglée sur « Manuelle »"));
     // RG-285 : « Jamais » ne pose plus la question.
     bench.drop_file("pom.xml", POM);
     bench.settle();

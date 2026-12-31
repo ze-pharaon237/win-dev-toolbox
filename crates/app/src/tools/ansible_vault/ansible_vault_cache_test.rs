@@ -250,7 +250,7 @@ fn a_kept_page_comes_back_without_its_password() {
     }
 }
 
-// RG-162, RG-230 : « Ne pas garder » supprime. Sans avoir affiché l'outil, « Demander » garde.
+// RG-162, RG-230 : « Ne pas conserver » supprime. Sans avoir affiché l'outil, « Demander » garde.
 #[test]
 fn a_page_is_removed_only_when_i_say_so() {
     let (disk, mut bench) = Disk::new();

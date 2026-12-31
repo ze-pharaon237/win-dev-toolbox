@@ -1,4 +1,4 @@
-//! La page « Mettre en forme en tapant » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
+//! La page « Mettre en forme pendant la saisie » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
 
 use eframe::egui::{Grid, Label, RichText, Ui, text::LayoutJob};
 use egui_phosphor::regular as icons;

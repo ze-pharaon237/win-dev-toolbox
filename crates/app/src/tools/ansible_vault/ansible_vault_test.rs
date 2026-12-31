@@ -259,7 +259,7 @@ impl Bench {
 #[test]
 fn typing_the_password_opens_the_vault_after_a_pause() {
     let mut bench = Bench::new();
-    assert!(bench.shows("Colle un vault à gauche, ou un texte"));
+    assert!(bench.shows("Coller un vault à gauche, ou un texte"));
     bench.paste("Chiffré", FILE);
     assert!(bench.shows("Mot de passe manquant"));
     bench.focus("Mot de passe");
@@ -270,7 +270,7 @@ fn typing_the_password_opens_the_vault_after_a_pause() {
         bench.harness.step();
     }
     assert_eq!(bench.runs.load(Ordering::Relaxed), before);
-    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Non à jour"));
     assert_eq!(bench.clear(), "");
     bench.settle();
     assert_eq!(bench.runs.load(Ordering::Relaxed), before + 1);
@@ -287,7 +287,7 @@ fn a_wrong_password_shows_no_text() {
     bench.paste("Chiffré", NAMED);
     bench.paste("Mot de passe", &format!("{PASSWORD}x"));
     assert_eq!(bench.clear(), "");
-    assert!(bench.shows("Impossible à déchiffrer"));
+    assert!(bench.shows("Déchiffrement impossible"));
     assert!(bench.shows("Mot de passe incorrect, ou vault modifié."));
     // Le mot de passe saisi reste en place.
     assert_eq!(
@@ -310,18 +310,18 @@ fn each_problem_has_its_message() {
     bench.paste("Mot de passe", PASSWORD);
     for (text, message) in [
         ("faux-secret", "Ce texte n'est pas un vault."),
-        (&FILE[..200], "Ce vault est incomplet ou abîmé."),
+        (&FILE[..200], "Ce vault est incomplet ou endommagé."),
         (&format!("{FILE}{FILE}"), "Ce texte contient 2 vaults, mais"),
         (&FILE.replace(";1.1;", ";1.3;"), "Vault en version 1.3"),
         (&FILE.replace("AES256", "AES"), "Chiffrement AES :"),
     ] {
         bench.paste_over("Chiffré", text);
         assert!(bench.shows(message), "{message}");
-        assert!(bench.shows("Impossible à déchiffrer"), "{message}");
-        assert!(!bench.shows("Ansible ne sait pas le lire"), "{message}");
+        assert!(bench.shows("Déchiffrement impossible"), "{message}");
+        assert!(!bench.shows("Ansible ne peut pas le lire"), "{message}");
     }
     bench.paste_over("Chiffré", &NAMED.replace('|', ">"));
-    assert!(bench.shows("Ansible ne sait pas le lire"));
+    assert!(bench.shows("Ansible ne peut pas le lire"));
     assert_eq!(bench.clear(), "valeur-fausse");
 }
 
@@ -579,7 +579,7 @@ fn erasing_empties_everything_for_good() {
     assert!(tool.label.is_empty());
     assert!(tool.state == State::Nothing && !tool.is_password_shown);
     assert!(tool.known.original.is_none() && tool.known.made.is_none() && tool.saved.is_none());
-    assert!(bench.shows("Colle un vault à gauche, ou un texte"));
+    assert!(bench.shows("Coller un vault à gauche, ou un texte"));
 }
 
 // RG-146, RG-43 : au bout d'une seconde, « Annuler » apparaît. Le journal ne contient aucun texte.
@@ -606,10 +606,10 @@ fn a_long_calculation_can_be_cancelled() {
     // RG-507 : l'état aussi.
     assert!(bench.has_state(icons::HOURGLASS, "Calcul en cours…"));
     bench.click("Annuler");
-    assert!(bench.shows("Calcul annulé.") && bench.has_state(icons::WARNING, "Pas à jour"));
+    assert!(bench.shows("Calcul annulé.") && bench.has_state(icons::WARNING, "Non à jour"));
     assert_eq!(bench.tool().encrypted.text(), FILE);
     is_slow.store(false, Ordering::Relaxed);
-    bench.click("Recommencer");
+    bench.click("Réessayer");
     bench.settle();
     assert!(bench.shows("Mot de passe manquant") && !bench.shows("Calcul annulé."));
 
@@ -636,9 +636,9 @@ fn a_crash_is_announced() {
     };
     let mut bench = Bench::with(run, &AppFolder::new(None), Language::French);
     bench.paste("Chiffré", FILE);
-    assert!(bench.shows("Une erreur imprévue a arrêté le calcul."));
+    assert!(bench.shows("Une erreur inattendue a interrompu le calcul."));
     sender.send(()).expect("still open");
-    bench.click("Recommencer");
+    bench.click("Réessayer");
     bench.settle();
     assert!(bench.shows("Mot de passe manquant"));
 }

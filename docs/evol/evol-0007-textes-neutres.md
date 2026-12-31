@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Concerne :** tous les textes affichés, en français et en anglais. Aucune règle n'est remplacée : les textes cités dans les fiches et les ADR changent de forme, pas de sens.
-**Statut :** proposé. **À faire en dernier avant la v1**, quand les autres évolutions n'ajoutent plus de textes.
+**Statut :** fait (0.32.0), validé le 2026-12-31 et essayé sous Windows. Reste la relecture de tous les textes, dans les deux langues.
 
 ## Pourquoi
 
@@ -24,10 +24,10 @@ Une soixantaine de textes tutoient, et certains sont trop familiers pour un outi
 
 ## Critères d'acceptation
 
-- [ ] Un test refuse le tutoiement dans les fichiers de textes français (RG-534).
-- [ ] Les textes de l'installeur et de la mise à jour sont relus aussi.
+- [x] Un test refuse le tutoiement dans les fichiers de textes français (RG-534).
+- [x] Les textes de l'installeur et de la mise à jour sont relus aussi.
 - [ ] À la main : relecture de tous les textes modifiés, avant et après, dans les deux langues (RG-535, RG-536).
-- [ ] À la main : aucun texte plus long n'est coupé, à la taille minimale.
+- [x] À la main : aucun texte plus long n'est coupé, à la taille minimale.
 
 ## Conséquences
 

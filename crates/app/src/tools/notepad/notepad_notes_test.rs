@@ -122,7 +122,7 @@ fn today_creates_the_first_note() {
     for by_keyboard in [false, true] {
         let folder = TestFolder::new();
         let mut bench = reopen(&folder);
-        assert!(bench.has("Crée une note, ou clique sur Aujourd'hui."));
+        assert!(bench.has("Créer une note, ou cliquer sur Aujourd'hui."));
         bench.set_day(DAY);
         if by_keyboard {
             bench.press(Modifiers::ALT, Key::J);
@@ -143,7 +143,7 @@ fn today_does_nothing_without_a_tab() {
     let mut bench = with_notes(&folder, &["un"]);
     bench.click("Fermer l'onglet : Note 1");
     bench.settle();
-    assert!(bench.has("Clique sur une note de la liste pour l'ouvrir."));
+    assert!(bench.has("Cliquer sur une note de la liste pour l'ouvrir."));
     assert!(!bench.has("Aujourd'hui"));
     bench.press(Modifiers::ALT, Key::J);
     assert_eq!((bench.names().len(), bench.shown_name()), (1, None));
@@ -459,7 +459,7 @@ fn the_trash_restores_and_erases() {
     let removed = |id| notes(&folder).join("trash").join(format!("{id}.ngbmd"));
     for (answer, left) in [("Annuler", 2), ("Effacer", 1)] {
         bench.click("Effacer : Note 3");
-        assert!(bench.has("« Note 3 » ne pourra plus être retrouvée."));
+        assert!(bench.has("« Note 3 » ne pourra plus être récupérée."));
         bench.click(answer);
         bench.wait(|tool| tool.list.as_ref().is_some_and(|l| l.trash().len() == left));
         assert_eq!(removed(3).exists(), left == 2);
@@ -597,7 +597,7 @@ fn other_files_are_shown_in_the_list() {
     bench.harness.run_steps(seconds(2.5));
     bench.settle();
     bench.click("Fermer l'onglet : Note 1");
-    bench.click("Garder ma version");
+    bench.click("Conserver la version affichée");
     bench.settle();
     assert_eq!(bench.names(), ["Note 1", "Note 1"]);
 
@@ -631,12 +631,12 @@ fn the_bar_never_hides_a_button() {
         "Puce",
         "Bloc de code",
         "Choisir le langage",
-        "Chercher dans la note",
+        "Rechercher dans la note",
         "Exporter",
         "Aide",
         "0 à faire",
         "Fermer l'onglet : Note 1",
-        "Chercher partout",
+        "Rechercher partout",
     ];
     let places = names.map(|name| bench.rect(name));
     for (at, place) in places.iter().enumerate() {

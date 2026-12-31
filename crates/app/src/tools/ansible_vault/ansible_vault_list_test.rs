@@ -122,7 +122,7 @@ fn a_value_is_edited_under_the_list() {
     bench.type_in(&field, "ligne 1");
     bench.harness.step();
     // RG-507
-    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Non à jour"));
     bench.harness.key_press(Key::Enter);
     bench.harness.event(Input::Text("ligne 2".to_owned()));
     bench.settle();
@@ -268,7 +268,7 @@ fn a_vault_typed_in_a_value_is_refused() {
     bench.open_list();
     bench.open_value("mot");
     bench.paste_over("mot, ligne 4", NAMED);
-    assert!(bench.shows("Cette valeur est déjà un vault") && bench.shows("Pas à jour"));
+    assert!(bench.shows("Cette valeur est déjà un vault") && bench.shows("Non à jour"));
     assert!(!bench.shows("Déplacer dans"));
     let copies = bench.ordinary_copies(|bench| bench.click(COPY));
     assert_eq!(copies, Vec::<String>::new());
@@ -323,7 +323,7 @@ fn a_long_list_shows_its_progress() {
     bench.click("Annuler");
     assert!(bench.shows("Calcul annulé.") && bench.tool().list.is_none());
     is_slow.store(false, Ordering::Relaxed);
-    bench.click("Recommencer");
+    bench.click("Réessayer");
     bench.settle();
     assert_eq!(bench.list().len(), 3);
 
@@ -353,7 +353,7 @@ fn erasing_empties_the_list() {
     let tool = bench.tool();
     assert!(tool.list.is_none() && tool.label_passwords.is_empty() && tool.selected.is_none());
     assert!(tool.clear.text().is_empty() && tool.password.text().is_empty());
-    assert!(bench.shows("Colle un vault à gauche"));
+    assert!(bench.shows("Coller un vault à gauche"));
 }
 
 // Au clavier : une ligne de la liste s'atteint avec Tab et s'ouvre avec Entrée.

@@ -32,7 +32,7 @@ gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon23
 
 ### Mettre à jour
 
-Dans les réglages, « Chercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
+Dans les réglages, « Rechercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
 
 L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle le font :
 

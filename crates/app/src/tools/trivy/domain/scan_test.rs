@@ -129,7 +129,7 @@ fn a_failed_update_keeps_the_old_base() {
     assert_eq!(run(&fake, &lock_file(&fake)), Err(Failure::DiskFull));
 }
 
-// RG-254, RG-290 : le réglage « À la main » garde une base périmée. Une base absente reste nécessaire.
+// RG-254, RG-290 : le réglage « Manuelle » garde une base périmée. Une base absente reste nécessaire.
 #[test]
 fn updates_by_hand_only_warn() {
     let fake = FakeTrivy::new();

@@ -100,10 +100,10 @@ fn the_bubble_closes_without_changing_the_note() {
         let mut bench = Bench::of(body);
         bench.put_cursor(0, 4);
         bench.click("Lien");
-        assert!(bench.has("Enlever le lien"));
+        assert!(bench.has("Retirer le lien"));
         bench.type_text("x");
         closes(&mut bench);
-        assert!(!bench.has("Enlever le lien"));
+        assert!(!bench.has("Retirer le lien"));
         assert_eq!(bench.body().trim_end(), body.trim_end());
         assert!(bench.selected().is_empty());
     }
@@ -115,7 +115,7 @@ fn a_link_is_removed_or_added_without_a_selection() {
     let mut bench = Bench::of("un [mot](https://a.test) ici\n");
     bench.put_cursor(0, 4);
     bench.click("Lien");
-    bench.click("Enlever le lien");
+    bench.click("Retirer le lien");
     assert_eq!(bench.body(), "un mot ici\n");
 
     let mut bench = Bench::of("un \n");

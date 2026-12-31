@@ -1,4 +1,4 @@
-//! Le panneau de gauche : « Nouvelle », « Chercher partout », les notes, puis la corbeille (RG-350, RG-352,
+//! Le panneau de gauche : « Nouvelle », « Rechercher partout », les notes, puis la corbeille (RG-350, RG-352,
 //! RG-365, RG-414).
 
 use std::time::Duration;

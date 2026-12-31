@@ -45,7 +45,7 @@ impl Bench {
     }
 
     fn search_everywhere(&mut self, text: &str) {
-        self.click("Chercher partout");
+        self.click("Rechercher partout");
         self.type_text(text);
         self.wait_for_search();
     }
@@ -153,7 +153,7 @@ fn every_note_is_searched() {
     assert!(bench.has("1 sur 2"));
 
     // `Échap` dans le champ rend toute la liste.
-    bench.click("Chercher partout");
+    bench.click("Rechercher partout");
     bench.press(Modifiers::NONE, Key::Escape);
     bench.wait_for_search();
     assert_eq!(bench.found_names().len(), 3);

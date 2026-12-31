@@ -309,7 +309,7 @@ fn the_full_journey_keeps_the_text_private() {
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for (section, labels) in [
-        ("Mises à jour", ["Au démarrage", "Chercher maintenant"]),
+        ("Mises à jour", ["Au démarrage", "Rechercher maintenant"]),
         ("Journal", ["7 jours", "Ouvrir le dossier"]),
         ("Apparence", ["Clair", "English"]),
     ] {

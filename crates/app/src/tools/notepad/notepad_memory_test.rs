@@ -24,7 +24,7 @@ fn heavy_tabs_are_announced() {
     bench.harness.run_steps(seconds(2.5));
     bench.settle();
     assert_eq!(loaded(&bench), [2]);
-    let text = "Les onglets ouverts font 20 octets, pour une limite de 15 octets. Ferme ceux dont tu n'as plus besoin.";
+    let text = "Les onglets ouverts font 20 octets, pour une limite de 15 octets. Fermer ceux qui ne sont plus nécessaires.";
     assert!(bench.has(text));
     let band = bench.rect(text);
     assert!(band.right() <= 852.0 && band.bottom() < bench.editor().top());

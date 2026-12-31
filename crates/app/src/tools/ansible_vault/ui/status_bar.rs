@@ -110,7 +110,7 @@ impl VaultTool {
             ui.weak(&texts.empty_page);
             return;
         }
-        // RG-508 : il attend une correction, ou « Recommencer ».
+        // RG-508 : il attend une correction, ou « Réessayer ».
         let out_of_date = (Tone::Warning, icons::WARNING, &texts.out_of_date);
         let (mut tone, icon, text) = if self.is_slow() {
             (Tone::Pending, icons::HOURGLASS, &texts.computing)

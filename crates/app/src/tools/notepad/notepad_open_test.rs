@@ -4,7 +4,7 @@ use std::fs;
 
 use super::{notepad_notes_test::restart, notepad_saving_test::reopen, *};
 
-pub(super) const COPY: &str = "Importer une copie dans mes notes";
+pub(super) const COPY: &str = "Importer une copie dans les notes";
 pub(super) const IN_PLACE: &str = "Modifier le fichier lui-même";
 
 /// Un fichier dans un autre dossier que celui de l'appli.
@@ -179,7 +179,7 @@ fn a_file_changed_elsewhere_is_not_overwritten() {
         fs::read_to_string(&file).expect("a file"),
         "une autre version"
     );
-    bench.click("Garder ma version");
+    bench.click("Conserver la version affichée");
     bench.wait(|tool| {
         tool.list
             .as_ref()

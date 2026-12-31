@@ -271,7 +271,7 @@ fn lines_are_removed_but_never_the_original() {
     bench.click("Tout supprimer");
     bench.click(REMOVE);
     bench.wait_for_removal();
-    assert!(bench.entries().is_empty() && bench.has("dépose-le ici"));
+    assert!(bench.entries().is_empty() && bench.has("le déposer ici"));
     for name in [LOCK, JAR, NPM] {
         assert!(bench.fake.test.path().join("projet").join(name).exists());
     }
@@ -342,7 +342,7 @@ fn an_unreadable_list_is_announced() {
     fs::create_dir_all(session.join("files/7")).expect("folder created");
     fs::write(session.join("list.json"), "{").expect("written");
     let mut bench = Bench::with(fake, Language::French);
-    assert!(bench.has("La liste gardée était illisible"));
+    assert!(bench.has("La liste conservée était illisible"));
     bench.harness.state_mut().worker.finish();
     // Rien n'est supprimé : ces fichiers ne sont peut-être pas en trop.
     assert!(session.join("files/7").exists());
@@ -529,7 +529,7 @@ fn a_full_disk_only_prevents_scans() {
     bench.free.store(5 * GIGABYTE, Ordering::Relaxed);
     bench.click("Tout rescanner");
     bench.settle();
-    assert!(bench.has("pas assez de place sur le disque"));
+    assert!(bench.has("espace insuffisant sur le disque"));
     assert!(bench.fake.steps().is_empty());
     // Le détail de l'espace occupé s'est ouvert tout seul.
     let buttons: Vec<_> = bench.harness.get_all_by_label("Nettoyer").collect();
@@ -583,7 +583,7 @@ fn the_copies_of_the_app_are_not_scanned() {
     let copy = scans.copy_of(&bench.entries()[0]).expect("a copy");
     for chosen in [copy, scans.copies_folder()] {
         bench.look_at(chosen);
-        assert!(bench.has("copie gardée par l'appli"));
+        assert!(bench.has("copie conservée par l'application"));
         assert!(bench.tool().choice.is_none());
     }
 }
@@ -647,7 +647,7 @@ fn a_lost_copy_has_its_own_message() {
         lose(&copy.expect("a copy"));
         bench.click(&on(RESCAN, line));
         bench.settle();
-        let reason = "la copie gardée est absente ou illisible";
+        let reason = "la copie conservée est absente ou illisible";
         assert!(bench.has(reason));
         assert!(!bench.has("Fichier introuvable"));
         // Sous la ligne, à la taille minimale (RG-04) : une marge à droite, donc rien n'est coupé.

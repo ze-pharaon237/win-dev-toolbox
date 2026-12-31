@@ -59,7 +59,7 @@ fn a_backup_survives_a_crash() {
     assert_eq!(first_line(&stored.note), "après");
     assert_eq!(first_line(&files.read(1).expect("a note").note), "avant");
     assert_eq!(files.load(2).expect("a note").saved_at, None);
-    // « Chercher partout », exporter et dupliquer voient la même version que moi.
+    // « Rechercher partout », exporter et dupliquer voient la même version que moi.
     assert_eq!(
         first_line(&files.read_copy(1, Access::Usual).expect("a note")),
         "après"
@@ -91,7 +91,7 @@ fn a_backup_never_overwrites_another_version() {
     let mine = files.load(1).expect("a note").note;
     assert_eq!(first_line(&mine), "la mienne");
     assert_eq!(files.save(1, &mine), Err(Failure::ChangedOutside));
-    // « Prendre le fichier » efface aussi la copie.
+    // « Utiliser le fichier » efface aussi la copie.
     assert_eq!(
         first_line(&files.take(1).expect("a note").note),
         "une autre version"

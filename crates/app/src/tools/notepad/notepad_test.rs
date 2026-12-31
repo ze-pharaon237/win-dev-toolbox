@@ -915,7 +915,7 @@ fn the_help_shows_what_cannot_be_guessed() {
 fn the_help_stays_in_place() {
     let mut bench = Bench::new("");
     bench.click("Aide");
-    let pages = ["Mettre en forme en tapant", "Clavier et souris"];
+    let pages = ["Mettre en forme pendant la saisie", "Clavier et souris"];
     let places = |bench: &Bench| pages.map(|page| bench.rect(page));
     let first = places(&bench);
     for page in [1, 0, 1, 0] {

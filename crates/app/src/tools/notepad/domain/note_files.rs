@@ -317,7 +317,7 @@ impl NoteFiles {
         })
     }
 
-    /// RG-358, « Prendre le fichier » : ma version disparaît, copie de secours comprise.
+    /// RG-358, « Utiliser le fichier » : ma version disparaît, copie de secours comprise.
     pub fn take(&self, id: NoteId) -> Result<Stored, ReadProblem> {
         let stored = self.read(id)?;
         self.check_lock(id, stored.note.protection, Access::Usual)?;
@@ -469,7 +469,7 @@ impl NoteFiles {
         }
     }
 
-    /// RG-358, « Garder ma version » : l'autre passe dans la note `other`, telle quelle. Rien si le
+    /// RG-358, « Conserver la version affichée » : l'autre passe dans la note `other`, telle quelle. Rien si le
     /// fichier n'existe plus.
     pub fn move_aside(&self, id: NoteId, other: NoteId) -> Result<Option<Entry>, Failure> {
         if let Some(followed) = self.followed(id) {

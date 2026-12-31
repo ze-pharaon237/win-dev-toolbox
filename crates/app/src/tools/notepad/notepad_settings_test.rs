@@ -80,7 +80,7 @@ fn a_note_can_be_kept_forever() {
     bench.choose(bench.note_row("Note 1"), "Supprimer");
     bench.settle();
     bench.click_trash();
-    assert!(bench.has("Gardée sans limite de temps"));
+    assert!(bench.has("Conservée sans limite de durée"));
 }
 
 // F-75 : chaque réglage se choisit, et le dossier est mesuré.

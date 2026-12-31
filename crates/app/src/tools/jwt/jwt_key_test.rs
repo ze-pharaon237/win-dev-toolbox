@@ -56,7 +56,7 @@ fn every_algorithm_signs_from_the_list() {
 fn a_recognized_key_is_replaced_by_its_summary() {
     let mut bench = Bench::with_algorithm("RS256");
     assert!(bench.shows("À signer : clé privée manquante"));
-    assert!(bench.shows("Colle une clé au format PEM"));
+    assert!(bench.shows("Coller une clé au format PEM"));
     bench.paste("Signature", keys::RSA);
     assert!(bench.shows("Clé privée RSA, 2048 bits"));
     assert!(!bench.shows("PRIVATE KEY") && !bench.shows("•"));
@@ -89,9 +89,9 @@ fn a_bad_key_is_explained() {
     let mut bench = Bench::with_algorithm("RS256");
     let secret_text = "-----BEGIN PRIVATE KEY-----\nrepere";
     for (key, message) in [
-        (secret_text, "Cette clé n'est pas lisible."),
-        ("-----BEGIN CERTIFICATE-----", "C'est un certificat"),
-        ("{\"kty\":\"RSA\"}", "C'est une clé JWK"),
+        (secret_text, "Cette clé est illisible."),
+        ("-----BEGIN CERTIFICATE-----", "Ce texte est un certificat"),
+        ("{\"kty\":\"RSA\"}", "Cette clé est au format JWK"),
         (
             "-----BEGIN ENCRYPTED PRIVATE KEY-----",
             "protégée par un mot de passe",
@@ -117,10 +117,10 @@ fn a_bad_key_is_explained() {
     // Lisible, mais pas la bonne : le résumé et la raison.
     bench.paste_over("Signature", keys::P256);
     assert!(bench.shows("Clé privée EC P-256"));
-    assert!(bench.shows("RS256 demande une clé RSA. Celle-ci est une clé EC P-256."));
+    assert!(bench.shows("RS256 nécessite une clé RSA. Celle-ci est une clé EC P-256."));
     bench.choose_algorithm("ES256");
     assert_eq!(bench.state(), Some(Signature::Valid));
-    assert!(!bench.shows("demande une clé"));
+    assert!(!bench.shows("nécessite une clé"));
 
     // RG-87 : un avertissement, sans bloquer.
     bench.choose_algorithm("RS256");
@@ -143,12 +143,12 @@ fn a_public_key_asks_for_the_private_one() {
     assert!(bench.shows("Signature non vérifiée"));
     bench.paste("Signature", keys::P256_PUBLIC);
     assert!(bench.shows("Signature valide"));
-    assert!(!bench.shows("il faut la clé privée"));
+    assert!(!bench.shows("la clé privée est nécessaire"));
     assert_eq!(bench.tool().token.text(), token);
 
     bench.paste_over("Contenu", "{\"a\":2}");
     assert!(bench.shows("Signature périmée"));
-    assert!(bench.shows("il faut la clé privée"));
+    assert!(bench.shows("la clé privée est nécessaire"));
     assert!(bench.harness.query_by_label(SIGN).is_none());
     // RG-105 : la clé privée le signe aussitôt.
     bench.paste("Signature", keys::P256);

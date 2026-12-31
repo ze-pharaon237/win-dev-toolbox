@@ -58,10 +58,7 @@ fn a_date_shows_the_local_time_and_the_gap() {
         french.date_value(DateValue::Milliseconds(at), at),
         format!("En millisecondes : {date}")
     );
-    assert_eq!(
-        french.date_value(DateValue::Invalid, at),
-        "Pas une date valable"
-    );
+    assert_eq!(french.date_value(DateValue::Invalid, at), "Date non valide");
     let english = Texts::of(Language::English);
     let expired = Validity::Expired { since: at };
     assert_eq!(english.validity(expired, at + 7200), "Expired 2 h ago");

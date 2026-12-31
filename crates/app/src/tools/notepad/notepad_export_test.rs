@@ -81,7 +81,7 @@ fn a_failed_export_leaves_nothing() {
     bench.answer_with(Some(blocked.join("sortie.md")));
     bench.shortcut(ALT, 'S');
     bench.finish_export();
-    let failed = "La note n'a pas pu être exportée. Vérifie l'espace libre et les droits du dossier choisi, puis recommence.";
+    let failed = "La note n'a pas pu être exportée. Vérifier l'espace libre et les droits du dossier choisi, puis réessayer.";
     assert!(bench.has(failed));
     let left = fs::read_dir(folder.path()).expect("a folder").count();
     assert_eq!(left, 1);

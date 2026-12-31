@@ -349,7 +349,7 @@ fn everything_is_found_after_a_restart() {
     assert!(bench.tool().header.is_locked());
     assert!(!bench.shows("ne s'est pas fermée normalement"));
 
-    // « Ne pas garder » : plus rien, même dans l'index.
+    // « Ne pas conserver » : plus rien, même dans l'index.
     assert!(bench.close(Some(DISCARD)));
     assert!(!is_on_disk(&folder, &token(3)));
     assert!(!is_on_disk(&folder, "HS256"));
@@ -375,7 +375,8 @@ fn a_killed_app_loses_nothing() {
         let mut bench = Bench::in_folder(&folder);
         bench.settle();
         assert_eq!(bench.tool().token.text(), token(1), "{on_close:?}");
-        let restored = "L'appli ne s'est pas fermée normalement. La dernière session est rouverte.";
+        let restored =
+            "L'application ne s'est pas fermée normalement. La dernière session est rouverte.";
         let message = bench.title(restored).center().y;
         let cross = bench.harness.get_by_label("Masquer ce message").rect();
         assert!(
@@ -486,7 +487,7 @@ fn the_question_is_only_asked_when_needed() {
     bench.harness.state_mut().settings.on_close = OnClose::Ask;
     bench.choose_for("Token 1", "Épingler");
     assert!(!bench.closing().asks);
-    // Épinglée, elle est gardée même avec « Ne pas garder ».
+    // Épinglée, elle est gardée même avec « Ne pas conserver ».
     assert!(bench.close(Some(DISCARD)));
     let bench = Bench::in_folder(&folder);
     assert_eq!(bench.tool().token.text(), token(1));
@@ -623,7 +624,7 @@ fn settings_are_saved_and_read_again() {
     let tool = JwtTool::new(Arc::clone(&logger), app_folder.writable_root());
     let mut harness = Bench::show_settings(tool);
     assert!(harness.state_mut().changed_settings().is_none());
-    for name in ["Garder", "Non", "500 ms"] {
+    for name in ["Conserver", "Non", "500 ms"] {
         harness.get_by_label(name).click();
         harness.run();
     }
@@ -696,7 +697,7 @@ fn everything_fits_at_minimum_size() {
             let [_, _, header, content] = areas;
             assert_eq!(content.top(), header.top(), "{is_open} {text}");
             // RG-168 : les boutons ne couvrent pas le titre.
-            let original = "Original : reprendre le token collé, sans mes modifications";
+            let original = "Original : revenir au token collé, sans les modifications";
             let original = bench.harness.get_by_label(original).rect();
             assert!(bench.title("Token").right() <= original.left(), "{is_open}");
             let count = bench.tool().old_tokens.iter().len();

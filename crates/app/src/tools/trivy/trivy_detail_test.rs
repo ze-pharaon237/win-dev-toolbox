@@ -431,7 +431,7 @@ fn an_export_can_be_abandoned() {
         .get_by_role_and_label(checkbox, "Vulnérabilité");
     id.click();
     bench.harness.run_steps(2);
-    assert!(bench.has("Coche au moins une colonne"));
+    assert!(bench.has("Cocher au moins une colonne"));
     bench.click("Exporter…");
     assert!(bench.tool().question.is_some() && bench.tool().exporting.is_none());
 }

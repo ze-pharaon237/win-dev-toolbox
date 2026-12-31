@@ -66,7 +66,7 @@ pub struct Request {
 pub struct OldBase {
     pub base: Base,
     pub updated_at: DateTime<Utc>,
-    /// Faux si le réglage est « À la main » (RG-290).
+    /// Faux si le réglage est « Manuelle » (RG-290).
     pub has_failed: bool,
 }
 

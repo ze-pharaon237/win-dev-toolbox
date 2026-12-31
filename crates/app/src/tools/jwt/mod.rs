@@ -426,7 +426,7 @@ impl Tool for JwtTool {
             None => self.keeps_all(),
         };
         if !self.was_shown {
-            // RG-162 : seul « Ne pas garder » agit sans que l'outil ait été affiché.
+            // RG-162 : seul « Ne pas conserver » agit sans que l'outil ait été affiché.
             let discards = self.settings.on_close == OnClose::Discard;
             // Les réglages ont pu ouvrir la session : elle est à refermer proprement.
             if !discards && !self.session.is_open() {

@@ -1,4 +1,4 @@
-//! « Chercher partout », dans le panneau : par nom, puis par contenu (F-73, RG-360, RG-365, RG-427).
+//! « Rechercher partout », dans le panneau : par nom, puis par contenu (F-73, RG-360, RG-365, RG-427).
 
 use std::collections::BTreeMap;
 

@@ -54,7 +54,7 @@ pub enum DiskEnd {
         modes: [Protection; 2],
         result: Result<Option<i64>, Failure>,
     },
-    /// RG-358, « Prendre le fichier », puis « Garder ma version ».
+    /// RG-358, « Utiliser le fichier », puis « Conserver la version affichée ».
     Taken(NoteId, Box<Result<Stored, ReadProblem>>),
     KeptMine {
         id: NoteId,

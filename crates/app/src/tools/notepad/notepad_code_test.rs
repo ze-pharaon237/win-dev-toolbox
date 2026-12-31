@@ -259,7 +259,7 @@ fn a_json_block_has_a_format_button() {
     let mut bench = Bench::of("```json\n[1,]\n```\n");
     bench.click("Formater");
     assert_eq!(bench.body(), "```json\n[1,]\n```\n");
-    assert!(bench.has("JSON incorrect à la ligne 1 : rien n'a changé"));
+    assert!(bench.has("JSON incorrect à la ligne 1 : aucune modification"));
     assert!(bench.has(icons::X_CIRCLE) && !bench.has(icons::CHECK));
     assert!(!Bench::of("```java\n[1]\n```\n").has("Formater"));
 }

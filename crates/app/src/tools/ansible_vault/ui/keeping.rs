@@ -90,7 +90,7 @@ impl VaultTool {
                 OnClose::Discard
             };
         }
-        // RG-162 : jamais affiché, le contenu gardé reste, sauf avec « Ne pas garder ».
+        // RG-162 : jamais affiché, le contenu gardé reste, sauf avec « Ne pas conserver ».
         if !self.was_shown {
             return match self.settings.on_close {
                 OnClose::Discard => self.kept.remove(),

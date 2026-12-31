@@ -205,7 +205,7 @@ fn long_settings_are_grouped_in_blocks() {
         (
             "Écriture",
             &[
-                "Mettre en forme en tapant",
+                "Mettre en forme pendant la saisie",
                 "Lignes affichées d'un bloc de code",
             ],
         ),
@@ -221,12 +221,12 @@ fn long_settings_are_grouped_in_blocks() {
             &[
                 "Taille maximale d'une note",
                 "Taille des onglets ouverts",
-                "Garder en mémoire les notes non enregistrées",
+                "Conserver en mémoire les notes non enregistrées",
             ],
         ),
         (
             "Corbeille et dossier",
-            &["Garder les notes supprimées", "Dossier des notes"],
+            &["Conserver les notes supprimées", "Dossier des notes"],
         ),
     ];
     for (section, blocks) in [("Trivy", trivy), ("Bloc-notes", notepad)] {

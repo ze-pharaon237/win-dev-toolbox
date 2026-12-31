@@ -157,7 +157,7 @@ fn a_refusal_for_a_closed_note_is_told() {
     assert!(!bench.protection(1));
 }
 
-// RG-530 : « Chercher partout » lit aussi une note chiffrée et fermée.
+// RG-530 : « Rechercher partout » lit aussi une note chiffrée et fermée.
 #[test]
 fn an_encrypted_note_is_searched() {
     let folder = TestFolder::new();

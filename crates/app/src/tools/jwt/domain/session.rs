@@ -145,7 +145,7 @@ impl Session {
         });
     }
 
-    /// Lit la liste des pages. `keeps_all` : RG-131, avec « Garder », tout va dans `session/`.
+    /// Lit la liste des pages. `keeps_all` : RG-131, avec « Conserver », tout va dans `session/`.
     pub fn open(&mut self, worker: &mut Calculator, keeps_all: bool) {
         if self.state != State::Closed {
             return;
@@ -510,7 +510,7 @@ impl Session {
         }
     }
 
-    /// RG-131 : le réglage vient de passer à « Garder ».
+    /// RG-131 : le réglage vient de passer à « Conserver ».
     pub fn keep_all(&mut self, worker: &mut Calculator) {
         let mut list = self.list.clone();
         self.run(worker, move |files, reply| {

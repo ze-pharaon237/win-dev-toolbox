@@ -268,7 +268,7 @@ fn big_json(size: usize) -> String {
 #[test]
 fn a_pasted_token_is_read_without_a_button() {
     let mut bench = Bench::new();
-    assert!(bench.shows("Colle un token, ou un JSON dans Contenu."));
+    assert!(bench.shows("Coller un token, ou un JSON dans Contenu."));
     let token = token_with(r#"{"sub":"test"}"#);
     let (start, end) = token.split_at(20);
     let pasted = format!("Bearer {start}\r\n  {end}\n");
@@ -307,11 +307,11 @@ fn a_date_bubble_is_never_part_of_the_text() {
     for state in ["Sans expiration", "En cours", "Expiré"] {
         assert!(!bench.shows(state), "{state}");
     }
-    assert!(!bench.shows("Pas une date valable"));
+    assert!(!bench.shows("Date non valide"));
     let line = bench.area("Contenu").left_top() + vec2(60.0, 26.0);
     bench.harness.hover_at(line);
     bench.harness.run();
-    assert!(bench.shows("Pas une date valable"));
+    assert!(bench.shows("Date non valide"));
 }
 
 // fix-0002 : la bulle d'une ligne ne passe pas sur le texte de celle du dessus.
@@ -445,14 +445,14 @@ fn an_edited_json_puts_the_token_out_of_date() {
     bench.harness.event(Input::Text("{\n  \"a\": x".to_owned()));
     bench.settle();
     assert!(bench.shows("JSON incorrect, ligne 2, colonne 8."));
-    assert!(bench.shows("Token pas à jour"));
+    assert!(bench.shows("Token non à jour"));
     assert_eq!(bench.copy("Copier : Token"), None);
     // Le token lui-même n'a pas bougé.
     assert_eq!(bench.tool().token.text(), token);
 
     // Revenu au même contenu, quelle que soit sa mise en forme : à jour (RG-109).
     bench.paste_over("Contenu", "{ \"a\" : 1 }");
-    assert!(!bench.shows("Token pas à jour"));
+    assert!(!bench.shows("Token non à jour"));
     assert_eq!(bench.copy("Copier : Token"), Some(token));
 }
 
@@ -655,7 +655,7 @@ fn a_large_text_is_read_only_until_i_unlock_it() {
         length(bench) - before
     };
     for name in ["Contenu", "Token"] {
-        assert!(bench.shows("peut ralentir l'appli"));
+        assert!(bench.shows("peut ralentir l'application"));
         assert_eq!(type_a_letter(&mut bench, name), 0, "{name}");
         bench.click(&format!("{LOCKED} : {name}"));
         assert_eq!(type_a_letter(&mut bench, name), 1, "{name}");
@@ -831,9 +831,9 @@ fn clearing_the_page_leaves_nothing() {
     bench.paste("En-tête", "{\"alg\":\"none\"}");
     bench.click("Effacer la page");
     assert!(bench.tool().is_empty());
-    assert!(bench.shows("Colle un token, ou un JSON dans Contenu."));
+    assert!(bench.shows("Coller un token, ou un JSON dans Contenu."));
     assert!(!bench.shows("Signature non vérifiée"));
-    assert!(!bench.shows("Token pas à jour"));
+    assert!(!bench.shows("Token non à jour"));
     for name in ["Token", "En-tête", "Contenu"] {
         bench.focus(name);
         bench
@@ -1073,9 +1073,9 @@ fn a_crash_is_shown_and_can_be_retried() {
     );
     let mut bench = Bench::with(worker, &AppFolder::new(None));
     bench.paste("Token", &token_with(r#"{"a":1}"#));
-    assert!(bench.shows("Une erreur imprévue a arrêté le calcul."));
+    assert!(bench.shows("Une erreur inattendue a interrompu le calcul."));
     bench.click("Mettre à jour");
-    assert!(!bench.shows("Une erreur imprévue"));
+    assert!(!bench.shows("Une erreur inattendue"));
     assert!(bench.tool().content.text().contains("\"a\": 1"));
 }
 

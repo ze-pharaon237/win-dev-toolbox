@@ -198,13 +198,13 @@ fn a_failed_download_is_explained() {
     bench.click_nth(UPDATE, 0);
     bench.click(DOWNLOAD);
     bench.wait_for_end();
-    assert!(bench.has("Vérifie le réseau") && bench.has("L'ancienne base reste utilisable."));
+    assert!(bench.has("Vérifier le réseau") && bench.has("L'ancienne base reste utilisable."));
     let title = "Trivy : échec du téléchargement";
     let expected = announced(Outcome::Error, title, "Base de vulnérabilités");
     assert_eq!(bench.take_news(), [expected]);
     // Dans l'outil aussi : c'est là que mène la notification.
     bench.show_tool();
-    assert!(bench.has("Vérifie le réseau"));
+    assert!(bench.has("Vérifier le réseau"));
 
     bench.fake.uninstall(Base::Vulnerabilities);
     bench.fake.answer("db.err", INSTALL_FAILED);
@@ -436,7 +436,7 @@ fn a_lack_of_space_is_shown_when_i_come_back() {
     bench.wait_for_end();
     assert_eq!(bench.fake.steps(), ["db"]);
     bench.show_tool();
-    assert!(bench.has("Sert à reconnaître les bibliothèques"));
+    assert!(bench.has("Identifie les bibliothèques"));
 }
 
 // Les deux langues, à la largeur de la page Réglages : rien ne sort de la page.

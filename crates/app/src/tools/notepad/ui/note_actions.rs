@@ -33,7 +33,7 @@ pub enum NoteAction {
     /// RG-453
     Drop(Vec<PathBuf>),
     Show(NoteId),
-    /// RG-427 : trouvée par « Chercher partout ».
+    /// RG-427 : trouvée par « Rechercher partout ».
     ShowFound(NoteId),
     Export(NoteId),
     CloseTab(NoteId),

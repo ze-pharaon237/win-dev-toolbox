@@ -143,7 +143,7 @@ fn copying_while_typing_gives_the_new_token() {
     bench.paste("Signature", SECRET);
     for (name, prefix) in [
         ("Copier : Token", ""),
-        ("Copier avec « Bearer » devant", "Bearer "),
+        ("Copier avec le préfixe « Bearer »", "Bearer "),
     ] {
         let content = format!("{{\"a\":\"{name}\"}}");
         bench.type_over("Contenu", &content);
@@ -198,7 +198,7 @@ fn copying_an_invalid_json_gives_nothing() {
         }));
     }
     assert_eq!(copied, None);
-    assert!(bench.shows("Token pas à jour"));
+    assert!(bench.shows("Token non à jour"));
 }
 
 // RG-89, RG-104, RG-168 : chaque élément suit les autres, et l'original revient à l'octet près.
@@ -226,7 +226,7 @@ fn elements_follow_each_other_and_the_original_comes_back() {
     assert_eq!(bench.tool().content.text(), "{\n  \"b\": 3\n}");
 
     assert_eq!(bench.tool().original.as_deref(), Some(pasted.as_str()));
-    bench.click("Original : reprendre le token collé, sans mes modifications");
+    bench.click("Original : revenir au token collé, sans les modifications");
     assert_eq!(bench.token(), pasted);
     assert_eq!(bench.tool().content.text(), "{\n  \"a\": 1\n}");
     assert!(bench.shows("Signature non vérifiée"));
@@ -400,8 +400,8 @@ fn a_bad_secret_is_explained() {
     bench.paste("Contenu", "{}");
     bench.paste("Signature", " court");
     assert!(bench.shows("Secret court : 6 octets."));
-    assert!(bench.shows("La norme demande 32 octets"));
-    assert!(bench.shows("L'espace au début ou à la fin est gardé"));
+    assert!(bench.shows("La norme exige 32 octets"));
+    assert!(bench.shows("L'espace au début ou à la fin est conservé"));
     // RG-87 : c'est un avertissement, le token est signé.
     assert!(bench.shows("Signature valide"));
 
@@ -413,7 +413,7 @@ fn a_bad_secret_is_explained() {
     assert!(bench.shows("Signature valide"));
 
     bench.paste_over("Signature", "-----BEGIN PUBLIC KEY-----\nZmF1c3Nl");
-    assert!(bench.shows("C'est une clé ou un certificat"));
+    assert!(bench.shows("Ce texte est une clé ou un certificat"));
     assert!(bench.shows("Vérification impossible"));
 }
 
@@ -448,7 +448,7 @@ fn bearer_is_added_once() {
     let token = token_with("{}");
     for pasted in [token.clone(), format!("bearer {token}")] {
         bench.paste_over("Token", &pasted);
-        let copied = bench.copy("Copier avec « Bearer » devant");
+        let copied = bench.copy("Copier avec le préfixe « Bearer »");
         assert_eq!(copied, Some(format!("Bearer {token}")));
     }
 }

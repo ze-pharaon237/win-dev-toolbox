@@ -18,7 +18,7 @@ use crate::{
     tools::{self, Closing, InvalidSettings},
 };
 
-const TITLE: &str = "Garder ce contenu pour la prochaine fois ?";
+const TITLE: &str = "Conserver ce contenu pour la prochaine ouverture ?";
 
 /// Ce que le test règle, et ce que l'appli a demandé.
 #[derive(Default)]
@@ -162,7 +162,7 @@ fn an_empty_app_closes_at_once() {
 // RG-102, RG-103 : les réponses arrivent à l'outil, et la fenêtre se ferme ensuite.
 #[test]
 fn my_answer_reaches_the_tools() {
-    for (label, keeps) in [("Garder", true), ("Ne pas garder", false)] {
+    for (label, keeps) in [("Conserver", true), ("Ne pas conserver", false)] {
         for is_remembered in [false, true] {
             let folder = TestFolder::new();
             let mut bench = Bench::new(&folder, asking());
@@ -225,7 +225,7 @@ fn a_loss_is_announced_in_the_same_window() {
         bench.harness.get_by_label("Une clé sera perdue.");
         assert_eq!(bench.is_asking(), asks);
         if asks {
-            assert!(bench.answer("Garder"));
+            assert!(bench.answer("Conserver"));
         } else {
             // La barre de titre a aussi un bouton « Fermer », dessiné avant.
             let buttons = bench.harness.get_all_by_label("Fermer");
@@ -247,10 +247,12 @@ fn the_app_stays_open_when_saving_fails() {
         for _ in 0..2 {
             assert!(!bench.ask_to_close());
             if asks {
-                assert!(!bench.answer("Garder"));
+                assert!(!bench.answer("Conserver"));
             }
             bench.harness.run();
-            bench.harness.get_by_label_contains("L'appli reste ouverte");
+            bench
+                .harness
+                .get_by_label_contains("L'application reste ouverte");
         }
         bench.script.borrow_mut().is_stuck = false;
         assert_eq!(bench.ask_to_close(), !asks);
@@ -274,7 +276,7 @@ fn an_update_asks_the_same_question() {
     let folder = TestFolder::new();
     let mut bench = Bench::new(&folder, asking());
     open_section(&mut bench.harness, "Mises à jour");
-    click(&mut bench.harness, "Chercher maintenant");
+    click(&mut bench.harness, "Rechercher maintenant");
     let is_available = |app: &App| matches!(app.updates.state(), State::Available(_));
     wait_for(&mut bench, is_available);
     bench.harness.run();
@@ -285,7 +287,7 @@ fn an_update_asks_the_same_question() {
         assert!(bench.is_asking());
         assert_eq!(bench.installs(), 0);
         if is_accepted {
-            assert!(bench.answer("Garder"));
+            assert!(bench.answer("Conserver"));
         } else {
             assert!(!bench.answer("Annuler"));
             assert!(is_available(bench.harness.state()));
@@ -358,7 +360,7 @@ fn the_jwt_tool_asks_and_keeps_its_pages() {
     assert!(!bench.ask_to_close());
     bench.harness.get_by_label("Contenu non épinglé dans : JWT");
     click(&mut bench.harness, "Ne plus demander");
-    assert!(bench.answer("Garder"));
+    assert!(bench.answer("Conserver"));
     let settings = fs::read_to_string(folder.path().join(SETTINGS_FILE)).expect("settings");
     assert!(settings.contains("on_close = \"keep\""), "{settings}");
     assert!(!settings.contains("fake.token"));
@@ -435,7 +437,7 @@ fn unsaved_notes_are_asked_about_first() {
             assert_eq!(bench.is_asking(), asks);
             if asks {
                 assert!(bench.script.borrow().answers.is_empty());
-                assert!(bench.answer("Garder"));
+                assert!(bench.answer("Conserver"));
             }
             assert_eq!(bench.script.borrow().answers.len(), 1);
         }

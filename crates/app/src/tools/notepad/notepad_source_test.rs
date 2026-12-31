@@ -12,7 +12,7 @@ use super::{
     *,
 };
 
-const SHOW: &str = "Voir le code source";
+const SHOW: &str = "Afficher le code source";
 const LEAVE: &str = "Revenir à la mise en forme";
 const ALT: Modifiers = Modifiers::ALT;
 
@@ -83,7 +83,7 @@ impl Bench {
 #[test]
 fn the_button_shows_the_source_and_back() {
     let mut bench = Bench::of("un **mot**\n- [ ] <c:red>a</c>\n");
-    let (button, search) = (bench.rect(SHOW), bench.rect("Chercher dans la note"));
+    let (button, search) = (bench.rect(SHOW), bench.rect("Rechercher dans la note"));
     assert!(button.right() <= search.left() && button.center().y == search.center().y);
     let grey = ["Gras", "Tâche", "Lien", "Aujourd'hui", "Taille : Normal"];
     assert!(!grey.iter().any(|name| bench.is_grey(name)));
@@ -94,7 +94,7 @@ fn the_button_shows_the_source_and_back() {
     for name in grey {
         assert!(bench.is_grey(name), "{name}");
     }
-    assert!(!bench.is_grey("Chercher dans la note") && !bench.is_grey("Exporter"));
+    assert!(!bench.is_grey("Rechercher dans la note") && !bench.is_grey("Exporter"));
     // Un bouton grisé n'a pas de raccourci, et taper du Markdown ne met rien en forme.
     bench.shortcut(ALT, 'T');
     bench.type_text("*a* ");

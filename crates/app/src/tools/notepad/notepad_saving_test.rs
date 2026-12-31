@@ -158,7 +158,7 @@ fn a_read_only_folder_is_announced() {
     let mut bench = Bench::new("");
     assert_eq!(bench.close(), (None, true));
     bench.type_text("a");
-    let reason = "Non enregistré : le dossier de l'appli n'est pas modifiable";
+    let reason = "Non enregistré : le dossier de l'application n'est pas modifiable";
     let label = format!("{} {reason}", icons::X_CIRCLE);
     bench.harness.get_by_label(&label);
     assert!(bench.close().0.is_some());
@@ -182,16 +182,18 @@ fn with_two_versions(folder: &TestFolder) -> Bench {
     bench
 }
 
-// RG-358, « Garder ma version » : les deux restent.
+// RG-358, « Conserver la version affichée » : les deux restent.
 #[test]
 fn my_version_can_be_kept_beside_the_other() {
     let folder = TestFolder::new();
     let mut bench = with_two_versions(&folder);
-    bench.click("Garder ma version");
+    bench.click("Conserver la version affichée");
     bench.wait_for_disk();
     assert!(file(&folder, 1).ends_with("\nla mienne !\n"));
     assert!(file(&folder, 2).ends_with("\ncelle d'ailleurs\n"));
-    let question = bench.harness.query_by_label("Garder ma version");
+    let question = bench
+        .harness
+        .query_by_label("Conserver la version affichée");
     assert!(question.is_none());
     // Et la suite s'enregistre normalement.
     bench.type_text("?");
@@ -199,13 +201,13 @@ fn my_version_can_be_kept_beside_the_other() {
     assert!(file(&folder, 1).ends_with("\nla mienne !?\n"));
 }
 
-// RG-358, « Prendre le fichier ».
+// RG-358, « Utiliser le fichier ».
 #[test]
 fn the_other_version_can_be_taken() {
     let folder = TestFolder::new();
     let mut bench = with_two_versions(&folder);
     assert!(bench.close().0.is_some());
-    bench.click("Prendre le fichier");
+    bench.click("Utiliser le fichier");
     bench.wait(|tool| tool.losses().is_empty());
     bench.harness.run_steps(2);
     assert_eq!(bench.text(), "celle d'ailleurs");

@@ -64,7 +64,7 @@ fn other_drops_are_refused() {
     let mut bench = reopen(&folder);
     let wrong = "Seuls les fichiers .md, .markdown et .txt s'ouvrent dans le bloc-notes.";
     for (files, message) in [
-        (vec![&*good, &*image], "Dépose un seul fichier à la fois."),
+        (vec![&*good, &*image], "Déposer un seul fichier à la fois."),
         (vec![&*image], wrong),
         (vec![elsewhere.path()], wrong),
     ] {
@@ -78,11 +78,9 @@ fn other_drops_are_refused() {
     // RG-41 : rien ne pourrait être gardé.
     let mut bench = Bench::new("");
     bench.drop_files(&[&good]);
-    assert!(
-        bench.has(
-            "Ce fichier ne peut pas être ouvert : le dossier de l'appli n'est pas modifiable."
-        )
-    );
+    assert!(bench.has(
+        "Ce fichier ne peut pas être ouvert : le dossier de l'application n'est pas modifiable."
+    ));
 }
 
 // RG-455 : le cadre, tant que le fichier est tenu. Ni cadre ni dépôt devant une question.
@@ -96,7 +94,7 @@ fn a_held_file_shows_where_to_drop_it() {
         bench.harness.input_mut().hovered_files = held.into_iter().collect();
         // egui mesure le cadre avant de le montrer.
         bench.harness.run_steps(2);
-        bench.has("Dépose le fichier ici")
+        bench.has("Déposer le fichier ici")
     };
     assert!(hold(&mut bench, true));
     assert!(!hold(&mut bench, false));

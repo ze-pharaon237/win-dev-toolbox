@@ -68,7 +68,7 @@ fn a_text_and_a_password_give_a_vault() {
         bench.harness.step();
     }
     assert_eq!(bench.runs.load(Ordering::Relaxed), before);
-    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Non à jour"));
     bench.settle();
     assert_eq!(bench.runs.load(Ordering::Relaxed), before + 1);
     assert!(bench.is_encrypted());
@@ -200,7 +200,7 @@ fn a_vault_in_the_clear_text_can_be_moved() {
     bench.paste("Mot de passe", PASSWORD);
     bench.paste("Clair", NAMED);
     assert_eq!(bench.encrypted(), "");
-    assert!(bench.shows("Ce texte est déjà un vault") && bench.shows("Pas à jour"));
+    assert!(bench.shows("Ce texte est déjà un vault") && bench.shows("Non à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
     bench.click("Déplacer dans « Chiffré »");
     bench.settle();
@@ -224,7 +224,7 @@ fn the_form_and_the_name_can_change() {
 
     bench.type_over("Nom", "a b");
     bench.settle();
-    assert!(bench.shows("Nom : lettres sans accent") && bench.shows("Pas à jour"));
+    assert!(bench.shows("Nom : lettres sans accent") && bench.shows("Non à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
     bench.click(VALUE_FORM);
     bench.settle();
@@ -258,7 +258,7 @@ fn the_label_is_the_one_written_in_the_vault() {
     );
 
     bench.paste_over("Chiffré", &with_label(FILE, "é"));
-    assert!(bench.shows("Vault ID : lettres sans accent") && bench.shows("Pas à jour"));
+    assert!(bench.shows("Vault ID : lettres sans accent") && bench.shows("Non à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
     bench.paste_over("Chiffré", FILE);
     assert!(!bench.shows("Vault ID"));
@@ -339,7 +339,7 @@ fn a_clear_text_has_a_limit() {
     assert_eq!(bench.clear().len(), CLEAR_LIMIT);
 }
 
-// RG-146, RG-183 : un chiffrement annulé oublie la copie demandée, et « Recommencer » le refait.
+// RG-146, RG-183 : un chiffrement annulé oublie la copie demandée, et « Réessayer » le refait.
 #[test]
 fn a_cancelled_encryption_copies_nothing() {
     let is_slow = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -362,7 +362,7 @@ fn a_cancelled_encryption_copies_nothing() {
         bench.click("Annuler");
         bench.click(COPY);
         is_slow.store(false, Ordering::Relaxed);
-        bench.click("Recommencer");
+        bench.click("Réessayer");
         bench.settle();
     });
     assert_eq!(copies, Vec::<String>::new());
