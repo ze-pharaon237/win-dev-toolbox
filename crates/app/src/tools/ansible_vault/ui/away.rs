@@ -4,9 +4,7 @@ use std::sync::Arc;
 
 use eframe::egui::Context;
 
-use super::{
-    clear_block, clear_yaml, encrypted_block, form_rows, keeping::Leftover, vault_id_field,
-};
+use super::{clear_block, clear_yaml, encrypted_block, keeping::Leftover, name_row};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
@@ -112,8 +110,8 @@ impl VaultTool {
         PageContent {
             encrypted: take(&mut self.encrypted, encrypted_block::id()),
             clear: take(&mut self.clear, clear_block::id()),
-            label: take(&mut self.label, vault_id_field::id()),
-            name: take(&mut self.name, form_rows::name_id()),
+            label: std::mem::take(&mut self.label),
+            name: take(&mut self.name, name_row::id()),
             known: std::mem::take(&mut self.known),
             saved: self.saved.take(),
             list: self.list.take(),
@@ -123,7 +121,7 @@ impl VaultTool {
     fn put_content(&mut self, content: PageContent, locks: [Option<bool>; 2]) {
         self.encrypted.set(content.encrypted);
         self.clear.set(content.clear);
-        self.label.set(content.label);
+        self.label = content.label;
         self.name.set(content.name);
         self.encrypted.set_lock(locks[0]);
         self.clear.set_lock(locks[1]);

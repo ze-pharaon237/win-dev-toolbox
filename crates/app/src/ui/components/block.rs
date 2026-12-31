@@ -7,7 +7,7 @@ use eframe::egui::{
 use crate::ui::style;
 
 /// Entre le bord de la carte et son contenu.
-const PADDING: f32 = 10.0;
+pub const PADDING: f32 = 10.0;
 /// RG-498 : des boutons étroits, pour tenir à côté du titre dans la carte la moins large.
 const BUTTON_PADDING: f32 = 5.0;
 const BUTTON_GAP: f32 = 4.0;
@@ -61,7 +61,12 @@ pub fn show(
                 .inner
             })
             .inner;
-        ui.add(Separator::default().horizontal().spacing(1.0).grow(PADDING));
+        separator(ui);
         body(ui, title);
     });
+}
+
+/// Un trait d'un bord à l'autre de la carte, entre deux parties d'un bloc (RG-497, RG-548).
+pub fn separator(ui: &mut Ui) {
+    ui.add(Separator::default().horizontal().spacing(1.0).grow(PADDING));
 }

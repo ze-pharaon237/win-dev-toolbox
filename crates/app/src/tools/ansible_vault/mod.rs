@@ -59,8 +59,10 @@ pub struct VaultTool {
     clear: TextField,
     /// RG-195 : masqué tant que je ne demande pas à le voir.
     is_password_shown: bool,
-    /// RG-193
-    label: TextField,
+    /// RG-549 : l'étiquette lue dans le vault. Elle se change dans « Chiffré ».
+    label: String,
+    /// RG-550 : la version de « Chiffré » déjà relue, et si Ansible ignore une de ses étiquettes.
+    ignored_label: (u64, bool),
     /// RG-192
     name: TextField,
     form: Form,
@@ -131,7 +133,8 @@ impl VaultTool {
             password: TextField::default(),
             clear: TextField::default(),
             is_password_shown: false,
-            label: TextField::default(),
+            label: String::new(),
+            ignored_label: (0, false),
             name: TextField::default(),
             form: Form::default(),
             is_crlf: false,

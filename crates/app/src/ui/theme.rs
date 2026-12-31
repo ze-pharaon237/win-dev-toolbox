@@ -41,6 +41,7 @@ struct Theme {
     code: Code,
     syntax: Syntax,
     token: Token,
+    vault: Vault,
 }
 
 /// RG-331 : les couleurs d'un texte mis en forme.
@@ -114,6 +115,15 @@ pub struct Token {
     pub content: Color32,
     #[serde(deserialize_with = "hex_color")]
     pub signature: Color32,
+}
+
+/// RG-541 : un vault dans un YAML.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vault {
+    /// Sa première ligne, `$ANSIBLE_VAULT;…`.
+    #[serde(deserialize_with = "hex_color")]
+    pub header: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -231,6 +241,11 @@ pub fn syntax_color(visuals: &Visuals, token: CodeToken) -> Color32 {
 /// RG-504
 pub fn token(visuals: &Visuals) -> &'static Token {
     &shown(visuals).token
+}
+
+/// RG-541
+pub fn vault(visuals: &Visuals) -> &'static Vault {
+    &shown(visuals).vault
 }
 
 fn shown(visuals: &Visuals) -> &'static Theme {

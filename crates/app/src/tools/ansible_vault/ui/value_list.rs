@@ -10,7 +10,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icons;
 
-use super::actions::Action;
+use super::{actions::Action, vault_colors};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
@@ -25,6 +25,8 @@ use crate::{
 /// La part du nom dans la place partagée avec la valeur.
 const NAME_SHARE: f32 = 0.38;
 const GAP: f32 = 8.0;
+/// Le trait à gauche de la valeur ouverte.
+const MARK_WIDTH: f32 = 3.0;
 /// Au-delà, le début d'une valeur ne tiendrait pas à l'écran.
 const PREVIEW_LENGTH: usize = 200;
 
@@ -156,12 +158,15 @@ impl Row {
         }
         let visuals = ui.visuals();
         let radius = visuals.widgets.inactive.corner_radius;
-        if self.is_selected {
-            ui.painter()
-                .rect_filled(area, radius, visuals.selection.bg_fill);
-        } else if response.hovered() {
+        if self.is_selected || response.hovered() {
             let color = visuals.widgets.hovered.weak_bg_fill;
             ui.painter().rect_filled(area, radius, color);
+        }
+        if self.is_selected {
+            // RG-546 : pas de fond bleu, où les couleurs seraient illisibles.
+            let mark = Rect::from_min_size(area.min, vec2(MARK_WIDTH, area.height()));
+            ui.painter()
+                .rect_filled(mark, radius, visuals.selection.bg_fill);
         }
         if response.has_focus() {
             let stroke = visuals.widgets.active.bg_stroke;
@@ -191,7 +196,7 @@ impl Row {
                     ui,
                     width,
                     Layout::left_to_right(Align::Center),
-                    RichText::new(name),
+                    RichText::new(name).color(vault_colors::name(ui.visuals())),
                 );
                 show_value(ui, list, self.index, texts);
             });
@@ -238,7 +243,7 @@ fn preview(ui: &Ui, text: &str) -> LayoutJob {
     let line = text.lines().next().unwrap_or_default();
     let start: String = line.chars().take(PREVIEW_LENGTH).collect();
     let format = |style: TextStyle, color| TextFormat::simple(style.resolve(ui.style()), color);
-    let color = ui.visuals().text_color();
+    let color = vault_colors::value(ui.visuals());
     let mut job = LayoutJob::default();
     job.append(&start, 0.0, format(TextStyle::Monospace, color));
     if line.len() < text.len() {

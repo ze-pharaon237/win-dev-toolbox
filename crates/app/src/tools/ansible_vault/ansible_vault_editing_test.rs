@@ -68,7 +68,7 @@ fn a_text_and_a_password_give_a_vault() {
         bench.harness.step();
     }
     assert_eq!(bench.runs.load(Ordering::Relaxed), before);
-    assert!(bench.shows("Pas à jour"));
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
     bench.settle();
     assert_eq!(bench.runs.load(Ordering::Relaxed), before + 1);
     assert!(bench.is_encrypted());
@@ -185,7 +185,7 @@ fn a_final_line_break_is_noticed_in_a_value() {
     let mut bench = Bench::new();
     bench.open();
     assert!(!bench.shows(message));
-    bench.click("Valeur YAML");
+    bench.click(FILE_FORM);
     bench.settle();
     assert!(bench.shows(message));
     assert_eq!(read(bench.encrypted(), PASSWORD), FILE_TEXT);
@@ -216,7 +216,7 @@ fn the_form_and_the_name_can_change() {
     assert_eq!(bench.tool().form, Form::YamlValue);
     bench.open();
     assert_eq!(bench.tool().form, Form::File);
-    bench.click("Valeur YAML");
+    bench.click(FILE_FORM);
     bench.settle();
     bench.paste("Nom", "db");
     assert!(bench.encrypted().starts_with("db: !vault |\n          $"));
@@ -226,7 +226,7 @@ fn the_form_and_the_name_can_change() {
     bench.settle();
     assert!(bench.shows("Nom : lettres sans accent") && bench.shows("Pas à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
-    bench.click("Vault brut");
+    bench.click(VALUE_FORM);
     bench.settle();
     assert_eq!(bench.encrypted(), FILE);
     assert!(!bench.shows("Nom : lettres sans accent") && bench.shows("Déchiffré"));
@@ -239,22 +239,34 @@ fn the_form_and_the_name_can_change() {
     assert_eq!(bench.copy(), [quoted]);
 }
 
-// F-42, RG-193, RG-194 : seule la première ligne change, même si le vault est fermé.
+// F-42, RG-193, RG-194, RG-549 : l'étiquette se change dans « Chiffré », et reste quand le texte change.
 #[test]
-fn the_label_can_change() {
+fn the_label_is_the_one_written_in_the_vault() {
     let mut bench = Bench::new();
-    bench.paste("Chiffré", FILE);
-    bench.paste("Vault ID", "prod");
-    let labelled = FILE.replace(";1.1;AES256", ";1.2;AES256;prod");
-    assert_eq!(bench.encrypted(), labelled);
-    assert_eq!(bench.copy(), [&*labelled]);
-    bench.type_over("Vault ID", "a;b");
-    bench.settle();
-    assert!(bench.shows("Vault ID : lettres sans accent"));
-    assert_eq!(bench.copy(), Vec::<String>::new());
+    bench.open();
+    assert!(!bench.shows("Vault ID"));
+    let labelled = with_label(FILE, "prod");
     bench.paste_over("Chiffré", &labelled);
-    assert_eq!(bench.tool().label.text(), "prod");
-    assert!(!bench.shows("Vault ID : lettres sans accent"));
+    assert!(bench.shows("Vault ID : prod"));
+    assert_eq!(bench.copy(), [&*labelled]);
+    bench.type_over("Clair", "autre");
+    bench.settle();
+    assert!(
+        bench
+            .encrypted()
+            .starts_with("$ANSIBLE_VAULT;1.2;AES256;prod\n")
+    );
+
+    bench.paste_over("Chiffré", &with_label(FILE, "é"));
+    assert!(bench.shows("Vault ID : lettres sans accent") && bench.shows("Pas à jour"));
+    assert_eq!(bench.copy(), Vec::<String>::new());
+    bench.paste_over("Chiffré", FILE);
+    assert!(!bench.shows("Vault ID"));
+    // Un vault créé ici n'en a pas.
+    bench.click("Effacer");
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste("Clair", "faux");
+    assert!(bench.encrypted().contains("$ANSIBLE_VAULT;1.1;AES256\n"));
 }
 
 // RG-199 : prévenu seulement si un texte ou un mot de passe modifié n'est pas copié.
@@ -280,7 +292,8 @@ fn closing_warns_about_an_uncopied_change() {
     bench.harness.run();
     assert!(!bench.warns());
     // L'étiquette n'est ni le texte ni le mot de passe.
-    bench.paste("Vault ID", "dev");
+    let labelled = with_label(bench.encrypted(), "dev");
+    bench.paste_over("Chiffré", &labelled);
     assert!(!bench.warns());
 
     bench.paste_over("Chiffré", FILE);
@@ -377,9 +390,9 @@ fn every_message_leaves_room_for_the_fields() {
         let mut bench = Bench::with(linked::run, &AppFolder::new(None), language);
         let texts = Texts::of(language);
         bench.paste(&texts.password, &format!(" {PASSWORD}"));
-        bench.paste(&texts.encrypted, &NAMED.replace('|', ">"));
+        let vault = with_label(&NAMED.replace('|', ">"), "é");
+        bench.paste(&texts.encrypted, &vault);
         bench.paste_over(&texts.clear_text, "valeur\n");
-        bench.paste(&texts.vault_id, "a;b");
         bench.paste_over(&texts.value_name, "a b");
         for message in [
             &texts.outer_space,
@@ -390,11 +403,9 @@ fn every_message_leaves_room_for_the_fields() {
             assert!(bench.shows(message), "{message}");
         }
         let window = Rect::from_min_size(Pos2::ZERO, vec2(852.0, 508.0));
-        for name in [&texts.vault_id, &texts.value_name] {
-            let area = bench.area(name);
-            assert!(window.contains_rect(area), "{name} {area:?}");
-            assert!(area.width() > 100.0, "{name} {area:?}");
-        }
+        let name = bench.area(&texts.value_name);
+        assert!(window.contains_rect(name), "{name:?}");
+        assert!(name.width() > 100.0, "{name:?}");
         // Un long vault défile : ce qui s'en voit s'arrête au message placé dessous.
         for (name, below) in [
             (&texts.encrypted, &texts.forbidden_name),

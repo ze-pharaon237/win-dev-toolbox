@@ -6,11 +6,17 @@ use eframe::egui::{Id, Rect, Ui};
 use super::{
     actions::Action,
     encrypted_block::{MEMORY_PER_BYTE, too_long_message},
+    vault_colors,
 };
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{clear_text::with_crlf, linked::State, reading::Problem, shape::Form},
+        domain::{
+            clear_text::{Structure, with_crlf},
+            linked::State,
+            reading::Problem,
+            shape::Form,
+        },
         texts::Texts,
     },
     ui::components::{
@@ -18,7 +24,7 @@ use crate::{
         block_buttons::{Clicks, lock_button},
         field_messages::{bottom_messages, large_warning},
         message, private_copy,
-        text_field::{Access, Options},
+        text_field::{Access, Colors, Options},
     },
 };
 
@@ -76,6 +82,7 @@ impl VaultTool {
                     },
                     is_bare: true,
                     has_numbers: true,
+                    colors: self.clear_colors(),
                     ..Options::new(
                         id(),
                         title,
@@ -97,6 +104,18 @@ impl VaultTool {
         if clicks.apply(ui, &mut self.clear, id()) {
             let text = self.with_line_ends(self.clear.text().to_owned());
             actions.push(Action::CopySecret(text));
+        }
+    }
+
+    /// RG-542, RG-546
+    fn clear_colors(&self) -> Colors<'static> {
+        if self.list.is_some() {
+            return vault_colors::CLEAR_VALUE;
+        }
+        match Structure::of(self.clear.text()) {
+            Structure::None => Colors::None,
+            Structure::Yaml => vault_colors::CLEAR_YAML,
+            Structure::Json => vault_colors::CLEAR_JSON,
         }
     }
 

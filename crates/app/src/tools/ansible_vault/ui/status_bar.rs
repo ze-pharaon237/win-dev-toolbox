@@ -1,43 +1,102 @@
-//! La première ligne : l'état du vault, et « Effacer » (RG-200, RG-201).
+//! La barre du haut : l'état du vault, « Effacer », puis un ou plusieurs mots de passe (RG-200, RG-201,
+//! RG-511).
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Layout, Ui, vec2};
 use egui_phosphor::regular as icons;
 
 use super::actions::Action;
 use crate::{
-    tools::ansible_vault::{VaultTool, domain::linked::State, texts::Texts},
+    tools::ansible_vault::{
+        VaultTool,
+        domain::{linked::State, pasted_text::has_ignored_label},
+        texts::Texts,
+    },
     ui::components::{
         card, icon_button,
         state_badge::{self, Tone},
+        text_field::line_height,
     },
 };
 
+/// RG-511 : à partir de cette largeur, l'état, le mot de passe et « Effacer » tiennent sur une ligne.
+const ONE_LINE_WIDTH: f32 = 1000.0;
+/// RG-550 : la place en plus pour l'avertissement.
+const WARNING_WIDTH: f32 = 220.0;
+/// Entre l'état et le mot de passe.
+const GAP: f32 = 16.0;
+
 impl VaultTool {
-    pub(super) fn show_status_bar(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        let line = |ui: &mut Ui| {
+    pub(super) fn show_status_bar(
+        &mut self,
+        ui: &mut Ui,
+        texts: &Texts,
+        actions: &mut Vec<Action>,
+    ) {
+        // Relu seulement quand « Chiffré » change : il peut être très gros.
+        let revision = self.encrypted.revision();
+        if self.ignored_label.0 != revision {
+            self.ignored_label = (revision, has_ignored_label(self.encrypted.text()));
+        }
+        // RG-500, RG-511
+        card::bar(ui, |ui| {
+            let has_several = self.label_passwords.len() > 1;
+            let warning = if self.ignored_label.1 {
+                WARNING_WIDTH
+            } else {
+                0.0
+            };
+            let is_one_line = !has_several && ui.available_width() >= ONE_LINE_WIDTH + warning;
+            self.show_first_line(ui, is_one_line, texts, actions);
+            if has_several {
+                self.show_label_passwords(ui, texts, actions);
+                return;
+            }
+            if !is_one_line {
+                ui.horizontal(|ui| self.show_password_row(ui, texts, actions));
+            }
+            self.show_password_messages(ui, texts);
+        });
+    }
+
+    fn show_first_line(
+        &mut self,
+        ui: &mut Ui,
+        has_fields: bool,
+        texts: &Texts,
+        actions: &mut Vec<Action>,
+    ) {
+        let height = if has_fields {
+            line_height(ui)
+        } else {
+            ui.spacing().interact_size.y
+        };
+        let size = vec2(ui.available_width(), height);
+        let left_to_right = Layout::left_to_right(Align::Center);
+        ui.allocate_ui_with_layout(size, left_to_right, |ui| {
             // Le bouton d'abord : l'état a la place qui reste.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 // Des espaces dans le mot de passe s'effacent aussi.
-                let has_text = [
-                    &self.encrypted,
-                    &self.password,
-                    &self.clear,
-                    &self.label,
-                    &self.name,
-                ]
-                .into_iter()
-                .chain(self.label_passwords.iter().map(|row| &row.field))
-                .any(|field| !field.text().is_empty());
+                let has_text = [&self.encrypted, &self.password, &self.clear, &self.name]
+                    .into_iter()
+                    .chain(self.label_passwords.iter().map(|row| &row.field))
+                    .any(|field| !field.text().is_empty());
                 if icon_button::show(ui, icons::ERASER, &texts.erase, None, has_text) {
                     actions.push(Action::Erase);
                 }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.with_layout(left_to_right, |ui| {
                     self.show_state(ui, texts);
+                    if self.ignored_label.1 && self.is_up_to_date() {
+                        let text = &texts.ignored_vault_id;
+                        state_badge::show(ui, Tone::Warning, icons::WARNING, text)
+                            .on_hover_text(&texts.ignored_vault_id_help);
+                    }
+                    if has_fields {
+                        ui.add_space(GAP);
+                        self.show_password_row(ui, texts, actions);
+                    }
                 });
             });
-        };
-        // RG-500
-        card::bar(ui, |ui| ui.horizontal(line));
+        });
     }
 
     /// RG-201 : en toutes lettres, avec une couleur et une icône.
@@ -51,8 +110,16 @@ impl VaultTool {
             ui.weak(&texts.empty_page);
             return;
         }
-        let out_of_date = (Tone::Warning, icons::HOURGLASS, &texts.out_of_date);
-        let (mut tone, icon, text) = if self.is_up_to_date() {
+        // RG-508 : il attend une correction, ou « Recommencer ».
+        let out_of_date = (Tone::Warning, icons::WARNING, &texts.out_of_date);
+        let (mut tone, icon, text) = if self.is_slow() {
+            (Tone::Pending, icons::HOURGLASS, &texts.computing)
+        } else if self.is_waiting() {
+            // RG-507 : rien à corriger, la saisie n'est pas finie ou le calcul arrive.
+            (Tone::Pending, icons::PENCIL_SIMPLE, &texts.typing)
+        } else if self.interruption.is_some() {
+            out_of_date
+        } else {
             match &self.state {
                 State::Nothing => return,
                 State::MissingPassword => (Tone::Neutral, icons::PASSWORD, &texts.missing_password),
@@ -65,8 +132,6 @@ impl VaultTool {
                 State::Encrypted => (Tone::Good, icons::LOCK, &texts.encrypted_state),
                 State::NewPassword => (Tone::Warning, icons::KEY, &texts.new_password),
             }
-        } else {
-            out_of_date
         };
         let list = self.list.as_ref().filter(|_| self.is_up_to_date());
         let Some(list) = list else {

@@ -51,3 +51,7 @@ kind = "#6fd3dc"
 header = "#ff9f5a"
 content = "#6fd3dc"
 signature = "#c4a5ff"
+
+# La première ligne d'un vault (RG-541).
+[vault]
+header = "#ff9f5a"

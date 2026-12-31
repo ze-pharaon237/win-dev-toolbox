@@ -93,7 +93,8 @@ Chaque élément affiché a son fichier, qui porte son nom. Tout est dans `crate
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/close_dialog.rs`, `dialog.rs` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages_panel.rs`, `page_row.rs`, `old_tokens_list.rs` |
-| Ansible Vault : état, mot de passe, vault ID, les deux blocs, puis « Vault brut », « Valeur YAML » et le nom | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs`, `vault_id_field.rs`, `encrypted_block.rs`, `clear_block.rs`, `form_rows.rs` |
+| Ansible Vault, barre du haut : état et « Effacer », puis mot de passe et vault ID | `tools/ansible_vault/ui/status_bar.rs`, `password_row.rs` |
+| Ansible Vault : les deux blocs, bouton « Vault brut » ou « Valeur YAML », nom, couleurs | `tools/ansible_vault/ui/encrypted_block.rs`, `clear_block.rs`, `form_button.rs`, `name_row.rs`, `vault_colors.rs` |
 | Ansible Vault, valeurs d'un YAML : liste, vue « YAML », mots de passe par vault ID | `tools/ansible_vault/ui/value_list.rs`, `clear_yaml.rs`, `label_passwords.rs` |
 | Trivy : choix du fichier, tag et date de la base, fichiers à cocher, scan en cours | `tools/trivy/ui/file_bar.rs`, `files_to_scan.rs`, `progress_block.rs` |
 | Trivy : liste des projets, une de ses lignes, résultat ouvert | `tools/trivy/ui/project_list.rs`, `scan_row.rs`, `result_block.rs` |

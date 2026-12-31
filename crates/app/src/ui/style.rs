@@ -8,9 +8,11 @@ use std::{
 
 use eframe::egui::{
     self, FontData, FontDefinitions, FontFamily, FontId, TextStyle,
-    epaint::text::{FallbackRequest, FontInsert},
+    epaint::text::{FallbackRequest, FontInsert, Fonts, TextOptions},
     vec2,
 };
+
+use super::theme::Color;
 
 #[cfg(test)]
 #[path = "style_test.rs"]
@@ -29,6 +31,13 @@ pub const CARD_RADIUS: u8 = 8;
 const SYSTEM_FONT: &str = "Segoe UI";
 const SYSTEM_BOLD_FONT: &str = "Segoe UI Bold";
 const EMOJI_FONT: &str = "Segoe UI Emoji";
+/// Son nom dans `egui-phosphor`.
+const ICONS_FONT: &str = "phosphor";
+/// Le milieu des icônes au-dessus de la ligne d'écriture, en part de leur taille : 448 sur 1024 dans leur
+/// police.
+const ICONS_CENTER: f32 = 0.4375;
+/// Assez grand pour que les arrondis d'egui ne comptent pas.
+const MEASURED_SIZE: f32 = 100.0;
 
 /// RG-329 : le gras d'un texte mis en forme. egui n'en a pas : c'est une autre police.
 pub fn bold() -> FontFamily {
@@ -80,6 +89,21 @@ fn is_truetype(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0, 1, 0, 0])
 }
 
+/// fix-0005 : de combien descendre les icônes pour les centrer dans la hauteur d'une ligne, en part de la
+/// taille du texte. egui les pose sur la ligne d'écriture du texte : cela dépend donc de sa police.
+fn icons_offset(fonts: &FontDefinitions) -> f32 {
+    let mut fonts = Fonts::new(TextOptions::default(), fonts.clone());
+    let mut fonts = fonts.with_pixels_per_point(1.0);
+    let font = FontId::proportional(MEASURED_SIZE);
+    // La couleur ne sert à rien ici.
+    let galley = fonts.layout_no_wrap("x".to_owned(), font, Color::default());
+    let Some(letter) = galley.rows.first().and_then(|row| row.glyphs.first()) else {
+        return 0.0;
+    };
+    let line_center = letter.font_ascent - letter.font_height / 2.0;
+    ICONS_CENTER - line_center / MEASURED_SIZE
+}
+
 /// La police du système passe en premier, puis les icônes, puis les polices intégrées. Sans la police
 /// grasse de Windows, le gras s'affiche en police normale.
 fn fonts(system: Option<Vec<u8>>, system_bold: Option<Vec<u8>>) -> FontDefinitions {
@@ -90,7 +114,11 @@ fn fonts(system: Option<Vec<u8>>, system_bold: Option<Vec<u8>>) -> FontDefinitio
         let family = fonts.families.entry(FontFamily::Proportional).or_default();
         family.insert(0, SYSTEM_FONT.to_owned());
     }
+    let icons_offset = icons_offset(&fonts);
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
+    if let Some(icons) = fonts.font_data.get_mut(ICONS_FONT) {
+        Arc::make_mut(icons).tweak.y_offset_factor = icons_offset;
+    }
     let mut names = fonts.families[&FontFamily::Proportional].clone();
     if let Some(bytes) = system_bold {
         let data = Arc::new(FontData::from_owned(bytes));

@@ -113,6 +113,16 @@ pub fn find_all(text: &str) -> Vec<Found> {
         .collect()
 }
 
+/// RG-550 : un vault en version 1.1 a une étiquette. Ansible ne la lit qu'à partir de la 1.2.
+pub fn has_ignored_label(text: &str) -> bool {
+    text.lines().any(|line| {
+        let mut parts = line.trim().split(';').map(str::trim);
+        parts.next() == Some(MARKER)
+            && parts.next() == Some(VERSIONS[0])
+            && parts.nth(1).is_some_and(|label| !label.is_empty())
+    })
+}
+
 fn cut(text: &str) -> Vec<Line<'_>> {
     let mut start = 0;
     text.split_inclusive('\n')

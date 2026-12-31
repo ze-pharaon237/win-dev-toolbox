@@ -3,7 +3,7 @@
 
 use eframe::egui::{Id, Ui};
 
-use super::actions::Action;
+use super::{actions::Action, vault_colors};
 use crate::{
     tools::ansible_vault::{VaultTool, domain::settings::View, texts::Texts},
     ui::components::{
@@ -36,6 +36,7 @@ impl VaultTool {
             access: Access::ReadOnly,
             is_bare: true,
             has_numbers: true,
+            colors: vault_colors::CLEAR_YAML,
             ..Options::new(id(), title, &texts.clear_text, texts.fields(), usize::MAX)
         };
         // RG-198

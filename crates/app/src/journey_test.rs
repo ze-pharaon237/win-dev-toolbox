@@ -139,16 +139,14 @@ fn read_a_vault(harness: &mut Harness<'_, App>) {
     harness.run_steps(8);
     harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
     wait_for_state(harness, &state(icons::LOCK, "Chiffré"));
-    click(harness, "Valeur YAML");
-    for name in ["Nom", "Vault ID"] {
-        let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
-        let mut nodes = harness.get_all_by_label(name);
-        nodes.find(is_field).expect("a field").focus();
-        drop(nodes);
-        harness.run_steps(8);
-        harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
-        harness.run_steps(8);
-    }
+    click(harness, "Vault brut. Passer en « Valeur YAML »");
+    let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
+    let mut nodes = harness.get_all_by_label("Nom");
+    nodes.find(is_field).expect("a field").focus();
+    drop(nodes);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+    harness.run_steps(8);
     harness.get_by_role(Role::PasswordInput).focus();
     harness.run_steps(8);
     harness.event(egui::Event::Paste("x".to_owned()));

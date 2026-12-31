@@ -94,6 +94,8 @@ pub struct Options<'a> {
     /// fix-0003 : une ligne pleine se coupe à n'importe quel caractère. Sinon, egui préfère couper après un
     /// signe, comme le point d'un token.
     pub cuts_anywhere: bool,
+    /// RG-509 : une ligne n'est jamais coupée. Le champ défile aussi en largeur.
+    pub keeps_lines: bool,
     /// RG-497 : sans cadre, le texte est directement sur la carte de son bloc.
     pub is_bare: bool,
     /// RG-504, RG-505
@@ -130,6 +132,7 @@ impl<'a> Options<'a> {
             limit,
             is_single_line: false,
             cuts_anywhere: false,
+            keeps_lines: false,
             is_bare: false,
             colors: Colors::None,
             has_numbers: false,
@@ -159,10 +162,23 @@ pub fn text_height(ui: &Ui, text: &str, most: usize) -> f32 {
 
 /// Combien de caractères tiennent sur une ligne, barre de défilement comprise.
 fn columns(ui: &Ui, width: f32) -> usize {
+    (((width - bar_width(ui)) / letter_width(ui)) as usize).max(1)
+}
+
+/// RG-510 : la largeur d'un champ sans cadre qui montre des lignes de `letters` caractères et `lines`
+/// numéros de ligne, sans défiler en largeur.
+pub fn width_for(ui: &Ui, letters: usize, lines: usize) -> f32 {
+    let numbers = line_numbers::width(ui, lines).ceil();
+    (letters as f32 * letter_width(ui) + numbers + bar_width(ui)).ceil()
+}
+
+fn letter_width(ui: &Ui) -> f32 {
     let font = TextStyle::Monospace.resolve(ui.style());
-    let letter = ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')).max(1.0);
-    let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_inner_margin;
-    (((width - bar) / letter) as usize).max(1)
+    ui.fonts_mut(|fonts| fonts.glyph_width(&font, '0')).max(1.0)
+}
+
+fn bar_width(ui: &Ui) -> f32 {
+    ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_inner_margin
 }
 
 /// La place d'un champ d'une ligne, au milieu d'autres éléments. Un champ prend toute la place de son

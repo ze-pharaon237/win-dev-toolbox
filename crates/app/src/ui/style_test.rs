@@ -7,15 +7,17 @@ fn proportional(fonts: &FontDefinitions) -> &[String] {
 // ADR 0005 : la police de Windows passe devant, les icônes restent disponibles.
 #[test]
 fn system_font_comes_first_when_present() {
-    let fonts = fonts(Some(vec![0, 1, 0, 0]), None);
-    assert_eq!(proportional(&fonts)[..2], [SYSTEM_FONT, "phosphor"]);
+    // N'importe quelle vraie police : elle est mesurée (fix-0005).
+    let system = egui_phosphor::Variant::Regular.font_bytes().to_vec();
+    let fonts = fonts(Some(system), None);
+    assert_eq!(proportional(&fonts)[..2], [SYSTEM_FONT, ICONS_FONT]);
 }
 
 // ADR 0005 : sans la police de Windows, celle de l'exe la remplace.
 #[test]
 fn built_in_font_is_the_fallback() {
     let fonts = fonts(None, None);
-    assert_ne!(proportional(&fonts)[0], "phosphor");
+    assert_ne!(proportional(&fonts)[0], ICONS_FONT);
     assert!(!fonts.font_data.contains_key(SYSTEM_FONT));
 }
 
@@ -115,4 +117,25 @@ fn a_color_font_is_drawn_in_color() {
         output.textures_delta.clear();
         assert_eq!(is_color, Some(expected));
     }
+}
+
+// fix-0005 : autant de place au-dessus d'une icône qu'en dessous, avec la police du texte et la grasse.
+#[test]
+fn icons_are_centered_in_their_line() {
+    use egui_phosphor::regular as icons;
+
+    let ctx = egui::Context::default();
+    install(&ctx);
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        // Des dessins symétriques, qui remplissent leur carré.
+        for icon in [icons::X, icons::PLUS, icons::CIRCLE, icons::SQUARE] {
+            // Assez grand pour ne pas mesurer l'arrondi au pixel.
+            let font = FontId::proportional(60.0);
+            let color = ui.visuals().text_color();
+            let galley = ui.painter().layout_no_wrap(icon.to_owned(), font, color);
+            let shift = galley.mesh_bounds.center().y - galley.rect.center().y;
+            assert!(shift.abs() < 1.5, "{icon}: {shift}");
+        }
+    });
+    output.textures_delta.clear();
 }

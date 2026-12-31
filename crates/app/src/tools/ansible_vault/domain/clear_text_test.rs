@@ -34,3 +34,42 @@ fn added_lines_follow_the_others() {
     };
     assert_eq!(clear.into_content(), "un\r\ndeux\r\ntrois\r\n");
 }
+
+// RG-542 : un YAML ou un JSON a des couleurs, pas un mot de passe ni une phrase.
+#[test]
+fn a_password_has_no_structure() {
+    for (expected, texts) in [
+        (
+            Structure::Yaml,
+            &[
+                "utilisateur: test\nmot: faux",
+                "---\n# commentaire\n\ndb:\n  mot: faux",
+                "- un\n- deux",
+                "- nom: test",
+                "\"un nom\": faux",
+            ][..],
+        ),
+        (
+            Structure::Json,
+            &["{\n  \"mot\": \"faux\"\n}", "{\"mot\": 1}", "[1, 2]"],
+        ),
+        (
+            Structure::None,
+            &[
+                "",
+                "\n",
+                "faux-mot-de-passe",
+                "faux:mot",
+                "faux:",
+                "#faux",
+                "{faux",
+                "Une phrase entière : fausse",
+                "deux\nlignes",
+            ],
+        ),
+    ] {
+        for text in texts {
+            assert_eq!(Structure::of(text), expected, "{text:?}");
+        }
+    }
+}

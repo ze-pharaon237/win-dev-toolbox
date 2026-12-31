@@ -5,8 +5,8 @@ use std::sync::Arc;
 use eframe::egui::{Context, Ui};
 
 use super::{
-    calculation::Interruption, clear_block, clear_yaml, encrypted_block, form_rows,
-    label_passwords, password_row, vault_id_field,
+    calculation::Interruption, clear_block, clear_yaml, encrypted_block, label_passwords, name_row,
+    password_row,
 };
 use crate::{
     core::logger::TaskEnd,
@@ -24,7 +24,7 @@ use crate::{
 
 pub enum Action {
     Encrypted(Change),
-    /// Le texte clair, le mot de passe, l'étiquette ou le nom : « Chiffré » suit.
+    /// Le texte clair, le mot de passe ou le nom : « Chiffré » suit.
     Followed(Change),
     /// RG-191
     Form(Form),
@@ -199,12 +199,12 @@ impl VaultTool {
             (&mut self.encrypted, encrypted_block::id()),
             (&mut self.password, password_row::id()),
             (&mut self.clear, clear_block::id()),
-            (&mut self.label, vault_id_field::id()),
-            (&mut self.name, form_rows::name_id()),
+            (&mut self.name, name_row::id()),
             (&mut self.clear_yaml, clear_yaml::id()),
         ] {
             field.erase(ctx, id);
         }
+        self.label.clear();
         self.is_password_shown = false;
         self.form = Form::default();
         self.is_crlf = false;

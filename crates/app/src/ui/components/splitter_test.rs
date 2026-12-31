@@ -40,3 +40,19 @@ fn the_second_side_can_have_a_fixed_size() {
     let splitter = splitter.with_size(Some(500));
     assert_eq!(splitter.first(1000.0), 500.0);
 }
+
+// RG-510 : la première zone garde la largeur demandée, puis la seconde son minimum si la place manque.
+// Une taille retenue trop petite est corrigée.
+#[test]
+fn the_first_side_keeps_the_wanted_size() {
+    for size in [None, Some(100)] {
+        let mut splitter = Splitter::new(Direction::Columns, 0.5).with_size(size);
+        splitter.keep_first(760.0);
+        assert_eq!(splitter.first(1200.0), 760.0);
+        assert_eq!(splitter.first(900.0), 900.0 - MIN_WIDTH);
+        assert_eq!(splitter.first(400.0), 200.0);
+    }
+    let mut splitter = Splitter::new(Direction::Columns, 0.5).with_size(Some(700));
+    splitter.keep_first(760.0);
+    assert_eq!(splitter.first(2000.0), 1400.0);
+}

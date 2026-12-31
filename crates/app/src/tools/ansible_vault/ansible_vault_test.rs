@@ -17,6 +17,7 @@ use egui_kittest::{
     Harness, Node,
     kittest::{NodeT, Queryable},
 };
+use egui_phosphor::regular as icons;
 
 use super::{
     domain::{encryption::encryption_test::seal, settings::OnClose},
@@ -35,6 +36,8 @@ use crate::{
 mod ansible_vault_cache_test;
 #[path = "ansible_vault_editing_test.rs"]
 mod ansible_vault_editing_test;
+#[path = "ansible_vault_layout_test.rs"]
+mod ansible_vault_layout_test;
 #[path = "ansible_vault_list_test.rs"]
 mod ansible_vault_list_test;
 
@@ -44,7 +47,15 @@ const PASSWORD: &str = "faux-mot-de-passe";
 const FILE: &str = include_str!("test_vaults/file-1.1.txt");
 const FILE_TEXT: &str = "utilisateur: test\nmot: valeur-fausse\n";
 const NAMED: &str = include_str!("test_vaults/string-named.txt");
+/// RG-547 : le bouton, selon la forme actuelle.
+const FILE_FORM: &str = "Vault brut. Passer en « Valeur YAML »";
+const VALUE_FORM: &str = "Valeur YAML. Passer en « Vault brut »";
 const BINARY: &str = include_str!("test_vaults/binary.txt");
+
+/// Le même vault, avec une étiquette.
+fn with_label(vault: &str, label: &str) -> String {
+    vault.replace(";1.1;AES256", &format!(";1.2;AES256;{label}"))
+}
 
 /// L'outil seul, dans la place que lui laisse l'appli à sa taille minimale (RG-04), avec un faux
 /// presse-papiers pour les secrets.
@@ -259,7 +270,7 @@ fn typing_the_password_opens_the_vault_after_a_pause() {
         bench.harness.step();
     }
     assert_eq!(bench.runs.load(Ordering::Relaxed), before);
-    assert!(bench.shows("Pas à jour"));
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
     assert_eq!(bench.clear(), "");
     bench.settle();
     assert_eq!(bench.runs.load(Ordering::Relaxed), before + 1);
@@ -548,13 +559,13 @@ fn leaving_the_tool_loses_nothing() {
 #[test]
 fn erasing_empties_everything_for_good() {
     let mut bench = Bench::new();
-    bench.paste("Chiffré", NAMED);
+    bench.paste("Chiffré", &with_label(NAMED, "dev"));
     bench.paste("Mot de passe", PASSWORD);
-    bench.paste("Vault ID", "dev");
+    assert_eq!(bench.tool().label, "dev");
     bench.paste("Clair", "x");
     bench.click("Afficher le mot de passe");
     bench.click("Effacer");
-    for name in ["Mot de passe", "Vault ID", "Nom", "Chiffré", "Clair"] {
+    for name in ["Mot de passe", "Nom", "Chiffré", "Clair"] {
         bench.focus(name);
         bench
             .harness
@@ -562,15 +573,10 @@ fn erasing_empties_everything_for_good() {
         bench.settle();
     }
     let tool = bench.tool();
-    for field in [
-        &tool.encrypted,
-        &tool.password,
-        &tool.clear,
-        &tool.label,
-        &tool.name,
-    ] {
+    for field in [&tool.encrypted, &tool.password, &tool.clear, &tool.name] {
         assert_eq!(field.text(), "");
     }
+    assert!(tool.label.is_empty());
     assert!(tool.state == State::Nothing && !tool.is_password_shown);
     assert!(tool.known.original.is_none() && tool.known.made.is_none() && tool.saved.is_none());
     assert!(bench.shows("Colle un vault à gauche, ou un texte"));
@@ -597,9 +603,10 @@ fn a_long_calculation_can_be_cancelled() {
     assert!(!bench.shows("Calcul en cours…"));
     thread::sleep(SLOW);
     bench.harness.run();
-    assert!(bench.shows("Calcul en cours…"));
+    // RG-507 : l'état aussi.
+    assert!(bench.has_state(icons::HOURGLASS, "Calcul en cours…"));
     bench.click("Annuler");
-    assert!(bench.shows("Calcul annulé.") && bench.shows("Pas à jour"));
+    assert!(bench.shows("Calcul annulé.") && bench.has_state(icons::WARNING, "Pas à jour"));
     assert_eq!(bench.tool().encrypted.text(), FILE);
     is_slow.store(false, Ordering::Relaxed);
     bench.click("Recommencer");

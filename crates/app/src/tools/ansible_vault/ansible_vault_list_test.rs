@@ -40,17 +40,20 @@ fn a_whole_file_becomes_a_list() {
     bench.paste("Chiffré", &text);
     assert!(bench.shows("Mot de passe manquant · 0 valeur déchiffrée sur 3"));
     assert!(bench.shows("jeton") && bench.shows("(sans nom)"));
-    bench.paste("sans vault ID (3)", PASSWORD);
+    bench.paste("Mot de passe", PASSWORD);
     assert!(bench.has_state(icons::LOCK_OPEN, "3 valeurs déchiffrées sur 3"));
     for shown in ["mot", "valeur-fausse", "deux mots", "(vide)"] {
         assert!(bench.shows(shown), "{shown}");
     }
     assert!(!bench.shows("Vault ID") && !bench.shows("Vault brut") && !bench.shows("Nom"));
+    // RG-547
+    let form = bench.harness.get_by_label(VALUE_FORM);
+    assert!(form.accesskit_node().is_disabled());
     assert!(bench.encrypted_text() == text);
 
     // Un vault seul : la page d'avant revient, avec le mot de passe.
     bench.paste_over("Chiffré", NAMED);
-    assert!(bench.tool().list.is_none() && bench.shows("Vault ID"));
+    assert!(bench.tool().list.is_none() && bench.shows("Nom"));
     assert_eq!(bench.clear(), "valeur-fausse");
 }
 
@@ -118,7 +121,8 @@ fn a_value_is_edited_under_the_list() {
     let before = bench.runs.load(Ordering::Relaxed);
     bench.type_in(&field, "ligne 1");
     bench.harness.step();
-    assert!(bench.shows("Pas à jour"));
+    // RG-507
+    assert!(bench.shows("Saisie en cours…") && !bench.shows("Pas à jour"));
     bench.harness.key_press(Key::Enter);
     bench.harness.event(Input::Text("ligne 2".to_owned()));
     bench.settle();
@@ -324,7 +328,7 @@ fn a_long_list_shows_its_progress() {
     assert_eq!(bench.list().len(), 3);
 
     // Un autre texte, annulé : les anciennes valeurs ne restent pas à côté de lui.
-    bench.paste("sans vault ID (3)", PASSWORD);
+    bench.paste("Mot de passe", PASSWORD);
     bench.open_value("mot");
     is_slow.store(true, Ordering::Relaxed);
     bench.select_all("Chiffré");
@@ -392,11 +396,14 @@ fn the_list_fits_in_the_smallest_window() {
         let area = bench.area(&title);
         assert!(window.contains_rect(area), "{area:?}");
         assert!(area.height() > 25.0, "{area:?}");
-        // « Chiffré » défile : sa place commence sous son titre et finit en bas de la fenêtre.
+        // « Chiffré » défile : ce qui s'en voit va de son titre au message placé dessous.
         let button = format!("{} : {}", texts.fields().copy, texts.encrypted);
         let button = bench.harness.get_by_label(&button).rect();
         assert!(button.bottom() < 300.0, "{button:?}");
-        assert!(bench.area(&texts.encrypted).bottom() <= window.bottom());
+        let message = texts.folded_values.replace("{lines}", "1");
+        let message = bench.harness.get_by_label_contains(&message).rect();
+        assert!(window.contains_rect(message), "{message:?}");
+        assert!(message.top() - button.bottom() > 100.0, "{message:?}");
         let row = bench
             .harness
             .get_by_role_and_label(Role::Button, "un_x")

@@ -241,8 +241,7 @@ fn a_kept_page_comes_back_without_its_password() {
         let mut bench = disk.open_again();
         assert!(bench.tool().encrypted.text() == kept);
         assert!(bench.shows("Mot de passe manquant"));
-        let field = format!("sans vault ID ({})", bench.tool().label_passwords[0].count);
-        bench.paste(&field, PASSWORD);
+        bench.paste("Mot de passe", PASSWORD);
         let list = bench.tool().list.as_ref().expect("a list");
         assert_eq!(list.text(0), Some("faux-repere"));
         // RG-233

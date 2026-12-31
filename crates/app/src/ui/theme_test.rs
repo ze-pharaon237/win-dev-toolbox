@@ -108,6 +108,8 @@ fn code_is_readable_in_both_themes() {
             theme.token.header,
             theme.token.content,
             theme.token.signature,
+            // RG-541
+            theme.vault.header,
         ] {
             for background in [
                 c.background,

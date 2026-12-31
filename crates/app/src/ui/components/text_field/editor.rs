@@ -10,7 +10,8 @@ use crate::ui::components::selection_scroll::{Axes, follow_selection};
 impl TextField {
     /// Rend vrai si le texte a changé.
     pub(super) fn show_editor(&mut self, ui: &mut Ui, options: &Options<'_>) -> bool {
-        ScrollArea::vertical()
+        // RG-509
+        ScrollArea::new([options.keeps_lines, true])
             .id_salt("editor")
             .auto_shrink(false)
             // Sinon, egui impose 64 points et passe par-dessus les messages (RG-138).
@@ -24,7 +25,7 @@ impl TextField {
                 // RG-506 : egui remet tout le texte en page à chaque frappe. Des milliers de couleurs la
                 // ralentiraient.
                 let colors = match options.colors {
-                    Colors::Code(_) if self.is_large() => Colors::None,
+                    Colors::Code(_) | Colors::CodeExcept(..) if self.is_large() => Colors::None,
                     colors => colors,
                 };
                 let editor = if options.is_single_line {
@@ -35,10 +36,15 @@ impl TextField {
                 let read_lines = &mut self.read_lines;
                 let mut layouter = |ui: &Ui, text: &dyn TextBuffer, width: f32| {
                     let pieces = read_lines.pieces(ui, colors, text.as_str());
+                    let width = if options.keeps_lines {
+                        f32::INFINITY
+                    } else {
+                        width
+                    };
                     lay_out(ui, text.as_str(), &pieces, width, options.cuts_anywhere)
                 };
                 let has_colors = !matches!(options.colors, Colors::None);
-                let editor = if options.cuts_anywhere || has_colors {
+                let editor = if options.cuts_anywhere || options.keeps_lines || has_colors {
                     editor.layouter(&mut layouter)
                 } else {
                     editor
@@ -54,7 +60,12 @@ impl TextField {
                     .min_size(ui.available_size())
                     .show(ui);
                 let response = output.response.response.labelled_by(options.title);
-                follow_selection(ui, &response, visible, Axes::Vertical);
+                let axes = if options.keeps_lines {
+                    Axes::Both
+                } else {
+                    Axes::Vertical
+                };
+                follow_selection(ui, &response, visible, axes);
                 let place = |at: usize| {
                     let index = self.text[..at].chars().count();
                     let cursor = output.galley.pos_from_cursor(CCursor::new(index));

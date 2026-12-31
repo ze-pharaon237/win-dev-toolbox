@@ -151,3 +151,22 @@ fn a_vault_alone_is_recognized() {
         assert!(!is_only_a_vault(&text), "{text}");
     }
 }
+
+// RG-550 : seulement une étiquette, et seulement en 1.1. Un vault mis en commentaire ne compte pas.
+#[test]
+fn a_label_is_ignored_in_the_old_version() {
+    for (header, expected) in [
+        ("$ANSIBLE_VAULT;1.1;AES256;dev", true),
+        (
+            "a: 1\nb: !vault |\n    $ANSIBLE_VAULT;1.1;AES256;dev\r\n    12",
+            true,
+        ),
+        ("$ANSIBLE_VAULT;1.1;AES256", false),
+        ("$ANSIBLE_VAULT;1.1;AES256; ", false),
+        ("$ANSIBLE_VAULT;1.2;AES256;dev", false),
+        ("# $ANSIBLE_VAULT;1.1;AES256;dev", false),
+        ("", false),
+    ] {
+        assert_eq!(has_ignored_label(header), expected, "{header:?}");
+    }
+}

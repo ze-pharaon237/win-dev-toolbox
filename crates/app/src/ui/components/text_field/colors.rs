@@ -28,6 +28,10 @@ const READING_TIME: Duration = Duration::from_millis(4);
 /// Où finit chaque morceau du texte, en octets, et sa couleur. Dans l'ordre et sans trou.
 pub type Pieces = Vec<(usize, Color)>;
 
+/// RG-541 : la couleur d'une ligne entière, si l'outil la choisit. Il reçoit la ligne, et la couleur qu'il
+/// a donnée à celle du dessus.
+pub type LineColor = fn(&Visuals, &str, Option<Color>) -> Option<Color>;
+
 /// Ce qui donne ses couleurs au texte.
 #[derive(Clone, Copy, Default)]
 pub enum Colors<'a> {
@@ -35,6 +39,8 @@ pub enum Colors<'a> {
     None,
     /// Celles d'un langage, comme dans un bloc de code du bloc-notes.
     Code(&'static str),
+    /// Celles d'un langage, sauf pour les lignes que l'outil colore lui-même.
+    CodeExcept(&'static str, LineColor),
     /// Celles que l'outil calcule lui-même.
     Pieces(&'a dyn Fn(&Visuals, &str) -> Pieces),
 }
@@ -145,10 +151,13 @@ impl ReadLines {
     /// Vide pour un texte sans couleurs.
     pub fn pieces(&mut self, ui: &Ui, colors: Colors<'_>, text: &str) -> Cow<'_, Pieces> {
         let visuals = ui.visuals();
-        let language = match colors {
-            Colors::Code(language) if text.len() <= LONGEST_COLORED => language,
+        let (language, line_color) = match colors {
             Colors::Pieces(pieces) => return Cow::Owned(pieces(visuals, text)),
-            Colors::None | Colors::Code(_) => {
+            Colors::Code(language) if text.len() <= LONGEST_COLORED => (language, None),
+            Colors::CodeExcept(language, line_color) if text.len() <= LONGEST_COLORED => {
+                (language, Some(line_color))
+            }
+            Colors::None | Colors::Code(_) | Colors::CodeExcept(..) => {
                 *self = Self::default();
                 return Cow::Owned(Pieces::new());
             }
@@ -159,26 +168,28 @@ impl ReadLines {
         }
         if self.pieces.is_empty() || self.is_dark != visuals.dark_mode {
             self.is_dark = visuals.dark_mode;
-            self.pieces = self.join(visuals);
+            self.pieces = self.join(visuals, line_color);
         }
         Cow::Borrowed(&self.pieces)
     }
 
-    fn join(&self, visuals: &Visuals) -> Pieces {
+    fn join(&self, visuals: &Visuals, line_color: Option<LineColor>) -> Pieces {
         let mut pieces = Pieces::new();
         let mut start = 0;
+        let mut chosen = None;
         for line in &self.lines {
-            for (end, token) in line.read.iter().flat_map(|read| &read.ends) {
-                let color = theme::syntax_color(visuals, *token);
-                add(&mut pieces, start + end, color);
+            let text = &self.text[start..start + line.length];
+            chosen = line_color.and_then(|color| color(visuals, text, chosen));
+            if chosen.is_none() {
+                for (end, token) in line.read.iter().flat_map(|read| &read.ends) {
+                    let color = theme::syntax_color(visuals, *token);
+                    add(&mut pieces, start + end, color);
+                }
             }
-            // Le retour à la ligne, ou une ligne pas encore lue.
+            // Le retour à la ligne, une ligne pas encore lue, ou une ligne colorée par l'outil.
             start += line.length + 1;
-            add(
-                &mut pieces,
-                start.min(self.text.len()),
-                visuals.text_color(),
-            );
+            let color = chosen.unwrap_or(visuals.text_color());
+            add(&mut pieces, start.min(self.text.len()), color);
         }
         pieces
     }

@@ -30,6 +30,8 @@ pub struct Splitter {
     second_size: Option<f32>,
     /// Celui de chaque zone, en points.
     minimums: [f32; 2],
+    /// RG-510 : la largeur que la première zone garde, si la seconde a encore son minimum.
+    wanted_first: f32,
 }
 
 impl Splitter {
@@ -44,6 +46,7 @@ impl Splitter {
             default_share,
             second_size: None,
             minimums: [minimum; 2],
+            wanted_first: 0.0,
         }
     }
 
@@ -68,6 +71,16 @@ impl Splitter {
         self.second_size = Some(size);
     }
 
+    /// RG-510 : la première zone ne descend sous cette taille que si la place manque.
+    pub fn keep_first(&mut self, size: f32) {
+        self.wanted_first = size;
+    }
+
+    fn minimums(&self, room: f32) -> [f32; 2] {
+        let [first, second] = self.minimums;
+        [first.max(self.wanted_first.min(room - second)), second]
+    }
+
     /// La taille de la première zone.
     fn first(&self, room: f32) -> f32 {
         let share = match (self.share, self.second_size) {
@@ -75,7 +88,7 @@ impl Splitter {
             (None, Some(second)) => (room - second) / room.max(1.0),
             (None, None) => self.default_share,
         };
-        first_size(room, share, self.minimums)
+        first_size(room, share, self.minimums(room))
     }
 
     /// Coupe `area` en deux et gère la souris sur la séparation.
@@ -95,7 +108,7 @@ impl Splitter {
                 (pointer.y - area.top(), area.height())
             };
             let room = (total - HANDLE).max(1.0);
-            let first = first_size(room, (at - HANDLE / 2.0) / room, self.minimums);
+            let first = first_size(room, (at - HANDLE / 2.0) / room, self.minimums(room));
             self.share = Some(first / room);
         }
         if response.hovered() || response.dragged() {

@@ -37,6 +37,15 @@ impl VaultTool {
         fields.map(|row| row.field.text().to_owned()).collect()
     }
 
+    /// RG-214
+    pub(super) fn ignores_password(&self, index: usize) -> bool {
+        self.is_up_to_date()
+            && self.list.as_ref().is_some_and(|list| {
+                let typed = self.label_passwords[index].field.text();
+                list.ignores(index, typed)
+            })
+    }
+
     pub(super) fn show_label_passwords(
         &mut self,
         ui: &mut Ui,
@@ -66,12 +75,7 @@ impl VaultTool {
         texts: &Texts,
         actions: &mut Vec<Action>,
     ) {
-        // RG-214
-        let ignores = self.is_up_to_date()
-            && self.list.as_ref().is_some_and(|list| {
-                let typed = self.label_passwords[index].field.text();
-                list.ignores(index, typed)
-            });
+        let ignores = self.ignores_password(index);
         let limit = self.settings.text_limit();
         let row = &mut self.label_passwords[index];
         let name = texts.label(&row.name);

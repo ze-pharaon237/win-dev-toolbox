@@ -3,11 +3,11 @@
 
 use eframe::egui::{Id, Rect, Ui};
 
-use super::{actions::Action, calculation::Interruption};
+use super::{actions::Action, calculation::Interruption, form_button, vault_colors};
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{linked::State, value_list::List},
+        domain::{linked::State, shape::Form, value_list::List},
         texts::Texts,
     },
     ui::components::{
@@ -48,6 +48,8 @@ impl VaultTool {
     ) {
         let mut clicks = Clicks::default();
         let mut toggles = false;
+        let mut new_form = None;
+        let (form, can_switch) = (self.shown_form(), self.can_switch_form());
         let can_copy = self.can_copy_encrypted();
         let is_locked = self.encrypted.is_locked();
         block::show(
@@ -57,11 +59,12 @@ impl VaultTool {
             |ui| {
                 toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true);
                 clicks.copy_and_paste(ui, texts.fields(), &texts.encrypted, can_copy);
+                new_form = form_button::show(ui, form, can_switch, texts);
             },
             |ui, title| {
                 // RG-228
-                if self.list.is_none() {
-                    self.show_form_rows(ui, texts, actions);
+                if self.list.is_none() && self.form == Form::YamlValue {
+                    self.show_name_row(ui, texts, actions);
                 }
                 bottom_messages(ui, self.has_messages(), |ui| {
                     self.encrypted_messages(ui, texts, actions);
@@ -70,6 +73,9 @@ impl VaultTool {
                 let limit = self.settings.encrypted_limit();
                 let options = Options {
                     is_bare: true,
+                    has_numbers: true,
+                    keeps_lines: true,
+                    colors: vault_colors::ENCRYPTED,
                     ..Options::new(id(), title, &texts.encrypted, texts.fields(), limit)
                 };
                 let size = self.encrypted.text().len();
@@ -86,6 +92,7 @@ impl VaultTool {
                 actions.extend(change.map(Action::Encrypted));
             },
         );
+        actions.extend(new_form.map(Action::Form));
         if toggles {
             self.encrypted.toggle_lock();
         }
@@ -107,7 +114,7 @@ impl VaultTool {
             || self.known.is_folded
             || !self.folded_lines().is_empty()
             || matches!(self.state, State::Failed(_))
-            || !self.shape().is_name_allowed(self.known.original.as_deref())
+            || !self.shape().is_allowed(self.known.original.as_deref())
     }
 
     fn encrypted_messages(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
@@ -143,6 +150,10 @@ impl VaultTool {
         // RG-192, RG-224
         if !self.shape().is_name_allowed(self.known.original.as_deref()) {
             message::error(ui, &texts.forbidden_name);
+        }
+        // RG-194, RG-549
+        if !self.shape().is_label_allowed() {
+            message::error(ui, &texts.forbidden_label);
         }
         if self.known.is_folded {
             message::warning(ui, &texts.folded);

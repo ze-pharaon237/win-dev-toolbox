@@ -5,7 +5,7 @@ use crate::core::random_test::Random;
 fn read(lines: &mut ReadLines, text: &str) -> Pieces {
     lines.update(text);
     while lines.read("json") {}
-    lines.join(&Visuals::dark())
+    lines.join(&Visuals::dark(), None)
 }
 
 // RG-505, RG-506 : un JSON modifié n'importe où a les couleurs qu'il aurait eues lu en entier, et aucun
@@ -69,4 +69,26 @@ fn a_huge_text_has_no_colors() {
     });
     output.drop_without_applying_deltas();
     assert!(lines.text.is_empty() && lines.lines.is_empty());
+}
+
+// RG-541 : une ligne choisie par l'outil a une seule couleur, sans rien changer au texte ni aux autres
+// lignes.
+#[test]
+fn a_tool_can_color_whole_lines() {
+    fn from_marker(_: &Visuals, line: &str, above: Option<Color>) -> Option<Color> {
+        (line == "x" || above.is_some() && line == "1").then_some(Color::RED)
+    }
+    let visuals = Visuals::dark();
+    let text = "1\nx\n1\n1\n[1]\n1";
+    let mut lines = ReadLines::default();
+    lines.update(text);
+    while lines.read("json") {}
+    let own = lines.join(&visuals, Some(from_marker));
+    let red: Vec<_> = own
+        .iter()
+        .filter(|(_, color)| *color == Color::RED)
+        .collect();
+    assert_eq!(red, [&(8, Color::RED)]);
+    assert_eq!(own[0], lines.join(&visuals, None)[0]);
+    assert_eq!(own.last().map(|(end, _)| *end), Some(text.len()));
 }

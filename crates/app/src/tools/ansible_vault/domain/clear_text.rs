@@ -39,6 +39,54 @@ impl ClearText {
     }
 }
 
+/// Ce qui donne ses couleurs à un texte clair (RG-542). Un JSON est aussi un YAML, mais ses propres couleurs
+/// distinguent ses clés de ses valeurs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Structure {
+    /// Un mot de passe ou une phrase.
+    None,
+    Yaml,
+    Json,
+}
+
+impl Structure {
+    /// Seules les premières lignes utiles comptent : c'est refait à chaque image.
+    pub fn of(text: &str) -> Self {
+        let mut lines = text.lines().map(str::trim).filter(|line| {
+            let is_comment = line.starts_with('#');
+            !line.is_empty() && !is_comment && *line != "---"
+        });
+        let Some(first) = lines.next() else {
+            return Self::None;
+        };
+        let has_more = lines.next().is_some();
+        if first.starts_with(['{', '[']) {
+            let is_json = has_more || first.ends_with(['}', ']']);
+            return if is_json { Self::Json } else { Self::None };
+        }
+        // Seule, une ligne sans espace après « : » peut être un mot de passe.
+        let item = first.strip_prefix("- ");
+        let is_yaml = starts_with_key(item.unwrap_or(first), has_more);
+        if is_yaml || (item.is_some() && has_more) {
+            Self::Yaml
+        } else {
+            Self::None
+        }
+    }
+}
+
+fn starts_with_key(line: &str, has_more: bool) -> bool {
+    let key = match line.split_once(": ") {
+        Some((key, _)) => Some(key),
+        None => line.strip_suffix(':').filter(|_| has_more),
+    };
+    key.is_some_and(|key| {
+        // Une phrase a des espaces, un nom de variable n'en a pas.
+        let is_quoted = key.len() > 1 && key.starts_with(['"', '\'']) && key.ends_with(['"', '\'']);
+        !key.is_empty() && (is_quoted || !key.contains(char::is_whitespace))
+    })
+}
+
 /// Chaque fin de ligne devient celle de Windows, sans doubler celles qui le sont déjà.
 pub fn with_crlf(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\n', "\r\n")
