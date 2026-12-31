@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-31
 **Concerne :** l'exe de l'appli sous Windows. Aucune règle n'est remplacée.
-**Statut :** en cours (0.33.0). Reste l'essai dans le Gestionnaire des tâches.
+**Statut :** fait (0.33.0), essayé sous Windows.
 
 - **Problème :** dans le Gestionnaire des tâches, le nom de l'appli change selon la façon de la lancer, avec ou sans « .exe » à la fin.
 - **Cause :** l'exe n'a ni nom, ni description, ni version. Windows affiche donc un nom de remplacement, tiré du fichier.

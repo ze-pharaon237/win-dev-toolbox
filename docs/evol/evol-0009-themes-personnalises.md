@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-31
 **Concerne :** les fondations (F-08, F-18), la rubrique Apparence et les réglages de chaque outil. Précise RG-38 à RG-40. Remplace « Thèmes ajoutés par fichier » de F-18 : un thème se crée dans l'appli.
-**Statut :** fait (0.34.0), validé le 2026-12-31 et essayé sous Windows. Reste à voir : le message à la fin d'un export.
+**Statut :** fait (0.34.0), validé le 2026-12-31 et essayé sous Windows.
 
 ## Pourquoi
 

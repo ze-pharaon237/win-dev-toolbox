@@ -1,14 +1,17 @@
-//! La fiche d'identité de l'exe Windows : son nom et sa version (fix-0012). Le Gestionnaire des tâches
-//! affiche ce nom. cargo lance ce fichier avant de compiler l'appli.
+//! La fiche d'identité de l'exe Windows : son nom et sa version (fix-0012), et son icône (evol-0010).
+//! Le Gestionnaire des tâches affiche ce nom. cargo lance ce fichier avant de compiler l'appli.
 
 use std::{env, fs, path::PathBuf, process::Command};
 
 const NAME: &str = "NgBlays - Dev ToolBox";
 /// Il vient avec MinGW, déjà nécessaire pour produire l'exe.
 const TOOL: &str = "x86_64-w64-mingw32-windres";
+/// Le logo, en plusieurs tailles : Windows prend la plus proche de celle qu'il affiche.
+const ICON: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/logo.ico");
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
+    println!("cargo::rerun-if-changed={ICON}");
     // Les tests tournent sous Linux, où un programme n'a pas de fiche.
     if env::var_os("CARGO_CFG_WINDOWS").is_none() {
         return;
@@ -25,7 +28,8 @@ fn main() {
 fn identity(version: &str) -> String {
     let numbers = version.replace('.', ",");
     format!(
-        r#"1 VERSIONINFO
+        r#"1 ICON "{ICON}"
+1 VERSIONINFO
 FILEVERSION {numbers},0
 PRODUCTVERSION {numbers},0
 FILEOS 0x40004

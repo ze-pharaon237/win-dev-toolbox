@@ -357,7 +357,7 @@ fn a_killed_app_loses_nothing() {
         bench.settle();
         assert_eq!(bench.tool().token.text(), token(1), "{on_close:?}");
         let restored =
-            "L'application ne s'est pas fermée normalement. La dernière session est rouverte.";
+            "L'application ne s'est pas fermée normalement. La dernière session a été rouverte.";
         let message = bench.title(restored).center().y;
         let cross = bench.harness.get_by_label("Masquer ce message").rect();
         assert!(

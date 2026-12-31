@@ -44,10 +44,14 @@ mod test_bench;
 pub const APP_NAME: &str = "NgBlays - Dev ToolBox";
 // RG-04 : taille à la première ouverture.
 const INITIAL_SIZE: [f32; 2] = [1100.0, 720.0];
+/// Le logo en 256 pixels, assez pour la barre des tâches, et léger en mémoire (evol-0010).
+const WINDOW_ICON: &[u8] = include_bytes!("../assets/window-icon.png");
 
 /// RG-04 : taille de la fenêtre, redimensionnable par défaut. RG-64 : l'appli dessine sa barre.
 fn viewport() -> egui::ViewportBuilder {
+    let icon = eframe::icon_data::from_png_bytes(WINDOW_ICON).expect("the built-in icon is valid");
     egui::ViewportBuilder::default()
+        .with_icon(icon)
         .with_inner_size(INITIAL_SIZE)
         .with_min_inner_size(MIN_SIZE)
         .with_decorations(false)

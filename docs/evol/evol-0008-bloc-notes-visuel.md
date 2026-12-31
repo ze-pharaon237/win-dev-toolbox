@@ -93,7 +93,7 @@ Des styles réglables, comme dans Word (titre 1, citation…) : après la v1.
 - [x] Numéros avec une ligne coupée, un accordéon replié, un bloc de code long et replié. Copier ne les prend pas (RG-581, RG-583).
 - [x] Une note de 5 Mo défile et se tape sans ralentir, avec ses numéros (RG-581, RG-583).
 - [x] Numéros lisibles dans les deux thèmes, dans le bloc-notes, le JWT et Ansible Vault (RG-582).
-- [ ] Sélection à la souris, au clavier et `Ctrl` + `A` sur 5 Mo : aucun ralentissement (RG-586).
+- [x] Sélection à la souris, au clavier et `Ctrl` + `A` sur 5 Mo : aucun ralentissement (RG-586).
 - [x] Bouton avec un menu : la même largeur sans la souris, sur une zone, sur l'autre, actif et menu ouvert (RG-588).
 - [x] RAM mesurée avec la police des emojis chargée (RG-593).
 - [x] À la main : **mon essai décide si l'évolution est gardée.**

@@ -276,9 +276,9 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 **Automatiques, dans `make check` ou `make build`**
 
 - [x] Accueil, menu réduit et retour par le logo (RG-01, RG-02, RG-26, RG-27).
-- [ ] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
-- [ ] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
-- [ ] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
+- [x] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
+- [x] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
+- [x] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
 - [x] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
 - [x] Réglages absents, abîmés et relus (RG-36, RG-37).
 - [x] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
@@ -298,18 +298,18 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 - [x] L'exe démarre, n'ouvre aucune connexion, n'écrit que dans son dossier et ne laisse aucun processus (RG-06, RG-12, RG-13).
 - [x] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
-- [ ] Le contenu gardé est relu au démarrage suivant (RG-03).
-- [ ] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
+- [x] Le contenu gardé est relu au démarrage suivant (RG-03).
+- [x] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
 
 **À la première version publiée**
 
 - [x] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
-- [ ] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
+- [x] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
 
 **À la main, sous Windows**
 
 - [x] Aspect des deux thèmes, taille minimale dans les deux langues, redimensionnement et clavier (RG-04, RG-38).
-- [ ] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
+- [x] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
 - [x] L'icône clignote dans la barre des tâches (RG-34).
 - [x] Sans OpenGL, un message s'affiche (RG-17).
 - [ ] Installation puis mise à jour sur un PC restreint, sans droits administrateur.

@@ -111,7 +111,7 @@ short_not_yet = "pas encore valide"
 short_no_expiry = "sans expiration"
 
 # Messages de la session
-restored = "L'application ne s'est pas fermée normalement. La dernière session est rouverte."
+restored = "L'application ne s'est pas fermée normalement. La dernière session a été rouverte."
 set_aside = "Pages illisibles : {count}. Elles sont mises de côté dans le dossier de l'application, et les autres s'ouvrent normalement."
 not_saved = "L'enregistrement a échoué. Vérifier l'espace libre : les pages restent en mémoire tant que l'application est ouverte."
 secrets_lost = "JWT : les secrets et les clés ne sont pas enregistrés. Ils seront perdus à la fermeture."

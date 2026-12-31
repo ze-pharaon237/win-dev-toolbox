@@ -159,7 +159,7 @@ result_block = "Résultats"
 base_block = "Trivy et ses bases"
 space_block = "Espace disque"
 free_space_setting = "Espace libre à préserver"
-free_space_setting_help = "Trivy ne démarre pas si l'espace restant doit être inférieur"
+free_space_setting_help = "Trivy ne démarre pas s'il doit rester moins d'espace"
 base_updates = "Mise à jour des bases"
 base_updates_help = "Manuelle : un scan utilise une base périmée, et le signale"
 with_scan = "Lors d'un scan"
@@ -229,7 +229,7 @@ busy_base = "Une base est en cours de téléchargement. Attendre la fin, ou annu
 base_valid = "Du {date}, valable jusqu'au {until}"
 base_outdated = "Du {date}, périmée"
 still_valid_title = "Télécharger de nouveau cette base ?"
-still_valid = "Elle est encore valable, jusqu'au {until}. Les fichiers téléchargés seront peut-être identiques. {size} à télécharger environ."
+still_valid = "Elle est encore valable, jusqu'au {until}. Les fichiers téléchargés seront peut-être identiques. Environ {size} à télécharger."
 base_download_help = "Tailles approximatives : les bases grossissent avec le temps."
 base_updated = "{name} : téléchargement terminé."
 base_cancelled = "Téléchargement annulé. Rien n'a été modifié."
@@ -267,10 +267,10 @@ critical = { name = "Critique", help = "Le nom de la gravité" }
 high = { name = "Haute", help = "Le nom de la gravité" }
 medium = { name = "Moyenne", help = "Le nom de la gravité" }
 low = { name = "Basse", help = "Le nom de la gravité" }
-critical_mark = { name = "Repère critique", help = "Le trait et le point" }
-high_mark = { name = "Repère haute", help = "Le trait et le point" }
-medium_mark = { name = "Repère moyenne", help = "Le trait et le point" }
-low_mark = { name = "Repère basse", help = "Le trait et le point" }
+critical_mark = { name = "Repère de gravité critique", help = "Le trait et le point" }
+high_mark = { name = "Repère de gravité haute", help = "Le trait et le point" }
+medium_mark = { name = "Repère de gravité moyenne", help = "Le trait et le point" }
+low_mark = { name = "Repère de gravité basse", help = "Le trait et le point" }
 
 [theme_colors.trivy]
 fixed_version = { name = "Version corrigée", help = "La version proposée pour une bibliothèque" }

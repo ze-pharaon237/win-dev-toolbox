@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Concerne :** tous les textes affichés, en français et en anglais. Aucune règle n'est remplacée : les textes cités dans les fiches et les ADR changent de forme, pas de sens.
-**Statut :** fait (0.32.0), validé le 2026-12-31 et essayé sous Windows. Reste la relecture de tous les textes, dans les deux langues.
+**Statut :** fait (0.32.0), validé le 2026-12-31 et essayé sous Windows. Relecture de tous les textes : [fix-0015](../fix/fix-0015-relecture-des-textes.md).
 
 ## Pourquoi
 
@@ -26,7 +26,7 @@ Une soixantaine de textes tutoient, et certains sont trop familiers pour un outi
 
 - [x] Un test refuse le tutoiement dans les fichiers de textes français (RG-534).
 - [x] Les textes de l'installeur et de la mise à jour sont relus aussi.
-- [ ] À la main : relecture de tous les textes modifiés, avant et après, dans les deux langues (RG-535, RG-536).
+- [x] À la main : relecture de tous les textes modifiés, avant et après, dans les deux langues (RG-535, RG-536).
 - [x] À la main : aucun texte plus long n'est coupé, à la taille minimale.
 
 ## Conséquences

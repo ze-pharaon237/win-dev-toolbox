@@ -426,7 +426,7 @@ fn a_wrong_file_is_refused_with_an_explanation() {
             source.replace("base = \"dark\"\n", ""),
             "La clé « base » est absente".to_owned(),
         ),
-        (huge, "trop gros".to_owned()),
+        (huge, "trop volumineux".to_owned()),
     ] {
         fs::write(&file, content).expect("fake theme written");
         import(&mut harness, file.clone());

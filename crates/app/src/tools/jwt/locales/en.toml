@@ -48,7 +48,7 @@ unsigned = "Unsigned"
 out_of_date = "Token out of date: it no longer matches the JSON shown."
 current = "Active, expires {gap}"
 expired = "Expired {gap}"
-not_yet = "Not valid yet, will be {gap}"
+not_yet = "Not valid yet, valid {gap}"
 no_expiry = "No expiry"
 
 # Dates
@@ -126,15 +126,15 @@ disable_and_delete = "Disable and delete"
 # Réglages
 history = "Token history"
 history_help = "One page per token. Disabled: a single page"
-enabled = "On"
-disabled = "Off"
+enabled = "Enabled"
+disabled = "Disabled"
 on_close_help = "For unpinned pages. The content is written in clear text during the session, even if it is not kept"
 keep_secrets = "Also keep secrets and keys"
 keep_secrets_help = "In clear text, in the app folder"
-max_text_help = "Over 250 KB, a text opens read only"
+max_text_help = "Over 250 KB, a text opens as read-only"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.token]
 header = { name = "Header", help = "The first part of the token" }
-content = { name = "Content", help = "The second part of the token" }
+content = { name = "Payload", help = "The second part of the token" }
 signature = { name = "Signature", help = "The third part of the token" }

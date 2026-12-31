@@ -104,7 +104,7 @@ code_copied = "Code copied"
 tab_size = "Tab: {size}"
 indents = ["1 space", "2 spaces", "3 spaces", "4 spaces", "8 spaces", "Tab character"]
 format_json = "Format"
-json_incorrect = "Incorrect JSON on line {line}: nothing was changed"
+json_incorrect = "Invalid JSON on line {line}: nothing was changed"
 show_lines = "Show all {count} lines"
 show_fewer = "Show only {count} lines"
 
@@ -150,7 +150,7 @@ export_title = "Export “{name}”"
 whole_note = "The whole note"
 selection = "The selection"
 markdown_format = "Markdown (.md)"
-markdown_help = "Keeps lines in H1 to H6, accordions, also as headings, checkboxes, bullets, quotes, code, links and underline. Loses colors, highlights and other sizes, such as that of a word in a line."
+markdown_help = "Keeps H1 to H6 lines, accordions (also written as headings), checkboxes, bullets, quotes, code, links and underline. Loses colors, highlights and other sizes, such as a larger word within a line."
 text_format = "Text (.txt)"
 text_help = "Keeps the text, the indentation and the checkboxes. Loses all formatting and the link addresses."
 json_format = "JSON (.json)"
@@ -194,9 +194,9 @@ ctrl = "Ctrl"
 shift = "Shift"
 held_key = "{key} + the letter shown"
 size_limit = "Maximum note size"
-size_limit_help = "Beyond it, a paste is refused. Expect about 4 MB of RAM per MB of text"
-short_block = "Lines shown of a code block"
-short_block_help = "A longer block is cut, with a button to show it all"
+size_limit_help = "Above this size, pasting is refused. Expect about 4 MB of RAM per MB of text"
+short_block = "Lines shown in a code block"
+short_block_help = "A longer block is shortened, with a button to show all of it"
 lines_shown = "{count}"
 megabytes = "{count} MB"
 saving_block = "Saving"
@@ -209,7 +209,7 @@ saves_notes_help = "Otherwise, a “Save” button appears. Ctrl + S always save
 saves_files = "Save files automatically"
 saves_files_help = "For .md and .txt files edited in place"
 memory_limit = "Size of the open notes"
-memory_limit_help = "Beyond it, a banner suggests closing some, and saved notes are read again when needed"
+memory_limit_help = "Above this size, a banner suggests closing some notes, and saved ones are read again when needed"
 keeps_unsaved = "Keep unsaved notes in memory"
 keeps_unsaved_help = "Even beyond this size. Otherwise, they are read again from their backup copy"
 converts = "Format while typing"
@@ -285,8 +285,8 @@ write_failed = "the file could not be written"
 file_changed = "the file changed outside the app"
 one_character = "{count} character"
 characters = "{count} characters"
-one_selected = "{count} selected of {characters}"
-selected = "{count} selected of {characters}"
+one_selected = "{count} of {characters} selected"
+selected = "{count} of {characters} selected"
 
 # Fichier
 changed_outside = "The file of this note changed outside the app. It was not overwritten: choose the version to keep."
@@ -294,9 +294,9 @@ keep_mine = "Keep the displayed version"
 keep_mine_help = "The other version is placed in a new note, in session/notes"
 take_file = "Use the file"
 take_file_help = "Text entered here since then will be lost"
-not_a_note = "The note file is unreadable. It was left untouched, in session/notes."
+not_a_note = "The note file is unreadable. It was left untouched in session/notes."
 newer_note = "This note comes from a newer version of the app. It was left untouched. Update the app to read it."
-unreachable_note = "The note file could not be read. It was left untouched, in session/notes."
+unreachable_note = "The note file could not be read. It was left untouched in session/notes."
 not_text = "This file is not UTF-8 text. It was left untouched."
 unreachable_file = "This file could not be read. It may have been moved, deleted or protected."
 closing = "Notepad: a note is not saved ({reason}). Its last changes will be lost."
@@ -316,7 +316,7 @@ encryption_refused = "Windows refused to encrypt the note. Its file has not been
 export_is_clear = "This note is encrypted, but the exported file will not be."
 ordinary_copy = "Copied, but without protection: this text may appear in the clipboard history (Win + V)."
 not_encrypted = "Windows refused to encrypt the note"
-undecipherable_note = "Windows cannot decrypt this note: it comes from another PC or account, or its file is damaged. It has not been changed, in session/notes."
+undecipherable_note = "Windows cannot decrypt this note: it comes from another PC or account, or its file is damaged. It was left untouched in session/notes."
 encrypt_with_pin = "Encrypt with the Windows PIN"
 encrypt_with_pin_title = "Encrypt this note with the PIN?"
 stop_asking_pin = "Stop asking for the PIN"
@@ -345,16 +345,16 @@ blue = { name = "Blue text", help = "A formatting color, and links" }
 gray = { name = "Gray text", help = "A formatting color" }
 
 [theme_colors.highlights]
-yellow = { name = "Yellow highlight", help = "Behind a text" }
-green = { name = "Green highlight", help = "Behind a text" }
-blue = { name = "Blue highlight", help = "Behind a text" }
-red = { name = "Red highlight", help = "Behind a text" }
+yellow = { name = "Yellow highlight", help = "Behind text" }
+green = { name = "Green highlight", help = "Behind text" }
+blue = { name = "Blue highlight", help = "Behind text" }
+red = { name = "Red highlight", help = "Behind text" }
 
 [theme_colors.code]
 fill = { name = "Code background", help = "In the text and in a block" }
 edge = { name = "Code frame", help = "In the text and around a block" }
 
 [theme_colors.accordion]
-fill = { name = "Accordion background", help = "And every other one inside it" }
+fill = { name = "Accordion background", help = "Also every other accordion nested inside it" }
 nested_fill = { name = "Nested accordion background", help = "Inside another accordion" }
 edge = { name = "Accordion frame", help = "Around each accordion" }

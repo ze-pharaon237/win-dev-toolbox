@@ -133,10 +133,10 @@ hard_to_read = "Peu lisible sur : {backgrounds}"
 
 [themes.import_problems]
 unreadable = "Le fichier ne peut pas être lu."
-too_big = "Le fichier est trop gros pour être un thème."
+too_big = "Le fichier est trop volumineux pour être un thème."
 not_toml = "Ligne {line} : le format TOML est incorrect, ou une clé est en double."
 obsolete = "Version obsolète : le fichier est en version {found}, l'application utilise la version {current}."
-too_recent = "Version incompatible : le fichier est en version {found}, l'application utilise la version {current}. L'application doit être mise à jour."
+too_recent = "Version incompatible : le fichier est en version {found}, l'application utilise la version {current}. Mettre l'application à jour, puis réessayer."
 wrong_value = "Ligne {line} : la valeur est incorrecte."
 wrong_color = "Ligne {line} : la couleur n'est pas au format #rrggbb."
 unknown_key = "Ligne {line} : la clé est inconnue."
@@ -153,7 +153,7 @@ border = { name = "Bordure", help = "Contours et séparations" }
 accent = { name = "Accent", help = "Sélection, bouton principal et outil affiché" }
 text_on_accent = { name = "Texte sur accent", help = "Dans une sélection ou un bouton principal" }
 success = { name = "Réussite", help = "Un résultat correct" }
-warning = { name = "Avertissement", help = "Ce qui demande une attention" }
+warning = { name = "Avertissement", help = "Ce qui demande de l'attention" }
 error = { name = "Erreur", help = "Un échec" }
 info = { name = "Information", help = "Liens et messages" }
 
@@ -195,7 +195,7 @@ close_title = "Fermer l'application ?"
 [update_failures]
 network = "GitHub est injoignable. Vérifier la connexion, puis réessayer."
 refused = "GitHub a refusé la demande. Réessayer plus tard."
-invalid = "Le fichier ou la réponse reçus ne sont pas ceux attendus. Rien n'a été installé."
+invalid = "Le fichier ou la réponse ne correspond pas à ce qui était attendu. Rien n'a été installé."
 disk = "Le fichier n'a pas pu être enregistré. Vérifier l'espace libre."
 unavailable = "updater.exe est absent ou bloqué. Réinstaller l'application."
 

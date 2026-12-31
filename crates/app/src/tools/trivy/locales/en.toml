@@ -122,7 +122,7 @@ vulnerabilities_base = "Vulnerability database"
 vulnerabilities_base_help = "All known vulnerabilities, for all languages, including Node.js and Java. Required for every scan. Downloaded compressed, it takes more space once installed."
 java_base = "Java database"
 java_base_help = "Identifies the libraries inside .jar files. Downloaded only to scan a .jar."
-absent = "Absent"
+absent = "Not installed"
 open_location = "Open location"
 clean_up = "Clean up"
 clean_up_vulnerabilities = "Delete the vulnerability database?"
@@ -148,9 +148,9 @@ download_help = "Approximate sizes: the databases grow over time. Their updates 
 download = "Download"
 maven_title = "Contact the public Maven repositories?"
 maven_text = "To analyze a pom.xml, Trivy asks public repositories for its dependencies. It sends them the name and version of the libraries, including those internal to the project."
-maven_help = "Without network, the scan works but may be incomplete."
+maven_help = "Offline, the scan works but may be incomplete."
 allow = "Allow"
-scan_offline = "Scan without network"
+scan_offline = "Scan offline"
 do_not_show = "Do not show again"
 
 # Réglages
@@ -220,7 +220,7 @@ references_column = "References"
 
 # Réglage du détail
 proposed_version = "Suggested version"
-proposed_version_help = "What the version suggested for a library fixes"
+proposed_version_help = "What the suggested version of a library fixes"
 fixes_visible = "Vulnerabilities shown"
 
 # Une base téléchargée depuis les réglages
@@ -245,7 +245,7 @@ old_base_stays = "The older database can still be used."
 notifications = "Notifications"
 notifications_help = "A message and the bell when a scan or a download ends, if the tool is not shown. The mark on the tab is always present"
 trivy_version = "Trivy version"
-trivy_version_help = "Provided with the app, with no automatic update"
+trivy_version_help = "Included with the app, without automatic updates"
 news_scan_done = "Trivy: scan complete"
 news_scan_failed = "Trivy: scan failed"
 news_scan_crashed = "Trivy: scan stopped by an error"
@@ -273,6 +273,6 @@ medium_mark = { name = "Medium marker", help = "The line and the dot" }
 low_mark = { name = "Low marker", help = "The line and the dot" }
 
 [theme_colors.trivy]
-fixed_version = { name = "Fixed version", help = "The version proposed for a library" }
+fixed_version = { name = "Fixed version", help = "The version suggested for a library" }
 fixed_fill = { name = "Fixed version background", help = "In the details of a vulnerability" }
 found = { name = "Search result", help = "Behind the text found" }
