@@ -90,6 +90,29 @@ fn formatted_text_is_readable_in_both_themes() {
     }
 }
 
+// RG-551, RG-40 : le nom d'une gravité sur les fonds de l'appli. RG-553 : ce que la recherche surligne, dont
+// l'identifiant, qui a l'aspect d'un lien. Un point et un trait ont toujours un nom à côté ou au survol.
+#[test]
+fn severities_are_readable_in_both_themes() {
+    for source in [LIGHT_SOURCE, DARK_SOURCE] {
+        let theme = parse(source).expect("built-in theme");
+        let (c, s) = (&theme.colors, &theme.severity);
+        let mut pairs = vec![
+            (c.info, theme.highlights.yellow),
+            (c.text, theme.highlights.yellow),
+        ];
+        for background in [c.background, c.surface, c.surface_hover] {
+            let severities = [s.critical, s.high, s.medium, s.low];
+            pairs.extend(severities.map(|color| (color, background)));
+        }
+        for (text, background) in pairs {
+            let ratio = contrast(text, background);
+            let pair = format!("{}: {text:?} / {background:?}", theme.name);
+            assert!(ratio >= 4.5, "{pair}: {ratio:.2}");
+        }
+    }
+}
+
 // RG-343, RG-40 : le code, sur les fonds de l'appli et sur un résultat de recherche.
 #[test]
 fn code_is_readable_in_both_themes() {

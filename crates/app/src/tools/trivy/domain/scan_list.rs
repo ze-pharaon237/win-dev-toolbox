@@ -116,6 +116,11 @@ impl Entry {
         format!("{}:{}", project_name::name_of(self.module()), self.tag)
     }
 
+    /// RG-552 : pour l'afficher « dossier / module ».
+    pub fn folders(&self) -> Vec<String> {
+        project_name::folders_of(self.module())
+    }
+
     fn module(&self) -> &Path {
         project_name::module_of(&self.file, self.kind)
     }
@@ -140,6 +145,8 @@ pub struct Project<'a> {
     /// RG-264 : c'est son dossier qui distingue un projet, pas son nom.
     pub module: &'a Path,
     pub name: String,
+    /// RG-552 : le même nom, dossier par dossier.
+    pub folders: Vec<String>,
     /// RG-264 : un autre projet a le même nom.
     pub has_twin: bool,
     pub entries: Vec<&'a Entry>,
@@ -223,6 +230,12 @@ impl ScanList {
         if let Some(entry) = entries.find(|entry| entry.file == file && entry.tag == tag) {
             return entry.id;
         }
+        // RG-562 : ce projet tenait sur une ligne, sans rien à déplier. Il ne doit pas la cacher.
+        let module = project_name::module_of(file, kind);
+        let same = self.entries.iter().filter(|entry| entry.module() == module);
+        if same.count() == 1 {
+            self.collapsed.remove(module);
+        }
         let id = self.new_number();
         self.entries.push(Entry {
             id,
@@ -268,6 +281,7 @@ impl ScanList {
                 Project {
                     module,
                     name: project_name::name_of(module),
+                    folders: project_name::folders_of(module),
                     has_twin: false,
                     entries,
                 }

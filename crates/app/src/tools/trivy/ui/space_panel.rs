@@ -3,6 +3,7 @@
 
 use std::{io, mem, sync::mpsc};
 
+use chrono::Utc;
 use eframe::egui::{
     Align, Button, Context, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, ScrollArea, Ui,
 };
@@ -124,7 +125,16 @@ impl TrivyTool {
 
     pub(super) fn show_space(&mut self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
         let total = self.total_space(texts);
-        let button = ui.button(format!("{total} {}", icons::CARET_DOWN));
+        // RG-557 : la date n'est plus que dans le panneau. Le bouton dit s'il faut la regarder.
+        let base = self.space.base(Base::Vulnerabilities);
+        let is_fresh = base.is_some_and(|base| !base.is_outdated(Utc::now()));
+        let text = if is_fresh {
+            RichText::new(format!("{total} {}", icons::CARET_DOWN)).weak()
+        } else {
+            let text = format!("{} {total} {}", icons::WARNING, icons::CARET_DOWN);
+            RichText::new(text).color(ui.visuals().warn_fg_color)
+        };
+        let button = ui.add(Button::new(text).frame_when_inactive(false));
         if mem::take(&mut self.space.is_to_open) {
             Popup::open_id(ui.ctx(), id());
         }
@@ -141,7 +151,7 @@ impl TrivyTool {
                 self.show_space_title(ui, texts);
                 let height = ui.ctx().content_rect().height() - HEIGHT_MARGIN;
                 let area = ScrollArea::vertical().max_height(height);
-                area.show(ui, |ui| self.show_space_items(ui, texts, actions));
+                area.show(ui, |ui| self.show_space_items(ui, texts, true, actions));
             });
     }
 
@@ -175,16 +185,25 @@ impl TrivyTool {
         &mut self,
         ui: &mut Ui,
         texts: &Texts,
+        shows_dates: bool,
         actions: &mut Vec<Action>,
     ) {
         for base in Base::ALL {
             ui.separator();
-            self.show_base(ui, texts, base, actions);
+            self.show_base(ui, texts, base, shows_dates, actions);
         }
         self.show_kept_files(ui, texts, actions);
     }
 
-    fn show_base(&self, ui: &mut Ui, texts: &Texts, base: Base, actions: &mut Vec<Action>) {
+    /// `shows_dates` : sa date et « Mettre à jour ». Les réglages les montrent déjà ailleurs (RG-280).
+    fn show_base(
+        &self,
+        ui: &mut Ui,
+        texts: &Texts,
+        base: Base,
+        shows_dates: bool,
+        actions: &mut Vec<Action>,
+    ) {
         let (name, help) = texts.base(base);
         let installed = self.space.base(base);
         ui.push_id(name, |ui| {
@@ -193,6 +212,9 @@ impl TrivyTool {
             let clean = Action::Ask(Question::Clean(base));
             let show_name = |ui: &mut Ui| drop(ui.label(name));
             self.show_item(ui, texts, show_name, size, [open, clean], actions);
+            if shows_dates {
+                self.show_base_date(ui, texts, base, actions);
+            }
             ui.add(Label::new(RichText::new(help).weak().small()).wrap());
         });
     }

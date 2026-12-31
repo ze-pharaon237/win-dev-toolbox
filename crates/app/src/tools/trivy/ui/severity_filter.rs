@@ -1,18 +1,23 @@
-//! Le filtre par gravité au-dessus du détail (RG-272), et ce que corrige la version proposée (RG-309).
+//! Le filtre par gravité au-dessus du détail (RG-272, RG-560).
 
-use eframe::egui::{Button, RichText, Ui, WidgetInfo, accesskit::Role};
-use egui_phosphor::regular as icons;
+use eframe::egui::{Button, CornerRadius, RichText, Ui, WidgetInfo, accesskit::Role};
 
 use super::severity_color;
-use crate::tools::trivy::{
-    domain::{
-        library_groups::{FixScope, SeverityFilter},
-        report::{Severity, Summary},
+use crate::{
+    tools::trivy::{
+        domain::{
+            library_groups::SeverityFilter,
+            report::{Severity, Summary},
+        },
+        texts::Texts,
     },
-    texts::Texts,
+    ui::components::text_button,
 };
 
-/// Rend la gravité cliquée. Un œil barré, et pas seulement une couleur, montre qu'elle est masquée.
+/// Le trait à gauche d'un bouton.
+const EDGE_WIDTH: f32 = 4.0;
+
+/// Rend la gravité cliquée. Un texte barré, et pas seulement une couleur, montre qu'elle est masquée.
 pub fn show(
     ui: &mut Ui,
     texts: &Texts,
@@ -20,27 +25,29 @@ pub fn show(
     filter: &SeverityFilter,
 ) -> Option<Severity> {
     let mut clicked = None;
-    for severity in Severity::FROM_WORST {
+    for (severity, name) in buttons(texts, summary) {
         let count = summary.count(severity);
-        // Trivy donne presque toujours une gravité.
-        if severity == Severity::Unknown && count == 0 {
-            continue;
-        }
         let is_shown = filter.shows(severity);
-        let name = format!("{} {count}", texts.severity_name(severity));
-        let icon = if is_shown {
-            icons::EYE
-        } else {
-            icons::EYE_SLASH
-        };
-        let text = format!("{icon} {name}");
         let text = if is_shown {
-            severity_color::colored(ui, severity, text)
+            severity_color::colored(ui, severity, name.clone())
         } else {
-            RichText::new(text).weak()
+            RichText::new(&name).weak().strikethrough()
         };
         let response = ui.add_enabled(count > 0, Button::new(text));
         response.widget_info(|| WidgetInfo::selected(Role::Button, count > 0, is_shown, &name));
+        let edge = if is_shown && count > 0 {
+            severity_color::mark(ui, severity)
+        } else {
+            ui.visuals().window_stroke.color
+        };
+        let radius = ui.visuals().widgets.inactive.corner_radius;
+        let radius = CornerRadius {
+            ne: 0,
+            se: 0,
+            ..radius
+        };
+        let line = response.rect.with_max_x(response.rect.left() + EDGE_WIDTH);
+        ui.painter().rect_filled(line, radius, edge);
         if response.clicked() {
             clicked = Some(severity);
         }
@@ -48,11 +55,18 @@ pub fn show(
     clicked
 }
 
-/// RG-309
-pub fn show_help(ui: &mut Ui, texts: &Texts, scope: FixScope) {
-    let text = match scope {
-        FixScope::Visible => &texts.fixes_visible_help,
-        FixScope::All => &texts.fixes_all_help,
-    };
-    ui.weak(text);
+/// La place de tous les boutons.
+pub fn width(ui: &Ui, texts: &Texts, summary: &Summary) -> f32 {
+    let buttons = buttons(texts, summary);
+    buttons.map(|(_, name)| text_button::width(ui, &name)).sum()
+}
+
+fn buttons(texts: &Texts, summary: &Summary) -> impl Iterator<Item = (Severity, String)> {
+    let all = Severity::FROM_WORST.into_iter();
+    // Trivy donne presque toujours une gravité.
+    let all = all.filter(|&one| one != Severity::Unknown || summary.count(one) > 0);
+    all.map(|one| {
+        let name = format!("{} {}", texts.severity_name(one), summary.count(one));
+        (one, name)
+    })
 }

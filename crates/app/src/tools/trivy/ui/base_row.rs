@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use chrono::Utc;
-use eframe::egui::{Button, Ui};
+use eframe::egui::{Align, Button, Layout, Ui};
 
 use super::{actions::Action, questions::Question, scan_follow::REFRESH};
 use crate::{
@@ -34,43 +34,67 @@ impl TrivyTool {
         actions: &mut Vec<Action>,
     ) {
         let (name, _) = texts.base(base);
-        let installed = self.space.base(base);
+        let status = self.base_status(ui, texts, base);
+        row(ui, name, &status, |ui| {
+            self.show_base_button(ui, texts, base, actions);
+        });
+    }
+
+    /// RG-557 : la même chose dans le panneau de l'espace occupé, sous le nom de la base.
+    pub(super) fn show_base_date(
+        &self,
+        ui: &mut Ui,
+        texts: &Texts,
+        base: Base,
+        actions: &mut Vec<Action>,
+    ) {
+        ui.horizontal(|ui| {
+            ui.weak(self.base_status(ui, texts, base));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                self.show_base_button(ui, texts, base, actions);
+            });
+        });
+    }
+
+    /// Sa date, ou l'avancement de son téléchargement.
+    fn base_status(&self, ui: &Ui, texts: &Texts, base: Base) -> String {
         let is_running = self.downloading == Some(base);
-        let status = if is_running {
+        if is_running {
             ui.ctx().request_repaint_after(REFRESH);
             self.download_status(texts)
         } else {
-            texts.base_status(installed, Utc::now())
+            texts.base_status(self.space.base(base), Utc::now())
+        }
+    }
+
+    fn show_base_button(&self, ui: &mut Ui, texts: &Texts, base: Base, actions: &mut Vec<Action>) {
+        if self.downloading == Some(base) {
+            if ui.button(&texts.cancel).clicked() {
+                actions.push(Action::Cancel);
+            }
+            return;
+        }
+        let text = match self.space.base(base) {
+            Some(_) => &texts.update_base,
+            None => &texts.download,
         };
-        row(ui, name, &status, |ui| {
-            if is_running {
-                if ui.button(&texts.cancel).clicked() {
-                    actions.push(Action::Cancel);
-                }
-                return;
-            }
-            let text = match installed {
-                Some(_) => &texts.update_base,
-                None => &texts.download,
-            };
-            // RG-41, RG-295 : sans dossier où l'installer, rien n'est téléchargé.
-            let can_install = self.folders.is_some() && !self.is_on_network;
-            let is_enabled = can_install && self.can_change_list();
-            let button = ui.add_enabled(is_enabled, Button::new(text));
-            if button.clicked() {
-                actions.push(Action::DownloadBase(base));
-            }
-            let reason = if self.is_on_network {
-                &texts.folder_on_network
-            } else if self.folders.is_none() {
-                &texts.folder_read_only
-            } else if self.downloading.is_some() {
-                &texts.busy_base
-            } else {
-                &texts.busy
-            };
-            button.on_disabled_hover_text(reason);
-        });
+        // RG-41, RG-295 : sans dossier où l'installer, rien n'est téléchargé.
+        let can_install = self.folders.is_some() && !self.is_on_network;
+        let is_enabled = can_install && self.can_change_list();
+        let button = ui.add_enabled(is_enabled, Button::new(text));
+        if button.clicked() {
+            actions.push(Action::DownloadBase(base));
+        }
+        let reason = if self.is_on_network {
+            &texts.folder_on_network
+        } else if self.folders.is_none() {
+            &texts.folder_read_only
+        } else if self.downloading.is_some() {
+            &texts.busy_base
+        } else {
+            &texts.busy
+        };
+        button.on_disabled_hover_text(reason);
     }
 
     /// RG-250 : l'étape, le temps écoulé et les Mo.

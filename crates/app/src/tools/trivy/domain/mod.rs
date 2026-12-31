@@ -21,6 +21,8 @@ pub mod scan_list;
 pub mod series;
 pub mod series_summary;
 pub mod settings;
+pub mod short_title;
 pub mod tag;
+pub mod text_search;
 pub mod trivy_output;
 pub mod version;

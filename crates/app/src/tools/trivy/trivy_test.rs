@@ -39,9 +39,13 @@ use crate::{
 
 #[path = "trivy_detail_test.rs"]
 mod trivy_detail_test;
+#[path = "trivy_layout_test.rs"]
+mod trivy_layout_test;
 /// Ici pour être ignoré avec les autres tests d'interface dans la CI (ADR 0001).
 #[path = "trivy_list_test.rs"]
 mod trivy_list_test;
+#[path = "trivy_search_test.rs"]
+mod trivy_search_test;
 #[path = "trivy_settings_test.rs"]
 mod trivy_settings_test;
 
@@ -309,7 +313,9 @@ fn vulnerabilities_are_listed() {
     bench.settle();
     assert!(!bench.detail().contains("CVE-2020-8203"));
     bench.open_result();
-    assert!(bench.has("8 vulnérabilités"));
+    // RG-555
+    assert!(bench.has("8 vulnérabilités · 8 corrigeables · scan "));
+    bench.click("Tout déplier");
     assert!(bench.detail().contains("CVE-2020-8203"));
     assert!(!bench.has(CLEAN_STATE));
 }
@@ -702,10 +708,11 @@ fn everything_fits_in_the_smallest_window() {
         bench.fake.forget("db.wait");
         bench.settle();
         bench.open_result();
-        for title in [&texts.critical, &texts.export_csv, &texts.fold_all] {
+        for title in [&texts.critical, &texts.export, &texts.unfold_all] {
             let area = area(&bench, title);
             assert!(window.contains_rect(area), "{title} {area:?}");
         }
+        bench.escape();
         bench.open_space();
         for text in [&texts.java_base, &texts.clean_up, &texts.java_base_help] {
             let area = area(&bench, text);

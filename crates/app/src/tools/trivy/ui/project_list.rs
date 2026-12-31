@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use eframe::egui::{
-    Align, Button, Label, Layout, Rect, RichText, Sense, StrokeKind, Ui, UiBuilder, WidgetInfo,
-    accesskit::Role, vec2,
+    Align, CornerRadius, CursorIcon, Label, Layout, Rect, RichText, Sense, StrokeKind, Ui,
+    UiBuilder, WidgetInfo, accesskit::Role, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -18,14 +18,20 @@ use crate::{
     core::i18n::GapTexts,
     tools::trivy::{
         TrivyTool,
-        domain::scan_list::{Entry, EntryId, Project},
+        domain::{
+            report::Severity,
+            scan_list::{Entry, EntryId, Project},
+        },
         texts::Texts,
     },
-    ui::components::icon_button,
+    ui::{
+        components::{card, icon_button},
+        style,
+    },
 };
 
-const PROJECT_HEIGHT: f32 = 32.0;
-const RADIUS: u8 = 6;
+const PROJECT_HEIGHT: f32 = 40.0;
+const CARD_GAP: f32 = 10.0;
 
 impl TrivyTool {
     /// Rien ne change dans la liste pendant un scan ou une suppression (RG-09, RG-280).
@@ -47,50 +53,38 @@ impl TrivyTool {
             return;
         }
         let can_change = self.can_change_list();
-        let all: Vec<EntryId> = list.entries().iter().map(|entry| entry.id).collect();
-        ui.horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let mut button = |icon: &str, text: &str, action: Action| {
-                    let button = Button::new(format!("{icon} {text}"));
-                    if ui.add_enabled(can_change, button).clicked() {
-                        actions.push(action);
-                    }
-                };
-                // De droite à gauche.
-                let question = Question::Remove {
-                    removal: Removal::Lines(all.clone()),
-                    what: What::Everything,
-                };
-                button(icons::TRASH, &texts.remove_all, Action::Ask(question));
-                let update = Action::Update(all.clone());
-                button(icons::DOWNLOAD_SIMPLE, &texts.update_all, update);
-                button(
-                    icons::ARROWS_CLOCKWISE,
-                    &texts.rescan_all,
-                    Action::Rescan(all.clone()),
-                );
-            });
-        });
-        scan_row::show_titles(ui, texts);
+        // RG-558
+        let mut results = list.entries().iter().flat_map(|entry| &entry.result);
+        let has_unknown = results.any(|one| one.summary.count(Severity::Unknown) > 0);
+        scan_row::show_titles(ui, texts, has_unknown);
         let now = Utc::now();
         refresh_ages(ui, list.entries(), now);
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
         for project in list.projects() {
-            let is_open = !list.is_collapsed(project.module);
-            show_project(ui, texts, &project, is_open, can_change, actions);
-            if !is_open {
-                continue;
-            }
-            for entry in &project.entries {
-                let context = scan_row::Context {
-                    texts,
-                    project: &project.name,
-                    running: self.running(entry.id),
-                    can_change,
-                    preserved: self.settings.free_space(),
-                    now,
-                };
-                scan_row::show(ui, &context, entry, actions);
-            }
+            // RG-562, sauf si seul son chemin le distingue d'un autre (RG-264).
+            let is_alone = project.entries.len() == 1 && !project.has_twin;
+            let is_open = is_alone || !list.is_collapsed(project.module);
+            // RG-516
+            card::frame(ui).show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.set_width(ui.available_width());
+                if !is_alone {
+                    show_project(ui, texts, &project, is_open, can_change, actions);
+                }
+                for entry in project.entries.iter().filter(|_| is_open) {
+                    let context = scan_row::Context {
+                        texts,
+                        project: &project,
+                        is_alone,
+                        has_unknown,
+                        running: self.running(entry.id),
+                        can_change,
+                        preserved: self.settings.free_space(),
+                        now,
+                    };
+                    scan_row::show(ui, &context, entry, actions);
+                }
+            });
         }
     }
 
@@ -139,6 +133,7 @@ fn show_project(
     } else {
         project.name.clone()
     };
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, is_open, &label));
     if response.clicked() {
         actions.push(Action::Toggle(project.module.to_owned()));
@@ -147,17 +142,28 @@ fn show_project(
         return;
     }
     let visuals = ui.visuals();
+    // Le bas n'est arrondi que si la carte finit là.
+    let radius = CornerRadius::same(style::CARD_RADIUS);
+    let radius = if is_open {
+        CornerRadius {
+            sw: 0,
+            se: 0,
+            ..radius
+        }
+    } else {
+        radius
+    };
     ui.painter()
-        .rect_filled(line, RADIUS, visuals.faint_bg_color);
+        .rect_filled(line, radius, visuals.faint_bg_color);
     if response.hovered() || response.has_focus() {
         let stroke = visuals.widgets.hovered.bg_stroke;
         ui.painter()
-            .rect_stroke(line, RADIUS, stroke, StrokeKind::Inside);
+            .rect_stroke(line, radius, stroke, StrokeKind::Inside);
     }
-    let columns = Columns::of(line);
+    let columns = Columns::of(line, false);
     let layout = Layout::left_to_right(Align::Center);
     let texts_area = Rect::from_min_max(line.min, columns.buttons.left_bottom());
-    let inside = texts_area.shrink2(vec2(8.0, 0.0));
+    let inside = texts_area.with_min_x(columns.caret);
     // « new_child » ne déplace pas la suite de la page, déjà placée sous la ligne.
     {
         let ui = &mut ui.new_child(UiBuilder::new().max_rect(inside).layout(layout));
@@ -167,13 +173,16 @@ fn show_project(
             icons::CARET_RIGHT
         };
         let mut show = |text: RichText| ui.add(Label::new(text).selectable(false).truncate());
-        show(RichText::new(caret));
-        show(RichText::new(&project.name).strong()).on_hover_text(&path);
+        show(RichText::new(caret).weak());
+        let name = RichText::new(project.folders.join(" / ")).family(style::bold());
+        show(name).on_hover_text(&path);
         // L'état et la taille d'abord : trop long, c'est le chemin qui est coupé.
-        show(RichText::new(format!("· {}", texts.size(project.bytes()))).weak());
-        let (state, color) = scan_row::state(ui, texts, project.state());
+        let files = texts.files(project.entries.len());
+        let details = format!("{files} · {}", texts.size(project.bytes()));
+        show(RichText::new(details).weak().small());
+        let (icon, state, color) = scan_row::state(ui, texts, project.state());
         let mut show = |text: RichText| ui.add(Label::new(text).selectable(false).truncate());
-        show(RichText::new(state).color(color));
+        show(RichText::new(format!("{icon} {state}")).color(color));
         if project.has_twin {
             show(RichText::new(&path).weak().small()).on_hover_text(&path);
         }

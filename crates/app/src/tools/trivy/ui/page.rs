@@ -15,9 +15,11 @@ use crate::{
 impl TrivyTool {
     pub(in crate::tools::trivy) fn show(&mut self, ui: &mut Ui, texts: &Texts) -> Vec<Action> {
         let mut actions = Vec::new();
-        self.show_file_bar(ui, texts, &mut actions);
-        if tag::parse(&self.tag).is_none() {
-            message::error(ui, &texts.wrong_tag);
+        if self.opened.is_none() {
+            self.show_file_bar(ui, texts, &mut actions);
+            if tag::parse(&self.tag).is_none() {
+                message::error(ui, &texts.wrong_tag);
+            }
         }
         self.show_problems(ui, texts);
         self.show_search(ui, texts, &mut actions);
@@ -33,7 +35,11 @@ impl TrivyTool {
             // Une question ou un menu ouvert se ferme en premier.
             let is_free = self.question.is_none() && !Popup::is_any_open(ui.ctx());
             if is_free && ui.input(|input| input.key_pressed(Key::Escape)) {
-                actions.push(Action::CloseResult);
+                // RG-553 : la recherche d'abord.
+                let opened = self.opened.as_mut();
+                if !opened.is_some_and(|opened| opened.clear_search(ui)) {
+                    actions.push(Action::CloseResult);
+                }
             }
         } else {
             self.show_project_list(ui, texts, &mut actions);

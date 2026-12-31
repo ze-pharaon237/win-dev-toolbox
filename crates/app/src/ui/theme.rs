@@ -42,6 +42,7 @@ struct Theme {
     syntax: Syntax,
     token: Token,
     vault: Vault,
+    severity: SeverityColors,
 }
 
 /// RG-331 : les couleurs d'un texte mis en forme.
@@ -124,6 +125,28 @@ pub struct Vault {
     /// Sa première ligne, `$ANSIBLE_VAULT;…`.
     #[serde(deserialize_with = "hex_color")]
     pub header: Color32,
+}
+
+/// RG-551 : les gravités d'une vulnérabilité. Un trait n'est pas un texte : il peut être plus vif.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeverityColors {
+    #[serde(deserialize_with = "hex_color")]
+    pub critical: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub high: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub medium: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub low: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub critical_mark: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub high_mark: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub medium_mark: Color32,
+    #[serde(deserialize_with = "hex_color")]
+    pub low_mark: Color32,
 }
 
 /// RG-39 : les couleurs, nommées par leur rôle. Les thèmes livrés les donnent toutes.
@@ -246,6 +269,11 @@ pub fn token(visuals: &Visuals) -> &'static Token {
 /// RG-541
 pub fn vault(visuals: &Visuals) -> &'static Vault {
     &shown(visuals).vault
+}
+
+/// RG-551
+pub fn severity(visuals: &Visuals) -> &'static SeverityColors {
+    &shown(visuals).severity
 }
 
 fn shown(visuals: &Visuals) -> &'static Theme {

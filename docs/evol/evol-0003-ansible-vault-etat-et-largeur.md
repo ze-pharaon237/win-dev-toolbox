@@ -2,7 +2,7 @@
 
 **Date :** 2026-12-30
 **Concerne :** Ansible Vault. Remplace l'état « Pas à jour » de RG-201, et précise RG-225. Remplace aussi l'affichage du choix de RG-191, et le fait qu'il soit caché avec une liste (RG-228). Remplace enfin le champ de l'étiquette (F-42, RG-193) et précise RG-228 pour les mots de passe.
-**Statut :** fait (0.28.0), visuel essayé sous Windows.
+**Statut :** fait (0.28.0), essayé sous Windows.
 
 ## Pourquoi
 
@@ -58,7 +58,7 @@ Fenêtre étroite
 - [x] Même contrôle en lecture seule, au-delà de 250 Ko (RG-509).
 - [x] Une ligne très longue, dans un YAML entier, se lit jusqu'au bout. Sélectionner au-delà du bord fait défiler (RG-509).
 - [x] Une largeur retenue plus petite que la nouvelle limite est corrigée à l'ouverture (RG-510).
-- [ ] À la main : essai avec un vault seul, puis un YAML de plusieurs valeurs (RG-511).
+- [x] À la main : essai avec un vault seul, puis un YAML de plusieurs valeurs (RG-511).
 - [x] Couleurs d'un vault brut, d'une valeur YAML et d'un YAML entier, modifiables puis en lecture seule. Texte copié et vault produit identiques à ceux d'avant (RG-541, RG-542).
 - [x] Contraste des couleurs dans les deux thèmes (RG-40).
 - [x] La barre a une ligne dans une fenêtre large et deux à 900 px, avec le mot de passe à gauche (RG-511).
@@ -75,7 +75,7 @@ Comme pour l'evol-0002 : le visuel d'abord, pour l'essayer vite.
 | Livraison | Contenu | Statut |
 |---|---|---|
 | **1** | Le visuel seulement : la barre, le bouton de forme, les numéros de ligne, les couleurs, la largeur de « Chiffré » et son défilement | Fait, essayé sous Windows |
-| **2** | Une fois le visuel validé : les états de RG-507 et RG-508, la lecture seule, les gros textes, les cas particuliers, le reste des tests, et le code remis au propre. S'y ajoutent mes retours sur le visuel : place du mot de passe, et vault ID sans champ (RG-511, RG-549) | Fait |
+| **2** | Une fois le visuel validé : les états de RG-507 et RG-508, la lecture seule, les gros textes, les cas particuliers, le reste des tests, et le code remis au propre. S'y ajoutent mes retours sur le visuel : place du mot de passe, et vault ID sans champ (RG-511, RG-549) | Fait, essayé sous Windows |
 
 ## Conséquences
 

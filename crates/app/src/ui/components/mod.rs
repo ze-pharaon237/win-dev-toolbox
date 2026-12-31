@@ -23,6 +23,7 @@ pub mod setting_block;
 pub mod setting_row;
 pub mod splitter;
 pub mod state_badge;
+pub mod text_button;
 pub mod text_field;
 pub mod title_bar;
 pub mod title_bar_button;

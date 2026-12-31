@@ -24,12 +24,12 @@ pub fn module_of(file: &Path, kind: FileKind) -> &Path {
     module.unwrap_or(folder)
 }
 
-/// Les deux derniers dossiers du module, par exemple « common.common-test ».
-pub fn name_of(module: &Path) -> String {
+/// Les deux derniers dossiers du module.
+pub fn folders_of(module: &Path) -> Vec<String> {
     let folders = module.components().rev();
     let mut names: Vec<_> = folders
         .filter_map(|part| match part {
-            Component::Normal(name) => Some(name.to_string_lossy()),
+            Component::Normal(name) => Some(name.to_string_lossy().into_owned()),
             _ => None,
         })
         .take(2)
@@ -37,8 +37,12 @@ pub fn name_of(module: &Path) -> String {
     names.reverse();
     if names.is_empty() {
         // Un fichier posé à la racine d'un disque.
-        module.display().to_string()
-    } else {
-        names.join(".")
+        names.push(module.display().to_string());
     }
+    names
+}
+
+/// Par exemple « common.common-test ».
+pub fn name_of(module: &Path) -> String {
+    folders_of(module).join(".")
 }

@@ -3,8 +3,12 @@
 
 use chrono::{DateTime, Utc};
 use eframe::egui::{
-    Align, Label, Layout, Rect, RichText, Sense, StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo,
-    accesskit::Role, pos2, vec2,
+    Align, CursorIcon, FontFamily, FontId, Label, Layout, Rect, Response, RichText, Sense,
+    StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo, WidgetText,
+    accesskit::Role,
+    pos2,
+    text::{LayoutJob, TextFormat},
+    vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -14,22 +18,29 @@ use crate::{
         domain::{
             report::{Severity, Summary},
             scan::Failure,
-            scan_list::{Entry, Problem, State},
+            scan_list::{Entry, Problem, Project, State},
         },
         texts::Texts,
     },
-    ui::theme::{self, Color},
+    ui::{
+        style,
+        theme::{self, Color},
+    },
 };
 
+/// Entre le bord de la carte et ce qu'elle contient.
+const PADDING: f32 = 12.0;
 const INDENT: f32 = 24.0;
-const TAG_WIDTH: f32 = 90.0;
+const TAG_WIDTH: f32 = 72.0;
 const COUNT_WIDTH: f32 = 44.0;
 const FIXABLE_WIDTH: f32 = 60.0;
 /// Pour « 2026-12-28 12:48 ».
 const DATE_WIDTH: f32 = 124.0;
 const BUTTONS_WIDTH: f32 = 112.0;
 const GAP: f32 = 8.0;
-const LINE_HEIGHT: f32 = 30.0;
+const LINE_HEIGHT: f32 = 38.0;
+/// L'espace entre deux dossiers, et avant le fichier (RG-552).
+const SLASH: &str = " / ";
 const RADIUS: u8 = 6;
 /// À la place d'un zéro, pour que les autres nombres ressortent.
 const NOTHING: &str = "–";
@@ -43,8 +54,10 @@ pub enum Running {
 
 /// Les mêmes largeurs pour les titres et toutes les lignes. Le fichier prend la place qui reste.
 pub struct Columns {
-    tag: Rect,
+    /// Le triangle d'un projet.
+    pub caret: f32,
     file: Rect,
+    tag: Rect,
     counts: Rect,
     fixable: Rect,
     date: Rect,
@@ -52,7 +65,8 @@ pub struct Columns {
 }
 
 impl Columns {
-    pub fn of(line: Rect) -> Self {
+    pub fn of(line: Rect, has_unknown: bool) -> Self {
+        let line = line.shrink2(vec2(PADDING, 0.0));
         let mut right = line.right();
         let mut from_right = |width: f32| {
             let area =
@@ -63,16 +77,17 @@ impl Columns {
         let buttons = from_right(BUTTONS_WIDTH);
         let date = from_right(DATE_WIDTH);
         let fixable = from_right(FIXABLE_WIDTH);
-        let counts = from_right(COUNT_WIDTH * Severity::FROM_WORST.len() as f32);
-        let left = line.left() + INDENT;
-        let tag = Rect::from_min_size(pos2(left, line.top()), vec2(TAG_WIDTH, line.height()));
-        let file = Rect::from_min_max(
-            pos2(tag.right() + GAP, line.top()),
-            pos2(counts.left() - GAP, line.bottom()),
-        );
+        let severities = Severity::FROM_WORST.len() - usize::from(!has_unknown);
+        let counts = from_right(COUNT_WIDTH * severities as f32);
+        // RG-558 : le fichier d'abord. Il prend la place qui reste.
+        let tag = from_right(TAG_WIDTH);
+        let file = line
+            .with_min_x(line.left() + INDENT)
+            .with_max_x(tag.left() - GAP);
         Self {
-            tag,
+            caret: line.left(),
             file,
+            tag,
             counts,
             fixable,
             date,
@@ -91,21 +106,27 @@ impl Columns {
 
 /// Un texte coupé s'il dépasse, et entier au survol. Il laisse passer les clics vers sa ligne.
 /// « new_child » ne déplace pas la suite de la page : la ligne suivante recouvrirait celle-ci.
-fn cell(ui: &mut Ui, area: Rect, text: impl Into<RichText>) -> eframe::egui::Response {
+fn cell(ui: &mut Ui, area: Rect, text: impl Into<WidgetText>) -> Response {
     let layout = Layout::left_to_right(Align::Center);
     let builder = UiBuilder::new().max_rect(area).layout(layout);
-    let label = Label::new(text.into()).selectable(false).truncate();
+    let label = Label::new(text).selectable(false).truncate();
     ui.new_child(builder).add(label)
 }
 
-pub fn show_titles(ui: &mut Ui, texts: &Texts) {
+/// RG-558 : sans la colonne « Inconnue » si elle ne sert pas.
+fn severities(has_unknown: bool) -> impl Iterator<Item = Severity> {
+    let all = Severity::FROM_WORST.into_iter();
+    all.filter(move |&one| has_unknown || one != Severity::Unknown)
+}
+
+pub fn show_titles(ui: &mut Ui, texts: &Texts, has_unknown: bool) {
     let height = ui.text_style_height(&TextStyle::Small);
     let (line, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-    let columns = Columns::of(line);
+    let columns = Columns::of(line, has_unknown);
     let title = |text: &str| RichText::new(text).weak().small();
-    cell(ui, columns.tag, title(&texts.tag));
     cell(ui, columns.file, title(&texts.file_column));
-    for severity in Severity::FROM_WORST {
+    cell(ui, columns.tag, title(&texts.tag));
+    for severity in severities(has_unknown) {
         let text = title(texts.severity_column(severity));
         // Le nom entier : la colonne n'a que son début.
         cell(ui, columns.count(severity), text).on_hover_text(texts.severity_name(severity));
@@ -114,10 +135,10 @@ pub fn show_titles(ui: &mut Ui, texts: &Texts) {
     cell(ui, columns.date, title(&texts.date_column));
 }
 
-/// Le nom d'un état et sa couleur, comme dans le tableau « État d'une ligne » de la fiche.
-pub fn state(ui: &Ui, texts: &Texts, state: State) -> (String, Color) {
+/// L'icône d'un état, son nom et sa couleur, comme dans le tableau « État d'une ligne » de la fiche.
+pub fn state<'a>(ui: &Ui, texts: &'a Texts, state: State) -> (&'static str, &'a str, Color) {
     let visuals = ui.visuals();
-    let (icon, text, color) = match state {
+    match state {
         State::Found(severity) => {
             let color = severity_color::color(ui, severity);
             (icons::SHIELD_WARNING, texts.severity_name(severity), color)
@@ -138,15 +159,16 @@ pub fn state(ui: &Ui, texts: &Texts, state: State) -> (String, Color) {
             (icons::X_CIRCLE, &*texts.not_found, visuals.error_fg_color)
         }
         State::NoResult(_) => (icons::X_CIRCLE, &*texts.failed, visuals.error_fg_color),
-    };
-    (format!("{icon} {text}"), color)
+    }
 }
 
 /// Ce qui entoure une ligne.
 pub struct Context<'a> {
     pub texts: &'a Texts,
-    /// Le nom du projet, pour un lecteur d'écran.
-    pub project: &'a str,
+    pub project: &'a Project<'a>,
+    /// RG-562 : cette ligne est toute la carte, et nomme donc aussi son projet.
+    pub is_alone: bool,
+    pub has_unknown: bool,
     pub running: Option<Running>,
     pub can_change: bool,
     /// RG-291 : l'espace à préserver, cité par un échec.
@@ -158,6 +180,8 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     let &Context {
         texts,
         project,
+        is_alone,
+        has_unknown,
         running,
         can_change,
         preserved,
@@ -169,15 +193,28 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     let size = vec2(ui.available_width(), height);
     let (area, response) = ui.allocate_exact_size(size, Sense::click());
     let file = entry.file_name();
-    let name = format!("{project}:{} {file}", entry.tag);
+    let name = format!("{}:{} {file}", project.name, entry.tag);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
     let is_readable = (entry.result.as_ref()).is_some_and(|result| !result.is_unreadable);
+    // RG-559
+    let response = if is_readable {
+        response.on_hover_cursor(CursorIcon::PointingHand)
+    } else {
+        response
+    };
     if response.clicked() && is_readable {
         actions.push(Action::OpenResult(entry.id));
     }
     // Seules les lignes visibles sont dessinées.
     if !ui.is_rect_visible(area) {
         return;
+    }
+    if !is_alone {
+        let stroke = ui.visuals().window_stroke;
+        // Dans cette ligne, et non à cheval sur celle du dessus : il cacherait le bas de sa bordure au
+        // survol.
+        ui.painter()
+            .hline(area.x_range(), area.top() + stroke.width / 2.0, stroke);
     }
     if response.has_focus() || (response.hovered() && is_readable) {
         let visuals = ui.visuals();
@@ -187,10 +224,15 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     }
 
     let line = Rect::from_min_size(area.min, vec2(area.width(), LINE_HEIGHT));
-    let columns = Columns::of(line);
-    cell(ui, columns.tag, &entry.tag);
-    let path = entry.file.display().to_string();
-    cell(ui, columns.file, file).on_hover_text(path);
+    let columns = Columns::of(line, has_unknown);
+    if is_alone {
+        show_place(ui, texts, columns.file, project, entry);
+    } else {
+        let color = ui.visuals().hyperlink_color;
+        let path = entry.file.display().to_string();
+        cell(ui, columns.file, RichText::new(file).color(color)).on_hover_text(path);
+    }
+    cell(ui, columns.tag, RichText::new(&entry.tag).weak());
     let summary = entry.result.as_ref().map(|result| &result.summary);
     match (running, entry.state(), summary) {
         (Some(running), ..) => {
@@ -202,9 +244,17 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
             let text = RichText::new(format!("{icon} {text}")).color(color);
             cell(ui, columns.counts, text);
         }
-        (None, State::Found(_), Some(summary)) => show_counts(ui, &columns, summary),
+        (None, State::Found(_), Some(summary)) => {
+            show_counts(ui, &columns, summary, has_unknown);
+        }
         (None, other, _) => {
-            let (text, color) = state(ui, texts, other);
+            let (icon, text, color) = state(ui, texts, other);
+            // RG-562 : sur une seule ligne, son icône est déjà à côté du nom.
+            let text = if is_alone {
+                text.to_owned()
+            } else {
+                format!("{icon} {text}")
+            };
             let wide = columns.counts.union(columns.fixable);
             cell(ui, wide, RichText::new(text).color(color));
         }
@@ -214,7 +264,9 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
         cell(ui, columns.date, RichText::new(date).weak());
     }
     if let Some((text, color)) = note {
-        let left = pos2(columns.tag.left(), line.bottom());
+        // Rapprochée de sa ligne, qui a une grande marge.
+        let line = line.translate(vec2(0.0, -6.0));
+        let left = pos2(columns.file.left(), line.bottom());
         let area = Rect::from_min_max(left, pos2(area.right(), area.bottom()));
         cell(ui, area, RichText::new(text).small().color(color));
     }
@@ -233,8 +285,71 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     );
 }
 
-fn show_counts(ui: &mut Ui, columns: &Columns, summary: &Summary) {
-    for severity in Severity::FROM_WORST {
+/// RG-562 : « dossier / module / fichier », sa taille et son état. Si la place manque, la taille et le nom
+/// de la gravité disparaissent, puis le premier dossier. L'icône reste.
+fn show_place(ui: &mut Ui, texts: &Texts, area: Rect, project: &Project<'_>, entry: &Entry) {
+    let visuals = ui.visuals();
+    let font = TextStyle::Body.resolve(ui.style());
+    let small = TextStyle::Small.resolve(ui.style());
+    let (icon, word, color) = state(ui, texts, entry.state());
+    // Les autres états sont écrits à la place des nombres.
+    let word = matches!(entry.state(), State::Found(_)).then(|| format!("{icon} {word}"));
+    let size = texts.size(entry.bytes());
+    let place = |folders: &[String]| {
+        let mut job = LayoutJob::default();
+        let mut add = |text: &str, family: FontFamily, color| {
+            let font_id = FontId::new(font.size, family);
+            job.append(text, 0.0, TextFormat::simple(font_id, color));
+        };
+        add(&folders.join(SLASH), style::bold(), visuals.text_color());
+        add(SLASH, font.family.clone(), visuals.weak_text_color());
+        let file = entry.file_name();
+        add(&file, font.family.clone(), visuals.hyperlink_color);
+        job
+    };
+    let width = |text: &str, font: &FontId| {
+        let text = ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), font.clone(), color);
+        text.size().x + GAP
+    };
+    let job_width = |job: &LayoutJob| ui.painter().layout_job(job.clone()).size().x + GAP;
+
+    let icon_width = width(icon, &font);
+    let word_width = word.as_ref().map_or(icon_width, |word| width(word, &font));
+    let size_width = width(&size, &small);
+    let whole = place(&project.folders);
+    let room = area.width();
+    let whole_width = job_width(&whole);
+    let shows_word = whole_width + word_width <= room;
+    let shows_size = whole_width + word_width + size_width <= room;
+    let job = if whole_width + icon_width <= room {
+        whole
+    } else {
+        place(&project.folders[project.folders.len() - 1..])
+    };
+    let state_width = if shows_word { word_width } else { icon_width };
+    let place_width = job_width(&job).min(room - state_width);
+
+    let mut left = area.left();
+    let mut next = |width: f32| {
+        let area = area.with_min_x(left).with_max_x(left + width - GAP / 2.0);
+        left += width;
+        area
+    };
+    let path = entry.file.display().to_string();
+    cell(ui, next(place_width), job).on_hover_text(path);
+    if shows_size {
+        cell(ui, next(size_width), RichText::new(size).weak().small());
+    }
+    let shown = word.filter(|_| shows_word);
+    let shown = shown.unwrap_or_else(|| icon.to_owned());
+    let (_, name, _) = state(ui, texts, entry.state());
+    cell(ui, next(state_width), RichText::new(shown).color(color)).on_hover_text(name);
+}
+
+fn show_counts(ui: &mut Ui, columns: &Columns, summary: &Summary, has_unknown: bool) {
+    for severity in severities(has_unknown) {
         let text = match summary.count(severity) {
             0 => RichText::new(NOTHING).weak(),
             count => severity_color::colored(ui, severity, count.to_string()),

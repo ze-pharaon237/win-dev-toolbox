@@ -22,8 +22,13 @@ use crate::tools::trivy::{
 
 const LINK: &str = "https://avd.aquasec.com/nvd/cve-2020-8203";
 
+/// Le bouton de la barre.
+fn export() -> String {
+    button(icons::EXPORT, "Exporter…")
+}
+
 /// Trois bibliothèques : plusieurs branches corrigées, des gravités mélangées, et une sans correctif.
-fn report() -> String {
+pub fn report() -> String {
     let one = |id: u32, library: &str, installed: &str, fixed: &str, severity: &str| {
         format!(
             "{{\"VulnerabilityID\":\"CVE-{id}\",\"PkgName\":\"{library}\",\"InstalledVersion\":\
@@ -47,7 +52,8 @@ fn report() -> String {
 }
 
 impl Bench {
-    fn open_report(content: &str) -> Self {
+    /// Tel qu'il s'ouvre (RG-561).
+    pub fn open_folded(content: &str) -> Self {
         let mut bench = Self::new();
         bench.fake.answer("scan.json", content);
         bench.drop_file("gradle.lockfile", "");
@@ -56,8 +62,21 @@ impl Bench {
         bench
     }
 
+    pub fn open_report(content: &str) -> Self {
+        let mut bench = Self::open_folded(content);
+        if bench.is_folded() {
+            bench.click("Tout déplier");
+        }
+        bench
+    }
+
+    pub fn is_folded(&self) -> bool {
+        let opened = self.tool().opened.as_ref();
+        opened.is_some_and(|opened| opened.libraries().are_all_folded())
+    }
+
     /// Où est ce texte du détail, à l'écran.
-    fn area_of(&self, piece: &str) -> Rect {
+    pub fn area_of(&self, piece: &str) -> Rect {
         let opened = self.tool().opened.as_ref().expect("a result");
         let fields = self.harness.query_all_by_role(Role::MultilineTextInput);
         let field = fields.last().expect("the detail").rect();
@@ -65,13 +84,13 @@ impl Bench {
         area.translate(field.min.to_vec2())
     }
 
-    fn click_text(&mut self, piece: &str) {
+    pub fn click_text(&mut self, piece: &str) {
         let at = self.area_of(piece).center();
         self.click_at(at, PointerButton::Primary);
         self.rest();
     }
 
-    fn click_at(&mut self, at: Pos2, button: PointerButton) {
+    pub fn click_at(&mut self, at: Pos2, button: PointerButton) {
         self.harness.event(Input::PointerMoved(at));
         for pressed in [true, false] {
             self.harness.event(Input::PointerButton {
@@ -84,17 +103,17 @@ impl Bench {
     }
 
     /// Assez de temps pour que le clic suivant ne soit pas un double clic.
-    fn rest(&mut self) {
+    pub fn rest(&mut self) {
         self.harness.run_steps(12);
     }
 
-    fn press(&mut self, key: Key) {
+    pub fn press(&mut self, key: Key) {
         self.harness.key_press(key);
         self.harness.run_steps(2);
     }
 
     /// Ce qui est copié pendant ces quelques images.
-    fn copied(&mut self, act: impl FnOnce(&mut Self)) -> Vec<String> {
+    pub fn copied(&mut self, act: impl FnOnce(&mut Self)) -> Vec<String> {
         act(self);
         let mut copied = Vec::new();
         for _ in 0..12 {
@@ -108,7 +127,7 @@ impl Bench {
         copied
     }
 
-    fn selection(&self) -> String {
+    pub fn selection(&self) -> String {
         let state = TextEdit::load_state(&self.harness.ctx, library_list::id());
         let range = state.and_then(|state| state.cursor.char_range());
         range.map_or(String::new(), |range| {
@@ -116,33 +135,36 @@ impl Bench {
         })
     }
 
-    fn lines(&self) -> Vec<&str> {
+    pub fn lines(&self) -> Vec<&str> {
         self.detail().lines().collect()
     }
 
     /// Choisit l'emplacement et exporte.
-    fn export_to(&mut self, file: &Path) {
+    pub fn export_to(&mut self, file: &Path) {
         *self.picked.lock().expect("not poisoned") = Some(file.to_owned());
-        self.click(&button(icons::EXPORT, "Exporter en CSV…"));
+        self.click(&export());
         self.click("Exporter…");
         self.wait_until("never exported", |tool| tool.exporting.is_none());
     }
 }
 
-// RG-270, RG-271 : la plus grave en premier, les versions à installer, puis replier et `Échap`.
+// RG-270, RG-271, RG-514, RG-561 : tout est replié à l'ouverture, la plus grave en premier, avec les
+// versions à installer. Puis déplier, replier et `Échap`.
 #[test]
 fn libraries_are_folded_and_closed() {
-    let mut bench = Bench::open_report(&report());
+    let mut bench = Bench::open_folded(&report());
     let expected = [
-        "Critique  tomcat 10.1.1 -> 10.1.10 · 3 vulnérabilités · 1 sans correctif",
-        "CVE-1  Titre 1 -> 10.1.9",
-        "CVE-2  Titre 2 -> 10.1.10",
+        "Critique  tomcat  1 sans correctif  10.1.1 ->  10.1.10  3 CVE",
+        "CVE-1  Titre 1  10.1.9",
+        "CVE-2  Titre 2  10.1.10",
         "CVE-5  Titre 5  sans correctif",
-        "Moyenne  ancienne 1.0 · 1 sans correctif",
+        "Moyenne  ancienne  1.0  sans correctif  1 CVE",
         "CVE-3  Titre 3  sans correctif",
-        "Moyenne  autre 2.0 -> 2.1 · 1 vulnérabilité",
-        "CVE-4  Titre 4 -> 2.1",
+        "Moyenne  autre  2.0 ->  2.1  1 CVE",
+        "CVE-4  Titre 4  2.1",
     ];
+    assert_eq!(bench.lines(), [expected[0], expected[4], expected[6]]);
+    bench.click("Tout déplier");
     assert_eq!(bench.lines(), expected);
     bench.click_text("tomcat");
     assert_eq!(bench.lines().len(), 5);
@@ -161,28 +183,36 @@ fn libraries_are_folded_and_closed() {
 #[test]
 fn severities_are_filtered() {
     let mut bench = Bench::open_report(&report());
+    // RG-555 : la phrase est au survol de la version.
+    let help = |bench: &mut Bench| {
+        let version = bench.area_of("10.1.1 ->  10.1").right_center();
+        bench.harness.hover_at(version - vec2(4.0, 0.0));
+        bench.harness.run_steps(3);
+    };
+    assert!(!bench.has("corrige les vulnérabilités affichées"));
+    help(&mut bench);
     assert!(bench.has("corrige les vulnérabilités affichées"));
     bench.click("Haute 1");
     let tomcat = |bench: &Bench| bench.lines()[0].to_owned();
     assert_eq!(
         tomcat(&bench),
-        "Critique  tomcat 10.1.1 -> 10.1.9 · 2 vulnérabilités · 1 sans correctif"
+        "Critique  tomcat  1 sans correctif  10.1.1 ->  10.1.9  2 CVE"
     );
     bench.settings().proposed_version = FixScope::All;
-    bench.harness.run_steps(3);
+    help(&mut bench);
     assert!(bench.has("même masquées"));
     assert_eq!(
         tomcat(&bench),
-        "Critique  tomcat 10.1.1 -> 10.1.10 · 2 vulnérabilités · 1 sans correctif"
+        "Critique  tomcat  1 sans correctif  10.1.1 ->  10.1.10  2 CVE"
     );
     bench.click("Haute 1");
-    assert!(tomcat(&bench).contains("3 vulnérabilités"));
+    assert!(tomcat(&bench).ends_with("3 CVE"));
     for name in ["Critique 1", "Haute 1", "Moyenne 2", "Basse 1"] {
         bench.click(name);
     }
     assert!(bench.has("Toutes les gravités sont masquées"));
-    let export = button(icons::EXPORT, "Exporter en CSV…");
-    let export = bench.harness.get_by_label(&export);
+    let label = export();
+    let export = bench.harness.get_by_label(&label);
     assert!(export.accesskit_node().is_disabled());
 }
 
@@ -353,7 +383,7 @@ fn visible_vulnerabilities_are_exported() {
     assert_eq!(read(), format!("\u{feff}{}\r\n", expected.join("\r\n")));
 
     // D'autres colonnes, et la virgule.
-    bench.click(&button(icons::EXPORT, "Exporter en CSV…"));
+    bench.click(&export());
     assert!(bench.has("4 vulnérabilités affichées"));
     let names = [
         "Gravité",
@@ -382,7 +412,7 @@ fn visible_vulnerabilities_are_exported() {
 #[test]
 fn an_export_can_be_abandoned() {
     let mut bench = Bench::open_report(&report());
-    let export = button(icons::EXPORT, "Exporter en CSV…");
+    let export = export();
     bench.click(&export);
     bench.harness.get_by_label("Virgule").click();
     bench.harness.run_steps(2);
@@ -447,14 +477,16 @@ fn the_detail_and_the_export_fit_in_the_smallest_window() {
             found.next().unwrap_or_else(|| panic!("no {text}")).rect()
         };
         let low = area(&bench, &format!("{} ", texts.low));
-        let fold = area(&bench, &texts.fold_all);
-        assert!(low.right() < fold.left(), "{low:?} {fold:?}");
-        assert!(window.contains_rect(area(&bench, &texts.fixes_visible_help)));
+        let search = bench.harness.get_by_role(Role::SearchInput).rect();
+        assert!(low.right() < search.left(), "{low:?} {search:?}");
+        let fold = area(&bench, &texts.unfold_all);
+        assert!(search.width() > 125.0 && search.right() < fold.left());
+        bench.click(&texts.unfold_all);
         // Chaque ligne tient dans la largeur, et la flèche existe dans la police.
         for line in bench.detail().lines() {
             assert!(bench.area_of(line).right() <= window.right(), "{line}");
         }
-        bench.click(&button(icons::EXPORT, &texts.export_csv));
+        bench.click(&button(icons::EXPORT, &texts.export));
         for column in Column::ALL {
             let name = texts.column(column);
             let boxes = bench.harness.query_all_by_role(Role::CheckBox);
@@ -487,7 +519,7 @@ fn unfoldable_lines_are_marked() {
     let before = carets(&bench);
     let title = bench.area_of("Titre 1");
     let line = bench.area_of("CVE-1");
-    let caret = Pos2::new(line.left() - 12.0, line.center().y);
+    let caret = Pos2::new(line.left() - 32.0, line.center().y);
     bench.click_at(caret, PointerButton::Primary);
     bench.rest();
     assert!(bench.detail().contains("Première ligne 1"));
@@ -506,7 +538,7 @@ fn unfoldable_lines_are_marked() {
 #[test]
 fn a_real_report_is_detailed() {
     let mut bench = Bench::open_report(VULNERABLE);
-    assert!(bench.detail().contains("lodash 4.17.15 -> "));
+    assert!(bench.detail().contains("lodash  4.17.15 ->  "));
     let at = bench.area_of("CVE-2020-8203").center();
     let copied = bench.copied(|bench| bench.click_at(at, PointerButton::Primary));
     assert_eq!(copied, [LINK]);

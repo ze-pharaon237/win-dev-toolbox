@@ -1,22 +1,19 @@
 //! Le détail d'un résultat : les bibliothèques, repliables, et leurs vulnérabilités (RG-270 à RG-273,
-//! RG-281, RG-312). Le contenu du texte est écrit dans `library_list/content.rs`.
+//! RG-281, RG-312), et ce qu'une recherche en garde (RG-553). Le texte est écrit dans
+//! `library_list/content.rs`, mis en page dans `lines.rs`, et ses cartes sont dessinées dans `cards.rs`.
 
-use std::{collections::HashSet, sync::Arc};
+use std::{collections::HashSet, mem, ops::Range, sync::Arc};
 
-use eframe::egui::{
-    Align2, FontId, Galley, Id, Rect, ScrollArea, TextStyle, Ui, epaint::text::LayoutJob, pos2,
-    text::TextWrapping, vec2,
-};
-use egui_phosphor::regular as icons;
+use eframe::egui::{Galley, Id, ScrollArea, Shape, TextStyle, Tooltip, Ui};
 
 use self::content::{Block, Content, Kind};
-use super::severity_color;
 use crate::{
     core::i18n::Language,
     tools::trivy::{
         domain::{
             library_groups::{self, FixScope, LibraryGroup, SeverityFilter},
-            report::{Severity, Vulnerability},
+            report::{Severity, Summary, Vulnerability},
+            text_search::TextSearch,
             version::Ecosystem,
         },
         texts::Texts,
@@ -24,19 +21,12 @@ use crate::{
     ui::components::selectable_text::{self, Place, SelectableText},
 };
 
+mod cards;
 mod content;
+mod library_line;
+mod lines;
+mod vulnerability_line;
 
-/// Devant une bibliothèque : la place du triangle.
-const CARET_WIDTH: f32 = 20.0;
-/// Devant une vulnérabilité : la barre à la couleur de sa gravité.
-const BAR_LEFT: f32 = 18.0;
-const BAR_WIDTH: f32 = 4.0;
-/// Entre la barre et le texte : le triangle (RG-314).
-const INNER_CARET_LEFT: f32 = 28.0;
-const INDENT: f32 = 46.0;
-/// Au-dessus d'une bibliothèque, puis d'une vulnérabilité.
-const GROUP_GAP: f32 = 10.0;
-const LINE_GAP: f32 = 5.0;
 /// Sous cette hauteur, c'est la page qui défile.
 const MIN_HEIGHT: f32 = 160.0;
 
@@ -47,12 +37,18 @@ pub fn id() -> Id {
 pub struct LibraryList {
     ecosystem: Ecosystem,
     pub filter: SeverityFilter,
-    /// Par bibliothèque et version : le filtre peut changer leur place.
-    folded: HashSet<(String, String)>,
+    /// RG-561 : repliées au départ. Par bibliothèque et version : le filtre peut changer leur place.
+    unfolded: HashSet<(String, String)>,
+    /// RG-553 : tel qu'il est saisi, et ce qui a servi au texte affiché.
+    pub searched: String,
+    search: Option<TextSearch>,
+    /// RG-561 : une recherche déplie tout. Ce que je replie pendant ce temps ne vaut que pour elle.
+    folded_in_search: HashSet<(String, String)>,
     /// Les vulnérabilités dépliées, par leur place dans le résultat.
     opened: HashSet<usize>,
     groups: Vec<LibraryGroup>,
     scope: Option<FixScope>,
+    is_new: bool,
     written: Option<Written>,
     text: SelectableText,
 }
@@ -61,9 +57,10 @@ pub struct LibraryList {
 struct Written {
     language: Language,
     is_dark: bool,
+    width: f32,
+    /// Refait par egui quand ses polices changent : il faut alors tout remettre en page.
+    witness: Arc<Galley>,
     content: Content,
-    /// Ce que rend egui, puis la même chose avec les retraits et les espaces.
-    galleys: Option<(Arc<Galley>, Arc<Galley>)>,
 }
 
 impl LibraryList {
@@ -71,10 +68,14 @@ impl LibraryList {
         Self {
             ecosystem,
             filter: SeverityFilter::default(),
-            folded: HashSet::new(),
+            unfolded: HashSet::new(),
+            searched: String::new(),
+            search: None,
+            folded_in_search: HashSet::new(),
             opened: HashSet::new(),
             groups: Vec::new(),
             scope: None,
+            is_new: true,
             written: None,
             text: SelectableText::default(),
         }
@@ -84,28 +85,69 @@ impl LibraryList {
         self.ecosystem
     }
 
-    /// RG-274 : les vulnérabilités visibles avec le filtre, dans l'ordre affiché. Un groupe replié
-    /// compte aussi.
+    /// RG-274 : les vulnérabilités visibles avec le filtre et la recherche, dans l'ordre affiché. Un
+    /// groupe replié compte aussi.
     pub fn shown(&self) -> Vec<usize> {
         let shown = self.groups.iter().flat_map(|group| &group.shown);
         shown.copied().collect()
     }
 
-    /// Faux si toutes les gravités présentes sont masquées.
+    /// Faux si toutes les gravités présentes sont masquées, ou si rien n'est trouvé.
     pub fn has_shown(&self) -> bool {
         !self.groups.is_empty()
     }
 
+    /// Toutes les gravités présentes sont masquées.
+    pub fn hides_all(&self, summary: &Summary) -> bool {
+        let mut all = Severity::FROM_WORST.into_iter();
+        all.all(|one| summary.count(one) == 0 || !self.filter.shows(one))
+    }
+
+    fn is_searching(&self) -> bool {
+        self.search.is_some()
+    }
+
+    /// Rend faux s'il n'y avait rien à effacer.
+    pub fn clear_search(&mut self, ui: &Ui) -> bool {
+        // Comparé au champ, et non à la recherche : des espaces seuls s'effacent aussi.
+        let had_text = !self.searched.is_empty();
+        self.searched.clear();
+        if had_text {
+            ui.ctx().request_repaint();
+        }
+        had_text
+    }
+
+    fn is_unfolded(&self, group: &LibraryGroup) -> bool {
+        if self.is_searching() {
+            !self.folded_in_search.contains(&key(group))
+        } else {
+            self.unfolded.contains(&key(group))
+        }
+    }
+
+    fn turn(&mut self, place: usize) {
+        let key = key(&self.groups[place]);
+        let known = if self.is_searching() {
+            &mut self.folded_in_search
+        } else {
+            &mut self.unfolded
+        };
+        if !known.remove(&key) {
+            known.insert(key);
+        }
+    }
+
     pub fn are_all_folded(&self) -> bool {
-        self.groups
-            .iter()
-            .all(|group| self.folded.contains(&key(group)))
+        !self.groups.iter().any(|group| self.is_unfolded(group))
     }
 
     pub fn fold_all(&mut self, ui: &Ui, folds: bool) {
-        self.folded.clear();
-        if folds {
-            self.folded.extend(self.groups.iter().map(key));
+        let keys = self.groups.iter().map(key);
+        if self.is_searching() {
+            self.folded_in_search = keys.filter(|_| folds).collect();
+        } else {
+            self.unfolded = keys.filter(|_| !folds).collect();
         }
         self.rewrite(ui);
     }
@@ -122,12 +164,33 @@ impl LibraryList {
         self.text.forget_selection(ui, id());
     }
 
-    /// À appeler avant tout affichage : le réglage a pu changer.
-    pub fn follow(&mut self, found: &[Vulnerability], scope: FixScope) {
+    /// À appeler avant tout affichage : le réglage ou la recherche ont pu changer.
+    pub fn follow(&mut self, ui: &Ui, found: &[Vulnerability], scope: FixScope) {
+        let search = TextSearch::new(&self.searched);
+        if search != self.search {
+            self.search = search;
+            self.folded_in_search.clear();
+            self.scope = None;
+            self.text.forget_selection(ui, id());
+        }
         if self.scope != Some(scope) {
             self.scope = Some(scope);
-            self.groups = library_groups::group(found, self.ecosystem, &self.filter, scope);
+            let ecosystem = self.ecosystem;
+            self.groups = library_groups::group(found, ecosystem, &self.filter, scope);
+            if let Some(search) = &self.search {
+                library_groups::keep(&mut self.groups, found, ecosystem, |one| {
+                    let title = vulnerability_line::on_one_line(&one.title);
+                    let texts = [&*one.id, &*title, &*one.library];
+                    texts.into_iter().any(|text| search.is_in(text))
+                });
+            }
             self.written = None;
+        }
+        // RG-561 : une seule bibliothèque n'a pas de raison d'être repliée.
+        if mem::take(&mut self.is_new)
+            && let [only] = &*self.groups
+        {
+            self.unfolded.insert(key(only));
         }
     }
 
@@ -142,42 +205,69 @@ impl LibraryList {
 
     fn show_text(&mut self, ui: &mut Ui, texts: &Texts, found: &[Vulnerability]) -> Option<usize> {
         let is_dark = ui.visuals().dark_mode;
+        let width = ui.available_width();
+        let font = TextStyle::Body.resolve(ui.style());
+        let color = ui.visuals().text_color();
+        let witness = ui.painter().layout_no_wrap("·".to_owned(), font, color);
         let is_ready = self.written.as_ref().is_some_and(|written| {
-            written.language == texts.language && written.is_dark == is_dark
+            written.language == texts.language
+                && written.is_dark == is_dark
+                && written.width == width
+                && Arc::ptr_eq(&written.witness, &witness)
         });
         if !is_ready {
             let writer = content::Writer {
+                ui,
                 texts,
                 found,
                 ecosystem: self.ecosystem,
-                folded: &self.folded,
+                is_unfolded: &|group| self.is_unfolded(group),
+                search: self.search.as_ref(),
                 opened: &self.opened,
+                width,
             };
             self.written = Some(Written {
                 language: texts.language,
                 is_dark,
-                content: writer.write(ui, &self.groups),
-                galleys: None,
+                width,
+                witness,
+                content: writer.write(&self.groups),
             });
         }
-        let written = self.written.as_mut()?;
-        let galley = written.lay_out(ui);
-        let content = &written.content;
+        let content = &self.written.as_ref()?.content;
         let field_texts = &texts.language.texts().fields;
+        let behind = ui.painter().add(Shape::Noop);
         let shown = self
             .text
-            .show(ui, id(), &content.job.text, &galley, field_texts);
-        show_margin(ui, content, &galley, shown.origin.to_vec2());
+            .show(ui, id(), &content.text, &content.galley, field_texts);
+        let origin = shown.origin.to_vec2();
         let link = |place: Place| {
             let (index, block) = content.block_at(place.row)?;
             let is_link = place.letter.is_some_and(|at| block.link.contains(&at));
             Some((index, is_link))
         };
-        if let Some((index, is_link)) = shown.hovered.and_then(link)
-            // RG-314 : un texte déplié se lit, il ne se clique pas.
-            && (is_link || !matches!(content.blocks[index].kind, Kind::Details { .. }))
-        {
+        // RG-314 : un texte déplié se lit, il ne se clique pas.
+        let hovered = shown.hovered.and_then(link);
+        let hovered = hovered.filter(|&(index, _)| content.blocks[index].kind != Kind::Details);
+        if hovered.is_some() {
             selectable_text::show_as_link(ui);
+        }
+        let hovered = hovered.map(|(index, _)| index);
+        let shape = cards::behind(ui, content, origin, width, hovered);
+        ui.painter().set(behind, shape);
+        cards::show_marks(ui, content, origin);
+        let letter = shown.hovered.and_then(|place| place.letter);
+        // RG-513 : le point est à côté du texte.
+        let pointer = ui.input(|input| input.pointer.hover_pos());
+        let is_on_dot = letter.is_none()
+            && pointer.is_some_and(|pointer| pointer.x < shown.origin.x + content::ID_LEFT);
+        if let Some(index) = hovered
+            && let Some(help) = self.help(texts, found, &content.blocks[index], letter, is_on_dot)
+        {
+            let parent = id().with("help");
+            let tooltip =
+                Tooltip::always_open(ui.ctx().clone(), ui.layer_id(), parent, shown.origin);
+            tooltip.at_pointer().show(|ui| ui.label(help));
         }
         let (index, is_link) = shown.activated.and_then(link)?;
         match content.blocks[index].kind {
@@ -188,18 +278,46 @@ impl LibraryList {
                 }
             }
             Kind::Library { place, .. } => {
-                let key = key(&self.groups[place]);
-                if !self.folded.remove(&key) {
-                    self.folded.insert(key);
-                }
+                self.turn(place);
             }
             // Un texte déplié se lit et se sélectionne : un clic ne le referme pas.
-            Kind::Details { .. } => return None,
+            Kind::Details => return None,
         }
         // Le curseur reste sur sa ligne : seul ce qui la suit change.
         self.written = None;
         ui.ctx().request_repaint();
         None
+    }
+
+    /// Ce que le texte ne dit pas, là où est la souris.
+    fn help<'a>(
+        &self,
+        texts: &'a Texts,
+        found: &'a [Vulnerability],
+        block: &Block,
+        letter: Option<usize>,
+        is_on_dot: bool,
+    ) -> Option<&'a str> {
+        let is_on = |part: &Range<usize>| letter.is_some_and(|letter| part.contains(&letter));
+        // RG-555 : ce que corrige la version proposée (RG-309).
+        if is_on(&block.version) {
+            return Some(match self.scope {
+                Some(FixScope::All) => &texts.fixes_all_help,
+                _ => &texts.fixes_visible_help,
+            });
+        }
+        let Kind::Vulnerability {
+            place, severity, ..
+        } = block.kind
+        else {
+            return None;
+        };
+        // RG-554
+        if is_on(&block.short_title) {
+            return Some(&found[place].title);
+        }
+        // RG-513
+        is_on_dot.then(|| texts.severity_name(severity))
     }
 }
 
@@ -207,123 +325,27 @@ impl LibraryList {
 impl LibraryList {
     pub fn text(&self) -> &str {
         let written = self.written.as_ref();
-        written.map_or("", |written| &written.content.job.text)
+        written.map_or("", |written| &written.content.text)
     }
 
     /// La place d'un morceau de texte, depuis le début du détail.
-    pub fn area_of(&self, piece: &str) -> Rect {
+    pub fn area_of(&self, piece: &str) -> eframe::egui::Rect {
+        let letters = self.letters_of(piece);
+        letters[0].union(letters[letters.len() - 1])
+    }
+
+    /// La place du curseur avant chacune de ses lettres, puis après la dernière.
+    pub fn letters_of(&self, piece: &str) -> Vec<eframe::egui::Rect> {
         let at = self.text().find(piece).expect("the text is shown");
-        let letters = self.text()[..at].chars().count();
-        let galleys = self.written.as_ref().and_then(|w| w.galleys.as_ref());
-        let (_, galley) = galleys.expect("laid out");
-        let place =
-            |letter: usize| galley.pos_from_cursor(eframe::egui::text::CCursor::new(letter));
-        place(letters).union(place(letters + piece.chars().count()))
+        let start = self.text()[..at].chars().count();
+        let written = self.written.as_ref().expect("laid out");
+        let galley = &written.content.galley;
+        let letters = start..=start + piece.chars().count();
+        let place = |letter| galley.pos_from_cursor(eframe::egui::text::CCursor::new(letter));
+        letters.map(place).collect()
     }
 }
 
 fn key(group: &LibraryGroup) -> (String, String) {
     (group.library.clone(), group.installed.clone())
-}
-
-impl Written {
-    /// egui garde lui-même sa mise en page d'une image à l'autre, et la refait si les polices changent.
-    fn lay_out(&mut self, ui: &Ui) -> Arc<Galley> {
-        let job = LayoutJob {
-            wrap: TextWrapping::wrap_at_width((ui.available_width() - INDENT).max(1.0)),
-            ..self.content.job.clone()
-        };
-        let plain = ui.fonts_mut(|fonts| fonts.layout_job(job));
-        if let Some((known, placed)) = &self.galleys
-            && Arc::ptr_eq(known, &plain)
-        {
-            return Arc::clone(placed);
-        }
-        let placed = Arc::new(place_rows(&plain, &self.content));
-        self.galleys = Some((plain, Arc::clone(&placed)));
-        placed
-    }
-}
-
-/// Ajoute les retraits et les espaces, qu'egui ne sait pas appliquer à un texte qui passe à la ligne.
-fn place_rows(plain: &Galley, content: &Content) -> Galley {
-    let mut galley = plain.clone();
-    let mut down = 0.0;
-    let mut start = 0;
-    let mut last = None;
-    let mut size = vec2(0.0, 0.0);
-    let mut bounds = Rect::NOTHING;
-    for row in &mut galley.rows {
-        if let Some((index, block)) = content.block_at(start) {
-            let (indent, gap) = match block.kind {
-                Kind::Library { .. } => (CARET_WIDTH, GROUP_GAP),
-                Kind::Vulnerability { .. } => (INDENT, LINE_GAP),
-                Kind::Details { .. } => (INDENT, 0.0),
-            };
-            if last.is_some_and(|last| last != index) {
-                down += gap;
-            }
-            last = Some(index);
-            row.pos += vec2(indent, down);
-        }
-        start += row.char_count_including_newline().0;
-        size = size.max(row.rect().max.to_vec2());
-        bounds |= row.visuals.mesh_bounds.translate(row.pos.to_vec2());
-    }
-    galley.rect = Rect::from_min_size(pos2(0.0, 0.0), size);
-    galley.mesh_bounds = bounds;
-    galley
-}
-
-/// Les triangles et les barres : dessinés à côté du texte, ils ne sont pas copiés avec lui.
-fn show_margin(ui: &Ui, content: &Content, galley: &Galley, origin: eframe::egui::Vec2) {
-    let visible = ui.clip_rect();
-    let font = FontId::proportional(ui.text_style_height(&TextStyle::Small));
-    let mut areas: Vec<Option<Rect>> = vec![None; content.blocks.len()];
-    let mut start = 0;
-    for row in &galley.rows {
-        if let Some((index, _)) = content.block_at(start) {
-            let area = row.rect().translate(origin);
-            areas[index] = Some(areas[index].map_or(area, |known| known.union(area)));
-        }
-        start += row.char_count_including_newline().0;
-    }
-    let left = origin.x;
-    let is_visible = |area: &Rect| area.y_range().intersects(visible.y_range());
-    let blocks = content.blocks.iter().zip(areas);
-    for (Block { kind, .. }, area) in blocks.filter_map(|(block, area)| Some((block, area?))) {
-        if !is_visible(&area) {
-            continue;
-        }
-        let caret = |left: f32, is_open: bool| {
-            let icon = if is_open {
-                icons::CARET_DOWN
-            } else {
-                icons::CARET_RIGHT
-            };
-            let height = ui.text_style_height(&TextStyle::Body);
-            let place = pos2(left, area.top() + height / 2.0);
-            let color = ui.visuals().text_color();
-            let painter = ui.painter();
-            painter.text(place, Align2::LEFT_CENTER, icon, font.clone(), color);
-        };
-        let bar = |severity: Severity| {
-            let x = left + BAR_LEFT..=left + BAR_LEFT + BAR_WIDTH;
-            let bar = Rect::from_x_y_ranges(x, area.y_range());
-            let color = severity_color::color(ui, severity);
-            ui.painter().rect_filled(bar, 0.0, color);
-        };
-        match *kind {
-            Kind::Library { is_folded, .. } => caret(left, !is_folded),
-            Kind::Vulnerability {
-                severity,
-                is_opened,
-                ..
-            } => {
-                bar(severity);
-                caret(left + INNER_CARET_LEFT, is_opened);
-            }
-            Kind::Details { severity } => bar(severity),
-        }
-    }
 }

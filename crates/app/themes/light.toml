@@ -55,3 +55,14 @@ signature = "#6b3fc0"
 # La première ligne d'un vault (RG-541).
 [vault]
 header = "#ad4300"
+
+# Les gravités de Trivy : un texte, puis un trait ou un point (RG-551).
+[severity]
+critical = "#b3261e"
+high = "#a34700"
+medium = "#755c00"
+low = "#535d72"
+critical_mark = "#d3303f"
+high_mark = "#e07a10"
+medium_mark = "#c9a400"
+low_mark = "#8791a8"

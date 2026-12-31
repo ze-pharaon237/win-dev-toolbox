@@ -22,6 +22,8 @@ use crate::tools::trivy::{
 const LOCK: &str = "common/common-test/gradle.lockfile";
 const JAR: &str = "common/common-test/build/libs/test.jar";
 const NPM: &str = "demo/front/package-lock.json";
+/// RG-562 : ce projet d'un seul fichier tient sur une ligne.
+const FRONT: &str = "demo.front:latest package-lock.json";
 
 const RESCAN: &str = "Rescanner la copie";
 const UPDATE: &str = "Mettre à jour depuis l'original";
@@ -176,9 +178,12 @@ fn scans_are_listed_by_project() {
     bench.scan_project();
     assert!(bench.states().iter().all(|state| *state == State::Clean));
     bench.fake.answer("scan.json", VULNERABLE);
-    bench.click(&on(UPDATE, "demo.front:latest package-lock.json"));
+    let line = "common.common-test:latest test.jar";
+    bench.click(&on(UPDATE, line));
     bench.settle();
-    let entry = &bench.entries()[2];
+    let entries = bench.entries();
+    let entry = entries.iter().find(|entry| entry.file_name() == "test.jar");
+    let entry = entry.expect("listed");
     let summary = &entry.result.as_ref().expect("a result").summary;
     let State::Found(worst) = entry.state() else {
         panic!("vulnerabilities expected");
@@ -201,8 +206,8 @@ fn a_series_is_followed_then_cancelled() {
     bench.harness.run_steps(3);
     assert!(bench.has("1 sur 3 · Analyse"));
     assert!(bench.has("En cours") && bench.has("En attente"));
-    assert!(bench.is_disabled(&on(REMOVE, "demo.front")));
-    assert!(bench.is_disabled(&button(icons::TRASH, "Tout supprimer")));
+    assert!(bench.is_disabled(&on(REMOVE, "common.common-test")));
+    assert!(bench.is_disabled("Tout supprimer"));
     bench.click("Annuler");
     bench.harness.state_mut().worker.finish();
     bench.harness.run_steps(3);
@@ -210,9 +215,11 @@ fn a_series_is_followed_then_cancelled() {
     assert_eq!(bench.states(), [cancelled; 3]);
     assert!(bench.has("Annulé"));
     // Sans copie, seule la mise à jour est possible.
-    assert!(bench.is_disabled(&on(RESCAN, "demo.front")));
+    for name in ["common.common-test", FRONT] {
+        assert!(bench.is_disabled(&on(RESCAN, name)));
+    }
     bench.fake.forget("scan.wait");
-    bench.click(&button(icons::DOWNLOAD_SIMPLE, "Tout mettre à jour"));
+    bench.click("Tout mettre à jour");
     bench.settle();
     assert_eq!(bench.states(), [State::Clean; 3]);
 }
@@ -223,10 +230,10 @@ fn a_project_is_rescanned_or_updated() {
     let mut bench = Bench::new();
     bench.scan_project();
     bench.fake.project_file(NPM, "nouveau");
-    bench.click(&on(RESCAN, "demo.front"));
+    bench.click(&on(RESCAN, FRONT));
     bench.settle();
     assert_eq!(bench.fake.noted("scanned"), NPM);
-    bench.click(&on(UPDATE, "demo.front"));
+    bench.click(&on(UPDATE, FRONT));
     bench.settle();
     assert_eq!(bench.fake.noted("scanned"), "nouveau");
     fs::remove_dir_all(bench.fake.test.path().join("projet")).expect("removed");
@@ -238,7 +245,7 @@ fn a_project_is_rescanned_or_updated() {
     // RG-288 : les anciens résultats sont toujours là.
     assert_eq!(bench.states(), [State::Clean; 3]);
     assert!(bench.fake.steps().is_empty());
-    bench.click(&button(icons::ARROWS_CLOCKWISE, "Tout rescanner"));
+    bench.click("Tout rescanner");
     bench.settle();
     assert_eq!(bench.fake.steps().len(), 3);
 }
@@ -248,19 +255,20 @@ fn a_project_is_rescanned_or_updated() {
 fn lines_are_removed_but_never_the_original() {
     let mut bench = Bench::new();
     bench.scan_project();
-    bench.click(&on(REMOVE, "common.common-test:latest test.jar"));
-    bench.wait_for_removal();
-    assert_eq!(bench.entries().len(), 2);
     let project = on(REMOVE, "common.common-test");
     bench.click(&project);
     assert!(bench.has("Supprimer common.common-test de la liste ?"));
     bench.click("Annuler");
-    assert_eq!(bench.entries().len(), 2);
+    assert_eq!(bench.entries().len(), 3);
     bench.click(&project);
     bench.click(REMOVE);
     bench.wait_for_removal();
     assert_eq!(bench.entries().len(), 1);
-    bench.click(&button(icons::TRASH, "Tout supprimer"));
+    bench.scan_project();
+    bench.click(&on(REMOVE, "common.common-test:latest test.jar"));
+    bench.wait_for_removal();
+    assert_eq!(bench.entries().len(), 2);
+    bench.click("Tout supprimer");
     bench.click(REMOVE);
     bench.wait_for_removal();
     assert!(bench.entries().is_empty() && bench.has("dépose-le ici"));
@@ -284,18 +292,20 @@ fn everything_is_kept_without_asking() {
     let mut bench = Bench::new();
     bench.fake.answer("scan.json", VULNERABLE);
     bench.scan_project();
-    bench.click("demo.front");
-    assert!(!bench.has("package-lock.json"));
+    bench.click("common.common-test");
+    assert!(!bench.has("gradle.lockfile"));
     let before = bench.entries();
     let closing = bench.harness.state_mut().closing(Language::French);
     assert_eq!(closing, Closing::default());
     let mut bench = bench.reopen();
     assert_eq!(bench.entries(), before);
-    assert!(bench.has("gradle.lockfile") && !bench.has("package-lock.json"));
+    assert!(bench.has("package-lock.json") && !bench.has("gradle.lockfile"));
     let folder = bench.fake.test.path().join("projet");
     let scans = bench.tool().scans.as_ref().expect("a list");
     assert_eq!(scans.list().last_folder.as_deref(), Some(&*folder));
+    bench.click("common.common-test");
     bench.open_result();
+    bench.click("Tout déplier");
     assert!(bench.detail().contains("CVE-2020-8203"));
     bench.escape();
     assert!(!bench.detail().contains("CVE-2020-8203") && bench.has("gradle.lockfile"));
@@ -359,6 +369,7 @@ fn the_opened_result_follows_its_line() {
     bench.wait_until("never read", |tool| {
         tool.opened.as_ref().is_some_and(|opened| opened.is_read())
     });
+    bench.click("Tout déplier");
     assert!(bench.detail().contains("CVE-2020-8203"));
     act(&mut bench, |id| {
         ui::actions::Action::Remove(ui::questions::Removal::Lines(vec![id]))
@@ -427,7 +438,7 @@ fn copies_and_results_are_cleaned() {
     assert!(bench.entries().iter().all(|entry| entry.copy.is_none()));
     assert_eq!(bench.states(), [State::Clean; 3]);
     assert!(bench.has("Copie supprimée"));
-    assert!(bench.is_disabled(&on(RESCAN, "demo.front")));
+    assert!(bench.is_disabled(&on(RESCAN, FRONT)));
     clean(&mut bench, 3, "Supprimer tous les résultats ?");
     assert!(bench.entries().is_empty());
 }
@@ -443,7 +454,7 @@ fn a_series_asks_only_once() {
     bench.click("Scanner sans réseau");
     bench.settle();
     assert_eq!(bench.fake.steps().len(), 2);
-    bench.click(&button(icons::ARROWS_CLOCKWISE, "Tout rescanner"));
+    bench.click("Tout rescanner");
     assert!(bench.has("Contacter les dépôts Maven publics ?"));
     bench.click("Scanner sans réseau");
     bench.settle();
@@ -476,7 +487,6 @@ fn the_list_fits_in_the_smallest_window() {
             &*texts.high_column,
             &*texts.medium_column,
             &*texts.low_column,
-            &*texts.unknown_column,
             &*texts.fixable_column,
         ];
         let titles = titles.map(|title| {
@@ -517,7 +527,7 @@ fn a_full_disk_only_prevents_scans() {
     bench.scan_project();
     bench.fake.forget("calls");
     bench.free.store(5 * GIGABYTE, Ordering::Relaxed);
-    bench.click(&button(icons::ARROWS_CLOCKWISE, "Tout rescanner"));
+    bench.click("Tout rescanner");
     bench.settle();
     assert!(bench.has("pas assez de place sur le disque"));
     assert!(bench.fake.steps().is_empty());
@@ -529,6 +539,7 @@ fn a_full_disk_only_prevents_scans() {
     bench.wait_for_removal();
     assert!(bench.entries().iter().all(|entry| entry.copy.is_none()));
     bench.open_result();
+    bench.click("Tout déplier");
     assert!(bench.detail().contains("CVE-2020-8203"));
 }
 
@@ -539,7 +550,7 @@ fn the_reason_of_a_failure_is_not_covered() {
     bench.fake.answer("scan.json", VULNERABLE);
     bench.scan_project();
     fs::remove_dir_all(bench.fake.test.path().join("projet")).expect("removed");
-    bench.click(&button(icons::DOWNLOAD_SIMPLE, "Tout mettre à jour"));
+    bench.click("Tout mettre à jour");
     bench.settle();
     let area = |label: &str| {
         let line = bench.harness.get_by_role_and_label(Role::Button, label);
@@ -551,7 +562,7 @@ fn the_reason_of_a_failure_is_not_covered() {
     let reasons: Vec<_> = reasons.map(|node| node.rect()).collect();
     assert_eq!(reasons.len(), 3);
     let line = area("common.common-test:latest gradle.lockfile");
-    let project = area("demo.front");
+    let project = area(FRONT);
     assert!(line.contains_rect(reasons[1]), "{line:?} {reasons:?}");
     assert!(line.bottom() <= project.top(), "{line:?} {project:?}");
 }
@@ -580,21 +591,21 @@ fn the_copies_of_the_app_are_not_scanned() {
 // RG-266 : à chaque niveau, « Rescanner » lit la copie, et « Mettre à jour » l'original.
 #[test]
 fn every_button_reads_the_right_file() {
-    let line = "demo.front:latest package-lock.json";
     for (rescan, update) in [
-        (on(RESCAN, line), on(UPDATE, line)),
+        (on(RESCAN, FRONT), on(UPDATE, FRONT)),
         (on(RESCAN, "demo.front"), on(UPDATE, "demo.front")),
-        (
-            button(icons::ARROWS_CLOCKWISE, "Tout rescanner"),
-            button(icons::DOWNLOAD_SIMPLE, "Tout mettre à jour"),
-        ),
+        ("Tout rescanner".to_owned(), "Tout mettre à jour".to_owned()),
     ] {
         let mut bench = Bench::new();
         bench.fake.project_file(NPM, "ancien");
         let folder = bench.fake.test.path().join("projet");
-        bench.look_at(folder);
-        bench.click("Scanner 1 fichier");
-        bench.settle();
+        // Deux tags : le projet a aussi son titre (RG-562).
+        for tag in ["1.0", ""] {
+            bench.set_tag(tag);
+            bench.look_at(folder.clone());
+            bench.click("Scanner 1 fichier");
+            bench.settle();
+        }
         let original = bench.fake.project_file(NPM, "nouveau");
         bench.click(&rescan);
         bench.settle();
@@ -619,7 +630,7 @@ fn every_button_reads_the_right_file() {
 #[test]
 fn a_lost_copy_has_its_own_message() {
     use std::os::unix::fs::PermissionsExt as _;
-    let line = "demo.front:latest package-lock.json";
+    let line = FRONT;
     let lose: [fn(&std::path::Path); 2] = [
         |copy| fs::remove_file(copy).expect("removed"),
         |copy| fs::set_permissions(copy, fs::Permissions::from_mode(0o000)).expect("locked"),

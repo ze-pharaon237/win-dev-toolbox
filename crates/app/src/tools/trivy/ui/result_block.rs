@@ -1,5 +1,5 @@
 //! Le résultat ouvert par un clic sur une ligne : son état, le filtre par gravité, puis le détail (RG-254,
-//! RG-255, RG-270, RG-283, RG-284).
+//! RG-255, RG-270, RG-283, RG-284). Sa barre est dans `result_bar.rs`.
 
 use std::{
     io,
@@ -7,7 +7,8 @@ use std::{
     thread,
 };
 
-use eframe::egui::{Align, Button, Label, Layout, RichText, Ui};
+use chrono::{DateTime, Utc};
+use eframe::egui::{RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use super::{
@@ -15,7 +16,7 @@ use super::{
     export_dialog::{self, Export, Exported},
     library_list::LibraryList,
     questions::Question,
-    severity_filter,
+    result_bar,
 };
 use crate::{
     tools::trivy::{
@@ -23,20 +24,21 @@ use crate::{
         domain::{report::Report, scan::OldBase, scan_list::EntryId, version::Ecosystem},
         texts::Texts,
     },
-    ui::{
-        components::{
-            message,
-            state_badge::{self, Tone},
-        },
-        style,
+    ui::components::{
+        card, message,
+        state_badge::{self, Tone},
     },
 };
 
 pub struct OpenedResult {
-    id: EntryId,
+    pub(super) id: EntryId,
     /// Le numéro du résultat gardé : un nouveau scan le change.
     number: u64,
-    title: String,
+    /// RG-515 : « dossier / module / fichier ».
+    pub(super) folders: Vec<String>,
+    pub(super) file: String,
+    pub(super) tag: String,
+    scanned_at: DateTime<Utc>,
     /// Proposé pour un export.
     file_name: String,
     old_bases: Vec<OldBase>,
@@ -84,7 +86,10 @@ impl TrivyTool {
         self.opened = Some(OpenedResult {
             id,
             number: result.number,
-            title: format!("{} · {}", entry.project_and_tag(), entry.file_name()),
+            folders: entry.folders(),
+            file: entry.file_name(),
+            tag: entry.tag.clone(),
+            scanned_at: result.scanned_at,
             file_name: export_dialog::file_name(&entry.project_and_tag(), &entry.file_name()),
             old_bases: result.old_bases,
             content: Content::Reading(receiver),
@@ -133,82 +138,99 @@ impl TrivyTool {
         actions: &mut Vec<Action>,
     ) {
         let can_export = self.exporting.is_none() && self.picking.is_none();
+        let can_change = self.can_change_list();
         let Some(opened) = &mut self.opened else {
             return;
         };
-        ui.add_space(style::SECTION_SPACING / 2.0);
-        ui.horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let button = Button::new(format!("{} {}", texts.escape, icons::X));
-                if ui.add(button).clicked() {
-                    actions.push(Action::CloseResult);
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    let title = RichText::new(&opened.title).size(style::SECTION_TITLE_SIZE);
-                    ui.add(Label::new(title).truncate());
-                });
-            });
+        let has_copy = self.scans.as_ref().is_some_and(|scans| {
+            let list = scans.list();
+            list.get(opened.id).is_some_and(|one| one.copy.is_some())
         });
-        match &opened.content {
-            Content::Reading(_) => {
-                ui.weak(&texts.reading);
-            }
-            Content::Read(report) => {
-                show_state(ui, texts, report, &opened.old_bases);
-                match &self.exported {
-                    None => {}
-                    Some(Exported::Done(name)) => {
-                        message::success(ui, &texts.exported.replace("{name}", name));
-                    }
-                    Some(Exported::Failed) => message::error(ui, &texts.export_failed),
-                }
-                if report.vulnerabilities.is_empty() {
-                    return;
-                }
+        let scope = self.settings.proposed_version;
+        let mut wants_export = false;
+        card::bar(ui, |ui| {
+            opened.show_title(ui, texts, can_change, has_copy, actions);
+            if let Content::Read(report) = &opened.content
+                && !report.vulnerabilities.is_empty()
+            {
                 let list = &mut opened.libraries;
-                list.follow(&report.vulnerabilities, self.settings.proposed_version);
-                if show_tools(ui, texts, report, list, can_export) {
-                    let export = Export {
-                        report: Arc::clone(report),
-                        shown: list.shown(),
-                        ecosystem: list.ecosystem(),
-                        name: opened.file_name.clone(),
-                        columns: self.settings.export_columns.clone(),
-                        separator: self.settings.export_separator,
-                    };
-                    actions.push(Action::Ask(Question::Export(export)));
-                }
-                severity_filter::show_help(ui, texts, self.settings.proposed_version);
-                if !list.has_shown() {
-                    message::info(ui, &texts.all_hidden);
-                    return;
-                }
-                let copied = list.show(ui, texts, &report.vulnerabilities);
-                if let Some(one) = copied.and_then(|place| report.vulnerabilities.get(place)) {
-                    actions.push(Action::CopyLink(one.link.clone()));
-                }
+                list.follow(ui, &report.vulnerabilities, scope);
+                wants_export = result_bar::show_tools(ui, texts, report, list, can_export);
+                // Une gravité cliquée ou une lettre tapée change ce qui suit.
+                list.follow(ui, &report.vulnerabilities, scope);
             }
+        });
+        let Content::Read(report) = &opened.content else {
+            ui.weak(&texts.reading);
+            return;
+        };
+        show_state(ui, texts, report, &opened.old_bases);
+        match &self.exported {
+            None => {}
+            Some(Exported::Done(name)) => {
+                message::success(ui, &texts.exported.replace("{name}", name));
+            }
+            Some(Exported::Failed) => message::error(ui, &texts.export_failed),
+        }
+        if report.vulnerabilities.is_empty() {
+            return;
+        }
+        let list = &mut opened.libraries;
+        if wants_export {
+            let export = Export {
+                report: Arc::clone(report),
+                shown: list.shown(),
+                ecosystem: list.ecosystem(),
+                name: opened.file_name.clone(),
+                columns: self.settings.export_columns.clone(),
+                separator: self.settings.export_separator,
+            };
+            actions.push(Action::Ask(Question::Export(export)));
+        }
+        // RG-555
+        let age = texts.age(opened.scanned_at, Utc::now());
+        let (shown, count) = (list.shown().len(), report.vulnerabilities.len());
+        let text = texts.result_summary(shown, count, report.summary().fixable, &age);
+        ui.label(RichText::new(text).weak().small());
+        if !list.has_shown() {
+            let is_hidden = list.hides_all(&report.summary());
+            let text = if is_hidden {
+                &texts.all_hidden
+            } else {
+                &texts.no_match
+            };
+            message::info(ui, text);
+            return;
+        }
+        let copied = list.show(ui, texts, &report.vulnerabilities);
+        if let Some(one) = copied.and_then(|place| report.vulnerabilities.get(place)) {
+            actions.push(Action::CopyLink(one.link.clone()));
         }
     }
 }
 
+impl OpenedResult {
+    pub(super) fn clear_search(&mut self, ui: &Ui) -> bool {
+        self.libraries.clear_search(ui)
+    }
+}
+
+/// Ce que le nombre de vulnérabilités ne dit pas, avec son explication.
 fn show_state(ui: &mut Ui, texts: &Texts, report: &Report, old_bases: &[OldBase]) {
-    ui.horizontal_wrapped(|ui| {
-        let count = report.vulnerabilities.len();
-        if !report.is_analyzed {
-            let icon = icons::QUESTION;
-            state_badge::show(ui, Tone::Warning, icon, &texts.not_analyzed);
-        } else if count > 0 {
-            let text = texts.found(count);
-            state_badge::show(ui, Tone::Bad, icons::SHIELD_WARNING, &text);
-        } else if report.incomplete == 0 {
-            state_badge::show(ui, Tone::Good, icons::SHIELD_CHECK, &texts.clean);
-        }
-        if report.incomplete > 0 {
-            let text = texts.incomplete(report.incomplete);
-            state_badge::show(ui, Tone::Warning, icons::WARNING, &text);
-        }
-    });
+    let is_clean = report.vulnerabilities.is_empty() && report.incomplete == 0;
+    if !report.is_analyzed || is_clean || report.incomplete > 0 {
+        ui.horizontal_wrapped(|ui| {
+            if !report.is_analyzed {
+                state_badge::show(ui, Tone::Warning, icons::QUESTION, &texts.not_analyzed);
+            } else if is_clean {
+                state_badge::show(ui, Tone::Good, icons::SHIELD_CHECK, &texts.clean);
+            }
+            if report.incomplete > 0 {
+                let text = texts.incomplete(report.incomplete);
+                state_badge::show(ui, Tone::Warning, icons::WARNING, &text);
+            }
+        });
+    }
     if !report.is_analyzed {
         message::warning(ui, &texts.not_analyzed_help);
     }
@@ -218,40 +240,4 @@ fn show_state(ui: &mut Ui, texts: &Texts, report: &Report, old_bases: &[OldBase]
     for &old in old_bases {
         message::warning(ui, &texts.old_base(old));
     }
-}
-
-/// Le filtre à gauche, les boutons à droite. Rend vrai si l'export est demandé.
-fn show_tools(
-    ui: &mut Ui,
-    texts: &Texts,
-    report: &Report,
-    list: &mut LibraryList,
-    can_export: bool,
-) -> bool {
-    let mut is_asked = false;
-    let has_shown = list.has_shown();
-    ui.horizontal(|ui| {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let export = Button::new(format!("{} {}", icons::EXPORT, texts.export_csv));
-            is_asked = ui.add_enabled(can_export && has_shown, export).clicked();
-            let are_folded = has_shown && list.are_all_folded();
-            let text = if are_folded {
-                &texts.unfold_all
-            } else {
-                &texts.fold_all
-            };
-            if ui.add_enabled(has_shown, Button::new(text)).clicked() {
-                list.fold_all(ui, !are_folded);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let clicked = severity_filter::show(ui, texts, &report.summary(), &list.filter);
-                if let Some(severity) = clicked {
-                    list.toggle(ui, severity);
-                    // Tout de suite, pour que le reste de la page suive le filtre.
-                    ui.ctx().request_repaint();
-                }
-            });
-        });
-    });
-    is_asked
 }

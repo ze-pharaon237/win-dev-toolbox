@@ -56,6 +56,28 @@ pub struct LibraryGroup {
     pub without_fix: usize,
 }
 
+/// RG-553 : ne garde que les vulnérabilités cherchées. La version à installer ne change pas : elle
+/// corrige toujours ce que le filtre affiche.
+pub fn keep(
+    groups: &mut Vec<LibraryGroup>,
+    found: &[Vulnerability],
+    ecosystem: Ecosystem,
+    is_kept: impl Fn(&Vulnerability) -> bool,
+) {
+    for group in &mut *groups {
+        group.shown.retain(|&place| is_kept(&found[place]));
+        let shown = group.shown.iter().map(|&place| &found[place]);
+        let without_fix = shown.filter(|one| one.proposed(ecosystem).is_none());
+        group.without_fix = without_fix.count();
+        if let Some(&first) = group.shown.first() {
+            group.worst = found[first].severity;
+        }
+    }
+    groups.retain(|group| !group.shown.is_empty());
+    // La pire reste en premier (RG-270).
+    groups.sort_by_key(|group| group.shown[0]);
+}
+
 /// `found` est déjà trié de la plus grave à la moins grave : le premier groupe rencontré est le pire.
 pub fn group(
     found: &[Vulnerability],

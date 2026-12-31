@@ -21,6 +21,14 @@ fn the_name_comes_from_the_last_two_folders() {
     assert_eq!(name("/dev/api/target/pom.xml"), "api.target");
 }
 
+// RG-552 : les mêmes dossiers que le nom.
+#[test]
+fn the_folders_are_those_of_the_name() {
+    let folders = folders_of(Path::new("/dev/common/common-test"));
+    assert_eq!(folders, ["common", "common-test"]);
+    assert_eq!(folders_of(Path::new("/demo")), ["demo"]);
+}
+
 #[test]
 fn a_file_near_the_root_still_has_a_name() {
     assert_eq!(name("/demo/pom.xml"), "demo");

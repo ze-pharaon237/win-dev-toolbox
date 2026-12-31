@@ -72,3 +72,28 @@ fn the_proposed_version_follows_the_setting() {
     assert_eq!(proposed(FixScope::Visible).as_deref(), Some("1.2"));
     assert_eq!(proposed(FixScope::All).as_deref(), Some("1.4"));
 }
+
+// RG-553 : ce qui est cherché s'ajoute au filtre, sans changer la version à installer.
+#[test]
+fn a_search_never_changes_the_proposed_version() {
+    let found = found();
+    let filter = SeverityFilter::default();
+    let groups = || group(&found, Ecosystem::Java, &filter, FixScope::Visible);
+    let mut kept = groups();
+    keep(&mut kept, &found, Ecosystem::Java, |one| {
+        one.severity == Low
+    });
+    assert_eq!(names(&kept), ["b 1.0"]);
+    assert_eq!((&kept[0].shown[..], kept[0].worst), (&[5][..], Low));
+    assert_eq!(kept[0].proposed.as_deref(), Some("1.4"));
+    assert_eq!(kept[0].without_fix, 1);
+
+    // RG-270 : la pire de ce qui reste est en premier.
+    let mut kept = groups();
+    keep(&mut kept, &found, Ecosystem::Java, |one| {
+        one.library == "a" || one.severity == Low
+    });
+    assert_eq!(names(&kept), ["a 1.0", "b 1.0"]);
+    keep(&mut kept, &found, Ecosystem::Java, |_| false);
+    assert!(kept.is_empty());
+}

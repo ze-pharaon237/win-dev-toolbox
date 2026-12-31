@@ -125,7 +125,7 @@ impl TrivyTool {
             self.show_free_space_row(ui, texts);
             setting_block::separate(ui);
             self.show_space_title(ui, texts);
-            self.show_space_items(ui, texts, &mut actions);
+            self.show_space_items(ui, texts, false, &mut actions);
         });
         for action in actions {
             self.act(ui, texts, action);

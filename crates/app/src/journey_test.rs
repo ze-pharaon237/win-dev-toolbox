@@ -234,10 +234,8 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
     let parent = root.file_name().expect("a name").to_string_lossy();
     let line = format!("{parent}.{PROJECT}:latest package-lock.json");
     harness.get_by_label(&line).click();
-    wait_for_state(
-        harness,
-        &format!("{} 8 vulnérabilités", icons::SHIELD_WARNING),
-    );
+    // RG-561 : ses bibliothèques sont repliées.
+    wait_for_state(harness, "Tout déplier");
     let left = [".cache/trivy/tmp", ".cache/trivy/scan", ".cache/trivy/home"];
     assert!(left.iter().all(|folder| !root.join(folder).exists()));
 }

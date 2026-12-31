@@ -11,6 +11,7 @@ mod page;
 mod progress_block;
 mod project_list;
 pub mod questions;
+mod result_bar;
 pub mod result_block;
 mod scan_follow;
 mod scan_news;

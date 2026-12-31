@@ -88,8 +88,6 @@ pub struct Texts {
     pub java_base_not_installed: String,
     pub scan_failed: String,
     pub date_format: String,
-    pub base_date: String,
-    pub no_base: String,
     pub space: String,
     pub free_space: String,
     pub vulnerabilities_base: String,
@@ -173,7 +171,11 @@ pub struct Texts {
     pub not_found: String,
     pub failed: String,
     pub no_copy: String,
-    pub escape: String,
+    pub back: String,
+    pub rescan_short: String,
+    pub update_short: String,
+    pub search: String,
+    pub no_match: String,
     pub reading: String,
     pub remove_project: String,
     pub remove_everything: String,
@@ -197,6 +199,11 @@ pub struct Texts {
     pub published: String,
     pub modified: String,
     pub link_copied: String,
+    pub cves: String,
+    pub one_fixable: String,
+    pub many_fixable: String,
+    pub shown_of: String,
+    pub scanned: String,
     pub fold_all: String,
     pub unfold_all: String,
     pub all_hidden: String,
@@ -206,7 +213,6 @@ pub struct Texts {
     pub proposed_version_help: String,
     pub fixes_visible: String,
     pub fixes_all: String,
-    pub export_csv: String,
     pub export_title: String,
     pub one_exported: String,
     pub many_exported: String,
@@ -381,6 +387,29 @@ impl Texts {
 
     pub fn found(&self, count: usize) -> String {
         counted(count, &self.one_found, &self.many_found)
+    }
+
+    /// RG-514
+    pub fn cves(&self, count: usize) -> String {
+        self.cves.replace("{count}", &count.to_string())
+    }
+
+    /// RG-555 : « 8 affichées sur 11 · 10 corrigeables · scan il y a 9 h ».
+    pub fn result_summary(&self, shown: usize, count: usize, fixable: usize, age: &str) -> String {
+        let found = if shown < count {
+            self.shown_of
+                .replace("{shown}", &shown.to_string())
+                .replace("{count}", &count.to_string())
+        } else {
+            self.found(count)
+        };
+        let fixable = counted(fixable, &self.one_fixable, &self.many_fixable);
+        let scanned = self.scanned.replace("{age}", age);
+        format!("{found} · {fixable} · {scanned}")
+    }
+
+    pub fn files(&self, count: usize) -> String {
+        counted(count, &self.one_scanned, &self.many_scanned)
     }
 
     /// RG-271
