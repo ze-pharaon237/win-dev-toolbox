@@ -92,6 +92,21 @@ fn a_damaged_file_is_not_clean() {
     assert!(!damaged.report.is_analyzed);
 }
 
+// RG-639 : Trivy n'a rien trouvé, mais il a sauté une ligne. Aussi en scannant la copie gardée.
+#[test]
+fn a_skipped_line_is_never_clean() {
+    let fake = FakeTrivy::new();
+    let file = fake.project_file("requirements.txt", "django==4.2\nflask>=2\n");
+    let mut request = request(file);
+    for is_kept in [false, true] {
+        request.is_kept = is_kept;
+        let success = run(&fake, &request).expect("scanned");
+        let summary = success.report.summary();
+        assert!(summary.is_incomplete());
+        assert_eq!(summary.missing(), 1);
+    }
+}
+
 // RG-252, RG-253 : une base absente est téléchargée, la base Java seulement pour un `.jar`.
 #[test]
 fn only_the_missing_bases_are_downloaded() {

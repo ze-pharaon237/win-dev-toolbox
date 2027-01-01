@@ -2,24 +2,43 @@
 
 use std::{cmp::Ordering, iter::Peekable, str::Chars};
 
+use super::{cocoapods_version, python_version};
 use crate::tools::trivy::domain::files::accepted_file::FileKind;
 
 #[cfg(test)]
 #[path = "version_test.rs"]
 mod version_test;
 
-/// Les deux familles de versions. Elles ne classent pas « 1.0-jre » et « 1.0 » de la même façon.
+/// RG-642 : les familles de versions. Elles ne classent pas « 1.0-jre » et « 1.0 » de la même façon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ecosystem {
+    /// Les règles de semver : Node.js, Go, Rust, PHP, Dart, Julia, et Swift sans CocoaPods.
     Npm,
     Java,
+    Python,
+    CocoaPods,
 }
 
 impl Ecosystem {
     pub fn of(kind: FileKind) -> Self {
         match kind {
-            FileKind::PackageLock => Self::Npm,
             FileKind::GradleLock | FileKind::Pom | FileKind::Jar => Self::Java,
+            FileKind::Requirements
+            | FileKind::PipfileLock
+            | FileKind::PoetryLock
+            | FileKind::UvLock
+            | FileKind::Pylock => Self::Python,
+            FileKind::PodfileLock => Self::CocoaPods,
+            FileKind::PackageLock
+            | FileKind::YarnLock
+            | FileKind::PnpmLock
+            | FileKind::BunLock
+            | FileKind::GoMod
+            | FileKind::CargoLock
+            | FileKind::ComposerLock
+            | FileKind::PubspecLock
+            | FileKind::PackageResolved
+            | FileKind::JuliaManifest => Self::Npm,
         }
     }
 
@@ -27,7 +46,16 @@ impl Ecosystem {
         match self {
             Self::Npm => compare_npm(a, b),
             Self::Java => compare_java(a, b),
+            Self::Python => python_version::compare(a, b),
+            Self::CocoaPods => cocoapods_version::compare(a, b),
         }
+    }
+
+    /// RG-647 : Trivy ne sait pas comparer le nom d'une branche, et ne le dit pas. En Java, une vraie
+    /// version peut commencer par une lettre, comme « Finchley.SR1 ».
+    pub fn can_compare(self, version: &str) -> bool {
+        let version = version.trim_start_matches(['v', 'V', '=']);
+        self == Self::Java || version.starts_with(|letter: char| letter.is_ascii_digit())
     }
 }
 
@@ -161,14 +189,21 @@ fn compare_npm(a: &str, b: &str) -> Ordering {
     })
 }
 
-/// Un nombre passe avant un mot. Les nombres se comparent par leur longueur, puis chiffre à chiffre.
-fn npm_part(text: &str) -> (bool, usize, String) {
+/// Un nombre passe avant un mot.
+fn npm_part(text: &str) -> (bool, Number) {
     if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) {
-        let number = text.trim_start_matches('0');
-        (false, number.len(), number.to_owned())
+        (false, number(text))
     } else {
-        (true, 0, text.to_owned())
+        (true, (0, text.to_owned()))
     }
+}
+
+/// Les nombres se comparent par leur longueur, puis chiffre à chiffre : aucun n'est trop long.
+pub(super) type Number = (usize, String);
+
+pub(super) fn number(digits: &str) -> Number {
+    let digits = digits.trim_start_matches('0');
+    (digits.len(), digits.to_owned())
 }
 
 /// « 2.12.2, 2.15.0 », tel que Trivy l'écrit.

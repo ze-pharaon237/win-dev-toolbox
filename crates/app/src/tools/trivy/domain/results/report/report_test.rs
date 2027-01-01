@@ -1,4 +1,5 @@
 use super::*;
+use crate::tools::trivy::domain::files::{accepted_file::FileKind, skipped_part::SkipReason};
 
 /// Les vraies réponses de Trivy 0.77.0 pour de faux projets.
 const VULNERABLE: &str = include_str!("../../../test_trivy/npm.json");
@@ -12,7 +13,7 @@ const NO_MAVEN_MESSAGES: &str = include_str!("../../../test_trivy/pom_no_maven.e
 fn report(text: &str, not_found: &[&str]) -> Report {
     let document = serde_json::from_str(text).expect("valid report");
     let not_found = not_found.iter().map(|name| (*name).to_owned());
-    sort_out(document, not_found.collect())
+    sort_out(document, Ecosystem::Java, not_found.collect())
 }
 
 fn missing(messages: &str) -> BTreeSet<&str> {
@@ -96,7 +97,7 @@ fn an_unreachable_maven_repository_is_noticed() {
 
 #[test]
 fn an_unreadable_report_is_an_error() {
-    assert!(read(Path::new("absent.json"), BTreeSet::new()).is_err());
+    assert!(read(Path::new("absent.json"), Ecosystem::Npm, BTreeSet::new()).is_err());
 }
 
 // RG-273, RG-274 : ce que le détail et l'export montrent en plus.
@@ -133,4 +134,63 @@ fn the_score_comes_from_the_source_of_the_severity() {
     let only_v2 = r#""a":{"V3Score":1.5},"nvd":{"V2Score":3.5}"#;
     assert_eq!(score("nvd", only_v2).as_deref(), Some("1.5"));
     assert_eq!(score("nvd", ""), None);
+}
+
+/// Les vraies réponses pour un faux projet de chaque langage, raccourcies.
+const LANGUAGES: &str = include_str!("../../../test_trivy/languages.json");
+
+// RG-636, RG-641, RG-642, RG-647
+#[test]
+fn a_report_of_each_language_is_read() {
+    let reports: BTreeMap<String, Document> = serde_json::from_str(LANGUAGES).expect("valid");
+    assert_eq!(reports.len(), 15);
+    for (name, document) in reports {
+        let kind = FileKind::of(Path::new(&name)).expect("accepted");
+        let ecosystem = Ecosystem::of(kind);
+        let report = sort_out(document, ecosystem, BTreeSet::new());
+        assert!(report.is_analyzed, "{name}");
+        assert!(!report.vulnerabilities.is_empty(), "{name}");
+        for found in &report.vulnerabilities {
+            assert!(found.proposed(ecosystem).is_some(), "{name} {}", found.id);
+        }
+        // Une bibliothèque Swift est prise sur la branche « main ». Le projet Go, lui, ne compte pas.
+        let expected = usize::from(name == "Package.resolved");
+        assert_eq!(report.incomplete, expected, "{name}");
+    }
+}
+
+// RG-647 : pas en Java, où une version peut commencer par une lettre.
+#[test]
+fn a_branch_is_not_a_version() {
+    let incomplete = |version: &str, ecosystem| {
+        let text = format!(
+            "{{\"Results\":[{{\"Packages\":[{{\"Name\":\"a\",\"Version\":\"{version}\"}}]}}]}}"
+        );
+        let document = serde_json::from_str(&text).expect("valid");
+        sort_out(document, ecosystem, BTreeSet::new()).incomplete
+    };
+    assert_eq!(incomplete("dev-main", Ecosystem::Npm), 1);
+    assert_eq!(incomplete("v1.2", Ecosystem::Npm), 0);
+    assert_eq!(incomplete("Finchley.SR1", Ecosystem::Java), 0);
+}
+
+// RG-639 : toutes les lignes sont sautées, le fichier n'est pourtant pas vide. RG-640 : sans nombre, un
+// fichier abîmé reste « Rien à analyser ».
+#[test]
+fn a_skipped_part_makes_the_report_incomplete() {
+    let skipped = |reason, libraries| {
+        let part = SkippedPart { reason, libraries };
+        report(EMPTY, &[]).with_skipped(Some(part))
+    };
+    let lines = skipped(SkipReason::InexactVersions, 3);
+    assert!(lines.is_analyzed && lines.summary().is_incomplete());
+    assert_eq!(lines.summary().missing(), 3);
+    let old = skipped(SkipReason::OldGoMod, 0);
+    assert!(!old.is_analyzed && old.summary().is_incomplete());
+    assert!(
+        !report(CLEAN, &[])
+            .with_skipped(None)
+            .summary()
+            .is_incomplete()
+    );
 }

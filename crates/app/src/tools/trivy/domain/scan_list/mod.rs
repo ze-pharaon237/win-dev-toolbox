@@ -77,7 +77,7 @@ pub enum State {
     Clean,
     /// RG-255
     NotAnalyzed,
-    /// RG-283 : rien trouvé, mais il manque des bibliothèques.
+    /// RG-283, RG-639 : rien trouvé, mais il manque des bibliothèques.
     Incomplete,
     ToRescan,
     NoResult(Problem),
@@ -87,6 +87,11 @@ impl Entry {
     pub fn file_name(&self) -> String {
         let name = self.file.file_name().unwrap_or_default();
         name.to_string_lossy().into_owned()
+    }
+
+    /// RG-650 : celui du vrai fichier, jamais celui de la copie.
+    pub fn original_folder(&self) -> Option<&Path> {
+        self.file.parent()
     }
 
     pub fn state(&self) -> State {
@@ -134,7 +139,7 @@ impl Summary {
         match worst {
             Some(severity) => State::Found(severity),
             None if !self.is_analyzed => State::NotAnalyzed,
-            None if self.incomplete > 0 => State::Incomplete,
+            None if self.is_incomplete() => State::Incomplete,
             None => State::Clean,
         }
     }

@@ -31,6 +31,7 @@ const FRONT: &str = "demo.front:latest package-lock.json";
 const RESCAN: &str = "Rescanner la copie";
 const UPDATE: &str = "Mettre à jour depuis l'original";
 const REMOVE: &str = "Supprimer";
+const OPEN: &str = "Ouvrir le dossier";
 
 impl Bench {
     /// Écrit ces fichiers, puis dépose leur dossier.
@@ -515,6 +516,12 @@ fn the_list_fits_in_the_smallest_window() {
             let area = area(&bench, text);
             assert!(window.contains_rect(area), "{text} {area:?}");
         }
+        // RG-650 : entre la date et les trois autres boutons.
+        let date = area(&bench, &texts.age(Utc::now(), Utc::now()));
+        let folder = area(&bench, &format!("{} :", texts.open_folder));
+        let rescan = area(&bench, &format!("{} :", texts.rescan));
+        assert!(date.right() <= folder.left(), "{date:?} {folder:?}");
+        assert!(folder.right() <= rescan.left(), "{folder:?} {rescan:?}");
     }
 }
 
@@ -711,4 +718,45 @@ fn the_age_of_a_scan_is_shown() {
     let area = shown(TimeDelta::days(3), &date);
     // La colonne fait 124 : à cette largeur, le texte serait coupé.
     assert!(area.width() < 123.0, "{area:?}");
+}
+
+// RG-650 à RG-652 : le dossier d'origine, même pendant un scan et sans copie. Absent, il n'est pas créé.
+#[test]
+fn the_original_folder_is_opened() {
+    let mut bench = Bench::new();
+    bench.scan_project();
+    // Le projet de deux fichiers n'a pas ce bouton sur son titre.
+    let count = bench.harness.query_all_by_label_contains(OPEN).count();
+    assert_eq!(count, 3);
+    let original = bench.fake.test.path().join("projet/demo/front");
+    let open = on(OPEN, FRONT);
+    let opened = |bench: &mut Bench| {
+        bench.click(&open);
+        bench.wait_until("never opened", |tool| tool.opening_folder.is_none());
+        !bench.has("Dossier introuvable")
+    };
+    // Le fichier a disparu, pas son dossier.
+    fs::remove_file(original.join("package-lock.json")).expect("removed");
+    assert!(opened(&mut bench));
+    let scans = bench.tool().scans.clone().expect("a list");
+    fs::remove_dir_all(scans.copies_folder()).expect("removed");
+    assert!(opened(&mut bench));
+    fs::remove_dir(&original).expect("removed");
+    assert!(!opened(&mut bench));
+    assert!(bench.has(&format!("inaccessible : {}.", original.display())));
+    assert!(!original.exists());
+}
+
+// RG-651
+#[test]
+fn the_folder_button_works_during_a_scan() {
+    let mut bench = Bench::new();
+    bench.scan_project();
+    bench.fake.answer("scan.wait", "");
+    bench.click(&on(RESCAN, FRONT));
+    bench.fake.wait_for("scan");
+    assert!(bench.tool().is_scanning && bench.is_disabled(&on(UPDATE, FRONT)));
+    assert!(!bench.is_disabled(&on(OPEN, FRONT)));
+    bench.fake.forget("scan.wait");
+    bench.settle();
 }

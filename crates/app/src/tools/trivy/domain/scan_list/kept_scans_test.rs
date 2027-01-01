@@ -3,7 +3,10 @@ use crate::{
     test_bench::TestFolder,
     tools::trivy::{
         domain::{
-            files::accepted_file::FileKind,
+            files::{
+                accepted_file::FileKind,
+                skipped_part::{SkipReason, SkippedPart},
+            },
             scan::{StagedCopy, Success},
             scan_list::State,
         },
@@ -46,7 +49,7 @@ impl Bench {
         let answer = temporary.join("report.json");
         fs::write(&answer, report).expect("report written");
         let success = Success {
-            report: report::read(&answer, BTreeSet::new()).expect("a report"),
+            report: report::read(&answer, Ecosystem::Npm, BTreeSet::new()).expect("a report"),
             old_bases: Vec::new(),
         };
         let copy = content.map(|content| StagedCopy {
@@ -202,4 +205,26 @@ fn unlisted_files_are_removed() {
     }
     bench.scans.save_and_clean().expect("cleaned");
     assert_eq!(bench.files(), (0, 1));
+}
+
+// RG-639 : ce que Trivy a sauté n'est pas dans son rapport. Il reste connu, même sans la copie.
+#[test]
+fn a_skipped_part_is_kept_with_the_result() {
+    let mut bench = Bench::new();
+    let id = bench.add("requirements.txt");
+    let skipped = Some(SkippedPart {
+        reason: SkipReason::InexactVersions,
+        libraries: 2,
+    });
+    bench.keep(id, CLEAN, Some("flask")).expect("kept");
+    let mut entry = bench.entry(id);
+    let result = entry.result.as_mut().expect("a result");
+    result.summary.skipped = skipped;
+    entry.copy = None;
+    *bench.scans.list().get_mut(id).expect("a line") = entry;
+    bench.scans.save().expect("saved");
+    assert_eq!(bench.reopen(), Opening::Read);
+    assert_eq!(bench.entry(id).state(), State::Incomplete);
+    let report = bench.scans.read_report(id).expect("readable");
+    assert_eq!(report.skipped, skipped);
 }

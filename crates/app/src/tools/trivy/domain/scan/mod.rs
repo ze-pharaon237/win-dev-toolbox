@@ -18,8 +18,12 @@ use super::{
     files::{
         accepted_file::FileKind,
         scan_copy::{CopyError, Sources},
+        skipped_part,
     },
-    results::report::{self, Report},
+    results::{
+        report::{self, Report},
+        version::Ecosystem,
+    },
     settings::BaseUpdates,
 };
 use crate::core::{
@@ -65,7 +69,7 @@ pub struct Request {
     pub kind: FileKind,
     /// RG-285 : j'ai accepté que Trivy contacte les dépôts Maven.
     pub uses_maven: bool,
-    /// Les bibliothèques de développement ou de test, selon les réglages (RG-290, RG-298).
+    /// Les bibliothèques de développement ou de test, selon les réglages (RG-290, RG-298, RG-638).
     pub dev_dependencies: bool,
     pub base_updates: BaseUpdates,
     /// RG-291 : ce qui doit rester libre, en octets.
@@ -259,7 +263,13 @@ impl Scanner {
         if !ended.is_success {
             return Err(ended.failure_or(Failure::ScanFailed).into());
         }
-        let report = report::read(&answer, ended.not_found).map_err(|_| Failure::ScanFailed)?;
+        let ecosystem = Ecosystem::of(request.kind);
+        let report =
+            report::read(&answer, ecosystem, ended.not_found).map_err(|_| Failure::ScanFailed)?;
+        // RG-639 : sans cette lecture, rien ne dirait que le résultat est incomplet.
+        let skipped = skipped_part::find(&file, request.kind, request.dev_dependencies)
+            .map_err(|_| Failure::ScanFailed)?;
+        let report = report.with_skipped(skipped);
         let success = Success { report, old_bases };
         // RG-256 : annulé au dernier moment, l'ancien résultat reste.
         cancel.check()?;

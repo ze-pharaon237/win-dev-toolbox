@@ -1,5 +1,8 @@
 use super::*;
-use crate::tools::trivy::domain::results::report;
+use crate::tools::trivy::domain::{
+    files::skipped_part::{SkipReason, SkippedPart},
+    results::{report, version::Ecosystem},
+};
 
 const LOCK: &str = "package-lock.json";
 
@@ -23,7 +26,7 @@ fn clean() -> Summary {
 
 fn vulnerable() -> Summary {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools/trivy/test_trivy/npm.json");
-    let report = report::read(&path, BTreeSet::new()).expect("readable");
+    let report = report::read(&path, Ecosystem::Npm, BTreeSet::new()).expect("readable");
     report.summary()
 }
 
@@ -93,6 +96,13 @@ fn a_project_shows_its_worst_line() {
     let mut incomplete = clean();
     incomplete.incomplete = 2;
     assert_eq!(set(2, incomplete), State::Incomplete);
+    // RG-640 : il en manque, sans savoir combien.
+    let mut skipped = clean();
+    skipped.skipped = Some(SkippedPart {
+        reason: SkipReason::OldGoMod,
+        libraries: 0,
+    });
+    assert_eq!(set(2, skipped), State::Incomplete);
     assert_eq!(set(1, Summary::default()), State::NotAnalyzed);
     let worst = vulnerable();
     assert!(matches!(worst.state(), State::Found(_)));
@@ -150,4 +160,13 @@ fn collapsed_projects_are_remembered() {
     list.remove(&[id]);
     assert!(!list.is_collapsed(module));
     assert!(list.projects().is_empty());
+}
+
+// RG-277 : un résumé gardé par la 0.36.0, qui ne connaissait pas ce que Trivy saute.
+#[test]
+fn an_older_summary_is_still_read() {
+    let old = r#"{"is_analyzed":true,"counts":[0,0,0,0,0],"fixable":0,"incomplete":0}"#;
+    let summary: Summary = serde_json::from_str(old).expect("readable");
+    assert_eq!(summary, clean());
+    assert_eq!(summary.state(), State::Clean);
 }

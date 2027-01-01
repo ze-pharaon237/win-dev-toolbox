@@ -260,13 +260,21 @@ fn a_picked_file_is_scanned() {
     assert!(bench.has(CLEAN_STATE));
 }
 
-// RG-241 : le refus cite les fichiers acceptés. Rien n'est lancé.
+// RG-636 : le refus cite les fichiers acceptés. Rien n'est lancé.
 #[test]
 fn another_file_is_refused_with_the_list() {
     let mut bench = Bench::new();
-    let file = bench.fake.project_file("yarn.lock", "");
+    let file = bench.fake.project_file("package.json", "");
     bench.look_at(file);
-    for name in ["package-lock.json", "gradle.lockfile", "pom.xml", ".jar"] {
+    for name in [
+        "package-lock.json",
+        "gradle.lockfile",
+        "pom.xml",
+        ".jar",
+        "requirements.txt",
+        "go.mod",
+        "Manifest.toml",
+    ] {
         assert!(bench.has(name), "{name}");
     }
     assert!(bench.has("n'est pas accepté"));
@@ -314,6 +322,29 @@ fn an_incomplete_result_is_never_clean() {
     bench.settle();
     assert!(bench.has("Incomplet : 1 bibliothèque"));
     assert!(!bench.has(CLEAN_STATE));
+}
+
+// RG-639, RG-640 : avec le nombre de lignes, ou sans nombre, et toujours la raison.
+#[test]
+fn a_skipped_part_is_explained() {
+    for (name, content, state, reason) in [
+        (
+            "requirements.txt",
+            "flask\ndjango>=2\n",
+            "Incomplet : 2 bibliothèques",
+            "versions exactes",
+        ),
+        ("go.mod", "module a\n\ngo 1.16\n", "Incomplet", "Go 1.17"),
+    ] {
+        let mut bench = Bench::new();
+        bench.drop_file(name, content);
+        bench.settle();
+        assert!(bench.has(state), "{name}");
+        assert!(!bench.has(CLEAN_STATE), "{name}");
+        bench.open_result();
+        assert!(bench.has(state) && bench.has(reason), "{name}");
+        assert!(!bench.has(CLEAN_STATE), "{name}");
+    }
 }
 
 // RG-285 : la question, « Scanner sans réseau », puis « Autoriser » avec « Ne plus afficher ».

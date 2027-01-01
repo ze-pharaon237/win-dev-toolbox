@@ -50,7 +50,7 @@ fn the_free_space_is_never_below_five_gigabytes() {
     assert_eq!(space(20), 20 * GIGABYTE);
 }
 
-// RG-290, RG-298 : chaque réglage ne concerne que son fichier.
+// RG-290, RG-298, RG-638 : chaque réglage ne concerne que ses fichiers.
 #[test]
 fn each_file_follows_its_own_setting() {
     for (npm, gradle) in [(true, false), (false, true)] {
@@ -60,8 +60,34 @@ fn each_file_follows_its_own_setting() {
             ..TrivySettings::default()
         };
         let includes = |kind| settings.includes_dev_dependencies(kind);
-        assert_eq!(includes(FileKind::PackageLock), npm);
+        for kind in [
+            FileKind::PackageLock,
+            FileKind::PnpmLock,
+            FileKind::BunLock,
+            FileKind::ComposerLock,
+            FileKind::UvLock,
+            FileKind::PipfileLock,
+        ] {
+            assert_eq!(includes(kind), npm, "{kind:?}");
+        }
         assert_eq!(includes(FileKind::GradleLock), gradle);
-        assert!(!includes(FileKind::Pom) && !includes(FileKind::Jar));
+        // Jamais écartées sans le dire : Trivy les reconnaît dans certains `poetry.lock` seulement.
+        for kind in [
+            FileKind::YarnLock,
+            FileKind::GoMod,
+            FileKind::CargoLock,
+            FileKind::PubspecLock,
+            FileKind::PackageResolved,
+            FileKind::PodfileLock,
+            FileKind::JuliaManifest,
+            FileKind::Requirements,
+            FileKind::PoetryLock,
+            FileKind::Pylock,
+        ] {
+            assert!(includes(kind), "{kind:?}");
+        }
+        for kind in [FileKind::Pom, FileKind::Jar] {
+            assert!(!includes(kind), "{kind:?}");
+        }
     }
 }

@@ -34,6 +34,8 @@ pub mod scan_row;
 
 const PROJECT_HEIGHT: f32 = 40.0;
 const CARD_GAP: f32 = 10.0;
+/// À gauche et à droite de l'icône d'un bouton.
+const BUTTON_PADDING: f32 = 8.0;
 
 impl TrivyTool {
     /// Rien ne change dans la liste pendant un scan ou une suppression (RG-09, RG-280).
@@ -219,7 +221,7 @@ pub fn show_buttons(
     let layout = Layout::left_to_right(Align::Center);
     let ui = &mut ui.new_child(UiBuilder::new().max_rect(area).layout(layout));
     ui.spacing_mut().item_spacing.x = 4.0;
-    ui.spacing_mut().button_padding.x = 8.0;
+    ui.spacing_mut().button_padding.x = BUTTON_PADDING;
     let buttons = [
         (icons::ARROWS_CLOCKWISE, &texts.rescan),
         (icons::DOWNLOAD_SIMPLE, &texts.update),

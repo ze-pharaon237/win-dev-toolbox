@@ -23,6 +23,7 @@ use crate::{
         ui::{actions::Action, project_list, questions::Removal, severity_color},
     },
     ui::{
+        components::buttons::icon_button,
         style,
         theme::{self, Color},
     },
@@ -37,6 +38,8 @@ const FIXABLE_WIDTH: f32 = 60.0;
 /// Pour « 2026-12-28 12:48 ».
 const DATE_WIDTH: f32 = 124.0;
 const BUTTONS_WIDTH: f32 = 112.0;
+/// « Ouvrir le dossier », que le titre d'un projet n'a pas (RG-650).
+const FOLDER_WIDTH: f32 = 32.0;
 const GAP: f32 = 8.0;
 const LINE_HEIGHT: f32 = 38.0;
 /// L'espace entre deux dossiers, et avant le fichier (RG-552).
@@ -61,6 +64,7 @@ pub struct Columns {
     counts: Rect,
     fixable: Rect,
     date: Rect,
+    folder: Rect,
     pub buttons: Rect,
 }
 
@@ -75,6 +79,7 @@ impl Columns {
             area
         };
         let buttons = from_right(BUTTONS_WIDTH);
+        let folder = from_right(FOLDER_WIDTH);
         let date = from_right(DATE_WIDTH);
         let fixable = from_right(FIXABLE_WIDTH);
         let severities = Severity::FROM_WORST.len() - usize::from(!has_unknown);
@@ -91,6 +96,7 @@ impl Columns {
             counts,
             fixable,
             date,
+            folder,
             buttons,
         }
     }
@@ -270,6 +276,10 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
         let area = Rect::from_min_max(left, pos2(area.right(), area.bottom()));
         cell(ui, area, RichText::new(text).small().color(color));
     }
+    // RG-651 : même pendant un scan, et sans copie.
+    if show_folder_button(ui, texts, columns.folder, &name) {
+        actions.push(Action::OpenFolder(entry.id));
+    }
     project_list::show_buttons(
         ui,
         texts,
@@ -283,6 +293,15 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
         ],
         actions,
     );
+}
+
+/// RG-650
+fn show_folder_button(ui: &mut Ui, texts: &Texts, area: Rect, name: &str) -> bool {
+    let layout = Layout::left_to_right(Align::Center);
+    let ui = &mut ui.new_child(UiBuilder::new().max_rect(area).layout(layout));
+    ui.spacing_mut().button_padding.x = project_list::BUTTON_PADDING;
+    let text = &texts.open_folder;
+    icon_button::show(ui, icons::FOLDER_OPEN, text, Some(name), true)
 }
 
 /// RG-562 : « dossier / module / fichier », sa taille et son état. Si la place manque, la taille et le nom
@@ -360,7 +379,7 @@ fn show_counts(ui: &mut Ui, columns: &Columns, summary: &Summary, has_unknown: b
     cell(ui, columns.fixable, text);
 }
 
-/// Sous la ligne : ce que les nombres ne disent pas (RG-254, RG-283, RG-288).
+/// Sous la ligne : ce que les nombres ne disent pas (RG-254, RG-283, RG-288, RG-639).
 fn note(ui: &Ui, texts: &Texts, entry: &Entry, preserved: u64) -> Option<(String, Color)> {
     let visuals = ui.visuals();
     let result = entry.result.as_ref();
@@ -369,9 +388,9 @@ fn note(ui: &Ui, texts: &Texts, entry: &Entry, preserved: u64) -> Option<(String
     if result.is_some() && entry.copy.is_none() {
         notes.push(texts.no_copy.clone());
     }
-    let incomplete = result.map_or(0, |result| result.summary.incomplete);
-    if incomplete > 0 {
-        notes.insert(0, texts.incomplete(incomplete));
+    let summary = result.map(|result| &result.summary);
+    if let Some(summary) = summary.filter(|summary| summary.is_incomplete()) {
+        notes.insert(0, texts.incomplete(summary.missing()));
         color = visuals.warn_fg_color;
     }
     if let Some(Problem::Failed(failure)) = entry.problem {

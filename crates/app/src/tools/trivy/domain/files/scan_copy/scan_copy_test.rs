@@ -78,3 +78,52 @@ fn a_copy_can_be_cancelled() {
     let result = sources.copy(&test.path().join("copie"), &worker::cancelled());
     assert!(matches!(result, Err(Cancelled)));
 }
+
+// RG-636 : Trivy veut le nom exact, majuscules comprises. Un `.jar` garde le sien.
+#[test]
+fn a_copy_has_the_name_trivy_expects() {
+    let test = TestFolder::new();
+    for (name, kind, expected) in [
+        ("cargo.lock", FileKind::CargoLock, "Cargo.lock"),
+        ("API.JAR", FileKind::Jar, "API.JAR"),
+    ] {
+        let original = test.path().join(name);
+        write(&original, b"faux");
+        let sources = Sources::find(&original, kind).expect("found");
+        let folder = test.path().join("copie");
+        assert_eq!(copy(&sources, &folder), folder.join(expected));
+        assert!(original.is_file());
+    }
+}
+
+// RG-637, RG-649 : le fichier voisin n'est pas copié. Pour Julia, l'appli écrit le sien.
+#[test]
+fn only_the_chosen_file_is_copied() {
+    let test = TestFolder::new();
+    let project = test.path().join("projet");
+    write(&project.join("package.json"), b"{}");
+    write(&project.join("yarn.lock"), b"");
+    write(&project.join("Project.toml"), b"name = \"prive\"");
+    write(
+        &project.join("Manifest.toml"),
+        b"[[HTTP]]\nuuid = \"cd3eb016\"",
+    );
+    let files = |folder: &Path| {
+        let entries = fs::read_dir(folder).expect("readable");
+        let mut names: Vec<_> = entries
+            .map(|entry| entry.expect("readable").file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    let folder = test.path().join("yarn");
+    let yarn = Sources::find(&project.join("yarn.lock"), FileKind::YarnLock);
+    copy(&yarn.expect("found"), &folder);
+    assert_eq!(files(&folder), ["yarn.lock"]);
+    let folder = test.path().join("julia");
+    let julia = Sources::find(&project.join("Manifest.toml"), FileKind::JuliaManifest);
+    copy(&julia.expect("found"), &folder);
+    assert_eq!(files(&folder), ["Manifest.toml", "Project.toml"]);
+    let written = fs::read_to_string(folder.join("Project.toml")).expect("readable");
+    assert!(written.contains("cd3eb016") && !written.contains("prive"));
+}

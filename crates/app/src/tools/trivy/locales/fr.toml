@@ -1,13 +1,24 @@
 # Textes de l'outil Trivy, en français. RG-60 : la même liste que en.toml. « {mot} » est remplacé.
 language = "fr"
 name = "Trivy"
-description = "Rechercher les vulnérabilités connues des bibliothèques d'un projet Node.js ou Java"
+description = "Rechercher les vulnérabilités connues des bibliothèques d'un projet"
 
 # Choix du fichier
 file = "Fichier…"
 file_filter = "Fichiers acceptés"
 empty_page = "Choisir un fichier ou un dossier à scanner, ou le déposer ici."
-not_accepted = "Ce fichier n'est pas accepté. Choisir un package-lock.json, un gradle.lockfile, un pom.xml ou un .jar."
+not_accepted = "Ce fichier n'est pas accepté. Choisir l'un de ces fichiers :\n{files}"
+# RG-636 : dans les deux messages de refus.
+accepted_files = """
+- Node.js : package-lock.json, yarn.lock, pnpm-lock.yaml, bun.lock
+- Java : gradle.lockfile, pom.xml, .jar
+- Python : requirements.txt, Pipfile.lock, poetry.lock, uv.lock, pylock.toml
+- Go : go.mod
+- Rust : Cargo.lock
+- PHP : composer.lock
+- Dart : pubspec.lock
+- Swift : Package.resolved, Podfile.lock
+- Julia : Manifest.toml"""
 own_file = "Ce fichier est une copie conservée par l'application, pas un projet. Choisir le fichier d'origine."
 one_file = "Déposer un seul fichier ou dossier à la fois."
 busy = "Un scan est déjà en cours. Attendre sa fin, ou l'annuler."
@@ -17,7 +28,7 @@ folder = "Dossier…"
 tag = "Tag"
 tag_help = "Vide : latest. Lettres sans accent, chiffres, point, tiret et tiret bas."
 wrong_tag = "Ce tag contient un caractère interdit. Utiliser des lettres sans accent, des chiffres, « . », « _ » ou « - »."
-nothing_found = "Aucun fichier à scanner dans ce dossier. Fichiers recherchés : package-lock.json, gradle.lockfile, pom.xml et .jar. Les dossiers comme node_modules et src sont ignorés."
+nothing_found = "Aucun fichier à scanner dans ce dossier. Les dossiers comme node_modules, vendor et src sont ignorés. Fichiers recherchés :\n{files}"
 unreachable = "Dossier ou fichier inaccessible : {path}. Vérifier qu'il existe toujours, et que WSL est démarré s'il s'y trouve."
 searching = "Recherche dans {folder}"
 scan_one = "Scanner 1 fichier"
@@ -81,6 +92,10 @@ not_analyzed_help = "Trivy n'a trouvé aucune bibliothèque dans ce fichier. Il 
 one_incomplete = "Incomplet : 1 bibliothèque"
 many_incomplete = "Incomplet : {count} bibliothèques"
 incomplete_help = "Trivy n'a pas trouvé leur version ou leurs dépendances. Il peut manquer des vulnérabilités."
+inexact_versions = "Dans un requirements.txt, Trivy n'analyse que les versions exactes, écrites avec « == ». Les autres lignes sont ignorées : il peut manquer des vulnérabilités."
+old_go_mod = "Ce go.mod est antérieur à Go 1.17 : ses dépendances indirectes ne sont pas analysées. Il peut manquer des vulnérabilités."
+old_pnpm_lock = "Ce pnpm-lock.yaml est antérieur à la version 9 : Trivy ignore ses dépendances de développement. Il peut manquer des vulnérabilités."
+pipfile_develop = "Trivy ignore les dépendances de développement d'un Pipfile.lock. Il peut manquer des vulnérabilités."
 update_failed_vulnerabilities = "La base de vulnérabilités n'a pas pu être mise à jour. Le scan a utilisé celle du {date}."
 update_failed_java = "La base Java n'a pas pu être mise à jour. Le scan a utilisé celle du {date}."
 outdated_vulnerabilities = "La base de vulnérabilités est périmée : elle date du {date}. Sa mise à jour est réglée sur « Manuelle »."
@@ -130,6 +145,8 @@ clean_up_java = "Supprimer la base Java ?"
 clean_up_help = "{size} seront libérés. La base sera téléchargée de nouveau au prochain scan qui en a besoin."
 not_removed = "Certains éléments n'ont pas pu être supprimés. Un autre programme utilise peut-être un fichier : réessayer dans un instant."
 folder_not_opened = "Le dossier n'a pas pu être ouvert."
+open_folder = "Ouvrir le dossier"
+folder_missing = "Dossier introuvable"
 
 # Fichiers gardés
 copies = "Fichiers copiés"
@@ -167,7 +184,7 @@ by_hand = "Manuelle"
 maven_access = "Dépôts Maven pour les pom.xml"
 maven_access_help = "Trivy leur envoie le nom et la version des bibliothèques. Sans eux, le résultat peut être incomplet"
 dev_dependencies = "Dépendances de développement"
-dev_dependencies_help = "Celles d'un package-lock.json"
+dev_dependencies_help = "Pour package-lock.json, pnpm-lock.yaml, bun.lock, composer.lock et uv.lock. Ailleurs, Trivy ne peut pas les écarter"
 gradle_test_dependencies = "Dépendances de test"
 gradle_test_dependencies_help = "Celles d'un gradle.lockfile"
 included = "Incluses"

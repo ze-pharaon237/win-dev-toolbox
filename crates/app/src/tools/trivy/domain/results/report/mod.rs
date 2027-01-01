@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
 use super::version::{self, Ecosystem};
+use crate::tools::trivy::domain::files::skipped_part::SkippedPart;
 
 #[cfg(test)]
 #[path = "report_test.rs"]
@@ -156,6 +157,16 @@ struct Library {
     /// Absente si Trivy ne l'a pas trouvée.
     #[serde(default)]
     version: String,
+    /// « direct », « indirect »…
+    #[serde(default)]
+    relationship: String,
+}
+
+impl Library {
+    /// RG-641 : le projet scanné, ou l'un de ses modules. Sa version n'apprend rien.
+    fn is_project(&self) -> bool {
+        matches!(&*self.relationship, "root" | "workspace")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,13 +177,23 @@ pub struct Report {
     pub vulnerabilities: Vec<Vulnerability>,
     /// RG-283 : le nombre de bibliothèques sans version, ou dont les dépendances sont inconnues.
     pub incomplete: usize,
+    /// RG-639, RG-640, RG-648 : ce que Trivy a sauté dans le fichier.
+    pub skipped: Option<SkippedPart>,
 }
 
 impl Report {
+    /// RG-639 : un fichier dont toutes les lignes sont sautées n'est ni vide, ni abîmé.
+    pub fn with_skipped(mut self, skipped: Option<SkippedPart>) -> Self {
+        self.is_analyzed |= skipped.is_some_and(|part| part.libraries > 0);
+        self.skipped = skipped;
+        self
+    }
+
     pub fn summary(&self) -> Summary {
         let mut summary = Summary {
             is_analyzed: self.is_analyzed,
             incomplete: self.incomplete,
+            skipped: self.skipped,
             ..Summary::default()
         };
         for found in &self.vulnerabilities {
@@ -192,9 +213,22 @@ pub struct Summary {
     /// Les vulnérabilités qui ont une version corrigée.
     pub fixable: usize,
     pub incomplete: usize,
+    /// Absent d'une liste gardée par la 0.36.0.
+    #[serde(default)]
+    pub skipped: Option<SkippedPart>,
 }
 
 impl Summary {
+    /// RG-283, RG-639 : il peut manquer des vulnérabilités.
+    pub fn is_incomplete(&self) -> bool {
+        self.incomplete > 0 || self.skipped.is_some()
+    }
+
+    /// Le nombre de bibliothèques mal ou pas analysées. 0 si rien ne permet de le savoir.
+    pub fn missing(&self) -> usize {
+        self.incomplete + self.skipped.map_or(0, |part| part.libraries)
+    }
+
     pub fn count(&self, severity: Severity) -> usize {
         self.counts[severity as usize]
     }
@@ -205,13 +239,13 @@ impl Summary {
 }
 
 /// `not_found` : les bibliothèques signalées par `missing_library`.
-pub fn read(path: &Path, not_found: BTreeSet<String>) -> io::Result<Report> {
+pub fn read(path: &Path, ecosystem: Ecosystem, not_found: BTreeSet<String>) -> io::Result<Report> {
     let file = BufReader::new(File::open(path)?);
     let document: Document = serde_json::from_reader(file)?;
-    Ok(sort_out(document, not_found))
+    Ok(sort_out(document, ecosystem, not_found))
 }
 
-fn sort_out(document: Document, mut incomplete: BTreeSet<String>) -> Report {
+fn sort_out(document: Document, ecosystem: Ecosystem, mut incomplete: BTreeSet<String>) -> Report {
     let mut is_analyzed = false;
     let mut vulnerabilities = Vec::new();
     // RG-269 : même identifiant, même bibliothèque, même version.
@@ -219,7 +253,8 @@ fn sort_out(document: Document, mut incomplete: BTreeSet<String>) -> Report {
     for result in document.results {
         is_analyzed |= !result.packages.is_empty() || !result.vulnerabilities.is_empty();
         for library in result.packages {
-            if library.version.is_empty() {
+            let is_known = !library.version.is_empty() && ecosystem.can_compare(&library.version);
+            if !is_known && !library.is_project() {
                 incomplete.insert(library.name);
             }
         }
@@ -244,6 +279,7 @@ fn sort_out(document: Document, mut incomplete: BTreeSet<String>) -> Report {
         is_analyzed,
         vulnerabilities,
         incomplete: incomplete.len(),
+        skipped: None,
     }
 }
 

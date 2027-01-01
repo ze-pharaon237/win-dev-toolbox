@@ -29,7 +29,10 @@ use crate::{
 use {
     domain::{
         bases::{Base, Folders},
-        files::folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        files::{
+            accepted_file::EXTENSIONS,
+            folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        },
         scan::{
             FreeSpace, Scanner,
             job::{self, Job, JobEnd},
@@ -140,6 +143,8 @@ pub struct TrivyTool {
     pick: Arc<Pick>,
     /// La fenêtre de choix est ouverte.
     picking: Option<Receiver<Option<PathBuf>>>,
+    /// RG-650 : un dossier s'ouvre dans l'Explorateur. Reçoit son chemin s'il est introuvable.
+    opening_folder: Option<Receiver<Option<PathBuf>>>,
     searcher: Worker<Search, SearchAnswer>,
     /// RG-245 : le parcours en cours.
     searching: Option<Search>,
@@ -175,7 +180,7 @@ impl TrivyTool {
     /// `root` est vide si le dossier de l'appli n'est pas modifiable (RG-41).
     pub fn new(logger: Arc<Logger>, root: Option<&Path>) -> Self {
         let pick = |wanted: &Wanted| match wanted {
-            Wanted::File(name) => file_dialog::pick_file(name, &["json", "lockfile", "xml", "jar"]),
+            Wanted::File(name) => file_dialog::pick_file(name, &EXTENSIONS),
             Wanted::Folder(start) => file_dialog::pick_folder(start.as_deref()),
             Wanted::NewFile { filter, proposed } => {
                 file_dialog::pick_new_file(filter, "csv", proposed)
@@ -223,6 +228,7 @@ impl TrivyTool {
             free_space,
             pick,
             picking: None,
+            opening_folder: None,
             searcher,
             searching: None,
             tag: String::new(),
@@ -294,6 +300,7 @@ impl Tool for TrivyTool {
         self.open_once();
         self.follow_choice(ui);
         self.follow_search(ui);
+        self.follow_folder(ui, texts);
         self.follow_opened(ui);
         self.follow_export();
         let actions = self.show(ui, texts);

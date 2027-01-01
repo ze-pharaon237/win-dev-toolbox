@@ -23,7 +23,7 @@ fn names(root: &Path) -> Vec<String> {
         .collect()
 }
 
-// RG-242, RG-243 : tous les dossiers ignorés, `build` et `target`.
+// RG-242, RG-243, RG-643 : tous les dossiers ignorés, `build` et `target`.
 #[test]
 fn only_the_files_of_the_project_are_found() {
     let test = TestFolder::new();
@@ -33,6 +33,10 @@ fn only_the_files_of_the_project_are_found() {
         "batch/pom.xml",
         "batch/target/batch.jar",
         "front/package-lock.json",
+        "front/yarn.lock",
+        "outils/Cargo.lock",
+        "outils/go.mod",
+        "outils/requirements.txt",
     ];
     write(test.path(), &expected);
     write(
@@ -48,7 +52,14 @@ fn only_the_files_of_the_project_are_found() {
             "api/build/tmp/a.jar",
             "batch/target/classes/a.jar",
             "batch/target/lib/a.jar",
-            "front/yarn.lock",
+            // RG-643
+            "outils/vendor/a/go.mod",
+            "api/.cache/gomod/exemple.com/a@v1.0.0/go.mod",
+            "outils/.venv/requirements.txt",
+            "outils/venv/requirements.txt",
+            "outils/.build/Package.resolved",
+            "outils/Pods/Podfile.lock",
+            "outils/.dart_tool/pubspec.lock",
         ],
     );
     assert_eq!(names(test.path()), expected);
@@ -104,11 +115,11 @@ fn a_search_shows_its_folder_and_can_be_cancelled() {
     assert!(matches!(result, Err(Cancelled)));
 }
 
-// RG-240, RG-241 : un fichier choisi seul, accepté, refusé puis absent.
+// RG-240, RG-636 : un fichier choisi seul, accepté, refusé puis absent.
 #[test]
 fn a_single_file_is_accepted_or_refused() {
     let test = TestFolder::new();
-    write(test.path(), &["pom.xml", "yarn.lock"]);
+    write(test.path(), &["pom.xml", "package.json"]);
     let look = |name: &str| {
         let chosen = test.path().join(name);
         look_at(&chosen, &[], &CurrentFolder::default(), &Cancel::default()).expect("not cancelled")
@@ -117,6 +128,6 @@ fn a_single_file_is_accepted_or_refused() {
         panic!("a file expected");
     };
     assert_eq!(found.files, [(test.path().join("pom.xml"), FileKind::Pom)]);
-    assert_eq!(look("yarn.lock"), Answer::NotAccepted);
+    assert_eq!(look("package.json"), Answer::NotAccepted);
     assert_eq!(look("absent.jar"), Answer::Unreachable);
 }

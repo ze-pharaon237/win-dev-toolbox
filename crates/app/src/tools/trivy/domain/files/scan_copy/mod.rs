@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{accepted_file::FileKind, pom_parents};
+use super::{accepted_file::FileKind, julia_project, pom_parents};
 use crate::core::worker::{Cancel, Cancelled};
 
 #[cfg(test)]
@@ -19,6 +19,7 @@ const CHUNK: usize = 1024 * 1024;
 /// Les fichiers à copier : celui qui est choisi en premier, puis ses parents (RG-282).
 pub struct Sources {
     files: Vec<PathBuf>,
+    kind: FileKind,
     pub bytes: u64,
 }
 
@@ -44,7 +45,7 @@ impl Sources {
             }
             bytes += data.len();
         }
-        Ok(Self { files, bytes })
+        Ok(Self { files, kind, bytes })
     }
 
     /// RG-282 : les fichiers gardent leur place les uns par rapport aux autres. Rend la place de la
@@ -63,13 +64,33 @@ impl Sources {
             let Ok(place) = file.strip_prefix(&common) else {
                 continue;
             };
-            let target = folder.join(place);
-            if let Err(error) = copy_file(file, &target, cancel)? {
+            let place = self.name_for_trivy(place);
+            if let Err(error) = copy_file(file, &folder.join(&place), cancel)? {
                 return Ok(Err(error));
             }
-            first.get_or_insert_with(|| place.to_owned());
+            first.get_or_insert(place);
+        }
+        if let Some(manifest) = first
+            .as_ref()
+            .filter(|_| self.kind == FileKind::JuliaManifest)
+            && let Err(error) = add_julia_project(&folder.join(manifest))
+        {
+            return Ok(Err(CopyError::NotWritten(error.kind())));
         }
         Ok(first.ok_or(CopyError::Unreadable))
+    }
+
+    /// Trivy ne reconnaît un fichier qu'à son nom exact, majuscules comprises, alors que Windows accepte
+    /// « cargo.lock ».
+    fn name_for_trivy(&self, place: &Path) -> PathBuf {
+        match self.kind {
+            // Ses parents ont chacun leur nom, cité par le fichier lui-même.
+            FileKind::Pom => place.to_owned(),
+            kind => match kind.known_name() {
+                Some(name) => place.with_file_name(name),
+                None => place.to_owned(),
+            },
+        }
     }
 
     /// Le dossier le plus proche qui contient tous les fichiers du même disque que le premier.
@@ -88,6 +109,16 @@ impl Sources {
             }
         }
         Some(common)
+    }
+}
+
+/// RG-649
+fn add_julia_project(manifest: &Path) -> io::Result<()> {
+    let text = String::from_utf8_lossy(&fs::read(manifest)?).into_owned();
+    match julia_project::citing_all(&text) {
+        Some(project) => fs::write(manifest.with_file_name(julia_project::NAME), project),
+        // Illisible : Trivy dira qu'il n'y a rien à analyser.
+        None => Ok(()),
     }
 }
 

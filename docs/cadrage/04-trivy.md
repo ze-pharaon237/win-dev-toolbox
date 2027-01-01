@@ -28,7 +28,7 @@ En dev, je dois m'assurer que mes projets Node.js et Java n'utilisent pas de bib
 | **F-57** | Liste, fichiers copiés et résultats gardés d'une ouverture à l'autre | Première | Fait |
 | **F-58** | Espace occupé : tailles, explications et nettoyage. Date et mise à jour des bases | Première | Fait |
 | **F-59** | Scanner une image Docker exportée en `.tar` | Non | Supprimée |
-| **F-60** | Autres fichiers : `yarn.lock`, `pnpm-lock.yaml` | Plus tard | Prévu |
+| **F-60** | Autres fichiers : `yarn.lock`, `pnpm-lock.yaml` | Plus tard | Fait |
 | **F-62** | Réglages de l'outil | Première | Fait |
 | **F-63** | Protection du disque : pas de scan s'il reste trop peu d'espace libre | Première | Fait |
 | **F-61** | Sélectionner à la souris n'importe quel texte du détail, et le copier | Première | Fait |

@@ -1,5 +1,5 @@
 use super::*;
-use Ecosystem::{Java, Npm};
+use Ecosystem::{CocoaPods, Java, Npm, Python};
 
 fn assert_sorted(ecosystem: Ecosystem, versions: &[&str]) {
     for (index, a) in versions.iter().enumerate() {
@@ -93,4 +93,26 @@ fn one_version_fixes_everything() {
     assert_eq!(proposed("2.12.1", &other_branch), some("2.15.0"));
     assert_eq!(proposed("1.0", &["", ""]), None);
     assert_eq!(proposed("1.0", &[]), None);
+}
+
+// RG-642 : chaque langage a sa règle. Go écrit « v » devant la version installée, pas devant la corrigée.
+#[test]
+fn the_fix_follows_the_rules_of_the_language() {
+    let some = |version: &str| Some(version.to_owned());
+    assert_eq!(proposed(Npm, "v0.3.0", "0.3.3, 0.2.9"), some("0.3.3"));
+    let date = "0.0.0-20210520170846-37e1c6afe023";
+    let installed = "v0.0.0-20210226172049-e18ecbb05110";
+    assert_eq!(proposed(Npm, installed, date), some(date));
+    assert_eq!(proposed(Npm, "v2.0.0+incompatible", "2.0.0"), None);
+    // Une version d'essai est avant la version, et « .post1 » après.
+    assert_eq!(proposed(Python, "1.0rc1", "1.0, 1.0.post1"), some("1.0"));
+    assert_eq!(proposed(Python, "1.0.dev1", "1.0a1"), some("1.0a1"));
+    assert_eq!(
+        proposed(Python, "1.0", "1.0rc2, 1.0.post1"),
+        some("1.0.post1")
+    );
+    assert_eq!(proposed(CocoaPods, "1.0.beta.2", "1.0"), some("1.0"));
+    assert_eq!(proposed(CocoaPods, "1.0", "1.0.rc.1"), None);
+    let all = ["2.1.11, 2.2.4", "2.2.9, 3.0.1"];
+    assert_eq!(proposed_for_all(Python, "2.2", &all), some("2.2.9"));
 }

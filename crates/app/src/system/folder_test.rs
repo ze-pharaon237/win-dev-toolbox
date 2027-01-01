@@ -40,3 +40,16 @@ fn a_network_folder_is_recognized() {
         assert_eq!(is_on_network(Path::new(path)), expected, "{path}");
     }
 }
+
+// RG-652 : un dossier qui n'est pas à l'appli n'est jamais créé.
+#[test]
+fn a_missing_folder_is_not_created() {
+    let test = TestFolder::new();
+    assert!(open_existing(test.path()).is_ok());
+    let missing = test.path().join("absent");
+    assert!(open_existing(&missing).is_err());
+    assert!(!missing.exists());
+    let file = test.path().join("fichier");
+    fs::write(&file, "").expect("file written");
+    assert!(open_existing(&file).is_err());
+}
