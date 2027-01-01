@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, sync::mpsc::Sender};
 
 use super::*;
-use crate::system::folder::folder_test::TestFolder;
+use crate::test_bench::TestFolder;
 
 pub fn version(text: &str) -> Version {
     text.parse().expect("valid version")

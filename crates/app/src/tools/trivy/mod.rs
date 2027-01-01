@@ -10,44 +10,58 @@ use std::{
 
 use eframe::egui::{Context, Ui};
 
-use self::{
-    domain::{
-        bases::{Base, Folders},
-        folder_search::{self, Answer as SearchAnswer, CurrentFolder},
-        job::{self, Job, JobEnd},
-        kept_scans::{KeptScans, Opening},
-        scan::{FreeSpace, Scanner},
-        scan_list::{EntryId, ScanList},
-        series::{Live, SeriesEnd},
-        settings::TrivySettings,
-    },
-    texts::Texts,
-    ui::{
-        base_row::BaseEnd, export_dialog::Exported, files_to_scan::FilesToScan,
-        questions::Question, result_block::OpenedResult, space_panel::Space,
-    },
-};
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
-    core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
+    core::{
+        i18n::{ColorTexts, Language},
+        logger::Logger,
+        notifications::News,
+        tool_settings::ToolSettings,
+        worker::Worker,
+    },
     system::{
         file_dialog,
         folder::{self, CACHE, SESSION},
         free_space,
     },
-    ui::components::brief_message::BriefMessage,
+    ui::components::messages::brief_message::BriefMessage,
+};
+use {
+    domain::{
+        bases::{Base, Folders},
+        files::folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        scan::{
+            FreeSpace, Scanner,
+            job::{self, Job, JobEnd},
+            series::{Live, SeriesEnd},
+        },
+        scan_list::{
+            EntryId, ScanList,
+            kept_scans::{KeptScans, Opening},
+        },
+        settings::TrivySettings,
+    },
+    texts::Texts,
+    ui::{
+        files::files_to_scan::FilesToScan,
+        questions::Question,
+        result_block::{OpenedResult, export_dialog::Exported},
+        settings_group::base_row::BaseEnd,
+        space_panel::Space,
+    },
 };
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 /// Pour le parcours de toute l'appli aussi.
 #[cfg(test)]
-#[path = "fake_trivy_test.rs"]
+#[path = "tests/fake_trivy_test.rs"]
 pub mod fake_trivy_test;
 #[cfg(test)]
-#[path = "trivy_test.rs"]
+#[path = "tests/trivy_test.rs"]
 mod trivy_test;
 
 /// Son nom dans le journal et dans `settings.toml`, et celui de son dossier dans `.cache/`.
@@ -154,9 +168,7 @@ pub struct TrivyTool {
     was_shown: bool,
     /// La dernière image où ses réglages étaient affichés.
     settings_frame: Option<u64>,
-    settings: TrivySettings,
-    /// Les réglages tels que l'appli les connaît.
-    known_settings: TrivySettings,
+    settings: ToolSettings<TrivySettings>,
 }
 
 impl TrivyTool {
@@ -229,8 +241,7 @@ impl TrivyTool {
             cleaning: None,
             was_shown: false,
             settings_frame: None,
-            settings: TrivySettings::default(),
-            known_settings: TrivySettings::default(),
+            settings: ToolSettings::default(),
         }
     }
 
@@ -307,22 +318,19 @@ impl Tool for TrivyTool {
     }
 
     fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
-        let settings: TrivySettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
-        self.known_settings = settings.clone();
-        self.settings = settings;
-        Ok(())
+        self.settings.load(values)
     }
 
     fn show_settings(&mut self, ui: &mut Ui, language: Language) {
         self.show_settings_group(ui, Texts::of(language));
     }
 
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
+    }
+
     fn changed_settings(&mut self) -> Option<toml::Value> {
-        if self.settings == self.known_settings {
-            return None;
-        }
-        self.known_settings = self.settings.clone();
-        toml::Value::try_from(&self.settings).ok()
+        self.settings.changed()
     }
 
     /// RG-06, RG-53 : un scan sera perdu. RG-301 : le reste est gardé, sans question.

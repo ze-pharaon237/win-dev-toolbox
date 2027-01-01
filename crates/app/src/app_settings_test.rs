@@ -7,7 +7,7 @@ use super::{
     app_test::{click, click_tab, fake_tools, open_section, open_with_tools},
     *,
 };
-use crate::{system::folder::folder_test::TestFolder, tools};
+use crate::{test_bench::TestFolder, tools};
 
 /// Un outil avec des réglages, assez longs pour défiler.
 struct ConfigurableTool(&'static str);
@@ -205,7 +205,7 @@ fn long_settings_are_grouped_in_blocks() {
         (
             "Écriture",
             &[
-                "Mettre en forme en tapant",
+                "Mettre en forme pendant la saisie",
                 "Lignes affichées d'un bloc de code",
             ],
         ),
@@ -220,13 +220,13 @@ fn long_settings_are_grouped_in_blocks() {
             "Taille et mémoire",
             &[
                 "Taille maximale d'une note",
-                "Taille des onglets ouverts",
-                "Garder en mémoire les notes non enregistrées",
+                "Taille des notes ouvertes",
+                "Conserver en mémoire les notes non enregistrées",
             ],
         ),
         (
             "Corbeille et dossier",
-            &["Garder les notes supprimées", "Dossier des notes"],
+            &["Conserver les notes supprimées", "Dossier des notes"],
         ),
     ];
     for (section, blocks) in [("Trivy", trivy), ("Bloc-notes", notepad)] {

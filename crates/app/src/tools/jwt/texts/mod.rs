@@ -1,0 +1,251 @@
+//! Les textes de l'outil, dans les deux langues (RG-60), et ceux qui se calculent : dates et tailles.
+
+use std::sync::LazyLock;
+
+use chrono::{DateTime, Local};
+
+use super::domain::{
+    pages::page::Summary,
+    signing::key::KeySummary,
+    token::dates::{DateValue, Validity},
+};
+use crate::core::{
+    gap::gap,
+    i18n::{ColorTexts, CommonTexts, FieldTexts, GapTexts, Language},
+};
+
+#[cfg(test)]
+#[path = "texts_test.rs"]
+mod texts_test;
+
+const FRENCH_SOURCE: &str = include_str!("../locales/fr.toml");
+const ENGLISH_SOURCE: &str = include_str!("../locales/en.toml");
+
+static FRENCH: LazyLock<Texts> = LazyLock::new(|| built_in(FRENCH_SOURCE));
+static ENGLISH: LazyLock<Texts> = LazyLock::new(|| built_in(ENGLISH_SOURCE));
+
+crate::locale_texts! {
+/// Un texte absent ou en trop dans un fichier est une erreur. `{mot}` est remplacé à l'affichage.
+pub struct Texts {
+    /// Celle du fichier : elle donne aussi les textes communs.
+    pub language: Language,
+    pub name: String,
+    pub description: String,
+    pub token: String,
+    pub header: String,
+    pub content: String,
+    pub signature: String,
+    pub copy_bearer: String,
+    pub original: String,
+    pub dates: String,
+    pub one_hour: String,
+    pub one_day: String,
+    pub already_expired: String,
+    pub format: String,
+    pub clear: String,
+    pub algorithm: String,
+    pub other_algorithm: String,
+    pub show_secret: String,
+    pub hide_secret: String,
+    pub show_key: String,
+    pub hide_key: String,
+    pub remove_key: String,
+    pub private_key: String,
+    pub public_key: String,
+    pub key_size: String,
+    pub secret_in: String,
+    pub secret_text: String,
+    pub secret_base64: String,
+    pub sign: String,
+    pub empty_page: String,
+    pub signature_not_verified: String,
+    pub signature_valid: String,
+    pub signature_invalid: String,
+    pub signature_stale: String,
+    pub to_sign: String,
+    pub to_sign_with_key: String,
+    pub unsigned: String,
+    pub impossible: String,
+    pub out_of_date: String,
+    pub current: String,
+    pub expired: String,
+    pub not_yet: String,
+    pub no_expiry: String,
+    pub date: String,
+    pub milliseconds: String,
+    pub invalid_date: String,
+    pub cancelled: String,
+    pub part_count: String,
+    pub header_not_base64: String,
+    pub content_not_base64: String,
+    pub signature_not_base64: String,
+    pub header_not_text: String,
+    pub unsupported_algorithm: String,
+    pub missing_algorithm: String,
+    pub critical: String,
+    pub no_secret_needed: String,
+    pub secret_not_base64: String,
+    pub secret_is_key: String,
+    pub secret_too_short: String,
+    pub secret_outer_space: String,
+    pub key_expected: String,
+    pub key_unreadable: String,
+    pub key_is_certificate: String,
+    pub key_is_jwk: String,
+    pub key_is_encrypted: String,
+    pub key_of_other_type: String,
+    pub key_of_wrong_type: String,
+    pub key_too_large: String,
+    pub key_too_small: String,
+    pub key_weak: String,
+    pub key_is_public: String,
+    pub json_error: String,
+    pub not_an_object: String,
+    pub duplicate: String,
+    pub not_json: String,
+    pub binary: String,
+    pub encrypted: String,
+    pub old_tokens: String,
+    pub old_tokens_help: String,
+    pub new_page: String,
+    pub hide_pages: String,
+    pub show_pages: String,
+    pub page_name: String,
+    pub blank_page: String,
+    pub short_current: String,
+    pub short_expired: String,
+    pub short_not_yet: String,
+    pub short_no_expiry: String,
+    pub restored: String,
+    pub set_aside: String,
+    pub not_saved: String,
+    pub secrets_lost: String,
+    pub delete_pinned_title: String,
+    pub delete_pinned: String,
+    pub disable_history_title: String,
+    pub disable_history: String,
+    pub disable_and_delete: String,
+    pub history: String,
+    pub history_help: String,
+    pub enabled: String,
+    pub disabled: String,
+    pub on_close_help: String,
+    pub keep_secrets: String,
+    pub keep_secrets_help: String,
+    pub max_text_help: String,
+    /// RG-603
+    pub theme_colors: ColorTexts,
+}
+}
+
+impl Texts {
+    pub fn of(language: Language) -> &'static Self {
+        match language {
+            Language::French => &FRENCH,
+            Language::English => &ENGLISH,
+        }
+    }
+
+    /// RG-73, RG-128 : le texte d'une bulle.
+    pub fn date_value(&self, value: DateValue, now: i64) -> String {
+        match value {
+            DateValue::At(at) => {
+                let text = self.date.replace("{date}", &self.local_date(at));
+                text.replace("{gap}", &self.gaps().text(gap(now, at)))
+            }
+            DateValue::Milliseconds(at) => {
+                self.milliseconds.replace("{date}", &self.local_date(at))
+            }
+            DateValue::Invalid => self.invalid_date.clone(),
+        }
+    }
+
+    /// RG-74
+    pub fn validity(&self, validity: Validity, now: i64) -> String {
+        let (text, at) = match validity {
+            Validity::Current { until } => (&self.current, until),
+            Validity::Expired { since } => (&self.expired, since),
+            Validity::NotYet { from } => (&self.not_yet, from),
+            Validity::NoExpiry => return self.no_expiry.clone(),
+        };
+        text.replace("{gap}", &self.gaps().text(gap(now, at)))
+    }
+
+    /// RG-86 : « Clé privée RSA, 2048 bits ».
+    pub fn key_summary(&self, summary: KeySummary) -> String {
+        let text = if summary.is_private {
+            &self.private_key
+        } else {
+            &self.public_key
+        };
+        let key = text.replace("{type}", summary.key_type.name());
+        match summary.bits {
+            Some(bits) => {
+                let text = self.key_size.replace("{key}", &key);
+                text.replace("{bits}", &bits.to_string())
+            }
+            None => key,
+        }
+    }
+
+    /// RG-117 : sous le nom d'une page, son algorithme et son état dans le temps.
+    pub fn page_details(&self, summary: &Summary, now: i64) -> String {
+        if !summary.has_text {
+            return self.blank_page.clone();
+        }
+        let algorithm = summary.algorithm.as_ref().unwrap_or(&self.other_algorithm);
+        let state = match summary.validity(now) {
+            Some(Validity::Current { .. }) => &self.short_current,
+            Some(Validity::Expired { .. }) => &self.short_expired,
+            Some(Validity::NotYet { .. }) => &self.short_not_yet,
+            Some(Validity::NoExpiry) => &self.short_no_expiry,
+            None => return algorithm.clone(),
+        };
+        format!("{algorithm} · {state}")
+    }
+
+    /// RG-116 : le numéro d'un nom donné par l'outil, dans cette langue.
+    pub fn page_number(&self, name: &str) -> Option<u32> {
+        let (start, end) = self.page_name.split_once("{number}")?;
+        name.strip_prefix(start)?.strip_suffix(end)?.parse().ok()
+    }
+
+    /// RG-130 : l'âge d'un ancien token, ou sa date au bout d'un jour.
+    pub fn replaced_at(&self, at: i64, now: i64) -> String {
+        self.gaps().age(at, now)
+    }
+
+    fn local_date(&self, at: i64) -> String {
+        self.local_time(at, &self.common().date_format)
+    }
+
+    fn local_time(&self, at: i64, format: &str) -> String {
+        match DateTime::from_timestamp(at, 0) {
+            Some(date) => date.with_timezone(&Local).format(format).to_string(),
+            None => self.invalid_date.clone(),
+        }
+    }
+
+    fn gaps(&self) -> &'static GapTexts {
+        &self.language.texts().gaps
+    }
+
+    /// Les textes qui ont le même sens dans toute l'appli.
+    pub fn common(&self) -> &'static CommonTexts {
+        &self.language.texts().common
+    }
+
+    /// Les textes communs à tous les champs, dans la même langue.
+    pub fn fields(&self) -> &'static FieldTexts {
+        &self.language.texts().fields
+    }
+
+    pub fn size(&self, bytes: usize) -> String {
+        self.fields().size(bytes)
+    }
+}
+
+/// Le fichier fait partie de l'exe et les tests le vérifient : une erreur ici est un bug.
+fn built_in(source: &str) -> Texts {
+    parse(source).expect("built-in locale file is valid")
+}

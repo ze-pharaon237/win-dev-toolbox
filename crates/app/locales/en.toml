@@ -1,15 +1,52 @@
 # Textes de l'interface en anglais. Les mêmes clés existent dans fr.toml (RG-60).
 language_name = "English"
 
+# Ce qui a le même sens partout, dans l'appli et dans les outils
+[common]
+yes = "Yes"
+no = "No"
+none = "None"
+all = "All"
+never = "Never"
+ask = "Ask"
+no_limit = "No limit"
+cancel = "Cancel"
+close = "Close"
+hide_message = "Hide this message"
+keep = "Keep"
+do_not_keep = "Do not keep"
+save_question = "Save the changes?"
+save = "Save"
+do_not_save = "Do not save"
+update = "Update"
+delete = "Delete"
+rename = "Rename"
+duplicate = "Duplicate"
+copy_name = "{name} (copy)"
+pin = "Pin"
+unpin = "Unpin"
+enlarge = "Enlarge"
+reduce = "Shrink (Esc)"
+opening = "Opening…"
+computing = "Computing…"
+crashed = "An unexpected error interrupted the computation. The entered text is kept."
+too_long = "Text too long, nothing was pasted. The limit is {limit}. It can be changed in the settings."
+date_format = "%Y-%m-%d %H:%M"
+on_close = "When closing"
+update_delay = "Delay before updating"
+update_delay_help = "After the last keystroke"
+max_text = "Maximum text size"
+millisecond = "ms"
+second = "s"
+
 [bar]
 home = "Home"
 working = "{name}, running"
-unseen = "{name}, result to see"
+unseen = "{name}, result available"
 settings = "Settings"
 minimize = "Minimize"
 maximize = "Maximize"
 restore = "Restore"
-close = "Close"
 
 [home]
 title = "Choose a tool"
@@ -22,32 +59,32 @@ theme = "Theme"
 theme_help = "On first launch, same as Windows"
 light = "Light"
 dark = "Dark"
+dark_2 = "Dark 2"
 language = "Language"
 language_help = "On first launch, same as Windows"
 log = "Log"
 log_enabled = "Keep a log"
-log_enabled_help = "When disabled, nothing is written, not even a crash"
+log_enabled_help = "When disabled, nothing is recorded, not even a crash"
 enabled = "Enabled"
 disabled = "Disabled"
 log_level = "Level"
 log_level_help = "Each level includes the more serious ones"
 level_error = "Errors"
 level_warning = "Warnings"
-level_info = "Info"
+level_info = "Information"
 level_debug = "Debug"
 log_days = "Keep for"
 log_days_help = "Older files are deleted"
 days = "days"
 log_folder = "Log folder"
-log_folder_help = "One file per day, never the text you enter"
+log_folder_help = "One file per day, never including entered text"
 open_folder = "Open folder"
 updates = "Updates"
 auto_update = "Automatic check"
 auto_update_help = "Announces a new version without downloading it"
-never = "Never"
 at_startup = "At startup"
 check_update = "New version"
-check_update_help = "Looks on GitHub"
+check_update_help = "Checks GitHub"
 check_now = "Check now"
 checking = "Checking…"
 up_to_date = "No newer version"
@@ -58,16 +95,87 @@ about = "About"
 version = "Version"
 app_folder = "App folder"
 
+[themes]
+create_title = "Create a custom theme"
+create_help = "The new theme is a copy of the active theme. Its colors can then be changed here."
+create = "Create"
+name = "Theme name"
+name_needed = "A name is required"
+name_taken = "This name is already in use"
+import = "Import…"
+import_title = "Import a theme"
+import_help = "The file is valid. The imported theme becomes the active theme."
+import_action = "Import"
+not_imported = "Theme not imported. {reason}"
+rename_title = "Rename the theme"
+rename_help = "Only the displayed name changes. The file keeps its own."
+delete_title = "Delete the theme?"
+delete_text = "“{name}” and its file will be permanently deleted."
+delete_active = "The active theme cannot be deleted. Another theme must be activated first."
+not_deleted = "The theme could not be deleted."
+exported = "Theme exported: {name}"
+not_exported = "The theme could not be exported. Another location may work."
+export = "Export…"
+export_disabled = "Only a custom theme can be exported"
+reload = "Refresh"
+reload_help = "Read the files in session/themes again, in the app folder"
+unreadable = "Unreadable, so not in the list: {files}"
+options = "Options for “{name}”"
+file_type = "Theme"
+read_only = "The app folder is read-only"
+colors_of = "Colors of “{name}”"
+syntax_block = "Code highlighting"
+in_tools = "The colors specific to a tool are in its section, on the left."
+history = "Previous values"
+history_of = "Previous values of “{name}”"
+no_history = "No previous value"
+hard_to_read = "Hard to read on: {backgrounds}"
+
+[themes.import_problems]
+unreadable = "The file cannot be read."
+too_big = "The file is too large to be a theme."
+not_toml = "Line {line}: the TOML format is incorrect, or a key is duplicated."
+obsolete = "Obsolete version: the file uses version {found}, the app uses version {current}."
+too_recent = "Incompatible version: the file uses version {found}, the app uses version {current}. Update the app, then try again."
+wrong_value = "Line {line}: the value is incorrect."
+wrong_color = "Line {line}: the color is not in #rrggbb format."
+unknown_key = "Line {line}: the key is unknown."
+missing = "The key “{key}” is missing."
+
+# Les couleurs d'un thème (RG-604)
+[theme_colors.colors]
+background = { name = "Background", help = "Behind the pages and the title bar" }
+surface = { name = "Surface", help = "Cards, fields, buttons and dialogs" }
+surface_hover = { name = "Hovered surface", help = "Under the mouse" }
+text = { name = "Text", help = "The main text" }
+text_muted = { name = "Secondary text", help = "Hints, line numbers and details" }
+border = { name = "Border", help = "Outlines and separators" }
+accent = { name = "Accent", help = "Selection, main button and current tool" }
+text_on_accent = { name = "Text on accent", help = "In a selection or a main button" }
+success = { name = "Success", help = "A correct result" }
+warning = { name = "Warning", help = "Something that needs attention" }
+error = { name = "Error", help = "A failure" }
+info = { name = "Information", help = "Links and messages" }
+
+[theme_colors.syntax]
+keyword = { name = "Keyword", help = "if, return, class…" }
+text = { name = "Quoted text", help = "Also a value in JSON or YAML" }
+number = { name = "Number", help = "Also true, false and null" }
+comment = { name = "Comment", help = "A comment line" }
+key = { name = "Key", help = "A field name in JSON or YAML" }
+function = { name = "Function", help = "A function name" }
+kind = { name = "Type", help = "A type or a class" }
+
 [notices]
-dismiss = "Hide this message"
 folder_read_only = "The app folder is read-only. Settings, content and log will not be saved."
 settings_set_aside = "The settings file could not be read. It was set aside in the app folder, and the default settings are used."
-settings_stuck = "The settings file could not be read or set aside. Fix or delete settings.toml, then start the app again. Until then, settings will not be saved."
+settings_stuck = "The settings file could not be read or set aside. Fix or delete settings.toml, then restart the app. Until then, settings will not be saved."
 settings_not_saved = "The settings could not be saved. Check the free space and the settings.toml file."
 folder_not_opened = "The log folder could not be opened."
 content_not_saved = "Some content to keep could not be saved. The app stays open: free some space, then close it again."
-update_available = "Version {version} is available. Install it from the settings."
-update_not_installed = "The update could not be installed. The previous version was put back."
+theme_missing = "The active theme is missing or unreadable. The Windows theme is used instead."
+update_available = "Version {version} is available. It can be installed from the settings."
+update_not_installed = "The update could not be installed. The previous version was restored."
 
 [notifications]
 title = "Notifications"
@@ -75,28 +183,31 @@ one_unread = "Notifications: 1 unread"
 many_unread = "Notifications: {count} unread"
 none = "No notifications."
 unread = "Unread"
-see_result = "See the result"
+see_result = "Show the result"
+
+[memory]
+title = "Memory"
+help = "Memory: view and clear the data kept by the tools"
+clear = "Clear"
+clear_all = "Clear all"
+clear_one = "Clear: {tool}, {name}"
+none = "Nothing to clear."
+undo_history = "Ctrl + Z history"
+undo_history_loss = "Changes already made can no longer be undone."
 
 [closing]
-save_title = "Save the changes?"
 unsaved = "Unsaved changes in:"
-save = "Save"
-do_not_save = "Do not save"
-keep_title = "Keep this content for next time?"
+keep_title = "Keep this content for the next session?"
 tools = "Unpinned content in: {tools}"
 remember = "Do not ask again"
-keep = "Keep"
-discard = "Do not keep"
 close_title = "Close the app?"
-close = "Close"
-cancel = "Cancel"
 
 [update_failures]
 network = "GitHub cannot be reached. Check the connection, then try again."
 refused = "GitHub refused the request. Try again later."
-invalid = "The file or answer received is not the expected one. Nothing is installed."
+invalid = "The file or response received is not what was expected. Nothing was installed."
 disk = "The file could not be saved. Check the free space."
-unavailable = "updater.exe is missing or blocked. Install the app again."
+unavailable = "updater.exe is missing or blocked. Reinstall the app."
 
 # Champs de texte des outils
 [fields]
@@ -105,9 +216,10 @@ cut = "Cut"
 paste = "Paste"
 select_all = "Select all"
 replace = "Paste over the text"
-locked = "Read only. Click to edit."
-unlocked = "Editable. Click to make read only."
-large = "This text is {size}. Making it editable, with the padlock, may slow the app down and needs about {memory} of RAM."
+locked = "Read-only. Click to edit."
+unlocked = "Editable. Click to make read-only."
+large = "This text is {size}. It opens as read-only, because each change may require a long calculation. The padlock makes it editable."
+large_formatted = "This text is {compact}, or {size} once formatted. It opens as read-only, because each change may require a long calculation. The padlock makes it editable."
 bytes = "bytes"
 kilobytes = "KB"
 megabytes = "MB"

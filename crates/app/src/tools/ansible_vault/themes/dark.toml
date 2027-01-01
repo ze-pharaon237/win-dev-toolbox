@@ -1,0 +1,3 @@
+# La première ligne d'un vault (RG-541).
+[vault]
+header = "#ff9f5a"

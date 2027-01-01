@@ -139,16 +139,14 @@ fn read_a_vault(harness: &mut Harness<'_, App>) {
     harness.run_steps(8);
     harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
     wait_for_state(harness, &state(icons::LOCK, "Chiffré"));
-    click(harness, "Valeur YAML");
-    for name in ["Nom", "Vault ID"] {
-        let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
-        let mut nodes = harness.get_all_by_label(name);
-        nodes.find(is_field).expect("a field").focus();
-        drop(nodes);
-        harness.run_steps(8);
-        harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
-        harness.run_steps(8);
-    }
+    click(harness, "Vault brut. Passer en « Valeur YAML »");
+    let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
+    let mut nodes = harness.get_all_by_label("Nom");
+    nodes.find(is_field).expect("a field").focus();
+    drop(nodes);
+    harness.run_steps(8);
+    harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
+    harness.run_steps(8);
     harness.get_by_role(Role::PasswordInput).focus();
     harness.run_steps(8);
     harness.event(egui::Event::Paste("x".to_owned()));
@@ -236,25 +234,26 @@ fn scan_a_file(harness: &mut Harness<'_, App>, root: &Path) {
     let parent = root.file_name().expect("a name").to_string_lossy();
     let line = format!("{parent}.{PROJECT}:latest package-lock.json");
     harness.get_by_label(&line).click();
-    wait_for_state(
-        harness,
-        &format!("{} 8 vulnérabilités", icons::SHIELD_WARNING),
-    );
+    // RG-561 : ses bibliothèques sont repliées.
+    wait_for_state(harness, "Tout déplier");
     let left = [".cache/trivy/tmp", ".cache/trivy/scan", ".cache/trivy/home"];
     assert!(left.iter().all(|folder| !root.join(folder).exists()));
 }
 
 /// Bloc-notes : une note écrite, enregistrée en quittant l'outil.
 fn write_a_note(harness: &mut Harness<'_, App>, root: &Path) {
+    // RG-593 : ses emojis viennent d'une police de Windows, absente ici.
+    let ctx = &harness.ctx;
+    ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
     click_tab(harness, "Bloc-notes");
     // La lecture du dossier se fait dans un thread.
-    wait_for_state(harness, "Nouvelle");
-    click(harness, "Nouvelle");
+    wait_for_state(harness, "Nouvelle note");
+    click(harness, "Nouvelle note");
     wait_for_state(harness, "0 caractère");
     harness.event(egui::Event::Text(NOTE.to_owned()));
     harness.run_steps(8);
     click(harness, "Accueil");
-    let file = root.join(SESSION).join("notes").join("1.note");
+    let file = root.join(SESSION).join("notes").join("1.ngbmd");
     for _ in 0..2000 {
         if file.exists() {
             break;
@@ -313,7 +312,7 @@ fn the_full_journey_keeps_the_text_private() {
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for (section, labels) in [
-        ("Mises à jour", ["Au démarrage", "Chercher maintenant"]),
+        ("Mises à jour", ["Au démarrage", "Rechercher maintenant"]),
         ("Journal", ["7 jours", "Ouvrir le dossier"]),
         ("Apparence", ["Clair", "English"]),
     ] {

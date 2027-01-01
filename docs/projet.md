@@ -105,7 +105,7 @@ Trivy est mesuré à part : il consomme ses propres ressources pendant un scan.
 
 - [ ] L'appli n'ouvre elle-même aucune connexion réseau. Deux exceptions, dans des programmes séparés : la mise à jour et Trivy.
 - [ ] Aucun token, clé, mot de passe ou contenu collé n'est écrit dans les logs.
-- [ ] Le contenu saisi peut être gardé sur le disque, en clair, uniquement dans le dossier de l'appli. Un réglage permet de tout effacer à la fermeture. La protection du dossier revient à l'utilisateur.
+- [ ] Le contenu saisi peut être gardé sur le disque, en clair, uniquement dans le dossier de l'appli. Exception : une note chiffrée n'y est jamais écrite en clair (evol-0006). Un réglage permet de tout effacer à la fermeture. La protection du dossier revient à l'utilisateur.
 - [ ] Les primitives cryptographiques viennent de bibliothèques reconnues, jamais de code maison.
 - [ ] Un secret n'est jamais passé en argument de ligne de commande, car il serait visible des autres processus.
 - [ ] Le développement et les tests utilisent **uniquement de fausses données**.
@@ -151,12 +151,12 @@ Système     →  fichiers, presse-papiers, lancement de Trivy
 | Étape | Contenu | Risque | Statut |
 |---|---|---|---|
 | **0** | Démos jetables et choix de la stack | Fort | Fait |
-| **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | En cours |
+| **1** | Fondations : structure, contrôles, CI, fenêtre vide | Moyen | Fait |
 | **2** | JWT | Fort | Fait |
 | **3** | Ansible Vault | Fort | Fait |
 | **4** | Trivy | Moyen | Fait |
 | **5** | Anonymiseur, ou comparateur JSON/YAML | Moyen | Annulé |
-| **6** | Bloc-notes | Moyen | En cours |
+| **6** | Bloc-notes | Moyen | Fait |
 
 Chaque étape commence par sa fiche de cadrage, fondations comprises.
 
@@ -187,11 +187,11 @@ Points faibles d'egui à traiter : l'aspect, seulement passable dans la démo, e
 - [x] `make build` produit l'exe Windows.
 - [x] La CI lance les mêmes contrôles.
 - [x] Un contrôle automatique échoue si une bibliothèque réseau entre dans les dépendances.
-- [ ] La fenêtre s'ouvre sur un accueil, avec la liste des outils.
-- [ ] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
-- [ ] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
-- [ ] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
-- [ ] Le budget de performance est de nouveau mesuré.
+- [x] La fenêtre s'ouvre sur un accueil, avec la liste des outils.
+- [x] Thèmes, langues, réglages, journal, installeur et mises à jour fonctionnent.
+- [x] Les versions sont publiées par GitHub Actions, avec une preuve d'origine.
+- [x] Ajouter un outil est expliqué en quelques lignes dans le `README.md`.
+- [x] Le budget de performance est de nouveau mesuré.
 - [ ] Je comprends le code produit et je peux y faire une petite modification seul.
 
 Le détail est dans la fiche [cadrage/01-fondations.md](cadrage/01-fondations.md).
@@ -309,3 +309,7 @@ Critères clés :
 | 2026-12-30 | Couleurs du code avec `syntect` | Plus de langages, sans listes de mots à tenir ([ADR 0042](adr/0042-couleurs-du-code-avec-syntect.md)) |
 | 2026-12-30 | Évolutions dans `docs/evol/`, corrections dans `docs/fix/`. Les ADR sont réservés à l'architecture | Les fiches et les ADR restent ceux du cadrage de base |
 | 2026-12-30 | Après la v1 : `yarn.lock` dans Trivy, thème réglable, échanges avec Teams | Finir d'abord l'interface |
+| 2026-12-31 | Un dossier par composant, et un dossier par famille de composants | Voir d'un coup d'œil ce qui va ensemble ([ADR 0054](adr/0054-un-dossier-par-composant.md)) |
+| 2026-12-31 | Thèmes personnalisés avant la v1. Remplace, pour le thème, la décision du 2026-12-30 | Le thème sombre est à revoir, autant faire les deux ensemble ([evol-0009](evol/evol-0009-themes-personnalises.md)) |
+| 2026-12-31 | Avant la v1 : voir et vider la mémoire, et les couleurs d'un outil dans son dossier. Après : un champ de texte ligne par ligne pour le JWT et Ansible Vault | Le champ est un gros chantier ([evol-0011](evol/evol-0011-memoire-liberable.md), [evol-0012](evol/evol-0012-couleurs-dans-les-outils.md), [evol-0013](evol/evol-0013-champ-ligne-par-ligne.md)) |
+| 2026-12-31 | Le champ de texte ligne par ligne passe avant la v1 | Même après la suppression d'un texte de 249 Ko, la RAM restait au-dessus de 100 Mo ([evol-0013](evol/evol-0013-champ-ligne-par-ligne.md), [ADR 0055](adr/0055-champ-de-texte-ligne-par-ligne.md)) |

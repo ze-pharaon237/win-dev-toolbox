@@ -4,13 +4,11 @@ use std::sync::Arc;
 
 use eframe::egui::Context;
 
-use super::{
-    clear_block, clear_yaml, encrypted_block, form_rows, keeping::Leftover, vault_id_field,
-};
+use super::keeping::Leftover;
 use crate::{
     tools::ansible_vault::{
         VaultTool,
-        domain::{
+        domain::keeping::{
             page_cache::{AwayPage, CACHE_THRESHOLD},
             page_content::PageContent,
         },
@@ -40,14 +38,14 @@ impl VaultTool {
     }
 
     /// RG-210 : en dessous de la limite, rien ne bouge.
-    pub(in crate::tools::ansible_vault) fn go_away(&mut self, ctx: &Context) {
+    pub(in crate::tools::ansible_vault) fn go_away(&mut self) {
         if self.away.is_none() {
             if self.content_size() <= CACHE_THRESHOLD {
                 return;
             }
             let leftover = self.leftover();
             let locks = [self.encrypted.lock(), self.clear.lock()];
-            let content = self.take_content(ctx);
+            let content = self.take_content();
             self.away = Some(Away {
                 page: Arc::new(AwayPage::new(content)),
                 leftover,
@@ -85,7 +83,7 @@ impl VaultTool {
         match content {
             Some(content) => self.put_content(content, locks),
             None => {
-                self.erase(ctx);
+                self.erase();
                 self.is_cache_lost = true;
             }
         }
@@ -102,18 +100,18 @@ impl VaultTool {
     }
 
     /// L'historique d'annulation part aussi : il contient les mêmes textes.
-    fn take_content(&mut self, ctx: &Context) -> PageContent {
-        let take = |field: &mut TextField, id| {
+    fn take_content(&mut self) -> PageContent {
+        let take = |field: &mut TextField| {
             let text = field.text().to_owned();
-            field.erase(ctx, id);
+            field.erase();
             text
         };
-        self.clear_yaml.erase(ctx, clear_yaml::id());
+        self.clear_yaml.erase();
         PageContent {
-            encrypted: take(&mut self.encrypted, encrypted_block::id()),
-            clear: take(&mut self.clear, clear_block::id()),
-            label: take(&mut self.label, vault_id_field::id()),
-            name: take(&mut self.name, form_rows::name_id()),
+            encrypted: take(&mut self.encrypted),
+            clear: take(&mut self.clear),
+            label: std::mem::take(&mut self.label),
+            name: take(&mut self.name),
             known: std::mem::take(&mut self.known),
             saved: self.saved.take(),
             list: self.list.take(),
@@ -123,7 +121,7 @@ impl VaultTool {
     fn put_content(&mut self, content: PageContent, locks: [Option<bool>; 2]) {
         self.encrypted.set(content.encrypted);
         self.clear.set(content.clear);
-        self.label.set(content.label);
+        self.label = content.label;
         self.name.set(content.name);
         self.encrypted.set_lock(locks[0]);
         self.clear.set_lock(locks[1]);

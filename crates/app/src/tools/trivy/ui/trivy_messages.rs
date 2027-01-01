@@ -7,7 +7,7 @@ use eframe::egui::{
 
 use crate::{
     tools::trivy::{TrivyTool, texts::Texts},
-    ui::components::selection_scroll::{self, Axes},
+    ui::components::selection::selection_scroll::{self, Axes},
 };
 
 const HEIGHT: f32 = 160.0;

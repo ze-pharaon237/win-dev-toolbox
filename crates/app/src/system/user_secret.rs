@@ -96,8 +96,16 @@ mod windows_dpapi {
 #[cfg(not(windows))]
 const FAKE_START: &[u8] = b"fake:";
 
+/// Pour les tests : le faux Windows refuse un secret qui contient ces mots.
+#[cfg(any(test, not(windows)))]
+pub const REFUSED: &str = "refusé-par-windows";
+
 #[cfg(not(windows))]
 pub fn protect(secret: &[u8]) -> Option<Vec<u8>> {
+    let refused = REFUSED.as_bytes();
+    if secret.windows(refused.len()).any(|part| part == refused) {
+        return None;
+    }
     let hidden = secret.iter().map(|byte| byte ^ 0x5a);
     Some(FAKE_START.iter().copied().chain(hidden).collect())
 }

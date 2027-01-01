@@ -26,14 +26,14 @@ Cette étape n'apporte aucun outil utile. Elle sert à vérifier la base avant d
 | **F-11** | Écran d'accueil, avec la liste des outils | Première | Fait |
 | **F-12** | Notifications : fin d'un traitement lancé dans un autre outil | Première | Fait |
 | **F-13** | Contenu gardé ou effacé à la fermeture, au choix | Première | Fait |
-| **F-14** | Journal quotidien dans `./logs` | Première | En cours |
+| **F-14** | Journal quotidien dans `./logs` | Première | Fait |
 | **F-15** | Installeur sans droits administrateur | Première | Fait |
 | **F-16** | Mise à jour depuis les réglages, avec recherche automatique au choix | Première | Fait |
 | **F-17** | Tests unitaires, d'interface et de confidentialité | Première | Fait |
 | **F-20** | Interface en français et en anglais | Première | Fait |
 | **F-19** | Versions publiées par GitHub Actions, avec preuve d'origine | Première | Fait |
 | **F-09** | Taille et position de la fenêtre mémorisées | Plus tard | Fait |
-| **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Prévu |
+| **F-18** | Thèmes ajoutés par fichier, puis thème personnalisé dans les réglages | Plus tard | Fait |
 
 Statuts : Prévu, En cours, Fait.
 
@@ -276,9 +276,9 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 **Automatiques, dans `make check` ou `make build`**
 
 - [x] Accueil, menu réduit et retour par le logo (RG-01, RG-02, RG-26, RG-27).
-- [ ] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
-- [ ] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
-- [ ] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
+- [x] Texte conservé en changeant d'outil, gardé ou effacé à la fermeture, et champ non déclaré absent du disque (RG-03, RG-28, RG-30).
+- [x] Confirmation seulement si un traitement est en cours, à la fermeture comme avant une mise à jour (RG-06, RG-53).
+- [x] Analyse, texte vide, annulation et résultat arrivé en retard (RG-09 à RG-11, RG-16).
 - [x] Notification si je suis ailleurs, aucune si je suis sur l'outil ou si j'ai annulé (RG-31 à RG-33, RG-35).
 - [x] Réglages absents, abîmés et relus (RG-36, RG-37).
 - [x] Contraste et rôles complets dans chaque thème, aucune couleur écrite hors des thèmes (RG-39, RG-40).
@@ -298,26 +298,26 @@ Mesures faites sur l'exe copié sur le disque Windows, jamais lancé depuis WSL.
 
 - [x] L'exe démarre, n'ouvre aucune connexion, n'écrit que dans son dossier et ne laisse aucun processus (RG-06, RG-12, RG-13).
 - [x] Un second lancement n'ouvre pas de deuxième fenêtre, y compris après un arrêt brutal. Deux copies dans deux dossiers s'ouvrent ensemble (RG-05).
-- [ ] Le contenu gardé est relu au démarrage suivant (RG-03).
-- [ ] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
+- [x] Le contenu gardé est relu au démarrage suivant (RG-03).
+- [x] Installation, mise à jour, retour en arrière et désinstallation. Le `.zip` démarre sans installation (RG-46 à RG-48, RG-52).
 
 **À la première version publiée**
 
 - [x] `gh attestation verify` réussit sur chaque fichier publié, et échoue sur un fichier modifié (RG-55, RG-56).
-- [ ] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
+- [x] Remplacer un fichier d'une version publiée est refusé par GitHub (RG-57).
 
 **À la main, sous Windows**
 
 - [x] Aspect des deux thèmes, taille minimale dans les deux langues, redimensionnement et clavier (RG-04, RG-38).
-- [ ] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
+- [x] Pendant une analyse, la fenêtre se déplace et le menu répond (RG-07, RG-08).
 - [x] L'icône clignote dans la barre des tâches (RG-34).
 - [x] Sans OpenGL, un message s'affiche (RG-17).
 - [ ] Installation puis mise à jour sur un PC restreint, sans droits administrateur.
-- [ ] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010).
+- [x] RAM, CPU, ouverture et collage de 1 Mo mesurés et notés ici. Le 2026-12-27, version 0.3.0 : RAM 47 Mo sur la page Réglages, CPU 0 % au repos, ouverture instantanée à l'œil, non chronométrée. Collage de 1 Mo : à mesurer avec le premier outil qui a un champ de texte (ADR 0010). Le 2026-12-31, version 0.35.0 : RAM 39 à 40 Mo après un redémarrage de l'appli, et 52,2 Mo après usage, au repos avec le bloc-notes ouvert sur une page. Ce léger dépassement du budget de 50 Mo est accepté. CPU 0 % au repos, ouverture rapide à l'œil, non chronométrée. 1 Mo puis 5 Mo collés dans le contenu d'un JWT : pas de gel visible, mais un traitement lent. Collés puis supprimés plusieurs fois : la RAM ne monte pas à chaque tour, sans redescendre complètement.
 
 **À la relecture du code**
 
-- [ ] Presse-papiers, séparation des outils et versions figées (RG-14, RG-18, RG-20, RG-24).
+- [x] Presse-papiers, séparation des outils et versions figées (RG-14, RG-18, RG-20, RG-24).
 - [ ] Je change seul un libellé et j'ajoute un outil vide en suivant le `README.md`.
 
 ## Découpage

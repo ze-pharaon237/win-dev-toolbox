@@ -5,22 +5,24 @@ use egui_phosphor::regular as icons;
 
 use crate::{
     tools::notepad::{
-        domain::keeping::{Keeping, SaveState},
+        domain::notes::keeping::{Keeping, SaveState},
         texts::Texts,
     },
     ui::theme,
 };
 
-pub const HEIGHT: f32 = 24.0;
+pub const HEIGHT: f32 = 20.0;
 const GAP: f32 = 12.0;
 
-/// `help` : pendant que les lettres des raccourcis sont affichées (RG-371).
+/// `help` : pendant que les lettres des raccourcis sont affichées (RG-371). `characters` : leur nombre, avec
+/// celui de la sélection (RG-586).
 pub fn show(
     ui: &mut Ui,
     texts: &Texts,
     keeping: &Keeping,
+    name: Option<&str>,
     help: Option<String>,
-    characters: usize,
+    characters: String,
 ) {
     // Sinon, la ligne prend la hauteur d'un bouton, dépasse de la page, et toute la page défile.
     ui.spacing_mut().interact_size.y = HEIGHT;
@@ -51,16 +53,19 @@ pub fn show(
                 ui.label(RichText::new(text).color(color));
             }
         }
+        // RG-587 : liste masquée, le nom de la note ne se lit qu'ici.
+        if let Some(name) = name {
+            ui.add(Label::new(RichText::new(name).weak().small()).truncate());
+        }
         if let Some(help) = help {
             ui.weak(help);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let text = texts.characters(characters);
-            ui.add(Label::new(RichText::new(text).weak()).selectable(false));
+            ui.add(Label::new(RichText::new(characters).weak().small()).selectable(false));
             // RG-452 : coupé s'il manque de la place, et entier au survol.
             if let Some(saved_at) = keeping.saved_at() {
                 ui.add_space(GAP);
-                let text = RichText::new(texts.last_saved(saved_at)).weak();
+                let text = RichText::new(texts.last_saved(saved_at)).weak().small();
                 ui.add(Label::new(text).selectable(false).truncate());
             }
         });

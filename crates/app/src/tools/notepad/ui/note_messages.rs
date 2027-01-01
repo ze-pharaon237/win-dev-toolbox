@@ -3,16 +3,16 @@
 
 use eframe::egui::Ui;
 
-use super::actions::Action;
+use super::actions::{Action, FileAction};
 use crate::{
     tools::notepad::{
-        domain::{
+        domain::notes::{
             keeping::{Failure, Keeping},
             note_files::ReadProblem,
         },
         texts::Texts,
     },
-    ui::components::message,
+    ui::components::messages::message,
 };
 
 pub fn show(
@@ -34,8 +34,16 @@ pub fn show(
     ui.add_enabled_ui(!keeping.is_saving(), |ui| {
         ui.horizontal(|ui| {
             for (text, help, action) in [
-                (&texts.keep_mine, &texts.keep_mine_help, Action::KeepMine),
-                (&texts.take_file, &texts.take_file_help, Action::TakeFile),
+                (
+                    &texts.keep_mine,
+                    &texts.keep_mine_help,
+                    Action::File(FileAction::KeepMine),
+                ),
+                (
+                    &texts.take_file,
+                    &texts.take_file_help,
+                    Action::File(FileAction::TakeFile),
+                ),
             ] {
                 if ui.button(text).on_hover_text(help).clicked() {
                     actions.push(action);

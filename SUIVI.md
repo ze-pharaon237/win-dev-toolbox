@@ -1,5 +1,5 @@
 # Suivi
 
-- **Dernière tâche réalisée :** calendrier du bloc-notes à la bonne largeur (fix-0001, version 0.25.1), et dossiers `docs/evol/` et `docs/fix/` pour la suite.
-- **Tâche en cours :** aucune.
-- **Tâche suivante :** améliorations de l'interface, à définir dans `docs/evol/`.
+- **Dernière tâche réalisée :** evol-0011 (voir et libérer la mémoire), evol-0012 (couleurs dans les outils), evol-0013 (champ de texte ligne par ligne), fix-0016 (taille d'un JSON collé) et fix-0017 (enregistrement lent d'un grand bloc de code), version 0.36.0.
+- **Tâche en cours :** aucune. Reste à essayer : la RAM sur une journée de travail (evol-0011), et une note de 5 Mo sur un PC moins puissant (evol-0008).
+- **Tâche suivante :** préparer la version 1.

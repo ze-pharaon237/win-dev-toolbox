@@ -4,7 +4,7 @@ Taper une de ces marques met le texte en forme dès qu'elle est fermée, et la m
 
 ## Autour d'un texte
 
-| Je tape | J'obtiens |
+| Saisie | Résultat |
 |---|---|
 | `**texte**` | Gras |
 | `*texte*` | Italique |
@@ -21,10 +21,14 @@ Une adresse `http://` ou `https://` devient aussi un lien, quand on tape une esp
 
 ## Au début d'une ligne
 
-| Je tape | J'obtiens |
+| Saisie | Résultat |
 |---|---|
-| `# texte` | Taille « titre » |
-| `## texte` | Taille « grand » |
+| `# texte` | Titre `H1` |
+| `## texte` | Titre `H2` |
+| `### texte` | Titre `H3` |
+| `#### texte` | Titre `H4` |
+| `##### texte` | Titre `H5` |
+| `###### texte` | Titre `H6` |
 | `[] texte` | Tâche |
 | `- texte` | Puce |
 | `> texte` | Citation |
@@ -41,7 +45,7 @@ Une adresse `http://` ou `https://` devient aussi un lien, quand on tape une esp
 ## Au collage
 
 - Un texte collé en Markdown est mis en forme aussitôt. `Ctrl` + `Z` juste après rend le texte brut, et `Ctrl` + `Maj` + `V` colle sans rien changer.
-- `# ` et `## ` donnent les tailles « titre » et « grand ». De `### ` à `###### `, la ligne est en gras.
+- De `# ` à `###### `, la ligne prend la taille `H1` à `H6`. Un titre ne met pas en gras.
 
 ## Dans un bloc de code
 
@@ -54,10 +58,10 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 
 | Geste | Effet |
 |---|---|
-| Tab | Ranger la ligne dans celle du dessus |
+| Tab | Placer la ligne dans celle du dessus |
 | Maj + Tab | Remonter d'un niveau, par exemple pour sortir d'un accordéon |
 | Entrée, deux fois de suite | Arrêter une liste, ou sortir d'un bloc de code |
-| Retour arrière, au début d'une ligne | Enlever sa case, sa puce, sa barre ou sa flèche |
+| Retour arrière, au début d'une ligne | Retirer sa case, sa puce, sa barre ou sa flèche |
 | Alt + flèche du haut ou du bas | Déplacer la ligne ou l'accordéon du curseur |
 | Clic sous la note | Écrire sous le dernier accordéon |
 | Souris sur le titre d'un accordéon | Afficher ses boutons : monter, descendre, supprimer |
@@ -66,16 +70,16 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 | Alt + Maj + la lettre | Ouvrir le menu à côté du bouton |
 | Flèches, Entrée ou Échap, dans un menu | Parcourir, choisir ou fermer |
 | Une lettre, dans un menu | Aller au choix suivant qui commence par elle |
-| Bouton de couleur ou de surlignage | Remettre le dernier choix, ou l'enlever s'il y est déjà |
+| Bouton de couleur ou de surlignage | Appliquer le dernier choix, ou le retirer s'il est déjà appliqué |
 | Clic sur un lien | Copier son adresse |
 | Ctrl + Maj + V | Coller en texte brut |
-| Ctrl + S | Enregistrer la note tout de suite |
+| Ctrl + S | Enregistrer la note immédiatement |
 | Fichier .md ou .txt déposé sur la note | L'ouvrir, comme avec le bouton « Ouvrir » |
-| Clic sur « à faire » | Voir seulement les tâches. Un clic sur l'une d'elles y mène |
+| Clic sur « à faire » | Afficher seulement les tâches. Un clic sur l'une d'elles y mène |
 | Échap | Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille |
-| Double-clic sur le nom d'une note | La renommer, dans la liste ou dans son onglet |
-| Clic droit sur une note ou un onglet | Renommer, dupliquer, exporter, épingler ou supprimer |
-| Onglet tiré avec la souris | Changer l'ordre des onglets |
+| Double-clic sur le nom d'une note | La renommer, dans la liste |
+| Clic droit sur une note de la liste | Renommer, dupliquer, exporter, épingler ou supprimer |
+| Note déplacée avec la souris dans la liste | Changer l'ordre de son groupe. Les notes épinglées restent en haut |
 
 - Une sélection qui part du dessus d'un accordéon replié et va au bout de son titre prend aussi son contenu caché.
 - Ctrl + Z n'annule pas le repli d'un accordéon. Les touches des raccourcis se changent dans les réglages.

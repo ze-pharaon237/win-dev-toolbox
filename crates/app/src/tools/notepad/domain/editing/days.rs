@@ -5,7 +5,7 @@ use std::sync::Arc;
 use chrono::NaiveDate;
 
 use super::{Editing, Selection};
-use crate::tools::notepad::domain::{
+use crate::tools::notepad::domain::text::{
     line::Line,
     line_kind::{Accordion, LineKind},
     note_text::Place,

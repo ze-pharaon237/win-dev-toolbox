@@ -14,9 +14,7 @@ use crate::{
         domain::{
             clear_text::ClearText,
             linked::{Known, Passwords, Report, Request, State},
-            progress::Progress,
-            reading::Content,
-            shape::Shape,
+            vault::{progress::Progress, reading::Content, shape::Shape},
         },
     },
     ui::components::text_field::Change,
@@ -106,7 +104,7 @@ impl VaultTool {
         if let Some(Shape { form, name, label }) = report.shape {
             self.form = form;
             self.name.set(name);
-            self.label.set(label);
+            self.label = label;
         }
         self.show_selected_value();
         self.write_clear_yaml();
@@ -176,7 +174,7 @@ impl VaultTool {
         Shape {
             form: self.form,
             name: self.name.text().to_owned(),
-            label: self.label.text().to_owned(),
+            label: self.label.clone(),
         }
     }
 

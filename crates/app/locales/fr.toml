@@ -1,18 +1,55 @@
 # Textes de l'interface en français. Les mêmes clés existent dans en.toml (RG-60).
 language_name = "Français"
 
+# Ce qui a le même sens partout, dans l'appli et dans les outils
+[common]
+yes = "Oui"
+no = "Non"
+none = "Aucun"
+all = "Toutes"
+never = "Jamais"
+ask = "Demander"
+no_limit = "Sans limite"
+cancel = "Annuler"
+close = "Fermer"
+hide_message = "Masquer ce message"
+keep = "Conserver"
+do_not_keep = "Ne pas conserver"
+save_question = "Enregistrer les changements ?"
+save = "Enregistrer"
+do_not_save = "Ne pas enregistrer"
+update = "Mettre à jour"
+delete = "Supprimer"
+rename = "Renommer"
+duplicate = "Dupliquer"
+copy_name = "{name} (copie)"
+pin = "Épingler"
+unpin = "Retirer l'épingle"
+enlarge = "Agrandir"
+reduce = "Réduire (Échap)"
+opening = "Ouverture…"
+computing = "Calcul en cours…"
+crashed = "Une erreur inattendue a interrompu le calcul. Les textes saisis sont conservés."
+too_long = "Texte trop long, rien n'a été collé. La limite est de {limit}. Elle se change dans les réglages."
+date_format = "%d/%m/%Y %H:%M"
+on_close = "À la fermeture"
+update_delay = "Délai avant mise à jour"
+update_delay_help = "Après la dernière frappe"
+max_text = "Taille maximale d'un texte"
+millisecond = "ms"
+second = "s"
+
 [bar]
 home = "Accueil"
 working = "{name}, en cours"
-unseen = "{name}, résultat à voir"
+unseen = "{name}, résultat disponible"
 settings = "Réglages"
 minimize = "Réduire"
 maximize = "Agrandir"
 restore = "Restaurer"
-close = "Fermer"
 
 [home]
-title = "Choisis un outil"
+title = "Choisir un outil"
 no_tools = "Aucun outil disponible."
 
 [settings]
@@ -22,18 +59,19 @@ theme = "Thème"
 theme_help = "Au premier lancement, celui de Windows"
 light = "Clair"
 dark = "Sombre"
+dark_2 = "Sombre 2"
 language = "Langue"
 language_help = "Au premier lancement, celle de Windows"
 log = "Journal"
 log_enabled = "Tenir un journal"
-log_enabled_help = "Désactivé, rien n'est noté, même un plantage"
+log_enabled_help = "Si désactivé, rien n'est enregistré, pas même un arrêt inattendu"
 enabled = "Activé"
 disabled = "Désactivé"
 log_level = "Niveau"
 log_level_help = "Chaque niveau comprend les plus graves"
 level_error = "Erreurs"
 level_warning = "Avertissements"
-level_info = "Infos"
+level_info = "Informations"
 level_debug = "Débogage"
 log_days = "Durée de conservation"
 log_days_help = "Les fichiers plus anciens sont supprimés"
@@ -44,11 +82,10 @@ open_folder = "Ouvrir le dossier"
 updates = "Mises à jour"
 auto_update = "Recherche automatique"
 auto_update_help = "Annonce une nouvelle version, sans la télécharger"
-never = "Jamais"
 at_startup = "Au démarrage"
 check_update = "Nouvelle version"
-check_update_help = "Cherche sur GitHub"
-check_now = "Chercher maintenant"
+check_update_help = "Recherche sur GitHub"
+check_now = "Rechercher maintenant"
 checking = "Recherche en cours…"
 up_to_date = "Aucune version plus récente"
 available = "La version {version} est disponible"
@@ -56,16 +93,87 @@ install = "Installer"
 downloading = "Téléchargement de la version {version}…"
 about = "À propos"
 version = "Version"
-app_folder = "Dossier de l'appli"
+app_folder = "Dossier de l'application"
+
+[themes]
+create_title = "Créer un thème personnalisé"
+create_help = "Le nouveau thème est une copie du thème actif. Ses couleurs se changent ensuite ici."
+create = "Créer"
+name = "Nom du thème"
+name_needed = "Un nom est nécessaire"
+name_taken = "Ce nom est déjà utilisé"
+import = "Importer…"
+import_title = "Importer un thème"
+import_help = "Le fichier est correct. Le thème importé devient le thème actif."
+import_action = "Importer"
+not_imported = "Thème non importé. {reason}"
+rename_title = "Renommer le thème"
+rename_help = "Seul le nom affiché change. Le fichier conserve le sien."
+delete_title = "Supprimer le thème ?"
+delete_text = "« {name} » et son fichier seront supprimés définitivement."
+delete_active = "Le thème actif ne peut pas être supprimé. Un autre thème doit d'abord être activé."
+not_deleted = "Le thème n'a pas pu être supprimé."
+exported = "Thème exporté : {name}"
+not_exported = "Le thème n'a pas pu être exporté. Un autre emplacement peut convenir."
+export = "Exporter…"
+export_disabled = "Seul un thème personnalisé peut être exporté"
+reload = "Actualiser"
+reload_help = "Relire les fichiers de session/themes, dans le dossier de l'application"
+unreadable = "Illisible, donc absent de la liste : {files}"
+options = "Options de « {name} »"
+file_type = "Thème"
+read_only = "Le dossier de l'application n'est pas modifiable"
+colors_of = "Couleurs de « {name} »"
+syntax_block = "Coloration du code"
+in_tools = "Les couleurs propres à un outil sont dans sa rubrique, à gauche."
+history = "Valeurs précédentes"
+history_of = "Valeurs précédentes de « {name} »"
+no_history = "Aucune valeur précédente"
+hard_to_read = "Peu lisible sur : {backgrounds}"
+
+[themes.import_problems]
+unreadable = "Le fichier ne peut pas être lu."
+too_big = "Le fichier est trop volumineux pour être un thème."
+not_toml = "Ligne {line} : le format TOML est incorrect, ou une clé est en double."
+obsolete = "Version obsolète : le fichier est en version {found}, l'application utilise la version {current}."
+too_recent = "Version incompatible : le fichier est en version {found}, l'application utilise la version {current}. Mettre l'application à jour, puis réessayer."
+wrong_value = "Ligne {line} : la valeur est incorrecte."
+wrong_color = "Ligne {line} : la couleur n'est pas au format #rrggbb."
+unknown_key = "Ligne {line} : la clé est inconnue."
+missing = "La clé « {key} » est absente."
+
+# Les couleurs d'un thème (RG-604)
+[theme_colors.colors]
+background = { name = "Fond", help = "Derrière les pages et la barre de titre" }
+surface = { name = "Surface", help = "Cartes, champs, boutons et fenêtres" }
+surface_hover = { name = "Surface survolée", help = "Sous la souris" }
+text = { name = "Texte", help = "Le texte principal" }
+text_muted = { name = "Texte secondaire", help = "Aides, numéros de ligne et détails" }
+border = { name = "Bordure", help = "Contours et séparations" }
+accent = { name = "Accent", help = "Sélection, bouton principal et outil affiché" }
+text_on_accent = { name = "Texte sur accent", help = "Dans une sélection ou un bouton principal" }
+success = { name = "Réussite", help = "Un résultat correct" }
+warning = { name = "Avertissement", help = "Ce qui demande de l'attention" }
+error = { name = "Erreur", help = "Un échec" }
+info = { name = "Information", help = "Liens et messages" }
+
+[theme_colors.syntax]
+keyword = { name = "Mot-clé", help = "if, return, class…" }
+text = { name = "Texte entre guillemets", help = "Aussi une valeur en JSON ou en YAML" }
+number = { name = "Nombre", help = "Aussi true, false et null" }
+comment = { name = "Commentaire", help = "Une ligne de commentaire" }
+key = { name = "Clé", help = "Le nom d'un champ en JSON ou en YAML" }
+function = { name = "Fonction", help = "Le nom d'une fonction" }
+kind = { name = "Type", help = "Un type ou une classe" }
 
 [notices]
-dismiss = "Masquer ce message"
-folder_read_only = "Le dossier de l'appli n'est pas modifiable. Réglages, contenu et journal ne seront pas enregistrés."
-settings_set_aside = "Le fichier de réglages était illisible. Il est mis de côté dans le dossier de l'appli, et les réglages par défaut sont utilisés."
-settings_stuck = "Le fichier de réglages est illisible et n'a pas pu être mis de côté. Corrige ou supprime settings.toml, puis relance l'appli. D'ici là, les réglages ne seront pas enregistrés."
-settings_not_saved = "Les réglages n'ont pas pu être enregistrés. Vérifie l'espace libre et le fichier settings.toml."
+folder_read_only = "Le dossier de l'application n'est pas modifiable. Réglages, contenu et journal ne seront pas enregistrés."
+settings_set_aside = "Le fichier de réglages était illisible. Il est mis de côté dans le dossier de l'application, et les réglages par défaut sont utilisés."
+settings_stuck = "Le fichier de réglages est illisible et n'a pas pu être mis de côté. Corriger ou supprimer settings.toml, puis relancer l'application. D'ici là, les réglages ne seront pas enregistrés."
+settings_not_saved = "Les réglages n'ont pas pu être enregistrés. Vérifier l'espace libre et le fichier settings.toml."
 folder_not_opened = "Le dossier du journal n'a pas pu être ouvert."
-content_not_saved = "Un contenu à garder n'a pas pu être enregistré. L'appli reste ouverte : libère de l'espace, puis ferme de nouveau."
+content_not_saved = "Un contenu à conserver n'a pas pu être enregistré. L'application reste ouverte : libérer de l'espace, puis fermer de nouveau."
+theme_missing = "Le thème actif est absent ou illisible. Le thème de Windows est utilisé à la place."
 update_available = "La version {version} est disponible. Elle s'installe depuis les réglages."
 update_not_installed = "La mise à jour n'a pas pu être installée. La version précédente a été remise en place."
 
@@ -75,28 +183,31 @@ one_unread = "Notifications : 1 non lue"
 many_unread = "Notifications : {count} non lues"
 none = "Aucune notification."
 unread = "Non lue"
-see_result = "Voir le résultat"
+see_result = "Afficher le résultat"
+
+[memory]
+title = "Mémoire"
+help = "Mémoire : voir et vider les données gardées par les outils"
+clear = "Vider"
+clear_all = "Tout vider"
+clear_one = "Vider : {tool}, {name}"
+none = "Rien à vider."
+undo_history = "Historique de Ctrl + Z"
+undo_history_loss = "Les modifications déjà faites ne pourront plus être annulées."
 
 [closing]
-save_title = "Enregistrer les changements ?"
 unsaved = "Changements non enregistrés dans :"
-save = "Enregistrer"
-do_not_save = "Ne pas enregistrer"
-keep_title = "Garder ce contenu pour la prochaine fois ?"
+keep_title = "Conserver ce contenu pour la prochaine ouverture ?"
 tools = "Contenu non épinglé dans : {tools}"
 remember = "Ne plus demander"
-keep = "Garder"
-discard = "Ne pas garder"
-close_title = "Fermer l'appli ?"
-close = "Fermer"
-cancel = "Annuler"
+close_title = "Fermer l'application ?"
 
 [update_failures]
-network = "GitHub est injoignable. Vérifie la connexion, puis réessaie."
-refused = "GitHub a refusé la demande. Réessaie plus tard."
-invalid = "Le fichier ou la réponse reçus sont inattendus. Rien n'est installé."
-disk = "Le fichier n'a pas pu être enregistré. Vérifie l'espace libre."
-unavailable = "updater.exe est absent ou bloqué. Réinstalle l'appli."
+network = "GitHub est injoignable. Vérifier la connexion, puis réessayer."
+refused = "GitHub a refusé la demande. Réessayer plus tard."
+invalid = "Le fichier ou la réponse ne correspond pas à ce qui était attendu. Rien n'a été installé."
+disk = "Le fichier n'a pas pu être enregistré. Vérifier l'espace libre."
+unavailable = "updater.exe est absent ou bloqué. Réinstaller l'application."
 
 # Champs de texte des outils
 [fields]
@@ -107,7 +218,8 @@ select_all = "Tout sélectionner"
 replace = "Coller à la place du texte"
 locked = "Lecture seule. Cliquer pour modifier."
 unlocked = "Modifiable. Cliquer pour passer en lecture seule."
-large = "Ce texte fait {size}. Le rendre modifiable, avec le cadenas, peut ralentir l'appli et demande environ {memory} de RAM."
+large = "Ce texte fait {size}. Il s'ouvre en lecture seule, car chaque modification peut demander un long calcul. Le cadenas le rend modifiable."
+large_formatted = "Ce texte fait {compact}, et {size} une fois mis en forme. Il s'ouvre en lecture seule, car chaque modification peut demander un long calcul. Le cadenas le rend modifiable."
 bytes = "octets"
 kilobytes = "Ko"
 megabytes = "Mo"
@@ -129,6 +241,6 @@ old_date_format = "%Y-%m-%d %H:%M"
 
 [startup]
 display_error = """
-L'affichage n'a pas pu démarrer. OpenGL est sans doute absent ou trop ancien sur ce PC.
+L'affichage n'a pas pu démarrer. OpenGL est probablement absent ou trop ancien sur ce PC.
 
-Mets à jour le pilote de la carte graphique, puis relance l'appli."""
+Mettre à jour le pilote de la carte graphique, puis relancer l'application."""

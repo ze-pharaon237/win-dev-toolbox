@@ -22,6 +22,8 @@ pub struct ListRow<'a> {
     /// C'est ce qui est affiché à côté du panneau.
     pub is_current: bool,
     pub is_pinned: bool,
+    /// Dessinée devant le nom, comme un cadenas. Un lecteur d'écran ne la lit pas : `details` le dit.
+    pub icon: Option<&'a str>,
 }
 
 impl ListRow<'_> {
@@ -44,7 +46,10 @@ impl ListRow<'_> {
             galley(icon, TextStyle::Body, room)
         });
         let pin_width = pin.as_ref().map_or(0.0, |pin| pin.size().x + PIN_GAP);
-        let name = RichText::new(self.name);
+        let name = match self.icon {
+            Some(icon) => RichText::new(format!("{icon} {}", self.name)),
+            None => RichText::new(self.name),
+        };
         let name = galley(name, TextStyle::Body, room - pin_width);
         let details = has_details.then(|| {
             let details = RichText::new(self.details).weak();

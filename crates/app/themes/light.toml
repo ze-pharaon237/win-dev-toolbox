@@ -17,26 +17,7 @@ warning = "#8a5200"
 error = "#b3261e"
 info = "#1f5fd0"
 
-# Bloc-notes : la note ne retient que le nom de la couleur (RG-331).
-[text_colors]
-red = "#b3261e"
-orange = "#8a5200"
-green = "#1a7440"
-blue = "#1f5fd0"
-gray = "#565e6c"
-
-[highlights]
-yellow = "#fff0a3"
-green = "#cdf3d8"
-blue = "#d9e8ff"
-red = "#ffe0dc"
-
-# Le cadre du code dans le texte.
-[code]
-fill = "#e8ebf0"
-edge = "#a9b1bf"
-
-# La coloration d'un bloc de code (RG-343).
+# La coloration du code (RG-343), utilisée par plusieurs outils (RG-627).
 [syntax]
 keyword = "#6b3fc0"
 text = "#1a7440"

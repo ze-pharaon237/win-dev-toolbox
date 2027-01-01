@@ -1,0 +1,5 @@
+# Les trois parties d'un token (RG-504).
+[token]
+header = "#ff9f5a"
+content = "#6fd3dc"
+signature = "#c4a5ff"

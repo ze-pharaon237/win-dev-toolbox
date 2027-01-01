@@ -1,7 +1,7 @@
 use std::{num::NonZeroU16, sync::Mutex};
 
 use super::*;
-use crate::system::folder::folder_test::TestFolder;
+use crate::test_bench::TestFolder;
 
 fn settings(days: u16, level: LogLevel) -> Settings {
     Settings {

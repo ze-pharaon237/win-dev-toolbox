@@ -3,10 +3,10 @@
 
 use eframe::egui::Context;
 
-use super::label_passwords::LabelPassword;
-use crate::tools::{
-    Answer,
-    ansible_vault::{VaultTool, domain::settings::OnClose},
+use super::status_bar::label_passwords::LabelPassword;
+use crate::{
+    core::calculation_settings::OnClose,
+    tools::{Answer, ansible_vault::VaultTool},
 };
 
 /// Ce que la fermeture doit savoir de la page.
@@ -90,7 +90,7 @@ impl VaultTool {
                 OnClose::Discard
             };
         }
-        // RG-162 : jamais affiché, le contenu gardé reste, sauf avec « Ne pas garder ».
+        // RG-162 : jamais affiché, le contenu gardé reste, sauf avec « Ne pas conserver ».
         if !self.was_shown {
             return match self.settings.on_close {
                 OnClose::Discard => self.kept.remove(),

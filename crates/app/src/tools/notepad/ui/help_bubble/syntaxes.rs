@@ -1,13 +1,15 @@
-//! La page « Mettre en forme en tapant » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
+//! La page « Mettre en forme pendant la saisie » de l'aide : toutes les syntaxes comprises (F-83, RG-401).
 
 use eframe::egui::{Grid, Label, RichText, Ui, text::LayoutJob};
 use egui_phosphor::regular as icons;
 
 use crate::tools::notepad::{
     domain::{
-        line_kind::LineKind,
         markdown::{self, ESCAPE, LINE_KINDS, LINE_STARTS, LINK, MARKS, UNDERLINE},
-        style::{Formatting, Style},
+        text::{
+            line_kind::LineKind,
+            style::{Formatting, Style},
+        },
     },
     texts::Texts,
     ui::{formatted_text, formatting_bar::formatted},

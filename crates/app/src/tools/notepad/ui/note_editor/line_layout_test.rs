@@ -3,7 +3,7 @@ use crate::tools::notepad::domain::{
     copied_text::CopiedText,
     editing::{Editing, Reach},
     random_test::Random,
-    style::Formatting,
+    text::style::Formatting,
 };
 
 const WIDTH: f32 = 700.0;
@@ -126,4 +126,20 @@ fn a_height_gives_back_its_piece() {
     }
     let end = layout.total();
     assert_eq!(layout.at_height(end + 100.0).0.line, 2);
+}
+
+// RG-634 : une grande note vidée ne garde pas la place de ses anciennes lignes.
+#[test]
+fn an_emptied_note_gives_its_room_back() {
+    let mut editing = editing(&"ligne\n".repeat(5000));
+    let mut layout = layout_of(&mut editing);
+    layout.total();
+    editing.select_all();
+    editing.erase(Reach::NextLetter);
+    let splices = editing.take_splices();
+    layout.follow(editing.text(), &splices);
+    layout.total();
+    assert_eq!(layout.lines.len(), 1);
+    assert!(layout.lines.capacity() < 100 && layout.tops.capacity() < 100);
+    assert!(editing.text().lines().capacity() < 100);
 }

@@ -2,7 +2,10 @@
 //! « Tout sélectionner ».
 
 use super::{Editing, Reach, Selection};
-use crate::tools::notepad::domain::{letters, note_text::Place, visible_lines};
+use crate::{
+    core::letters,
+    tools::notepad::domain::text::{note_text::Place, visible_lines},
+};
 
 impl Editing {
     pub fn select(&mut self, selection: Selection) {

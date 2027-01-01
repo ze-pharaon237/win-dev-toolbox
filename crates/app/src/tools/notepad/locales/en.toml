@@ -1,31 +1,25 @@
 # Textes de l'outil Bloc-notes en anglais. Les mêmes clés existent dans fr.toml (RG-60).
 language = "en"
 name = "Notepad"
-description = "Write fast and find it later: memos, commands and log excerpts"
+description = "Take notes and find them again: memos, commands and log excerpts"
 
 # Note
 note = "Note"
 note_name = "Note {number}"
-note_copy = "{name} (copy)"
 journal = "Journal"
-empty_note = "Write here. Type “[]” then a space for a task, “>” for an accordion. The “?” button shows the rest."
-opening = "Opening…"
+empty_note = "Write here. Type “[]” then a space for a task, “>” for an accordion. The “?” button shows the other options."
 paste_plain = "Paste as plain text"
 copy_address = "Copy the address"
 copy_link_text = "Copy the text"
 
-# Liste, onglets et corbeille
-new_note = "New"
+# Liste et corbeille
 new_note_help = "New note"
 hide_notes = "Hide notes"
 show_notes = "Show notes"
 unreadable = "unreadable"
-close_tab = "Close tab: {name}"
-rename = "Rename"
-duplicate = "Duplicate"
-pin = "Pin"
-unpin = "Unpin"
-delete = "Delete"
+close_tab = "Close: {name}"
+open_notes = "Open"
+all_notes = "All"
 no_note = "Create a note, or click Today."
 no_tab = "Click a note in the list to open it."
 note_removed = "Note deleted"
@@ -38,12 +32,11 @@ erase = "Erase"
 one_day_left = "Erased in {count} day"
 days_left = "Erased in {count} days"
 kept_forever = "Kept with no time limit"
-cancel = "Cancel"
 delete_pinned_title = "Delete this pinned note?"
-delete_pinned = "“{name}” will go to the trash."
-delete_for_good = "“{name}” will be lost: the app folder cannot be modified, so there is no trash."
+delete_pinned = "“{name}” will be moved to the trash."
+delete_for_good = "“{name}” will be lost: the app folder cannot be modified, so the trash is not available."
 delete_title = "Delete this note?"
-erase_title = "Erase this note for good?"
+erase_title = "Permanently erase this note?"
 erase_text = "“{name}” cannot be recovered."
 empty_trash_title = "Empty the trash?"
 empty_trash_text = "These notes cannot be recovered: {count}."
@@ -61,14 +54,12 @@ code = "Inline code"
 size = "Size"
 size_small = "Small"
 size_normal = "Normal"
-size_large = "Large"
-size_title = "Title"
+size_titles = ["H1", "H2", "H3", "H4", "H5", "H6"]
 color = "Color"
 choose_color = "Choose the color"
 no_color = "None"
 highlight = "Highlight"
 choose_highlight = "Choose the highlight"
-no_highlight = "None"
 red = "Red"
 orange = "Orange"
 yellow = "Yellow"
@@ -109,14 +100,11 @@ lines = "{count} lines"
 languages = ["Plain text", "Batch", "C", "C++", "C#", "CSS", "Diff", "Go", "Groovy", "HTML", "Java", "JavaScript", "JSON", "Makefile", "Markdown", "PHP", "Properties", "Python", "Ruby", "Rust", "Shell", "SQL", "TypeScript", "XML", "YAML"]
 choose_language = "Choose the language"
 language_of_block = "Block language"
-copy_code = "Copy"
 code_copied = "Code copied"
 tab_size = "Tab: {size}"
 indents = ["1 space", "2 spaces", "3 spaces", "4 spaces", "8 spaces", "Tab character"]
 format_json = "Format"
-json_incorrect = "Incorrect JSON on line {line}: nothing changed"
-enlarge = "Enlarge"
-reduce = "Reduce (Esc)"
+json_incorrect = "Invalid JSON on line {line}: nothing was changed"
 show_lines = "Show all {count} lines"
 show_fewer = "Show only {count} lines"
 
@@ -137,9 +125,9 @@ unclosed_accordion = "this accordion is never closed. Add “</details>”, alon
 extra_accordion_end = "this “</details>” closes no accordion. Remove it, or write “\\</details>” to keep the text."
 missing_title = "this accordion has no title. Write “<details><summary>Title</summary>” on a single line."
 unclosed_title = "the title of this accordion is not closed. The line must end with “</summary>”."
-bad_date = "the date of this accordion does not exist. Write it like “date=2026-12-31”."
-unknown_word = "after “<details”, only “open” and “date=” have a meaning."
-unknown_value = "this tag has an unknown value. Colors “c”: red, orange, green, blue, gray. Highlights “m”: yellow, green, blue, red. Sizes “s”: small, large, title."
+bad_date = "the date of this accordion does not exist. Expected format: “date=2026-12-31”."
+unknown_word = "after “<details”, only “open” and “date=” are accepted."
+unknown_value = "this tag has an unknown value. Colors “c”: red, orange, green, blue, gray. Highlights “m”: yellow, green, blue, red. Sizes “s”: h1 to h6, small."
 unclosed_tag = "a tag is not closed. It must be, on the same line: “</c>”, “</m>”, “</s>” or “</u>”."
 extra_tag_end = "a tag is closed but was never opened. Remove it, or put a “\\” before it to keep the text."
 unclosed_code = "this code block is never closed. Add the same backticks, alone on a line, after the code."
@@ -162,25 +150,26 @@ export_title = "Export “{name}”"
 whole_note = "The whole note"
 selection = "The selection"
 markdown_format = "Markdown (.md)"
-markdown_help = "Keeps accordions, as headings, checkboxes, bullets, quotes, code, links and underline. Loses colors, highlights and sizes."
+markdown_help = "Keeps H1 to H6 lines, accordions (also written as headings), checkboxes, bullets, quotes, code, links and underline. Loses colors, highlights and other sizes, such as a larger word within a line."
 text_format = "Text (.txt)"
 text_help = "Keeps the text, the indentation and the checkboxes. Loses all formatting and the link addresses."
 json_format = "JSON (.json)"
 json_help = "Keeps everything, for another program."
 choose_place = "Choose the location…"
 exported = "Note exported: {name}"
+files_renamed = "The note files were converted to the new format (.ngbmd)."
 export_failed = "The note could not be exported. Check the free space and the permissions of the chosen folder, then try again."
 open = "Open"
 open_help = "Open a .md or .txt file"
 openable_files = "Markdown or text"
 open_title = "Open “{name}”"
-import_copy = "Import a copy into my notes"
+import_copy = "Import a copy into the notes"
 import_copy_help = "The original file will never be changed."
 open_in_place = "Edit the file itself"
-open_in_place_markdown = "{saving}, in the same place. No colors, highlights, sizes or accordions: Markdown has none."
+open_in_place_markdown = "{saving}, in the same place. No colors, highlights or accordions, and no sizes other than headings: Markdown has none."
 open_in_place_text = "{saving}, in the same place. As plain text, with no formatting."
 saved_alone = "Saved automatically"
-saved_by_hand = "Saved when you ask for it"
+saved_by_hand = "Saved on request"
 open_in_place_on_network = "Not possible on the network: import a copy."
 outside_file = "File, {age}"
 drop_here = "Drop the file here"
@@ -195,9 +184,8 @@ to_do = "{count} to do"
 tasks_left = "Show the tasks of this note"
 tasks_of = "Tasks of “{name}”"
 tasks_to_do = "To do"
-all_tasks = "All"
 back_to_note = "Back to the note (Esc)"
-no_task = "Nothing to do in this note."
+no_task = "No tasks to do in this note."
 out_of_accordions = "Outside accordions"
 
 # Raccourcis et réglages
@@ -205,33 +193,31 @@ alt = "Alt"
 ctrl = "Ctrl"
 shift = "Shift"
 held_key = "{key} + the letter shown"
-yes = "Yes"
-no = "No"
 size_limit = "Maximum note size"
-size_limit_help = "Beyond it, a paste is refused. Expect about 4 MB of RAM per MB of text"
-short_block = "Lines shown of a code block"
-short_block_help = "A longer block is cut, with a button to show it all"
+size_limit_help = "Above this size, pasting is refused. Expect about 4 MB of RAM per MB of text"
+short_block = "Lines shown in a code block"
+short_block_help = "A longer block is shortened, with a button to show all of it"
 lines_shown = "{count}"
-all_lines = "All"
 megabytes = "{count} MB"
-no_limit = "No limit"
 saving_block = "Saving"
 writing_block = "Writing"
 keyboard_block = "Keyboard"
 memory_block = "Size and memory"
 storage_block = "Trash and folder"
 saves_notes = "Save notes automatically"
-saves_notes_help = "Otherwise, a “Save” button appears. Ctrl + S always saves at once"
+saves_notes_help = "Otherwise, a “Save” button appears. Ctrl + S always saves immediately"
 saves_files = "Save files automatically"
 saves_files_help = "For .md and .txt files edited in place"
-memory_limit = "Size of the open tabs"
-memory_limit_help = "Beyond it, a banner suggests closing some, and saved notes are read again when needed"
+memory_limit = "Size of the open notes"
+memory_limit_help = "Above this size, a banner suggests closing some notes, and saved ones are read again when needed"
+hidden_notes = "Open notes not displayed"
+hidden_notes_loss = "Nothing is lost: they are read again the next time they are displayed."
 keeps_unsaved = "Keep unsaved notes in memory"
 keeps_unsaved_help = "Even beyond this size. Otherwise, they are read again from their backup copy"
-converts = "Format as you type"
-converts_help = "Such as **bold** or “[]” for a task. Buttons and shortcuts always work"
+converts = "Format while typing"
+converts_help = "For example **bold**, or “[]” for a task. Buttons and shortcuts remain available"
 trash_kept = "Keep deleted notes"
-trash_kept_help = "After that, they are erased for good"
+trash_kept_help = "After that, they are permanently erased"
 days = "{count} days"
 always = "Always"
 notes_folder = "Notes folder"
@@ -247,7 +233,7 @@ move_off = "Off"
 
 # Aide
 help = "Help"
-typing_page = "Format as you type"
+typing_page = "Format while typing"
 gesture_page = "Keyboard and mouse"
 gestures = [
     ["Tab", "Put the line inside the one above"],
@@ -262,28 +248,28 @@ gestures = [
     ["{key} + Shift + the letter", "Open the menu next to the button"],
     ["Arrows, Enter or Escape, in a menu", "Browse, choose or close"],
     ["A letter, in a menu", "Go to the next choice that starts with it"],
-    ["Color or highlight button", "Apply the last choice, or remove it if already there"],
+    ["Color or highlight button", "Apply the last choice, or remove it if already applied"],
     ["Click on a link", "Copy its address"],
     ["Ctrl + Shift + V", "Paste as plain text"],
-    ["Ctrl + S", "Save the note at once"],
+    ["Ctrl + S", "Save the note immediately"],
     [".md or .txt file dropped on the note", "Open it, as with the “Open” button"],
-    ["Click on “to do”", "See only the tasks. Click one to go to it"],
+    ["Click on “to do”", "Show only the tasks. A click on one goes to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
-    ["Double-click on the name of a note", "Rename it, in the list or in its tab"],
-    ["Right-click on a note or a tab", "Rename, duplicate, export, pin or delete"],
-    ["Tab dragged with the mouse", "Change the order of the tabs"],
+    ["Double-click on the name of a note", "Rename it, in the list"],
+    ["Right-click on a note in the list", "Rename, duplicate, export, pin or delete"],
+    ["Note dragged with the mouse in the list", "Change the order of its group. Pinned notes stay at the top"],
 ]
 gesture_notes = [
     "A selection that starts above a folded accordion and reaches the end of its title also takes its hidden content.",
     "Ctrl + Z does not undo folding an accordion. The shortcut keys can be changed in the settings.",
 ]
-typed = "You type"
-obtained = "You get"
+typed = "Input"
+obtained = "Result"
 sample = "text"
 unchanged = "Nothing changes"
 line_start_help = "“#”, “[]”, “-”, “>” and “>>” go at the start of a line, followed by a space."
-mark_help = "A mark must touch the word. A “\\” right before it stops it."
-undo_help = "Ctrl + Z right after brings back what you typed. After pasting, it brings back the raw text."
+mark_help = "A mark must touch the word. A “\\” right before it disables it."
+undo_help = "Ctrl + Z right after restores the typed characters. After pasting, it restores the original text."
 
 # Barre du bas
 saved = "Saved"
@@ -291,14 +277,9 @@ saving = "Saving…"
 waiting = "Not saved"
 no_backup = "Not saved, and no backup copy: check the free space"
 last_saved = "Last saved: {date}"
-date_format = "%Y-%m-%d %H:%M"
-save = "Save"
 save_help = "Save the note (Ctrl + S)"
-do_not_save = "Do not save"
-unsaved_title = "Save the changes?"
 unsaved_text = "“{name}” has unsaved changes."
-heavy_tabs = "The open tabs take {size}, for a limit of {limit}. Close the ones you no longer need."
-close_band = "Hide this message"
+heavy_tabs = "The open notes take {size}, for a limit of {limit}. Close those no longer needed."
 not_saved = "Not saved: {reason}"
 read_only_folder = "the app folder is read-only"
 disk_full = "the disk is full"
@@ -306,17 +287,76 @@ write_failed = "the file could not be written"
 file_changed = "the file changed outside the app"
 one_character = "{count} character"
 characters = "{count} characters"
+one_selected = "{count} of {characters} selected"
+selected = "{count} of {characters} selected"
 
 # Fichier
 changed_outside = "The file of this note changed outside the app. It was not overwritten: choose the version to keep."
-keep_mine = "Keep my version"
-keep_mine_help = "The other version goes to a new note, in session/notes"
-take_file = "Take the file"
-take_file_help = "What you wrote here since then is lost"
-not_a_note = "The note file is unreadable. It was left untouched, in session/notes."
+keep_mine = "Keep the displayed version"
+keep_mine_help = "The other version is placed in a new note, in session/notes"
+take_file = "Use the file"
+take_file_help = "Text entered here since then will be lost"
+not_a_note = "The note file is unreadable. It was left untouched in session/notes."
 newer_note = "This note comes from a newer version of the app. It was left untouched. Update the app to read it."
-unreachable_note = "The note file could not be read. It was left untouched, in session/notes."
+unreachable_note = "The note file could not be read. It was left untouched in session/notes."
 not_text = "This file is not UTF-8 text. It was left untouched."
 unreachable_file = "This file could not be read. It may have been moved, deleted or protected."
 closing = "Notepad: a note is not saved ({reason}). Its last changes will be lost."
 closing_many = "Notepad: {count} notes are not saved. Their last changes will be lost."
+
+# Encryption
+encrypt = "Encrypt"
+stop_encrypting = "Remove encryption"
+encrypt_title = "Encrypt this note?"
+encrypt_text = "The content of “{name}” will be unreadable outside the app and this Windows account. Its name will stay readable."
+encrypt_loss = "The note will be permanently lost, with no way to recover it, if the PC changes, Windows is reinstalled or the account is lost. A password reset by an administrator can have the same effect. Encryption must be removed first."
+encrypt_file = "Encrypt the file"
+encrypt_file_help = "The note opens in the app without verification."
+encrypt_with_pin_help = "The same protection for the file. In addition, Windows asks for the PIN, fingerprint or face before the note is shown in the app. A forgotten PIN can be changed in Windows without any data loss."
+encrypted_note = "Encrypted, {age}"
+encryption_refused = "Windows refused to encrypt the note. Its file has not been changed. Try again, or restart Windows if the problem persists."
+export_is_clear = "This note is encrypted, but the exported file will not be."
+ordinary_copy = "Copied, but without protection: this text may appear in the clipboard history (Win + V)."
+not_encrypted = "Windows refused to encrypt the note"
+undecipherable_note = "Windows cannot decrypt this note: it comes from another PC or account, or its file is damaged. It was left untouched in session/notes."
+encrypt_with_pin = "Encrypt with the Windows PIN"
+encrypt_with_pin_title = "Encrypt this note with the PIN?"
+stop_asking_pin = "Stop asking for the PIN"
+pin_note = "Encrypted with the PIN, {age}"
+lock = "Lock"
+unlock = "Unlock"
+locked_note = "This note is locked. Windows asks for the PIN, fingerprint or face to open it."
+pin_message = "Note “{name}”"
+pin_missing = "No PIN is set up in Windows. Create one in Settings, Accounts, Sign-in options, then try again."
+pin_too_many_tries = "Too many attempts. Wait a moment, then try again."
+pin_unavailable = "Windows could not ask for the PIN. Try again, or check in Settings, Accounts, Sign-in options that it is available on this PC."
+pin_needs_windows_11 = "Available from Windows 11"
+encryption_block = "Encrypted notes"
+pin_delay = "Ask for the PIN again after"
+pin_delay_help = "Even if the note has stayed open. The note is saved, then locked"
+one_hour = "{count} hour"
+hours = "{count} hours"
+one_day = "{count} day"
+
+# Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
+[theme_colors.text_colors]
+red = { name = "Red text", help = "A formatting color" }
+orange = { name = "Orange text", help = "A formatting color" }
+green = { name = "Green text", help = "A formatting color" }
+blue = { name = "Blue text", help = "A formatting color, and links" }
+gray = { name = "Gray text", help = "A formatting color" }
+
+[theme_colors.highlights]
+yellow = { name = "Yellow highlight", help = "Behind text" }
+green = { name = "Green highlight", help = "Behind text" }
+blue = { name = "Blue highlight", help = "Behind text" }
+red = { name = "Red highlight", help = "Behind text" }
+
+[theme_colors.code]
+fill = { name = "Code background", help = "In the text and in a block" }
+edge = { name = "Code frame", help = "In the text and around a block" }
+
+[theme_colors.accordion]
+fill = { name = "Accordion background", help = "Also every other accordion nested inside it" }
+nested_fill = { name = "Nested accordion background", help = "Inside another accordion" }
+edge = { name = "Accordion frame", help = "Around each accordion" }

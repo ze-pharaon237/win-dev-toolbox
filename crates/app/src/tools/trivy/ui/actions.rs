@@ -6,24 +6,26 @@ use std::{path::PathBuf, sync::Arc, thread};
 use eframe::egui::{Context, Ui};
 
 use super::{
-    base_row::BaseEnd,
     questions::{Question, Removal},
+    settings_group::base_row::BaseEnd,
 };
 use crate::{
     system::folder,
     tools::trivy::{
         End, Followed, Refusal, TrivyTool,
         domain::{
-            accepted_file::FileKind,
             bases::{self, Base},
-            job::Job,
+            files::accepted_file::FileKind,
+            scan::{
+                job::Job,
+                series::{Item, Series},
+            },
             scan_list::{Entry, EntryId, Problem},
-            series::{Item, Series},
             settings::MavenAccess,
         },
         texts::Texts,
     },
-    ui::components::brief_message::BriefMessage,
+    ui::components::messages::brief_message::BriefMessage,
 };
 
 pub enum Action {

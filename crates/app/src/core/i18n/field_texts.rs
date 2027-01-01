@@ -20,8 +20,9 @@ pub struct FieldTexts {
     pub replace: String,
     pub locked: String,
     pub unlocked: String,
-    /// `{size}` et `{memory}` sont remplacés par des tailles.
+    /// `{size}` est remplacé par une taille.
     pub large: String,
+    pub large_formatted: String,
     pub bytes: String,
     pub kilobytes: String,
     pub megabytes: String,

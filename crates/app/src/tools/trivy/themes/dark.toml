@@ -1,0 +1,16 @@
+# Les gravités de Trivy : un texte, puis un trait ou un point (RG-551).
+[severity]
+critical = "#ff8080"
+high = "#ffa35c"
+medium = "#e6cf5a"
+low = "#a9b4c8"
+critical_mark = "#f0525f"
+high_mark = "#f08c3a"
+medium_mark = "#d9bf3c"
+low_mark = "#8592ab"
+
+# Le reste de Trivy (RG-608) : la version corrigée, son fond, et ce que la recherche surligne.
+[trivy]
+fixed_version = "#63d391"
+fixed_fill = "#0f4a2a"
+found = "#4d4100"

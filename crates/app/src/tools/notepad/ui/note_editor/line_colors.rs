@@ -5,13 +5,12 @@ use std::ops::Range;
 
 use eframe::egui::{Visuals, text::LayoutJob};
 
-use crate::tools::notepad::{
-    domain::{
-        code_colors::{self, Carried, CodeToken},
-        line::Line,
-        line_kind::LineKind,
+use crate::{
+    core::code_colors::{self, Carried, CodeToken},
+    tools::notepad::{
+        domain::text::{line::Line, line_kind::LineKind},
+        ui::formatted_text,
     },
-    ui::formatted_text,
 };
 
 pub struct LineColors {

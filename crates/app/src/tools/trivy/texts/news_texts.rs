@@ -3,7 +3,7 @@
 use super::{Texts, counted};
 use crate::{
     core::notifications::NewsText,
-    tools::trivy::domain::{bases::Base, series_summary::SeriesSummary},
+    tools::trivy::domain::{bases::Base, scan::series_summary::SeriesSummary},
 };
 
 impl Texts {

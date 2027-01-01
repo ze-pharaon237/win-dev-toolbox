@@ -18,6 +18,16 @@ for call in GetClipboardData SetClipboardData; do
     fi
 done
 
+# fix-0012 : le nom que montre le Gestionnaire des tâches, et la version.
+identity=$(x86_64-w64-mingw32-windres --input-format=coff --output-format=rc "target/$target/release/NgBlays-DevToolBox.exe")
+version=$(sh scripts/read-version.sh Cargo.toml)
+for text in '"FileDescription", "NgBlays - Dev ToolBox"' "\"FileVersion\", \"$version\""; do
+    if ! echo "$identity" | grep -qF "$text"; then
+        echo "Il manque dans la fiche d'identité de l'exe : $text." >&2
+        exit 1
+    fi
+done
+
 mkdir -p dist
 for exe in NgBlays-DevToolBox.exe updater.exe; do
     cp "target/$target/release/$exe" "dist/$exe"

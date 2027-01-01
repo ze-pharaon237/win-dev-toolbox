@@ -5,8 +5,7 @@ use egui_kittest::Harness;
 
 use super::{app_test::open_with_tools, *};
 use crate::{
-    core::updates::updates_test::FakeUpdater,
-    system::folder::{SETTINGS_FILE, folder_test::TestFolder},
+    core::updates::updates_test::FakeUpdater, system::folder::SETTINGS_FILE, test_bench::TestFolder,
 };
 
 fn open(folder: &TestFolder) -> Harness<'static, App> {

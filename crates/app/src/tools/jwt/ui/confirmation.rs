@@ -1,11 +1,11 @@
 //! Les confirmations de l'outil : supprimer une page épinglée (RG-116), désactiver l'historique
 //! (RG-120).
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::Ui;
 
 use crate::{
-    tools::jwt::{JwtTool, domain::page_list::PageId, texts::Texts},
-    ui::components::dialog,
+    tools::jwt::{JwtTool, domain::pages::page_list::PageId, texts::Texts},
+    ui::components::dialogs::dialog,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ impl JwtTool {
             Confirmation::DeletePage(_) => (
                 &texts.delete_pinned_title,
                 &texts.delete_pinned,
-                &texts.delete,
+                &texts.common().delete,
             ),
             Confirmation::DisableHistory => (
                 &texts.disable_history_title,
@@ -31,7 +31,10 @@ impl JwtTool {
                 &texts.disable_and_delete,
             ),
         };
-        let buttons = [(true, action.as_str()), (false, texts.cancel.as_str())];
+        let buttons = [
+            (true, action.as_str()),
+            (false, texts.common().cancel.as_str()),
+        ];
         let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
             ui.label(text);
         });
@@ -40,20 +43,20 @@ impl JwtTool {
         };
         self.confirmation = None;
         if is_confirmed {
-            self.confirm(ui.ctx(), confirmation);
+            self.confirm(confirmation);
         }
     }
 
-    fn confirm(&mut self, ctx: &Context, confirmation: Confirmation) {
+    fn confirm(&mut self, confirmation: Confirmation) {
         match confirmation {
-            Confirmation::DeletePage(id) => self.delete_page(ctx, id),
-            Confirmation::DisableHistory => self.disable_history(ctx),
+            Confirmation::DeletePage(id) => self.delete_page(id),
+            Confirmation::DisableHistory => self.disable_history(),
         }
     }
 
     /// RG-120 : il ne reste que la page affichée, sans épingle ni anciens tokens.
-    pub(super) fn disable_history(&mut self, ctx: &Context) {
-        self.close_page(ctx);
+    pub(super) fn disable_history(&mut self) {
+        self.close_page();
         self.settings.has_history = false;
         self.session.keep_only_current(&mut self.worker);
     }

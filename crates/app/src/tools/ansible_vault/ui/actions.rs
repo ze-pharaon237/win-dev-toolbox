@@ -2,21 +2,17 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::Ui;
 
-use super::{
-    calculation::Interruption, clear_block, clear_yaml, encrypted_block, form_rows,
-    label_passwords, password_row, vault_id_field,
-};
+use super::calculation::Interruption;
 use crate::{
     core::logger::TaskEnd,
     tools::ansible_vault::{
         VaultTool,
         domain::{
             linked::{Known, Secret, State},
-            password,
             settings::View,
-            shape::Form,
+            vault::{password, shape::Form},
         },
     },
     ui::components::text_field::Change,
@@ -24,7 +20,7 @@ use crate::{
 
 pub enum Action {
     Encrypted(Change),
-    /// Le texte clair, le mot de passe, l'étiquette ou le nom : « Chiffré » suit.
+    /// Le texte clair, le mot de passe ou le nom : « Chiffré » suit.
     Followed(Change),
     /// RG-191
     Form(Form),
@@ -81,7 +77,7 @@ impl VaultTool {
             Action::Select(index) => {
                 self.selected = Some(index);
                 // Un autre texte : `Ctrl` + `Z` ne doit pas ramener celui de l'ancienne valeur.
-                self.clear.erase(ui.ctx(), clear_block::id());
+                self.clear.erase();
                 self.show_selected_value();
             }
             Action::View(view) => {
@@ -91,7 +87,7 @@ impl VaultTool {
             Action::MoveToEncrypted => {
                 self.encrypted.set(self.clear.text().to_owned());
                 self.encrypted.set_lock(None);
-                self.clear.erase(ui.ctx(), clear_block::id());
+                self.clear.erase();
                 self.must_read = true;
                 self.submit(ui);
             }
@@ -103,14 +99,14 @@ impl VaultTool {
                     // RG-205 : les valeurs affichées seraient celles d'un autre texte.
                     self.list = None;
                     self.selected = None;
-                    self.clear.erase(ui.ctx(), clear_block::id());
+                    self.clear.erase();
                     self.write_clear_yaml();
                 }
                 self.interrupt(Interruption::Cancelled);
             }
             Action::Retry => self.submit(ui),
             Action::Erase => {
-                self.erase(ui.ctx());
+                self.erase();
                 // RG-233. Un échec est repris à la fermeture.
                 let _ = self.kept.remove();
             }
@@ -188,23 +184,23 @@ impl VaultTool {
     }
 
     /// RG-200 : tout, mot de passe et historique d'annulation compris.
-    pub(super) fn erase(&mut self, ctx: &Context) {
+    pub(super) fn erase(&mut self) {
         self.worker.cancel();
         // RG-212 : au cas où sa suppression aurait échoué au retour.
         self.cache.remove();
         for row in &mut self.label_passwords {
-            row.field.erase(ctx, label_passwords::id(&row.name));
+            row.field.erase();
         }
-        for (field, id) in [
-            (&mut self.encrypted, encrypted_block::id()),
-            (&mut self.password, password_row::id()),
-            (&mut self.clear, clear_block::id()),
-            (&mut self.label, vault_id_field::id()),
-            (&mut self.name, form_rows::name_id()),
-            (&mut self.clear_yaml, clear_yaml::id()),
+        for field in [
+            &mut self.encrypted,
+            &mut self.password,
+            &mut self.clear,
+            &mut self.name,
+            &mut self.clear_yaml,
         ] {
-            field.erase(ctx, id);
+            field.erase();
         }
+        self.label.clear();
         self.is_password_shown = false;
         self.form = Form::default();
         self.is_crlf = false;

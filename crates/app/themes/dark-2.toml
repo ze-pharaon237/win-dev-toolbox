@@ -1,0 +1,29 @@
+# Thème « Sombre 2 » : plus proche du noir (RG-594). Une couleur par rôle (RG-39), contraste vérifié par les
+# tests (RG-40).
+schema = 1
+name = "Dark 2"
+base = "dark"
+
+[colors]
+background = "#0d0c0c"
+surface = "#161617"
+surface_hover = "#3b3b3b"
+text = "#e6e6e6"
+text_muted = "#a6a6a6"
+border = "#323437"
+accent = "#4462c7"
+text_on_accent = "#ffffff"
+success = "#5fcf8a"
+warning = "#e8b454"
+error = "#ff8080"
+info = "#6fb3ff"
+
+# La coloration du code (RG-343), utilisée par plusieurs outils (RG-627).
+[syntax]
+keyword = "#c4a5ff"
+text = "#63d391"
+number = "#eeb458"
+comment = "#adb3be"
+key = "#82bcff"
+function = "#f2a7d0"
+kind = "#6fd3dc"

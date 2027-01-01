@@ -14,7 +14,8 @@ use update_protocol::Version;
 use super::*;
 use crate::{
     core::updates::{State, updates_test::FakeUpdater},
-    system::folder::{CACHE, SETTINGS_FILE, folder_test::TestFolder},
+    system::folder::{CACHE, SETTINGS_FILE},
+    test_bench::TestFolder,
 };
 
 /// Faux outil : un champ de texte, et des textes différents dans chaque langue.
@@ -100,6 +101,7 @@ pub fn open_with_tools(
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
     let tools = tools(&logger);
+    let themes = Themes::load(&folder);
     let setup = Setup {
         folder,
         store,
@@ -110,16 +112,18 @@ pub fn open_with_tools(
         update_program,
         update_failed: false,
     };
-    let values = setup.store.values.clone();
     // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
     let ctx = egui::Context::default();
     let app = App::new(&ctx, tools, setup);
+    let values = app.store.values.clone();
     let mut harness = Harness::builder()
         .with_size(vec2(width, 600.0))
         // Images assez rapprochées pour un double-clic.
         .with_step_dt(0.05)
+        // La réponse d'un thread redessine la fenêtre à n'importe quel moment : 4 images ne suffisent pas.
+        .with_max_steps(20)
         .with_theme(ctx.theme())
-        .with_context_setup(move |ctx| install_look(ctx, &values))
+        .with_context_setup(move |ctx| install_look(ctx, &values, &themes))
         .build_ui_state(
             |ui, app: &mut App| {
                 app.follow_window(ui.ctx());
@@ -171,7 +175,7 @@ pub fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
 fn new_app_opens_on_home() {
     let harness = harness(1);
     assert_eq!(harness.state().view, View::Home);
-    harness.get_by_label("Choisis un outil");
+    harness.get_by_label("Choisir un outil");
     assert!(!is_selected(&harness, "Exemple"));
 }
 
@@ -587,7 +591,7 @@ fn the_log_can_be_configured_and_disabled() {
     let test = TestFolder::new();
     let mut harness = open(test.app_folder(), 0, 900.0);
     open_section(&mut harness, "Journal");
-    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Infos"));
+    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Informations"));
     assert!(!test.names().contains(&LOGS.to_owned()));
     click(&mut harness, "Débogage");
     let before = log(&test);

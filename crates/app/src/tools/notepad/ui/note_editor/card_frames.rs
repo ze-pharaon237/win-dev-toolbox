@@ -12,7 +12,10 @@ use super::{
     scroll::Shown,
 };
 use crate::{
-    tools::notepad::domain::{line_kind::LineKind, note_text::NoteText, outline},
+    tools::notepad::{
+        domain::text::{line_kind::LineKind, note_text::NoteText, outline},
+        themes,
+    },
     ui::theme,
 };
 
@@ -41,13 +44,13 @@ pub fn paint(
 ) {
     for card in cards(frame, layout, text, shown) {
         let (fill, edge) = if card.is_code {
-            let code = theme::code(visuals);
-            (code.fill, code.edge)
+            (themes::CODE_FILL, themes::CODE_EDGE)
         } else {
             // Le même fond au même niveau. Un accordéon dans un autre s'en distingue.
-            let fills = [visuals.panel_fill, visuals.window_fill];
-            (fills[card.depth % 2], visuals.window_stroke.color)
+            let fills = [themes::ACCORDION_FILL, themes::ACCORDION_NESTED_FILL];
+            (fills[card.depth % 2], themes::ACCORDION_EDGE)
         };
+        let [fill, edge] = [fill, edge].map(|role| theme::tool_color(visuals, role));
         let edge = Stroke::new(1.0, edge);
         painter.rect(card.rect, RADIUS, fill, edge, StrokeKind::Inside);
     }
@@ -72,7 +75,7 @@ pub fn left_of(layout: &LineLayout, text: &NoteText, line: usize) -> f32 {
         LineKind::Task { .. } => TASK_MARGIN,
         LineKind::Bullet => BULLET_MARGIN,
         LineKind::Quote => QUOTE_MARGIN,
-        LineKind::Code(_) => CODE_MARGIN,
+        LineKind::Code(_) => CODE_MARGIN + layout.room(line).numbers,
     };
     layout.room(line).left - margin
 }

@@ -1,7 +1,8 @@
 name: CI
 
+# Pas sur un push : il ferait le même contrôle en double. La PR teste le résultat de la fusion, et
+# release.yml contrôle de nouveau main avant de publier.
 on:
-  push:
   pull_request:
 
 permissions:

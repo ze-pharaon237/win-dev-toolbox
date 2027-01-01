@@ -63,16 +63,34 @@ getrandom = "=0.4.4"
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.
 # RG-237 : « Cryptography », chiffrer un secret avec le compte Windows.
 # RG-257 : « JobObjects », arrêter Trivy avec l'appli. RG-291 : « FileSystem », la place libre du disque.
+# RG-526 : « SystemServices » et « SystemInformation », la version de Windows. « KeyboardAndMouse », la
+# fenêtre active.
+# evol-0008 : « Memory », lire une police de Windows sans la copier en mémoire. RG-635 : avec « SystemServices »,
+# rendre à Windows la mémoire libérée.
 # Déjà utilisée par egui, même version.
 windows-sys = { version = "=0.61.2", features = [
+    "Wdk_System_SystemServices",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_JobObjects",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# RG-526, ADR 0053 : demander le PIN de Windows, ce que « windows-sys » ne propose pas. De Microsoft, sans
+# réseau. Son « windows-core » est déjà utilisé par chrono, même version.
+windows = { version = "=0.62.2", default-features = false, features = [
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+    "Win32_System_WinRT",
+] }
+# La réponse de Windows arrive plus tard : le type qui permet de l'attendre. Déjà utilisée par « windows ».
+windows-future = { version = "=0.3.2", default-features = false }
 # RG-198 : copie hors de l'historique du presse-papiers. Déjà utilisée par egui, même version.
 arboard = { version = "=3.7.0", default-features = false }
 # RG-240 : la fenêtre de Windows pour choisir un fichier. Sans réseau : sous Windows, elle n'ajoute que

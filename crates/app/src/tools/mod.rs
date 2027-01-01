@@ -1,4 +1,4 @@
-//! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all`.
+//! La liste des outils. RG-18 : un outil tient dans son dossier, ici, et n'est cité que dans `all` et `COLORS`.
 //! RG-19 : sa logique va dans son dossier `domain/`, sans egui, et son affichage dans `ui/`. RG-20 : il n'utilise aucun autre outil.
 
 use std::sync::Arc;
@@ -6,7 +6,14 @@ use std::sync::Arc;
 use eframe::egui;
 
 use crate::{
-    core::{i18n::Language, logger::Logger, notifications::News},
+    core::{
+        i18n::{ColorTexts, Language},
+        kept_data::KeptData,
+        logger::Logger,
+        notifications::News,
+        themes::ToolColors,
+        tool_settings::InvalidSettings,
+    },
     system::folder::AppFolder,
 };
 
@@ -23,6 +30,10 @@ pub trait Tool {
     /// Une phrase courte, affichée sur l'accueil.
     fn description(&self, language: Language) -> &str;
     fn ui(&mut self, ui: &mut egui::Ui, language: Language);
+    /// Autour de l'outil, en points.
+    fn page_margin(&self) -> i8 {
+        crate::ui::style::PAGE_MARGIN
+    }
     /// Appelé avant chaque image de l'outil affiché, et aussi quand la fenêtre est réduite.
     fn tick(&mut self, _ctx: &egui::Context) {}
     /// Appelé quand une autre page remplace l'outil à l'écran.
@@ -37,6 +48,14 @@ pub trait Tool {
     fn is_working(&self) -> bool {
         false
     }
+
+    /// RG-625 : ce que l'outil garde en mémoire et peut perdre sans risque. Appelé à chaque image du panneau
+    /// « Mémoire », et seulement s'il est ouvert (RG-624).
+    fn kept_data(&self, _language: Language) -> Vec<KeptData> {
+        Vec::new()
+    }
+    /// RG-622, RG-623 : vide la donnée de ce nom, sans toucher à aucun texte.
+    fn forget(&mut self, _key: &'static str) {}
 
     /// ADR 0014 : le nom de sa section dans `settings.toml`. `None` : l'outil n'a pas de réglage.
     fn settings_name(&self) -> Option<&'static str> {
@@ -53,6 +72,10 @@ pub trait Tool {
     }
     /// Les lignes de son groupe, dans la page Réglages.
     fn show_settings(&mut self, _ui: &mut egui::Ui, _language: Language) {}
+    /// RG-603 : les couleurs du thème qui n'appartiennent qu'à lui, réglées sous son groupe.
+    fn theme_colors(&self, _language: Language) -> Option<&'static ColorTexts> {
+        None
+    }
     /// Sa section, si elle a changé depuis le dernier appel.
     fn changed_settings(&mut self) -> Option<toml::Value> {
         None
@@ -71,10 +94,6 @@ pub trait Tool {
     }
 }
 
-/// Une section de `settings.toml` que l'outil ne sait pas lire (RG-37).
-#[derive(Debug, PartialEq, Eq)]
-pub struct InvalidSettings;
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Closing {
     /// RG-102 : du contenu à garder ou non.
@@ -92,6 +111,14 @@ pub struct Answer {
     /// RG-103 : « Ne plus demander ».
     pub is_remembered: bool,
 }
+
+/// RG-627 : les couleurs de chaque outil, dans l'ordre des onglets.
+pub const COLORS: [ToolColors; 4] = [
+    jwt::themes::COLORS,
+    ansible_vault::themes::COLORS,
+    trivy::themes::COLORS,
+    notepad::themes::COLORS,
+];
 
 /// Les outils, dans l'ordre des onglets.
 pub fn all(logger: &Arc<Logger>, folder: &AppFolder) -> Vec<Box<dyn Tool>> {

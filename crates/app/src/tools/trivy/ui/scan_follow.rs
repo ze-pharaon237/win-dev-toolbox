@@ -2,12 +2,15 @@
 
 use std::time::Duration;
 
-use super::base_row::BaseEnd;
+use super::settings_group::base_row::BaseEnd;
 use crate::{
     core::{notifications::News, worker::Outcome},
     tools::trivy::{
         End, TrivyTool,
-        domain::{job::JobEnd, scan::Failure, scan_list::Problem},
+        domain::{
+            scan::{Failure, job::JobEnd},
+            scan_list::Problem,
+        },
     },
 };
 

@@ -6,36 +6,41 @@ use std::{path::Path, sync::Arc, time::Duration};
 
 use eframe::egui::{Context, Ui};
 
-use self::{
-    domain::{
-        kept_page::KeptPage,
-        linked::{self, Known, Report, Request, Secret, State},
-        page_cache::PageCache,
-        progress::Progress,
-        settings::VaultSettings,
-        shape::Form,
-        value_list::List,
-    },
-    texts::Texts,
-    ui::{away::Away, calculation::Interruption, label_passwords::LabelPassword, page},
-};
 use super::{Answer, Closing, InvalidSettings, Tool};
 use crate::{
-    core::{i18n::Language, logger::Logger, worker::Worker},
+    core::{
+        i18n::{ColorTexts, Language},
+        kept_data::{self, KeptData},
+        logger::Logger,
+        tool_settings::ToolSettings,
+        worker::Worker,
+    },
     system::clipboard,
     ui::components::{splitter::Splitter, text_field::TextField},
+};
+use {
+    domain::{
+        keeping::{kept_page::KeptPage, page_cache::PageCache},
+        linked::{self, Known, Report, Request, Secret, State},
+        settings::VaultSettings,
+        vault::{progress::Progress, shape::Form},
+        yaml::value_list::List,
+    },
+    texts::Texts,
+    ui::{away::Away, calculation::Interruption, page, status_bar::label_passwords::LabelPassword},
 };
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 #[cfg(test)]
-#[path = "ansible_vault_test.rs"]
+#[path = "tests/ansible_vault_test.rs"]
 mod ansible_vault_test;
 /// Pour le parcours de toute l'appli.
 #[cfg(test)]
-pub use domain::value_list::value_list_test::value as value_for_tests;
+pub use domain::yaml::value_list::value_list_test::value as value_for_tests;
 
 /// Son nom dans le journal et dans `settings.toml`.
 const NAME: &str = "ansible_vault";
@@ -59,8 +64,10 @@ pub struct VaultTool {
     clear: TextField,
     /// RG-195 : masqué tant que je ne demande pas à le voir.
     is_password_shown: bool,
-    /// RG-193
-    label: TextField,
+    /// RG-549 : l'étiquette lue dans le vault. Elle se change dans « Chiffré ».
+    label: String,
+    /// RG-550 : la version de « Chiffré » déjà relue, et si Ansible ignore une de ses étiquettes.
+    ignored_label: (u64, bool),
     /// RG-192
     name: TextField,
     form: Form,
@@ -104,9 +111,7 @@ pub struct VaultTool {
     columns: Splitter,
     /// RG-226 : entre la liste et la valeur ouverte.
     value_rows: Splitter,
-    settings: VaultSettings,
-    /// Les réglages tels que l'appli les connaît.
-    known_settings: VaultSettings,
+    settings: ToolSettings<VaultSettings>,
 }
 
 impl VaultTool {
@@ -122,7 +127,7 @@ impl VaultTool {
         worker: Calculator,
         copy_private: PrivateCopy,
     ) -> Self {
-        let settings = VaultSettings::default();
+        let settings = ToolSettings::<VaultSettings>::default();
         Self {
             worker,
             logger,
@@ -131,7 +136,8 @@ impl VaultTool {
             password: TextField::default(),
             clear: TextField::default(),
             is_password_shown: false,
-            label: TextField::default(),
+            label: String::new(),
+            ignored_label: (0, false),
             name: TextField::default(),
             form: Form::default(),
             is_crlf: false,
@@ -156,9 +162,32 @@ impl VaultTool {
             was_shown: false,
             columns: page::columns(&settings.sizes),
             value_rows: page::value_rows(&settings.sizes),
-            known_settings: settings.clone(),
             settings,
         }
+    }
+
+    fn fields(&self) -> impl Iterator<Item = &TextField> {
+        let fields = [
+            &self.encrypted,
+            &self.password,
+            &self.clear,
+            &self.name,
+            &self.clear_yaml,
+        ];
+        let passwords = self.label_passwords.iter().map(|row| &row.field);
+        fields.into_iter().chain(passwords)
+    }
+
+    fn fields_mut(&mut self) -> impl Iterator<Item = &mut TextField> {
+        let fields = [
+            &mut self.encrypted,
+            &mut self.password,
+            &mut self.clear,
+            &mut self.name,
+            &mut self.clear_yaml,
+        ];
+        let passwords = self.label_passwords.iter_mut().map(|row| &mut row.field);
+        fields.into_iter().chain(passwords)
     }
 
     /// RG-198, RG-218
@@ -200,11 +229,22 @@ impl Tool for VaultTool {
 
     /// RG-147, RG-197, RG-210 : le calcul est abandonné, et le contenu reste, en mémoire ou dans le
     /// cache.
-    fn hidden(&mut self, ctx: &Context) {
+    fn hidden(&mut self, _ctx: &Context) {
         if self.is_waiting() {
             self.abandon();
         }
-        self.go_away(ctx);
+        self.go_away();
+    }
+
+    fn kept_data(&self, language: Language) -> Vec<KeptData> {
+        let bytes = self.fields().map(TextField::undo_memory);
+        vec![kept_data::undo_history(language, bytes.sum())]
+    }
+
+    fn forget(&mut self, key: &'static str) {
+        if key == kept_data::UNDO_HISTORY {
+            self.fields_mut().for_each(TextField::forget_undo);
+        }
     }
 
     fn settings_name(&self) -> Option<&'static str> {
@@ -212,11 +252,9 @@ impl Tool for VaultTool {
     }
 
     fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
-        let settings: VaultSettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
-        self.known_settings = settings.clone();
-        self.columns = page::columns(&settings.sizes);
-        self.value_rows = page::value_rows(&settings.sizes);
-        self.settings = settings;
+        self.settings.load(values)?;
+        self.columns = page::columns(&self.settings.sizes);
+        self.value_rows = page::value_rows(&self.settings.sizes);
         Ok(())
     }
 
@@ -224,12 +262,12 @@ impl Tool for VaultTool {
         self.show_settings_group(ui, Texts::of(language));
     }
 
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
+    }
+
     fn changed_settings(&mut self) -> Option<toml::Value> {
-        if self.settings == self.known_settings {
-            return None;
-        }
-        self.known_settings = self.settings.clone();
-        toml::Value::try_from(&self.settings).ok()
+        self.settings.changed()
     }
 
     /// RG-102, RG-199, RG-230, RG-232

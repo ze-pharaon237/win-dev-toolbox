@@ -49,7 +49,7 @@ struct Bench {
     harness: Harness<'static, App>,
 }
 
-const MESSAGE: &str = "Voir le résultat";
+const MESSAGE: &str = "Afficher le résultat";
 
 impl Bench {
     /// Deux outils, « Alpha » et « Beta », et l'accueil affiché.
@@ -122,7 +122,7 @@ fn a_result_elsewhere_is_announced_and_opens_its_tool() {
     assert!(!bench.finish(1, news()));
     assert!(bench.has("Beta : terminé") && bench.has("3 fichiers"));
     assert!(bench.has("Notifications : 1 non lue"));
-    assert!(bench.has("Beta, résultat à voir"));
+    assert!(bench.has("Beta, résultat disponible"));
     assert!(!bench.has("Alpha, résultat"));
 
     let message = bench.harness.get_by_label_contains(MESSAGE);
@@ -130,7 +130,7 @@ fn a_result_elsewhere_is_announced_and_opens_its_tool() {
     bench.harness.run_steps(4);
     assert_eq!(bench.harness.state().view, View::Tool(1));
     assert!(bench.has("page de Beta"));
-    assert!(!bench.has(MESSAGE) && !bench.has("non lue") && !bench.has("résultat à voir"));
+    assert!(!bench.has(MESSAGE) && !bench.has("non lue") && !bench.has("résultat disponible"));
     // Lue, elle reste dans la cloche.
     assert_eq!((bench.count(), bench.unread()), (1, 0));
 }
@@ -143,7 +143,7 @@ fn a_result_on_the_shown_tool_is_not_announced() {
     assert!(!bench.finish(1, news()));
     assert!(!bench.has(MESSAGE));
     assert_eq!(bench.count(), 0);
-    assert!(!bench.has("résultat à voir"));
+    assert!(!bench.has("résultat disponible"));
 }
 
 // RG-31, RG-34, RG-279 : l'outil est affiché, mais la fenêtre est derrière une autre ou réduite.
@@ -153,14 +153,14 @@ fn a_result_behind_another_window_is_read_when_it_comes_back() {
     click_tab(&mut bench.harness, "Beta");
     bench.set_in_front(false);
     assert!(bench.finish(1, news()));
-    assert!(bench.has(MESSAGE) && bench.has("résultat à voir"));
+    assert!(bench.has(MESSAGE) && bench.has("résultat disponible"));
     assert_eq!(bench.unread(), 1);
     // RG-320 : il attend mon retour, sans limite de temps.
     bench.harness.run_steps(400);
     assert!(bench.has(MESSAGE));
     bench.set_in_front(true);
     assert_eq!((bench.count(), bench.unread()), (1, 0));
-    assert!(!bench.has(MESSAGE) && !bench.has("résultat à voir"));
+    assert!(!bench.has(MESSAGE) && !bench.has("résultat disponible"));
 
     let viewports = &mut bench.harness.input_mut().viewports;
     viewports.entry(ViewportId::ROOT).or_default().minimized = Some(true);
@@ -199,7 +199,7 @@ fn the_bell_keeps_the_notifications() {
     bench.harness.run_steps(4);
     assert_eq!(bench.harness.state().view, View::Tool(1));
     assert_eq!(bench.unread(), 1);
-    assert!(bench.has("Alpha, résultat à voir"));
+    assert!(bench.has("Alpha, résultat disponible"));
 }
 
 // RG-67 : sans notification, le repère et le clignotement restent.
@@ -210,7 +210,7 @@ fn a_silent_tool_only_marks_its_tab_and_flashes() {
     let mut silent = news();
     silent.is_silent = true;
     assert!(bench.finish(1, silent));
-    assert!(bench.has("Beta, résultat à voir"));
+    assert!(bench.has("Beta, résultat disponible"));
     assert!(!bench.has(MESSAGE));
     assert_eq!(bench.count(), 0);
 }

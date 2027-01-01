@@ -6,7 +6,7 @@ use super::{EditorOptions, NoteEditor, NoteRequest};
 use crate::tools::notepad::domain::{
     copied_text::CopiedText,
     editing::{self, Editing, Reach},
-    note_text::Place,
+    text::note_text::Place,
 };
 
 /// Le presse-papiers répond à l'image suivante. Passé ce délai, il était vide.

@@ -2,8 +2,8 @@
 //! case d'une tâche, l'en-tête d'un bloc de code (RG-337, RG-339, RG-344, RG-384, RG-392).
 
 use eframe::egui::{
-    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, Stroke,
-    StrokeKind, TextStyle, Ui, WidgetInfo, accesskit::Role, pos2, vec2,
+    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, TextStyle, Ui,
+    WidgetInfo, accesskit::Role, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -16,23 +16,23 @@ use super::{
     },
     scroll::Shown,
 };
-use crate::tools::notepad::{
-    domain::{
-        code_colors::CodeLanguage,
-        code_indent::CodeIndent,
-        editing::{Direction, Editing},
-        line_kind::LineKind,
-        outline, visible_lines,
+use crate::{
+    core::code_colors::CodeLanguage,
+    tools::notepad::{
+        domain::{
+            editing::{Direction, Editing},
+            text::{code_indent::CodeIndent, line_kind::LineKind, outline, visible_lines},
+        },
+        texts::Texts,
+        ui::formatting_bar::language_menu,
     },
-    texts::Texts,
-    ui::language_menu,
+    ui::components::buttons::checkbox::Checkbox,
 };
 
 /// RG-392 : la flèche prend 30 pixels sur les 36 de la marge.
 const ARROW_WIDTH: f32 = 30.0;
 /// RG-392 : la hauteur d'un titre ou d'une tâche d'une seule rangée.
 const ROW: f32 = 28.0;
-const BOX: f32 = 16.0;
 const ICON: f32 = 16.0;
 const RADIUS: f32 = 4.0;
 const QUOTE_BAR: f32 = 3.0;
@@ -266,8 +266,8 @@ impl LineButtons {
         let is_json = editing.language(line) == Some(CodeLanguage::Json);
         let format = (LineAction::FormatJson(line), &texts.format_json);
         for (action, name) in [
-            (LineAction::Enlarge(line), &texts.enlarge),
-            (LineAction::CopyCode(line), &texts.copy_code),
+            (LineAction::Enlarge(line), &texts.common().enlarge),
+            (LineAction::CopyCode(line), &texts.fields().copy),
         ]
         .into_iter()
         .chain(is_json.then_some(format))
@@ -407,18 +407,12 @@ impl LineButtons {
                     painter.text(top.center(), Align2::CENTER_CENTER, icon, font, color);
                 }
                 Look::Checkbox(is_done) => {
-                    let place = Rect::from_center_size(rect.center(), vec2(BOX, BOX));
-                    if *is_done {
-                        let selection = visuals.selection;
-                        painter.rect_filled(place, RADIUS, selection.bg_fill);
-                        let font = FontId::proportional(BOX - 3.0);
-                        let color = selection.stroke.color;
-                        let center = place.center();
-                        painter.text(center, Align2::CENTER_CENTER, icons::CHECK, font, color);
-                    } else {
-                        let edge = Stroke::new(1.5, color);
-                        painter.rect_stroke(place, RADIUS, edge, StrokeKind::Inside);
-                    }
+                    let checkbox = Checkbox {
+                        is_checked: *is_done,
+                        is_hovered: button.is_hovered,
+                        is_enabled: button.is_enabled,
+                    };
+                    checkbox.paint(painter, visuals, rect);
                 }
                 Look::Text(text) => {
                     let font = TextStyle::Small.resolve(ui.style());
@@ -495,12 +489,21 @@ pub fn paint_marks(
     let weak = visuals.weak_text_color();
     let small = TextStyle::Small.resolve(ui.style());
     // RG-438 : une barre à gauche, sans coupure entre deux lignes d'une même citation.
+    let is_quote = |line: usize| lines.get(line).map(|line| line.kind()) == Some(&LineKind::Quote);
     for piece in shown {
-        if *lines[piece.piece.line].kind() == LineKind::Quote {
+        let line = piece.piece.line;
+        if is_quote(line) {
             let origin = frame.text.min;
             let left = origin.x + piece.text.x - super::line_room::QUOTE_MARGIN;
+            // fix-0004 : sous la dernière ligne, la place d'un cadre qui se ferme n'est pas à la citation.
+            let continues = is_quote(line + 1) && editor.layout.room(line).below == 0.0;
+            let bottom = if continues {
+                piece.bottom
+            } else {
+                piece.bottom.min(piece.text.y + piece.galley.size().y)
+            };
             let min = pos2(left, origin.y + piece.top);
-            let max = pos2(left + QUOTE_BAR, origin.y + piece.bottom);
+            let max = pos2(left + QUOTE_BAR, origin.y + bottom);
             painter.rect_filled(
                 Rect::from_min_max(min, max),
                 0.0,

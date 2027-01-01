@@ -19,7 +19,8 @@ use crate::{
         State,
         updates_test::{DIGEST, FakeUpdater, version},
     },
-    system::folder::{SETTINGS_FILE, folder_test::TestFolder},
+    system::folder::SETTINGS_FILE,
+    test_bench::TestFolder,
 };
 
 const NETWORK: Reply = Reply::Failed(Failure::Network);
@@ -119,7 +120,7 @@ fn no_automatic_search_in_a_read_only_folder() {
 
     // RG-41 : chercher à la main reste possible, installer non.
     open_section(&mut harness, "Mises à jour");
-    click(&mut harness, "Chercher maintenant");
+    click(&mut harness, "Rechercher maintenant");
     wait_for_reply(&mut harness);
     assert!(is_disabled(&harness, "Installer"));
 }
@@ -135,11 +136,11 @@ fn a_failed_search_is_announced() {
 
     // À la main, le message du bandeau laisse la place au résultat dans les réglages.
     open_section(&mut harness, "Mises à jour");
-    click(&mut harness, "Chercher maintenant");
+    click(&mut harness, "Rechercher maintenant");
     wait_for_reply(&mut harness);
     assert!(harness.state().notices.is_empty());
     harness.get_by_label_contains("GitHub est injoignable");
-    click(&mut harness, "Chercher maintenant");
+    click(&mut harness, "Rechercher maintenant");
     wait_for_reply(&mut harness);
     harness.get_by_label("Aucune version plus récente");
 }
@@ -152,7 +153,7 @@ fn installing_takes_a_second_click_then_closes_the_app() {
     let program = FakeUpdater::answering([available(), ready]);
     let mut harness = open_with(test.app_folder(), 0, 900.0, Arc::clone(&program));
     open_section(&mut harness, "Mises à jour");
-    click(&mut harness, "Chercher maintenant");
+    click(&mut harness, "Rechercher maintenant");
     wait_for_reply(&mut harness);
     harness.get_by_label("La version 9.9.9 est disponible");
     assert!(harness.state().notices.is_empty());
@@ -174,11 +175,11 @@ fn a_refused_file_is_not_installed() {
     let program = FakeUpdater::answering([available(), refused]);
     let mut harness = open_with(test.app_folder(), 0, 900.0, Arc::clone(&program));
     open_section(&mut harness, "Mises à jour");
-    click(&mut harness, "Chercher maintenant");
+    click(&mut harness, "Rechercher maintenant");
     wait_for_reply(&mut harness);
     harness.get_by_label("Installer").click();
     assert_eq!(wait_for_reply(&mut harness), []);
-    harness.get_by_label_contains("Rien n'est installé");
+    harness.get_by_label_contains("Rien n'a été installé");
     assert_eq!(program.calls(), [CHECK, DOWNLOAD]);
 }
 

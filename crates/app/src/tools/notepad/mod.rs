@@ -1,11 +1,12 @@
 //! L'outil Bloc-notes (docs/cadrage/05-bloc-notes.md) : écrire vite, mettre en forme et retrouver.
 //! Livraisons 1 à 4 (ADR 0037, ADR 0038, ADR 0040 à ADR 0045), puis l'enregistrement au choix
-//! et le dépôt d'un fichier (ADR 0046, ADR 0047). Le code source d'une note : ADR 0048.
+//! et le dépôt d'un fichier (ADR 0046, ADR 0047). Le code source d'une note : ADR 0048. Les notes
+//! chiffrées : evol-0006 et ADR 0053.
 //! La logique est dans `domain/`, sans egui (RG-19), et l'affichage dans `ui/`.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::{Path, PathBuf},
+    path::Path,
     sync::{
         Arc,
         mpsc::{self, Receiver, Sender},
@@ -16,52 +17,58 @@ use std::{
 use chrono::{Local, NaiveDate};
 use eframe::egui::{Context, Ui};
 
-use self::{
+use super::{Answer, Closing, InvalidSettings, Tool};
+use crate::{
+    core::{
+        i18n::{ColorTexts, Language},
+        kept_data::KeptData,
+        logger::Logger,
+        notifications::News,
+        tool_settings::ToolSettings,
+        worker::Worker,
+    },
+    ui::components::{messages::brief_message::BriefMessage, private_copy},
+};
+use {
     domain::{
         copied_text::CopiedText,
         editing::Editing,
-        keeping::{Failure, Keeping},
-        note_files::{NoteFiles, ReadProblem},
-        note_index::{Index, NoteId},
-        note_list::NoteList,
-        outside_file::FileFormat,
-        search::{self, Found},
+        notes::{
+            keeping::{Failure, Keeping},
+            note_files::{NoteFiles, ReadProblem},
+            note_index::{Index, NoteId},
+            note_list::NoteList,
+            outside_file::FileFormat,
+        },
         settings::NotepadSettings,
-        task_list,
+        text::task_list,
     },
     texts::Texts,
     ui::{
-        confirmation::Confirmation,
-        dropped_file::DropRefusal,
-        enlarged_block::EnlargedBlock,
-        export_dialog::{Export, Exported, NewFile},
+        encryption::Encryption,
+        files::{
+            export_dialog::Exports,
+            loading::{DiskEnd, Resting},
+            open_dialog::Opens,
+            unsaved_question::UnsavedQuestion,
+        },
         link_bubble::LinkBubble,
-        loading::{DiskEnd, Resting},
         note_editor::NoteEditor,
-        notes_panel,
-        open_dialog::{self, FileToOpen},
-        removing::Removing,
-        renaming::Renaming,
-        search_bar::{NoteSearch, SearchBar},
-        search_everywhere::{Everywhere, EverywhereSearch},
+        notes::{confirmation::Confirmation, notes_panel::PanelState, removing::Removing},
+        search::{search_bar::SearchBar, search_everywhere::Searches},
+        selected_count::SelectedCount,
         shortcut_keys::ShortcutKeys,
-        source_view::SourceView,
-        task_view::TaskView,
-        unsaved_question::UnsavedQuestion,
+        views::{enlarged_block::EnlargedBlock, source_view::SourceView, task_view::TaskView},
     },
-};
-use super::{Answer, Closing, InvalidSettings, Tool};
-use crate::{
-    core::{i18n::Language, logger::Logger, notifications::News, worker::Worker},
-    ui::components::{brief_message::BriefMessage, splitter::Splitter},
 };
 
 mod domain;
 mod texts;
+pub mod themes;
 mod ui;
 
 #[cfg(test)]
-#[path = "notepad_test.rs"]
+#[path = "tests/notepad_test.rs"]
 mod notepad_test;
 
 /// Son nom dans le journal et dans `settings.toml`.
@@ -71,12 +78,6 @@ const SLOW: Duration = Duration::from_secs(1);
 
 /// Ce que le thread a terminé, et en combien de temps.
 type TimedEnd = (DiskEnd, Duration);
-
-/// Ouvre la fenêtre de choix, et attend.
-type Pick = dyn Fn(&NewFile) -> Option<PathBuf> + Send + Sync;
-
-/// Comme `Pick`, pour un fichier à ouvrir.
-type PickOpened = dyn Fn(&str) -> Option<PathBuf> + Send + Sync;
 
 /// Ce qui occupe la place de la note.
 enum View {
@@ -121,6 +122,8 @@ struct OpenNote {
     /// RG-466 : celui que je viens de quitter, avec son historique.
     last_source: Option<Box<SourceView>>,
     tasks_left: TasksLeft,
+    /// RG-586
+    selected: SelectedCount,
     /// RG-426 : ouverte sous les boutons.
     search: Option<SearchBar>,
     /// RG-369 : la version de la note au moment du refus. Le message s'efface à la modification suivante.
@@ -171,22 +174,14 @@ pub struct NotepadTool {
     /// L'index tel qu'il est sur le disque, et s'il faut le comparer.
     written_index: Index,
     is_index_touched: bool,
-    panel: Splitter,
-    is_panel_hidden: bool,
-    is_trash_shown: bool,
-    /// Le dernier onglet que la rangée a fait défiler jusqu'à lui.
-    revealed_tab: Option<NoteId>,
-    renaming: Option<Renaming>,
+    panel: PanelState,
     confirmation: Option<Confirmation>,
     /// RG-457 : en fermant un onglet, puis ma réponse à la fermeture de l'appli.
     unsaved_question: Option<UnsavedQuestion>,
     saves_at_closing: Option<bool>,
-    /// RG-454
-    drop_refusal: Option<DropRefusal>,
     /// Le dernier changement demandé sur un fichier a échoué.
     has_failed_action: bool,
-    /// RG-448 : le fichier à importer n'a pas pu l'être.
-    import_problem: Option<ReadProblem>,
+    encryption: Encryption,
     was_shown: bool,
     copied: CopiedText,
     keys: ShortcutKeys,
@@ -196,24 +191,11 @@ pub struct NotepadTool {
     picked_day: Option<NaiveDate>,
     /// RG-422
     link_bubble: Option<LinkBubble>,
-    /// RG-360 : chercher ne retarde ni la lecture ni l'enregistrement.
-    searcher: Worker<NoteSearch, (NoteId, Vec<Found>)>,
-    everywhere_searcher: Worker<EverywhereSearch, BTreeMap<NoteId, usize>>,
-    everywhere: Everywhere,
-    /// RG-427 : ce qu'il faut chercher dans cette note, dès qu'elle sera affichée.
-    wanted_search: Option<(NoteId, String)>,
-    /// RG-366 : ouvre la fenêtre de Windows. Un test la remplace.
-    pick: Arc<Pick>,
-    export: Option<Export>,
-    /// Rien si j'ai fermé la fenêtre de Windows.
-    exporting: Option<Receiver<Option<Exported>>>,
-    /// Le nom du fichier qui vient d'être écrit.
-    exported: Option<String>,
-    has_failed_export: bool,
-    /// RG-443 : la fenêtre de Windows, qu'un test remplace, puis ma réponse et la question qui suit.
-    pick_opened: Arc<PickOpened>,
-    opening: Option<Receiver<Option<PathBuf>>>,
-    to_open: Option<FileToOpen>,
+    searches: Searches,
+    exports: Exports,
+    opens: Opens,
+    /// RG-566 : à annoncer dès que l'outil est affiché.
+    has_renamed_files: bool,
     /// RG-447 : à retirer de la liste dès qu'ils sont enregistrés.
     leaving: BTreeSet<NoteId>,
     /// Le nombre de notes et leur taille, pour la page Réglages, et sa dernière image.
@@ -223,9 +205,7 @@ pub struct NotepadTool {
     undo: Option<(BriefMessage, Undo)>,
     /// RG-357 : j'ai été prévenu que la note sera perdue.
     is_loss_announced: bool,
-    settings: NotepadSettings,
-    /// Les réglages tels que l'appli les connaît.
-    known_settings: NotepadSettings,
+    settings: ToolSettings<NotepadSettings>,
 }
 
 impl NotepadTool {
@@ -235,28 +215,12 @@ impl NotepadTool {
     }
 
     fn with(logger: Arc<Logger>, root: Option<&Path>, pause: Arc<dyn Fn() + Send + Sync>) -> Self {
-        let (search_pause, everywhere_pause) = (pause.clone(), pause.clone());
         Self {
             worker: Worker::new(|(), _: &_| Ok(())),
-            searcher: Worker::new(move |wanted: NoteSearch, cancel: &_| {
-                search_pause();
-                let found = search::find(&wanted.lines, &wanted.query, cancel)?;
-                Ok((wanted.id, found))
-            }),
-            everywhere_searcher: Worker::new(move |wanted: EverywhereSearch, cancel: &_| {
-                everywhere_pause();
-                wanted.run(cancel)
-            }),
-            everywhere: Everywhere::default(),
-            wanted_search: None,
-            pick: Arc::new(NewFile::pick),
-            export: None,
-            exporting: None,
-            exported: None,
-            has_failed_export: false,
-            pick_opened: Arc::new(open_dialog::pick),
-            opening: None,
-            to_open: None,
+            searches: Searches::new(&pause),
+            exports: Exports::default(),
+            opens: Opens::default(),
+            has_renamed_files: false,
             leaving: BTreeSet::new(),
             measured: None,
             settings_frame: 0,
@@ -277,17 +241,12 @@ impl NotepadTool {
             showings: 0,
             written_index: Index::default(),
             is_index_touched: false,
-            panel: notes_panel::splitter(None),
-            is_panel_hidden: false,
-            is_trash_shown: false,
-            revealed_tab: None,
-            renaming: None,
+            panel: PanelState::default(),
             confirmation: None,
             unsaved_question: None,
             saves_at_closing: None,
-            drop_refusal: None,
             has_failed_action: false,
-            import_problem: None,
+            encryption: Encryption::default(),
             was_shown: false,
             copied: CopiedText::default(),
             keys: ShortcutKeys::default(),
@@ -296,8 +255,7 @@ impl NotepadTool {
             message: None,
             undo: None,
             is_loss_announced: false,
-            settings: NotepadSettings::default(),
-            known_settings: NotepadSettings::default(),
+            settings: ToolSettings::default(),
         }
     }
 
@@ -336,6 +294,11 @@ impl Tool for NotepadTool {
         egui_phosphor::regular::NOTE_PENCIL
     }
 
+    /// RG-587
+    fn page_margin(&self) -> i8 {
+        12
+    }
+
     fn name(&self, language: Language) -> &str {
         &Texts::of(language).name
     }
@@ -347,7 +310,11 @@ impl Tool for NotepadTool {
     fn ui(&mut self, ui: &mut Ui, language: Language) {
         let texts = Texts::of(language);
         self.open_once(ui.ctx());
-        let actions = self.show(ui, texts);
+        self.follow_pin(ui.ctx(), texts);
+        let (actions, copied) = private_copy::catch(ui, |ui| self.show(ui, texts));
+        if let Some(text) = copied {
+            self.copy(ui.ctx(), text, texts);
+        }
         for action in actions {
             self.act(ui, action, texts);
         }
@@ -361,6 +328,7 @@ impl Tool for NotepadTool {
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
     fn follow(&mut self, ctx: &Context) -> Option<News> {
         self.follow_disk(ctx);
+        self.follow_locks(ctx);
         self.follow_search(ctx);
         self.follow_everywhere(ctx);
         self.follow_export();
@@ -372,27 +340,32 @@ impl Tool for NotepadTool {
         self.save_now(ctx);
     }
 
+    fn kept_data(&self, language: Language) -> Vec<KeptData> {
+        self.list_kept_data(language)
+    }
+
+    fn forget(&mut self, key: &'static str) {
+        self.forget_kept_data(key);
+    }
+
     fn settings_name(&self) -> Option<&'static str> {
         Some(NAME)
     }
 
     fn load_settings(&mut self, values: &toml::Value) -> Result<(), InvalidSettings> {
-        let settings: NotepadSettings = values.clone().try_into().map_err(|_| InvalidSettings)?;
-        self.known_settings = settings.clone();
-        self.settings = settings;
-        Ok(())
+        self.settings.load(values)
     }
 
     fn show_settings(&mut self, ui: &mut Ui, language: Language) {
         self.show_settings_group(ui, Texts::of(language));
     }
 
+    fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
+        Some(&Texts::of(language).theme_colors)
+    }
+
     fn changed_settings(&mut self) -> Option<toml::Value> {
-        if self.settings == self.known_settings {
-            return None;
-        }
-        self.known_settings = self.settings.clone();
-        toml::Value::try_from(&self.settings).ok()
+        self.settings.changed()
     }
 
     /// RG-354 : aucune question, une note est toujours gardée. RG-357 : sauf si elle n'a pas pu l'être.

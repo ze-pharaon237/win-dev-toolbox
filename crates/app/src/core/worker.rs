@@ -14,9 +14,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::system::freed_memory;
+
 #[cfg(test)]
 #[path = "worker_test.rs"]
 mod worker_test;
+
+/// RG-635 : sans rien de nouveau pendant ce temps, l'outil a fini de se servir du dernier résultat.
+const PAUSE: Duration = Duration::from_millis(if cfg!(test) { 50 } else { 2000 });
 
 /// Le calcul s'est arrêté parce qu'on le lui a demandé.
 #[derive(Debug, PartialEq, Eq)]
@@ -99,6 +104,8 @@ pub struct Worker<I, O> {
     run: Arc<Run<I, O>>,
     /// Le thread n'est créé qu'à la première demande.
     has_thread: bool,
+    /// RG-635 : ce que fait le thread après une pause. Un test le remplace.
+    rest: fn(),
     /// Heure de la dernière demande sans résultat.
     asked_at: Option<Instant>,
 }
@@ -120,6 +127,7 @@ impl<I: Send + 'static, O: Send + 'static> Worker<I, O> {
             }),
             run: Arc::new(run),
             has_thread: false,
+            rest: freed_memory::give_back,
             asked_at: None,
         }
     }
@@ -164,7 +172,8 @@ impl<I: Send + 'static, O: Send + 'static> Worker<I, O> {
             self.has_thread = true;
             let shared = Arc::clone(&self.shared);
             let run = Arc::clone(&self.run);
-            thread::spawn(move || work(&shared, &*run));
+            let rest = self.rest;
+            thread::spawn(move || work(&shared, &*run, rest));
         }
     }
 
@@ -211,7 +220,9 @@ enum Job<I> {
 }
 
 /// La boucle du thread. Il dort tant qu'il n'y a rien à faire.
-fn work<I, O>(shared: &Shared<I, O>, run: &Run<I, O>) {
+fn work<I, O>(shared: &Shared<I, O>, run: &Run<I, O>, rest: fn()) {
+    // RG-635 : une seule fois après chaque travail, puis plus aucun réveil.
+    let mut must_rest = false;
     loop {
         let mut state = shared.lock();
         let job = loop {
@@ -226,12 +237,28 @@ fn work<I, O>(shared: &Shared<I, O>, run: &Run<I, O>) {
                 state.running = Some(pending.cancel.clone());
                 break Job::Computation(pending);
             }
-            state = shared
+            if !must_rest {
+                state = shared
+                    .changed
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner);
+                continue;
+            }
+            let (waiting, wait) = shared
                 .changed
-                .wait(state)
+                .wait_timeout(state, PAUSE)
                 .unwrap_or_else(PoisonError::into_inner);
+            state = waiting;
+            if wait.timed_out() {
+                must_rest = false;
+                drop(state);
+                rest();
+                // Une demande a pu arriver entre-temps : la boucle la cherche avant de dormir.
+                state = shared.lock();
+            }
         };
         drop(state);
+        must_rest = true;
         let Pending {
             input,
             cancel,

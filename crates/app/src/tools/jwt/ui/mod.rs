@@ -1,21 +1,12 @@
 //! L'affichage de l'outil. Chaque élément a son fichier, qui porte son nom.
 
 pub mod actions;
-mod algorithm_list;
+mod blocks;
 mod calculation;
 pub mod confirmation;
-mod content_block;
-mod date_bubble;
-mod dates_menu;
-pub mod displayed_page;
-mod field_messages;
-mod header_block;
+mod dates;
 mod news_messages;
-mod old_tokens_list;
 pub mod page;
-pub mod page_row;
-pub mod pages_panel;
+pub mod pages;
 mod settings_group;
-mod signature_block;
 mod status_bar;
-mod token_block;
