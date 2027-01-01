@@ -20,7 +20,13 @@ pub struct Checkbox {
 impl Checkbox {
     /// Au milieu de `zone`.
     pub fn paint(self, painter: &Painter, visuals: &Visuals, zone: Rect) {
-        let place = Rect::from_center_size(zone.center(), vec2(SIZE, SIZE));
+        self.paint_zoomed(painter, visuals, zone, 1.0);
+    }
+
+    /// `zoom` vaut 1 pour la taille ordinaire.
+    pub fn paint_zoomed(self, painter: &Painter, visuals: &Visuals, zone: Rect, zoom: f32) {
+        let size = SIZE * zoom;
+        let place = Rect::from_center_size(zone.center(), vec2(size, size));
         if !self.is_checked {
             let color = if !self.is_enabled {
                 visuals.weak_text_color().gamma_multiply(DISABLED)
@@ -35,7 +41,7 @@ impl Checkbox {
         }
         let selection = visuals.selection;
         painter.rect_filled(place, RADIUS, selection.bg_fill);
-        let font = FontId::proportional(SIZE - 3.0);
+        let font = FontId::proportional((SIZE - 3.0) * zoom);
         let color = selection.stroke.color;
         let center = place.center();
         painter.text(center, Align2::CENTER_CENTER, icons::CHECK, font, color);

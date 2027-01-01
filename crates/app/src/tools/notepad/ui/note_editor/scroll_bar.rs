@@ -50,7 +50,8 @@ pub fn bar(
     (mut hidden, total): (f64, f64),
 ) -> Option<Bar> {
     let view = f64::from(place.height());
-    if total <= view + 0.5 {
+    // Une zone sans hauteur n'a pas de barre : une fenêtre trop petite arrêtait l'appli.
+    if view <= 0.0 || total <= view + 0.5 {
         return None;
     }
     // Un petit bloc a une barre de moins de deux poignées.

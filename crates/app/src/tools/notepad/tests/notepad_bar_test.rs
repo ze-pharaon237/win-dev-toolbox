@@ -323,7 +323,7 @@ fn the_state_bar_names_the_note() {
     assert_eq!(bench.editor().bottom(), bottom);
 }
 
-// RG-589 : le titre d'un jour est en H3, sauf si j'ai choisi une autre taille. La note ne change pas.
+// RG-678, RG-684 : le titre d'un jour est un vrai H3, et « Normal » le rend comme les autres.
 #[test]
 fn a_day_has_a_larger_title() {
     let height = |bench: &Bench, title: &str| {
@@ -345,5 +345,9 @@ fn a_day_has_a_larger_title() {
         Arc::new(|| NaiveDate::from_ymd_opt(2027, 1, 1).expect("a valid date"));
     bench.click("Aujourd'hui");
     assert_eq!(height(&bench, "Vendredi 1er janvier 2027"), h3);
-    assert!(!bench.body().contains("<s:h3>Vendredi"));
+    assert!(bench.body().contains("<s:h3>Vendredi"));
+    bench.note().editing.select_line(0);
+    bench.note().editing.put(Formatting::Size(Size::Normal));
+    bench.harness.run_steps(3);
+    assert_eq!(height(&bench, "Vendredi 1er janvier 2027"), normal);
 }

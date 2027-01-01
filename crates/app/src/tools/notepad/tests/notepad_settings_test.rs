@@ -85,7 +85,7 @@ fn every_setting_is_chosen() {
     let mut bench = with_notes(&folder, &["un", "deux"]);
     bench.harness.run_steps(seconds(5.0));
     bench.settle();
-    let window = WindowBuilder::new().size(852.0, 1300.0);
+    let window = WindowBuilder::new().size(852.0, 2000.0);
     let tool = bench.harness.into_tool();
     let mut harness = window.build(tool, |ui, tool: &mut NotepadTool| {
         tool.follow(ui.ctx());

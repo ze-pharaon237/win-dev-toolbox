@@ -2,7 +2,7 @@
 
 **Date :** 2027-01-01
 **Concerne :** Trivy : F-87, nouvelle. Complète RG-266 et RG-268.
-**Statut :** fait (0.37.0), validé le 2027-01-01, avec evol-0014.
+**Statut :** fait (0.37.0), validé le 2027-01-01, avec evol-0014, et essayé sous Windows.
 
 ## Pourquoi
 
@@ -23,7 +23,7 @@ Après un scan, il faut souvent aller dans le projet pour corriger une version. 
 - [x] Il est utilisable pendant un scan et sans copie (RG-651).
 - [x] Un dossier absent affiche le message, et n'est pas créé (RG-652).
 - [x] À la taille minimale de la fenêtre, rien ne se chevauche, dans les deux langues.
-- [ ] À la main : un projet sous Windows, un autre sous WSL, puis un dossier renommé.
+- [x] À la main : un projet sous Windows, un autre sous WSL, puis un dossier renommé.
 
 ## Conséquences
 

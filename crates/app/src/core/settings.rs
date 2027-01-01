@@ -14,6 +14,7 @@ use crate::{
         i18n::Language,
         themes::NativeTheme,
         window_place::{self, WindowPlace},
+        zoom,
     },
     system::{
         folder::{AppFolder, CACHE, SETTINGS_FILE},
@@ -84,6 +85,9 @@ pub struct Settings {
     pub auto_update: bool,
     /// RG-49 : une recherche automatique par jour au plus.
     pub last_update_check: Option<NaiveDate>,
+    /// RG-694 : celui de toute l'appli, en pour cent.
+    #[serde(deserialize_with = "zoom::read_app")]
+    pub zoom: u16,
     /// RG-486 : vide avant la première fermeture.
     #[serde(deserialize_with = "window_place::read_or_forget")]
     pub window: Option<WindowPlace>,
@@ -105,6 +109,7 @@ impl Default for Settings {
             log_days: DEFAULT_LOG_DAYS,
             auto_update: false,
             last_update_check: None,
+            zoom: zoom::PLAIN,
             window: None,
             tools: toml::Table::new(),
         }

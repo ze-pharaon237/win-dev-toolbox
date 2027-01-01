@@ -32,8 +32,9 @@ impl Highlight {
     pub const ALL: [Self; 4] = [Self::Yellow, Self::Green, Self::Blue, Self::Red];
 }
 
-/// RG-517 : `H1` à `H6` sont les titres du Markdown. RG-519 : une taille, et rien d'autre.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// RG-517 : `H1` à `H6` sont les titres du Markdown. Leur gras et leur barre : RG-690.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Size {
     H1,
     H2,

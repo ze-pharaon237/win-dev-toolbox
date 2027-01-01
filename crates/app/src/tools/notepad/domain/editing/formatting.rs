@@ -5,14 +5,34 @@ use std::{ops::Range, sync::Arc};
 use super::Editing;
 use crate::{
     core::letters,
-    tools::notepad::domain::text::{
-        line::Line,
-        note_text::{Lines, Place},
-        style::{Formatting, Style},
+    tools::notepad::domain::{
+        default_styles::{DefaultStyle, DefaultStyles},
+        text::{
+            line::Line,
+            line_kind::LineKind,
+            note_text::{Lines, Place},
+            style::{Formatting, Style},
+        },
     },
 };
 
+/// RG-679 : toute la ligne.
+pub(super) fn with_default(line: &Line, default: DefaultStyle) -> Line {
+    line.restyled(0..line.text().len(), |style| default.add_to(style))
+}
+
 impl Editing {
+    pub fn set_default_styles(&mut self, styles: DefaultStyles) {
+        self.default_styles = styles;
+    }
+
+    /// RG-683 : rien dans un fichier Markdown modifié sur place.
+    pub(super) fn default_style(&self, kind: &LineKind) -> Option<DefaultStyle> {
+        self.default_styles
+            .of(kind)
+            .filter(|_| !self.is_markdown_only)
+    }
+
     /// Celle de l'endroit où est le curseur, ou du début de la sélection.
     pub fn style_here(&self) -> Style {
         let Place { line, at } = self.selection.start();
@@ -21,7 +41,13 @@ impl Editing {
             return Style::default();
         }
         if self.selection.is_empty() {
-            self.typing_style.unwrap_or_else(|| line.style_before(at))
+            // RG-681 : une ligne encore vide prend le style par défaut, quel que soit le moment où j'y écris.
+            let default = self
+                .default_style(line.kind())
+                .filter(|_| line.text().is_empty());
+            self.typing_style.unwrap_or_else(|| {
+                default.map_or_else(|| line.style_before(at), DefaultStyle::style)
+            })
         } else {
             let next = letters::next(line.text(), at);
             line.style_before(next)

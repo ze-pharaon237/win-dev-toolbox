@@ -133,8 +133,8 @@ impl NoteEditor {
                 continue;
             }
             let room = self.layout.room(line);
-            let left = frame.text.left() + room.left - room.numbers - CODE_MARGIN;
-            let right = frame.text.right() - room.right + CODE_MARGIN;
+            let left = frame.text.left() + room.left - room.numbers - CODE_MARGIN * frame.across;
+            let right = frame.text.right() - room.right + CODE_MARGIN * frame.across;
             let rect = Rect::from_min_max(pos2(left, y(part.0)), pos2(right, y(part.1)));
             let above = self.layout.shown_above(piece.piece);
             let top = y(part.0 - above);

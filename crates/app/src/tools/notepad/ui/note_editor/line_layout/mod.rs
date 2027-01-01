@@ -11,12 +11,13 @@ use eframe::egui::{Galley, Ui, Vec2, Visuals, text::LayoutJob, vec2};
 
 use super::{
     line_colors::LineColors,
-    line_room::{Room, rooms},
+    line_room::{Room, TITLE_BAR_SPACE, rooms},
 };
 use crate::{
     core::spare_room,
     tools::notepad::{
         domain::{
+            default_styles::TitleLooks,
             editing::history::Splice,
             text::{
                 block_height::BlockHeight,
@@ -80,7 +81,7 @@ struct LaidLine {
 
 impl LaidLine {
     /// Sa place n'est connue qu'ensuite (`refresh_rooms`).
-    fn new(line: &Arc<Line>, room: Room, width: f32) -> Self {
+    fn new(line: &Arc<Line>, room: Room, width: f32, zoom: f32) -> Self {
         let mut laid = Self {
             line: Arc::clone(line),
             room,
@@ -91,27 +92,28 @@ impl LaidLine {
             window_height: None,
         };
         if line.text().len() > LONG_LINE {
-            laid.slices = cut(line.text(), 0..line.text().len(), width);
+            laid.slices = cut(line.text(), 0..line.text().len(), width, zoom);
         }
-        laid.add_heights();
+        laid.add_heights(zoom);
         laid
     }
 
-    fn add_heights(&mut self) {
-        self.height = if self.slices.is_empty() {
-            estimate(self.line.text().len(), self.width) + GAP
+    fn add_heights(&mut self, zoom: f32) {
+        let text = if self.slices.is_empty() {
+            estimate(self.line.text().len(), self.width, zoom)
         } else {
-            self.slices.iter().map(|slice| slice.height).sum::<f32>() + GAP
+            self.slices.iter().map(|slice| slice.height).sum::<f32>()
         };
+        self.height = text + GAP * zoom;
     }
 
     /// La ligne a changé. D'une ligne très longue, seules les tranches touchées sont refaites.
-    fn update(&mut self, line: &Arc<Line>) {
+    fn update(&mut self, line: &Arc<Line>, zoom: f32) {
         let (room, width) = (self.room, self.width);
         if self.slices.is_empty() || line.text().len() <= LONG_LINE {
             let height = self.height;
             let was_ordinary = self.slices.is_empty();
-            *self = Self::new(line, room, width);
+            *self = Self::new(line, room, width, zoom);
             if was_ordinary && self.slices.is_empty() {
                 // Plus juste que l'estimation, en attendant la mise en page.
                 self.height = height;
@@ -137,15 +139,15 @@ impl LaidLine {
         debug_assert!(kept_start + kept_end <= old_length);
         let middle = kept_start..line.text().len() - kept_end;
         self.slices
-            .splice(first..last, cut(line.text(), middle, width));
+            .splice(first..last, cut(line.text(), middle, width, zoom));
         self.line = Arc::clone(line);
         self.colors = None;
-        self.add_heights();
+        self.add_heights(zoom);
     }
 
     /// RG-672 : en rangées de l'écran.
-    fn estimated_rows(&self) -> usize {
-        rows(self.line.text().len(), self.width) as usize
+    fn estimated_rows(&self, zoom: f32) -> usize {
+        rows(self.line.text().len(), self.width / zoom) as usize
     }
 
     fn hide_in_window(&mut self) {
@@ -165,8 +167,8 @@ impl LaidLine {
     }
 }
 
-fn estimate(length: usize, width: f32) -> f32 {
-    rows(length, width) * ROW_HEIGHT
+fn estimate(length: usize, width: f32, zoom: f32) -> f32 {
+    rows(length, width / zoom) * ROW_HEIGHT * zoom
 }
 
 fn rows(length: usize, width: f32) -> f32 {
@@ -176,7 +178,7 @@ fn rows(length: usize, width: f32) -> f32 {
 }
 
 /// Coupe une partie d'un texte en tranches, de préférence après un espace.
-fn cut(text: &str, range: Range<usize>, width: f32) -> Vec<Slice> {
+fn cut(text: &str, range: Range<usize>, width: f32, zoom: f32) -> Vec<Slice> {
     let mut slices = Vec::new();
     let mut start = range.start;
     while start < range.end {
@@ -197,7 +199,7 @@ fn cut(text: &str, range: Range<usize>, width: f32) -> Vec<Slice> {
         }
         slices.push(Slice {
             length: end - start,
-            height: estimate(end - start, width),
+            height: estimate(end - start, width, zoom),
         });
         start = end;
     }
@@ -205,9 +207,18 @@ fn cut(text: &str, range: Range<usize>, width: f32) -> Vec<Slice> {
 }
 
 /// RG-348 : les liens se voient.
-fn append_text(job: &mut LayoutJob, visuals: &Visuals, line: &Line, range: Range<usize>) {
+fn append_text(
+    job: &mut LayoutJob,
+    visuals: &Visuals,
+    line: &Line,
+    range: Range<usize>,
+    titles: &TitleLooks,
+) {
     let kind = line.kind();
-    for part in line.parts_in(range) {
+    // RG-691
+    let is_bold = titles.of(line).bold;
+    for mut part in line.parts_in(range) {
+        part.style.bold |= is_bold;
         let format = if part.link.is_some() {
             formatted_text::link_format(visuals, kind, part.style)
         } else {
@@ -239,6 +250,9 @@ pub struct LineLayout {
     width: f32,
     /// Une autre densité d'écran change légèrement les hauteurs.
     pixels_per_point: f32,
+    /// RG-685 : 1 à 100 %. Zéro avant la première image.
+    zoom: f32,
+    titles: TitleLooks,
 }
 
 impl LineLayout {
@@ -261,8 +275,32 @@ impl LineLayout {
         self.is_moved = true;
     }
 
+    /// À appeler avant `set_width`.
+    pub fn set_looks(&mut self, zoom: f32, titles: TitleLooks) {
+        if self.zoom != zoom {
+            self.zoom = zoom;
+            // Tout est à remettre en page, comme avec une autre largeur.
+            self.width = 0.0;
+        }
+        self.is_moved |= self.titles != titles;
+        self.titles = titles;
+    }
+
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    /// Entre deux lignes.
+    fn gap(&self) -> f32 {
+        GAP * self.zoom
+    }
+
+    pub fn has_bar(&self, line: usize) -> bool {
+        self.titles.of(&self.lines[line].line).bar
+    }
+
     pub fn set_code_row(&mut self, height: f32) {
-        let height = height + GAP;
+        let height = height + self.gap();
         self.is_moved |= self.code_row != height;
         self.code_row = height;
     }
@@ -279,14 +317,18 @@ impl LineLayout {
         } else {
             rooms(text.lines())
         };
-        for (laid, room) in self.lines.iter_mut().zip(rooms) {
+        for (laid, mut room) in self.lines.iter_mut().zip(rooms) {
+            if self.titles.of(&laid.line).bar {
+                room.below += TITLE_BAR_SPACE;
+            }
+            let room = room.zoomed(self.zoom);
             laid.room = room;
             laid.window_height = None;
             let width = (self.width - room.left - room.right).max(LEAST_WIDTH);
             if laid.width != width {
                 // Le texte n'a pas changé.
                 let colors = laid.colors.take();
-                *laid = LaidLine::new(&laid.line, room, width);
+                *laid = LaidLine::new(&laid.line, room, width, self.zoom);
                 laid.colors = colors;
             }
         }
@@ -298,7 +340,7 @@ impl LineLayout {
     pub fn follow(&mut self, text: &NoteText, splices: &[Splice]) {
         if self.lines.is_empty() {
             let lines = text.lines().iter();
-            let lines = lines.map(|line| LaidLine::new(line, Room::default(), 0.0));
+            let lines = lines.map(|line| LaidLine::new(line, Room::default(), 0.0, self.zoom));
             self.lines = lines.collect();
             self.is_moved = true;
             self.forget_colors(0, self.lines.len());
@@ -317,9 +359,11 @@ impl LineLayout {
                 added,
             } = *splice;
             let common = removed.min(added);
+            let zoom = self.zoom;
             self.shift_windows(splice);
             if removed != added {
-                let new = (common..added).map(|_| LaidLine::new(&empty, Room::default(), 0.0));
+                let new =
+                    (common..added).map(|_| LaidLine::new(&empty, Room::default(), 0.0, zoom));
                 self.is_moved = true;
                 self.lines.splice(start + common..start + removed, new);
             }
@@ -334,7 +378,8 @@ impl LineLayout {
             if !Arc::ptr_eq(&laid.line, line) {
                 let old = &laid.line;
                 self.is_moved |= old.kind() != line.kind() || old.level() != line.level();
-                laid.update(line);
+                self.is_moved |= self.titles.of(old).bar != self.titles.of(line).bar;
+                laid.update(line, self.zoom);
             }
         }
         self.is_stale = true;
@@ -511,7 +556,11 @@ impl LineLayout {
     /// n'est plus affiché ne prend donc plus de mémoire.
     pub fn galley(&mut self, ui: &Ui, piece: Piece) -> Arc<Galley> {
         let range = self.range(piece);
-        let is_last = self.is_last_of_line(piece);
+        let gap = if self.is_last_of_line(piece) {
+            self.gap()
+        } else {
+            0.0
+        };
         let laid = &mut self.lines[piece.line];
         let visuals = ui.visuals();
         let mut job = LayoutJob::default();
@@ -521,15 +570,17 @@ impl LineLayout {
         if let Some(colors) = &laid.colors {
             colors.append(&mut job, visuals, &laid.line, range);
         } else {
-            append_text(&mut job, visuals, &laid.line, range);
+            append_text(&mut job, visuals, &laid.line, range, &self.titles);
         }
         if job.is_empty() {
             let style = laid.line.style_before(0);
             let format = formatted_text::line_format(visuals, laid.line.kind(), style);
             job.append("", 0.0, format);
         }
+        for section in &mut job.sections {
+            section.format.font_id.size *= self.zoom;
+        }
         let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-        let gap = if is_last { GAP } else { 0.0 };
         let height = galley.size().y;
         let old = match laid.slices.get_mut(piece.slice) {
             Some(slice) => std::mem::replace(&mut slice.height, height),
@@ -554,7 +605,7 @@ impl LineLayout {
             return laid.whole_height();
         };
         let below = if self.is_last_of_line(piece) {
-            GAP + laid.room.below
+            self.gap() + laid.room.below
         } else {
             0.0
         };

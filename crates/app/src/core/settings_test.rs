@@ -12,6 +12,7 @@ fn chosen() -> Settings {
         log_days: NonZeroU16::new(30).expect("not zero"),
         auto_update: true,
         last_update_check: NaiveDate::from_ymd_opt(2026, 12, 28),
+        zoom: 130,
         window: Some(WindowPlace {
             x: -1200.0,
             y: 40.0,
@@ -57,7 +58,7 @@ fn saved_settings_are_read_back() {
 fn the_file_format_is_stable() {
     let text = "theme = \"light\"\nlanguage = \"fr\"\nlog_enabled = false\n\
                 log_level = \"debug\"\nlog_days = 30\nauto_update = true\n\
-                last_update_check = \"2026-12-28\"\n\n[window]\nx = -1200.0\ny = 40.0\n\
+                last_update_check = \"2026-12-28\"\nzoom = 130\n\n[window]\nx = -1200.0\ny = 40.0\n\
                 width = 1100.5\nheight = 720.0\nmaximized = true\n";
     assert_eq!(toml::to_string(&chosen()).expect("valid settings"), text);
 }

@@ -14,6 +14,7 @@ fn editing(text: &str) -> Editing {
 
 fn layout_of(editing: &mut Editing) -> LineLayout {
     let mut layout = LineLayout::default();
+    layout.set_looks(1.0, TitleLooks::default());
     layout.set_width(WIDTH, 1.0);
     let splices = editing.take_splices();
     layout.follow(editing.text(), &splices);
@@ -142,4 +143,19 @@ fn an_emptied_note_gives_its_room_back() {
     assert_eq!(layout.lines.len(), 1);
     assert!(layout.lines.capacity() < 100 && layout.tops.capacity() < 100);
     assert!(editing.text().lines().capacity() < 100);
+}
+
+// RG-686 : une ligne jamais affichée a déjà la bonne taille, à peu près. Sinon, la barre de défilement saute.
+#[test]
+fn the_estimate_follows_the_zoom() {
+    let text = "mot ".repeat(100);
+    let mut editing = editing(&format!("{text}\n").repeat(50));
+    let mut layout = layout_of(&mut editing);
+    let plain = layout.total();
+    layout.set_looks(2.0, TitleLooks::default());
+    layout.set_width(WIDTH, 1.0);
+    layout.follow(editing.text(), &[]);
+    // Des lettres deux fois plus grandes : deux fois plus de rangées, deux fois plus hautes.
+    let ratio = layout.total() / plain;
+    assert!((3.5..4.5).contains(&ratio), "{ratio}");
 }

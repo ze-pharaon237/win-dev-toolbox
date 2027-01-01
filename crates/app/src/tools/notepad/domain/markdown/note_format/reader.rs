@@ -5,9 +5,9 @@ use std::sync::Arc;
 use chrono::NaiveDate;
 
 use super::{
-    BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, FIRST_WITH_QUOTES,
-    FormatError, HEADER, HEADER_END, HEIGHT, INDENT, NAME, Note, OPEN, QUOTE, REDUCES,
-    SHORTEST_FENCE, SOURCE, SUMMARY, SUMMARY_END, TAB, TASK, base, encrypted, is_escapable,
+    BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, FIRST_WITH_DAY_SIZES,
+    FIRST_WITH_QUOTES, FormatError, HEADER, HEADER_END, HEIGHT, INDENT, NAME, Note, OPEN, QUOTE,
+    REDUCES, SHORTEST_FENCE, SOURCE, SUMMARY, SUMMARY_END, TAB, TASK, VERSION, base, is_escapable,
     tags::{has_unknown_value, is_open, read_tag},
 };
 use crate::tools::notepad::domain::{
@@ -21,7 +21,7 @@ use crate::tools::notepad::domain::{
         links,
         note_text::Lines,
         outline::{self, DEEPEST},
-        style::Style,
+        style::{Size, Style},
     },
 };
 
@@ -38,7 +38,7 @@ pub fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<Head
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
         .ok_or(FormatError::NotANote)?;
-    if version > encrypted::VERSION {
+    if version > VERSION {
         return Err(FormatError::Newer);
     }
     let mut header = Header {
@@ -71,6 +71,9 @@ pub fn read_body<'a>(header: Header, lines: impl Iterator<Item = &'a str>) -> No
     };
     let Some(format) = header.source else {
         (note.lines, _) = Reader::read(lines, header.version >= FIRST_WITH_QUOTES);
+        if header.version < FIRST_WITH_DAY_SIZES {
+            write_day_sizes(&mut note.lines);
+        }
         return note;
     };
     let source = Source::new(format, lines);
@@ -79,7 +82,27 @@ pub fn read_body<'a>(header: Header, lines: impl Iterator<Item = &'a str>) -> No
     // Une note a pu être corrigée dans un autre éditeur.
     let is_kept = problem.is_some() || format == SourceFormat::Markdown;
     note.source = is_kept.then_some(source);
+    // Un source gardé tel quel reste tel quel.
+    if header.version < FIRST_WITH_DAY_SIZES && !is_kept {
+        write_day_sizes(&mut note.lines);
+    }
     note
+}
+
+/// RG-684 : le titre d'un jour garde l'aspect qu'il avait.
+fn write_day_sizes(lines: &mut Lines) {
+    for line in lines {
+        if matches!(line.kind(), LineKind::Accordion(accordion) if accordion.date.is_some()) {
+            let sized = line.restyled(0..line.text().len(), |style| Style {
+                size: match style.size {
+                    Size::Normal => Size::H3,
+                    chosen => chosen,
+                },
+                ..style
+            });
+            *line = Arc::new(sized);
+        }
+    }
 }
 
 pub fn lines_of(text: &str) -> impl Iterator<Item = &str> {

@@ -14,6 +14,7 @@ use super::{
     state_bar,
 };
 use crate::{
+    core::zoom,
     tools::notepad::{
         NotepadTool, OpenNote, Undo, View,
         domain::{
@@ -156,6 +157,8 @@ impl NotepadTool {
         let size_limit = self.settings.size_limit.bytes();
         editing.set_short_block(self.settings.short_block);
         editing.set_new_indent(self.settings.last_indent);
+        editing.set_default_styles(self.settings.default_styles);
+        let zoom = self.settings.zoom;
         let copied = &mut self.copied;
         match &mut note.view {
             View::Note => {
@@ -165,6 +168,8 @@ impl NotepadTool {
                     size_limit,
                     found: search.as_ref().map_or(&[], SearchBar::found),
                     marked_line: None,
+                    zoom,
+                    titles: self.settings.titles,
                 };
                 let request = editor.show(ui, field, editing, copied, texts, options);
                 actions.extend(request.map(Action::Note));
@@ -175,11 +180,12 @@ impl NotepadTool {
             }
             View::Source(source) => {
                 let found = search.as_ref().map_or(&[][..], SearchBar::found);
-                let request = source.show(ui, field, copied, texts, size_limit, found);
+                let request = source.show(ui, field, copied, texts, size_limit, found, zoom);
                 actions.extend(request.map(Action::Note));
             }
             View::Enlarged(block) => {
-                let request = block.show(ui, field, editing, copied, texts, size_limit, actions);
+                let request =
+                    block.show(ui, field, editing, copied, texts, size_limit, zoom, actions);
                 actions.extend(request.map(Action::Note));
             }
         }
@@ -200,7 +206,10 @@ impl NotepadTool {
         };
         let help = is_help_shown.then(|| texts.held_key_help(self.settings.shortcut_key));
         let name = self.panel.is_hidden.then_some(name);
-        state_bar::show(&mut ui, texts, &note.keeping, name, help, characters);
+        let zoom = self.settings.zoom;
+        if state_bar::show(&mut ui, texts, &note.keeping, name, help, characters, zoom) {
+            self.settings.zoom = zoom::PLAIN;
+        }
     }
 
     /// Une question est posée au milieu de l'appli.

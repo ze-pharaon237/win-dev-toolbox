@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::{
+    default_styles::DefaultStyles,
     markdown::{
         self,
         markdown_reader::{self, marks},
@@ -17,6 +18,7 @@ use super::{
         style::Style,
     },
 };
+use formatting::with_default;
 use history::{Change, Group, History, Splice};
 
 mod accordions;
@@ -88,6 +90,8 @@ pub struct Editing {
     is_code_only: bool,
     /// RG-441
     new_indent: CodeIndent,
+    /// RG-679
+    default_styles: DefaultStyles,
     /// RG-446 : un fichier Markdown modifié sur place.
     is_markdown_only: bool,
     /// RG-464 : le texte d'où viennent ces lignes, si le source d'un fichier Markdown l'a changé.
@@ -105,6 +109,7 @@ impl Editing {
             revision: 0,
             is_code_only: false,
             new_indent: CodeIndent::default(),
+            default_styles: DefaultStyles::default(),
             is_markdown_only: false,
             file_text: None,
         }
@@ -195,8 +200,15 @@ impl Editing {
             let level = converted.level();
             converted = converted.with(kind, level);
         }
+        let mut style = conversion.style;
+        if converted.kind() != self.text.line(line).kind()
+            && let Some(default) = self.default_style(converted.kind())
+        {
+            converted = with_default(&converted, default);
+            style = default.add_to(style);
+        }
         self.replace_lines(line, 1, vec![Arc::new(converted)], None, after);
-        self.typing_style = Some(conversion.style);
+        self.typing_style = Some(style);
     }
 
     /// RG-369 : la taille de la note après ce collage. Un retour à la ligne compte pour un octet.

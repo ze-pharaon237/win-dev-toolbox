@@ -4,6 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
+    default_styles::{DefaultStyles, TitleLooks},
     notes::trash::Kept,
     shortcuts::HeldKey,
     text::{
@@ -12,7 +13,7 @@ use super::{
         style::{Highlight, TextColor},
     },
 };
-use crate::core::{code_colors::CodeLanguage, i18n::MEGABYTE};
+use crate::core::{code_colors::CodeLanguage, i18n::MEGABYTE, zoom};
 
 #[cfg(test)]
 #[path = "settings_test.rs"]
@@ -163,6 +164,12 @@ pub struct NotepadSettings {
     /// RG-461 : au-delà de cette limite, une note non enregistrée reste en mémoire.
     pub keeps_unsaved: bool,
     pub pin_delay: PinDelay,
+    /// RG-687 : le zoom de la note, en pour cent.
+    #[serde(deserialize_with = "zoom::read_note")]
+    pub zoom: u16,
+    /// RG-677, RG-690. En dernier : le format TOML veut les sections après les valeurs simples.
+    pub default_styles: DefaultStyles,
+    pub titles: TitleLooks,
 }
 
 impl Default for NotepadSettings {
@@ -183,6 +190,9 @@ impl Default for NotepadSettings {
             memory_limit: MemoryLimit::default(),
             keeps_unsaved: true,
             pin_delay: PinDelay::default(),
+            zoom: zoom::PLAIN,
+            default_styles: DefaultStyles::default(),
+            titles: TitleLooks::default(),
         }
     }
 }

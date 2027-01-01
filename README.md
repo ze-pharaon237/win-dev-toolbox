@@ -123,10 +123,11 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Logo, icône de l'exe et de la fenêtre | `crates/app/assets/`, posés par `crates/app/build.rs` et `main.rs` |
 | Couleurs générales et coloration du code, puis couleurs d'un outil | `crates/app/themes/`, `tools/<outil>/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
+| Zoom de toute l'appli, puis zoom de la note | `ui/app_zoom.rs`, `tools/notepad/ui/note_editor/zooming.rs` |
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block.rs` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
-| Réglages, langues, journal, calculs, notifications, mises à jour, lecture des couleurs du code | `core/` |
+| Réglages, langues, journal, calculs, notifications, mises à jour, limites du zoom, lecture des couleurs du code | `core/` |
 | Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, mémoire rendue à Windows, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil

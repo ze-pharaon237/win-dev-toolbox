@@ -2,7 +2,7 @@
 
 use std::{ops::Range, sync::Arc};
 
-use super::{Editing, Selection};
+use super::{Editing, Selection, formatting::with_default};
 use crate::tools::notepad::domain::text::{
     line::Line,
     line_kind::LineKind,
@@ -46,7 +46,9 @@ impl Editing {
         new.push(Arc::new(next));
         let after = Selection::at(Place::new(start.line + new.len() - 1, 0));
         self.replace_lines(start.line, end_line - start.line, new, None, after);
-        self.typing_style = Some(Style::default());
+        // RG-681 : une ligne vide a déjà le sien.
+        let is_empty = self.text.line(self.selection.cursor.line).text().is_empty();
+        self.typing_style = (!is_empty).then(Style::default);
     }
 
     /// Une tâche ou une puce vide redevient un texte. RG-410 : la dernière ligne d'un bloc de code aussi.
@@ -168,7 +170,11 @@ impl Editing {
             if !changes || (is_same(line) && kind == *wanted) {
                 return Arc::clone(line);
             }
-            Arc::new(Line::clone(line).with(kind.clone(), line.level()))
+            let line = Line::clone(line).with(kind.clone(), line.level());
+            Arc::new(match self.default_style(&kind) {
+                Some(default) => with_default(&line, default),
+                None => line,
+            })
         });
         let new = new.collect();
         self.replace_lines(start, end - start + 1, new, None, self.selection);

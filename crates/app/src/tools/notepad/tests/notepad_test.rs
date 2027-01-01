@@ -70,8 +70,12 @@ mod notepad_settings_test;
 mod notepad_shortcuts_test;
 #[path = "notepad_source_test.rs"]
 mod notepad_source_test;
+#[path = "notepad_styles_test.rs"]
+mod notepad_styles_test;
 #[path = "notepad_views_test.rs"]
 mod notepad_views_test;
+#[path = "notepad_zoom_test.rs"]
+mod notepad_zoom_test;
 
 /// La place des numéros de ligne, jusqu'à 99 lignes (RG-581).
 const NUMBERS: f32 = 29.3;
@@ -668,7 +672,7 @@ fn a_button_repeats_the_last_choice() {
     assert_eq!(other.settings.last_highlight, Highlight::Green);
 }
 
-// RG-517, RG-519, RG-537 : un titre dans chaque type de ligne, jamais en gras. « Normal » l'enlève.
+// RG-517, RG-537, RG-691 : un titre dans chaque type de ligne, dont le gras n'est jamais écrit dans la note. « Normal » l'enlève.
 #[test]
 fn every_kind_of_line_can_be_a_title() {
     for (before, after) in [

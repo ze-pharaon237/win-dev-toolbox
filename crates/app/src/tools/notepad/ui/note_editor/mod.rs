@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use eframe::egui::{
     EventFilter, Galley, IMEPurpose, Id, Painter, Rect, Response, Sense, Stroke, StrokeKind,
-    TextStyle, Ui, WidgetInfo,
+    TextStyle, Ui, UiBuilder, WidgetInfo,
     accesskit::Role,
     output::IMEOutput,
     pos2,
@@ -16,10 +16,14 @@ use eframe::egui::{
 };
 
 use crate::{
-    core::code_colors::{CodeLanguage, CodeToken},
+    core::{
+        code_colors::{CodeLanguage, CodeToken},
+        zoom::{self, ZoomMove},
+    },
     tools::notepad::{
         domain::{
             copied_text::CopiedText,
+            default_styles::TitleLooks,
             editing::{Direction, Editing, Selection},
             search::Found,
             shortcuts::HeldKey,
@@ -37,6 +41,7 @@ use {
     line_layout::{LineLayout, Piece},
     link_click::ClickedLink,
     scroll::{Scroll, Shown},
+    zooming::Zooming,
 };
 
 mod block_scroll;
@@ -52,6 +57,7 @@ mod link_click;
 mod mouse;
 mod scroll;
 mod scroll_bar;
+mod zooming;
 
 /// Entre le bord et le texte.
 const PADDING: f32 = 12.0;
@@ -95,6 +101,8 @@ pub struct NoteEditor {
     block_places: Vec<BlockPlace>,
     /// À faire au début de la prochaine image : ce qui est déjà choisi pour celle-ci ne change plus.
     next_block_scroll: Option<BlockScroll>,
+    /// RG-685, RG-689
+    zooming: Zooming,
 }
 
 /// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
@@ -123,6 +131,8 @@ pub enum NoteRequest {
     IndentChosen(CodeIndent),
     /// RG-442 : à cette ligne du bloc.
     JsonIncorrect(usize),
+    /// RG-685
+    Zoom(ZoomMove),
 }
 
 /// Ce que les réglages et la recherche changent dans la note.
@@ -138,6 +148,10 @@ pub struct EditorOptions<'a> {
     pub found: &'a [Found],
     /// RG-465 : la ligne dont le numéro est marqué.
     pub marked_line: Option<usize>,
+    /// RG-685 : en pour cent.
+    pub zoom: u16,
+    /// RG-690
+    pub titles: TitleLooks,
 }
 
 /// Ce qui ne change pas pendant une image.
@@ -146,6 +160,10 @@ struct Frame<'a> {
     /// La place du texte.
     text: Rect,
     texts: &'a Texts,
+    /// RG-686 : 1 à 100 %.
+    zoom: f32,
+    /// Celui des largeurs autour du texte.
+    across: f32,
 }
 
 impl NoteEditor {
@@ -211,6 +229,12 @@ impl NoteEditor {
         options: EditorOptions<'_>,
     ) -> Option<NoteRequest> {
         let id = Id::unique("note_editor");
+        let zoom = zoom::factor(options.zoom);
+        // RG-686 : les petits textes et les numéros suivent, mais pas les menus.
+        let ui = &mut ui.new_child(UiBuilder::new().max_rect(area));
+        for font in ui.style_mut().text_styles.values_mut() {
+            font.size *= zoom;
+        }
         let inside = area.shrink(1.0);
         // RG-463, RG-581, RG-583
         let numbers = line_numbers::width(ui, editing.text().lines().len());
@@ -222,7 +246,13 @@ impl NoteEditor {
             inside.min,
             pos2(inside.right() - scroll_bar::WIDTH, inside.bottom()),
         );
-        let frame = Frame { id, text, texts };
+        let frame = Frame {
+            id,
+            text,
+            texts,
+            zoom,
+            across: line_room::across(zoom),
+        };
         let view = text.height();
         if !self.is_block {
             let fill = ui.visuals().window_fill;
@@ -235,18 +265,26 @@ impl NoteEditor {
             self.takes_focus = false;
             ui.memory_mut(|memory| memory.request_focus(id));
         }
+        let held = self.held_place(zoom, editing.selection().cursor);
+        self.layout.set_looks(zoom, options.titles);
         self.layout
             .set_width(text.width().max(1.0), ui.pixels_per_point());
         let code = formatted_text::code_format(ui.visuals(), CodeToken::Plain);
-        let code_row = ui.fonts_mut(|fonts| fonts.row_height(&code.font_id));
+        let mut code = code.font_id;
+        code.size *= zoom;
+        let code_row = ui.fonts_mut(|fonts| fonts.row_height(&code));
         self.layout.set_code_row(code_row);
         self.follow_text(editing);
+        if let Some((piece, top)) = held.filter(|(piece, _)| self.layout.contains(*piece)) {
+            self.scroll.hold(piece, top);
+        }
 
         self.scroll_waiting_block(ui);
         if response.contains_pointer() {
             let points = ui.input(|input| input.smooth_scroll_delta()).y;
             self.turn_wheel(ui, -points);
         }
+        let zoom_move = self.asked_zoom(ui, &response, text.top());
         scroll_bar::show(ui, id, inside, &mut self.scroll, &mut self.layout);
 
         let has_focus = ui.memory(|memory| memory.has_focus(id));
@@ -278,6 +316,7 @@ impl NoteEditor {
             ui.ctx().request_repaint();
         }
         let shown = self.scroll.settle(ui, &mut self.layout, view + PADDING);
+        self.zooming.remember(&shown);
         self.follow_held_move(ui);
         let bars = self.show_block_bars(ui, field, &frame, &shown);
         let buttons = LineButtons::new(ui, field, &frame, &shown, self, editing, bars);
@@ -304,7 +343,9 @@ impl NoteEditor {
             ui.ctx().request_repaint();
         }
         let request = action.and_then(|action| self.apply(ui, action, editing));
-        request.or(self.request.take())
+        request
+            .or(self.request.take())
+            .or(zoom_move.map(NoteRequest::Zoom))
     }
 
     /// RG-396 : dès que la souris bouge, un clic revient à ce qui est dessous.

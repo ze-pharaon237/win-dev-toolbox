@@ -1,9 +1,10 @@
 //! La barre du bas : l'enregistrement et la taille de la note (RG-356, RG-452), et l'aide des raccourcis.
 
-use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use eframe::egui::{Align, Button, CursorIcon, Label, Layout, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use crate::{
+    core::zoom,
     tools::notepad::{
         domain::notes::keeping::{Keeping, SaveState},
         texts::Texts,
@@ -15,7 +16,7 @@ pub const HEIGHT: f32 = 20.0;
 const GAP: f32 = 12.0;
 
 /// `help` : pendant que les lettres des raccourcis sont affichées (RG-371). `characters` : leur nombre, avec
-/// celui de la sélection (RG-586).
+/// celui de la sélection (RG-586). Rend vrai si je reviens au zoom de 100 % (RG-688).
 pub fn show(
     ui: &mut Ui,
     texts: &Texts,
@@ -23,7 +24,9 @@ pub fn show(
     name: Option<&str>,
     help: Option<String>,
     characters: String,
-) {
+    zoom: u16,
+) -> bool {
+    let mut is_zoom_clicked = false;
     // Sinon, la ligne prend la hauteur d'un bouton, dépasse de la page, et toute la page défile.
     ui.spacing_mut().interact_size.y = HEIGHT;
     ui.horizontal(|ui| {
@@ -62,6 +65,14 @@ pub fn show(
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add(Label::new(RichText::new(characters).weak().small()).selectable(false));
+            // RG-688
+            if zoom != zoom::PLAIN {
+                ui.add_space(GAP);
+                let text = RichText::new(format!("{zoom} %")).small();
+                let button = ui.add(Button::new(text).frame(false));
+                let button = button.on_hover_cursor(CursorIcon::PointingHand);
+                is_zoom_clicked = button.on_hover_text(&texts.plain_zoom).clicked();
+            }
             // RG-452 : coupé s'il manque de la place, et entier au survol.
             if let Some(saved_at) = keeping.saved_at() {
                 ui.add_space(GAP);
@@ -70,4 +81,5 @@ pub fn show(
             }
         });
     });
+    is_zoom_clicked
 }

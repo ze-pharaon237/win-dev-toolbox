@@ -28,6 +28,21 @@ pub const CODE_FOOTER: f32 = 28.0;
 /// RG-583 : un chiffre, puis l'écart avec le code.
 const CODE_DIGIT: f32 = 7.0;
 const CODE_NUMBER_GAP: f32 = 16.0;
+/// RG-690 : sous un titre, pour sa barre.
+pub const TITLE_BAR_SPACE: f32 = 6.0;
+
+/// RG-686 : la part du zoom que suivent les largeurs autour du texte.
+const ACROSS_SHARE: f32 = 0.3;
+
+/// Le zoom des retraits, des marges et des boutons, en largeur. Agrandis autant que le texte, ils ne lui
+/// laisseraient plus de place.
+pub fn across(zoom: f32) -> f32 {
+    if zoom > 1.0 {
+        1.0 + (zoom - 1.0) * ACROSS_SHARE
+    } else {
+        zoom
+    }
+}
 
 /// En points. `left` et `right` partent des bords de la note.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -39,6 +54,26 @@ pub struct Room {
     /// RG-583 : celle des numéros d'un bloc de code, déjà comptée dans `left`.
     pub numbers: f32,
     pub is_hidden: bool,
+}
+
+impl Room {
+    /// RG-686 : `zoom` vaut 1 à 100 %. L'écart entre un numéro et le code ne change pas.
+    pub fn zoomed(self, zoom: f32) -> Self {
+        let numbers = if self.numbers > 0.0 {
+            (self.numbers - CODE_NUMBER_GAP) * zoom + CODE_NUMBER_GAP
+        } else {
+            0.0
+        };
+        let across = across(zoom);
+        Self {
+            left: (self.left - self.numbers) * across + numbers,
+            right: self.right * across,
+            above: self.above * zoom,
+            below: self.below * zoom,
+            numbers,
+            is_hidden: self.is_hidden,
+        }
+    }
 }
 
 /// Une ligne qui en contient d'autres, tant qu'on n'en est pas sorti.

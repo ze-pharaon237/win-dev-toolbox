@@ -203,6 +203,13 @@ lines_shown = "{count}"
 megabytes = "{count} MB"
 saving_block = "Saving"
 writing_block = "Writing"
+styles_block = "Default styles"
+styles_help = "For new accordions and new quotes. Notes already written do not change"
+day_accordion = "Day accordion"
+titles_block = "Headings"
+titles_help = "On screen only, in all notes. The file of a note does not change"
+title_bar = "Line below"
+plain_zoom = "Back to 100%"
 keyboard_block = "Keyboard"
 memory_block = "Size and memory"
 storage_block = "Trash and folder"
@@ -254,6 +261,7 @@ gestures = [
     ["Click on a link", "Copy its address"],
     ["Ctrl + Shift + V", "Paste as plain text"],
     ["Ctrl + S", "Save the note immediately"],
+    ["Ctrl + wheel, or Ctrl + + and Ctrl + -", "Zoom in the note. Ctrl + 0 goes back to 100%"],
     [".md or .txt file dropped on the note", "Open it, as with the “Open” button"],
     ["Click on “to do”", "Show only the tasks. A click on one goes to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],

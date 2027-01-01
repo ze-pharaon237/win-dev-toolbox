@@ -21,6 +21,7 @@ use crate::{
         themes::{CustomTheme, NativeTheme, Themes},
         updates::{self, UpdateProgram, Updates},
         window_place::WindowPlace,
+        zoom,
     },
     system::{
         folder::{self, AppFolder, LOGS},
@@ -28,6 +29,7 @@ use crate::{
     },
     tools::{Answer, Tool},
     ui::{
+        app_zoom,
         components::{
             dialogs::close_dialog::{self, Decision, Question},
             messages::notice_bar::{self, Notice},
@@ -229,6 +231,19 @@ impl App {
         self.save_tool_settings();
         self.show_question(ui.ctx());
         window::resize_from_edges(ui, whole_window);
+        self.follow_zoom_keys(ui.ctx());
+    }
+
+    /// RG-693, RG-694 : en dernier, pour laisser ces touches à une note qui a le clavier (RG-685).
+    fn follow_zoom_keys(&mut self, ctx: &egui::Context) {
+        let Some(zoom) = app_zoom::take_key(ctx) else {
+            return;
+        };
+        let before = self.store.values.clone();
+        self.store.values.zoom = zoom::moved(before.zoom, zoom, zoom::MOST_APP);
+        if self.store.values != before {
+            self.apply_settings(ctx, &before);
+        }
     }
 
     fn page(&mut self, ui: &mut egui::Ui) {
@@ -282,6 +297,7 @@ impl App {
             apply_theme(ctx, values, &self.themes.themes);
             ctx.request_repaint();
         }
+        app_zoom::apply(ctx, values.zoom);
         self.logger.configure(values);
         if values.log_days != before.log_days {
             self.clean_logs();
@@ -583,6 +599,7 @@ fn wake(ctx: &egui::Context) -> impl FnOnce() + Send + 'static {
 /// Style, thèmes et thème choisi.
 fn install_look(ctx: &egui::Context, settings: &Settings, themes: &Themes) {
     style::install(ctx);
+    app_zoom::apply(ctx, settings.zoom);
     apply_theme(ctx, settings, themes);
 }
 

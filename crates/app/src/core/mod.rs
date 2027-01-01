@@ -17,3 +17,4 @@ pub mod tool_settings;
 pub mod updates;
 pub mod window_place;
 pub mod worker;
+pub mod zoom;

@@ -1,9 +1,9 @@
 //! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434,
 //! RG-450, RG-459, RG-461, RG-496, RG-567).
 
-use eframe::egui::{Context, Ui};
+use eframe::egui::{ComboBox, Context, Ui, WidgetInfo, accesskit::Role};
 
-use super::files::loading::DiskEnd;
+use super::{files::loading::DiskEnd, formatting_bar::formatted};
 use crate::{
     core::logger::Event,
     system::folder,
@@ -13,15 +13,21 @@ use crate::{
             notes::trash::Kept,
             settings::{MemoryLimit, PinDelay, SizeLimit},
             shortcuts::HeldKey,
-            text::block_height::BlockHeight,
+            text::{
+                block_height::BlockHeight,
+                style::{Size, Style},
+            },
         },
         texts::Texts,
     },
     ui::components::settings::{
         setting_block,
-        setting_row::{choices, list, row},
+        setting_row::{choices, list, row, styled_row},
     },
 };
+
+/// Celle de la liste des tailles.
+const SIZE_WIDTH: f32 = 80.0;
 
 impl NotepadTool {
     /// RG-496 : un bloc par sujet.
@@ -32,6 +38,12 @@ impl NotepadTool {
         });
         setting_block::show(ui, &texts.writing_block, |ui| {
             self.show_writing_rows(ui, texts);
+        });
+        setting_block::show(ui, &texts.styles_block, |ui| {
+            self.show_style_rows(ui, texts);
+        });
+        setting_block::show(ui, &texts.titles_block, |ui| {
+            self.show_title_rows(ui, texts);
         });
         setting_block::show(ui, &texts.keyboard_block, |ui| {
             self.show_keyboard_rows(ui, texts);
@@ -89,6 +101,54 @@ impl NotepadTool {
             blocks.collect::<Vec<_>>(),
         ) {
             settings.short_block = block;
+        }
+    }
+
+    /// RG-677
+    fn show_style_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        ui.weak(&texts.styles_help);
+        let styles = &mut self.settings.default_styles;
+        for (name, style) in [
+            (&texts.accordion, &mut styles.accordion),
+            (&texts.day_accordion, &mut styles.day),
+            (&texts.quote, &mut styles.quote),
+        ] {
+            let shown = formatted(ui, name, style.style());
+            styled_row(ui, shown.into(), "", |ui| {
+                // De droite à gauche.
+                ui.checkbox(&mut style.strike, &texts.strike);
+                ui.checkbox(&mut style.underline, &texts.underline);
+                ui.checkbox(&mut style.italic, &texts.italic);
+                ui.checkbox(&mut style.bold, &texts.bold);
+                let list = ComboBox::from_id_salt(name)
+                    .width(SIZE_WIDTH)
+                    .selected_text(texts.size_name(style.size))
+                    .show_ui(ui, |ui| {
+                        for size in Size::ALL {
+                            ui.selectable_value(&mut style.size, size, texts.size_name(size));
+                        }
+                    });
+                let info = || WidgetInfo::labeled(Role::ComboBox, true, name);
+                list.response.widget_info(info);
+            });
+        }
+    }
+
+    /// RG-690
+    fn show_title_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        ui.weak(&texts.titles_help);
+        let looks = self.settings.titles.all_mut();
+        for (size, look) in Size::TITLES.into_iter().zip(looks) {
+            let style = Style {
+                size,
+                bold: look.bold,
+                ..Style::default()
+            };
+            let shown = formatted(ui, texts.size_name(size), style);
+            styled_row(ui, shown.into(), "", |ui| {
+                ui.checkbox(&mut look.bar, &texts.title_bar);
+                ui.checkbox(&mut look.bold, &texts.bold);
+            });
         }
     }
 

@@ -2,7 +2,7 @@
 
 **Date :** 2027-01-01
 **Concerne :** Trivy : F-60, élargie. Remplace RG-241. Complète RG-242, RG-255, RG-271, RG-283 et RG-290.
-**Statut :** fait (0.37.0), validé le 2027-01-01, en une seule livraison. Scan des programmes compilés abandonné le même jour.
+**Statut :** fait (0.37.0), validé le 2027-01-01, en une seule livraison, et essayé sous Windows. Scan des programmes compilés abandonné le même jour.
 
 ## Pourquoi
 
@@ -77,7 +77,7 @@ Ces cas n'étaient pas dans la première version validée, et l'ont été ensuit
 - [x] Versions de Go avec et sans `v`, préversions de Python (`1.0rc1`, `.dev1`, `.post1`) et de CocoaPods : la bonne version est proposée (RG-642).
 - [x] Les dossiers de RG-643 ne sont pas parcourus.
 - [x] Une liste de scans gardée par la 0.36.0 se relit sans changement (RG-277).
-- [ ] À la main : un vrai scan de chaque langage avec `trivy.exe`, Julia compris.
+- [x] À la main : un vrai scan de chaque langage avec `trivy.exe`, Julia compris.
 
 ## Conséquences
 

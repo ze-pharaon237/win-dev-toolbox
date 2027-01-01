@@ -10,7 +10,10 @@ use eframe::egui::{
 use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::{
-        domain::{copied_text::CopiedText, editing::Editing, shortcuts::HeldKey, text::outline},
+        domain::{
+            copied_text::CopiedText, default_styles::TitleLooks, editing::Editing,
+            shortcuts::HeldKey, text::outline,
+        },
         texts::Texts,
         themes,
         ui::{
@@ -115,6 +118,7 @@ impl EnlargedBlock {
         copied: &mut CopiedText,
         texts: &Texts,
         size_limit: Option<usize>,
+        zoom: u16,
         actions: &mut Vec<Action>,
     ) -> Option<NoteRequest> {
         // RG-591 : la page reste autour du bloc, qui garde son fond, sa bordure et son en-tête.
@@ -151,6 +155,8 @@ impl EnlargedBlock {
             size_limit: size_limit.map(|limit| limit.saturating_sub(rest)),
             found: &[],
             marked_line: None,
+            zoom,
+            titles: TitleLooks::default(),
         };
         let request = editor.show(ui, area, editing, copied, texts, options);
         // À chaque changement : la note est ainsi enregistrée comme d'habitude (RG-356).

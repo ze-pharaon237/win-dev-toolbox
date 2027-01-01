@@ -90,6 +90,12 @@ impl Scroll {
         }
     }
 
+    /// RG-689 : ce morceau sera à cette hauteur de la zone.
+    pub fn hold(&mut self, piece: Piece, top: f32) {
+        self.piece = piece;
+        self.hidden = -top;
+    }
+
     pub fn height(self, layout: &mut LineLayout) -> f64 {
         layout.top(self.piece) + f64::from(self.hidden)
     }

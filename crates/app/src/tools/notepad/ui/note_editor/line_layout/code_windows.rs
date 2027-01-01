@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use eframe::egui::Ui;
 
-use super::{GAP, LineLayout, Piece};
+use super::{LineLayout, Piece};
 use crate::tools::notepad::{
     domain::{
         editing::history::Splice,
@@ -205,7 +205,7 @@ impl LineLayout {
             // Le nombre de rangées est estimé, et ne dépend pas de ce qui a déjà été affiché.
             let mut room_left = rows;
             let is_long = lines.iter().any(|laid| {
-                let needed = laid.estimated_rows();
+                let needed = laid.estimated_rows(self.zoom);
                 let is_over = needed > room_left;
                 room_left = room_left.saturating_sub(needed);
                 is_over
@@ -219,7 +219,7 @@ impl LineLayout {
                 is_whole,
             });
             let last = block.end - 1;
-            self.lines[last].room.below += CODE_FOOTER;
+            self.lines[last].room.below += CODE_FOOTER * self.zoom;
             if is_whole {
                 continue;
             }
@@ -337,7 +337,7 @@ impl LineLayout {
             return laid.height;
         };
         let is_last = self.is_last_of_line(piece);
-        slice.height + if is_last { GAP } else { 0.0 }
+        slice.height + if is_last { self.gap() } else { 0.0 }
     }
 
     /// Mis en page si `ui` est donné.

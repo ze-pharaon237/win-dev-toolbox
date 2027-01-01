@@ -203,6 +203,13 @@ lines_shown = "{count}"
 megabytes = "{count} Mo"
 saving_block = "Enregistrement"
 writing_block = "Écriture"
+styles_block = "Styles par défaut"
+styles_help = "Pour les prochains accordéons et les prochaines citations. Les notes déjà écrites ne changent pas"
+day_accordion = "Accordéon du jour"
+titles_block = "Titres"
+titles_help = "Seulement à l'écran, dans toutes les notes. Le fichier d'une note ne change pas"
+title_bar = "Barre dessous"
+plain_zoom = "Revenir à 100 %"
 keyboard_block = "Clavier"
 memory_block = "Taille et mémoire"
 storage_block = "Corbeille et dossier"
@@ -254,6 +261,7 @@ gestures = [
     ["Clic sur un lien", "Copier son adresse"],
     ["Ctrl + Maj + V", "Coller en texte brut"],
     ["Ctrl + S", "Enregistrer la note immédiatement"],
+    ["Ctrl + molette, ou Ctrl + + et Ctrl + -", "Zoomer dans la note. Ctrl + 0 revient à 100 %"],
     ["Fichier .md ou .txt déposé sur la note", "L'ouvrir, comme avec le bouton « Ouvrir »"],
     ["Clic sur « à faire »", "Afficher seulement les tâches. Un clic sur l'une d'elles y mène"],
     ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],

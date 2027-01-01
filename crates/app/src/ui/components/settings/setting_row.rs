@@ -1,7 +1,8 @@
 //! Une ligne de la page Réglages (F-10).
 
 use eframe::egui::{
-    Align, Button, ComboBox, Layout, Margin, TextStyle, Ui, WidgetInfo, accesskit::Role, vec2,
+    Align, Button, ComboBox, Layout, Margin, TextStyle, Ui, WidgetInfo, WidgetText,
+    accesskit::Role, vec2,
 };
 
 use super::setting_block;
@@ -13,6 +14,11 @@ const LINE_GAP: f32 = 2.0;
 /// Une ligne : le nom et l'aide à gauche, `content` à droite. Seule, elle a sa carte. Dans un bloc, un
 /// trait la sépare de la précédente (RG-496).
 pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
+    styled_row(ui, name.into(), help, content);
+}
+
+/// La même, avec un nom qui a sa mise en forme. Sans aide si elle est vide.
+pub fn styled_row(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnce(&mut Ui)) {
     if setting_block::is_inside(ui) {
         setting_block::separate(ui);
         line(ui, name, help, content);
@@ -22,7 +28,7 @@ pub fn row(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
     card.show(ui, |ui| line(ui, name, help, content));
 }
 
-fn line(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
+fn line(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnce(&mut Ui)) {
     let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
     let size = vec2(ui.available_width(), lines);
     // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
@@ -31,7 +37,9 @@ fn line(ui: &mut Ui, name: &str, help: &str, content: impl FnOnce(&mut Ui)) {
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = LINE_GAP;
             ui.label(name);
-            ui.weak(help);
+            if !help.is_empty() {
+                ui.weak(help);
+            }
         });
     });
 }

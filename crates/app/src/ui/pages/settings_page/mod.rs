@@ -3,14 +3,16 @@
 
 use std::num::NonZeroU16;
 
-use eframe::egui::{Button, Ui};
+use eframe::egui::{Button, Ui, WidgetInfo, accesskit::Role};
+use egui_phosphor::regular as icons;
 
 use crate::{
     core::{
-        i18n::{Language, with_version},
+        i18n::{Language, SettingsTexts, with_version},
         settings::{LogLevel, Settings},
         themes::Rubric,
         updates::State,
+        zoom::{self, ZoomMove},
     },
     system::folder::AppFolder,
     tools::Tool,
@@ -127,6 +129,30 @@ fn show_appearance(
     if let Some(choice) = choices(ui, name, help, language, languages) {
         settings.language = Some(choice);
     }
+    show_zoom(ui, settings, texts);
+}
+
+/// RG-693
+fn show_zoom(ui: &mut Ui, settings: &mut Settings, texts: &SettingsTexts) {
+    let now = settings.zoom;
+    row(ui, &texts.zoom, &texts.zoom_help, |ui| {
+        // De droite à gauche.
+        if ui.button(&texts.zoom_default).clicked() {
+            settings.zoom = zoom::PLAIN;
+        }
+        let mut button = |ui: &mut Ui, icon, name: &str, zoom| {
+            let wanted = zoom::moved(now, zoom, zoom::MOST_APP);
+            let button = ui.add_enabled(wanted != now, Button::new(icon));
+            // Un lecteur d'écran lit le nom, pas l'icône.
+            button.widget_info(|| WidgetInfo::labeled(Role::Button, wanted != now, name));
+            if button.on_hover_text(name).clicked() {
+                settings.zoom = wanted;
+            }
+        };
+        button(ui, icons::PLUS, &texts.zoom_in, ZoomMove::In);
+        ui.label(format!("{now} %"));
+        button(ui, icons::MINUS, &texts.zoom_out, ZoomMove::Out);
+    });
 }
 
 /// RG-601, RG-602

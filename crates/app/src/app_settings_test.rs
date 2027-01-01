@@ -247,3 +247,94 @@ fn long_settings_are_grouped_in_blocks() {
         }
     }
 }
+
+// RG-693, RG-694 : les boutons et les raccourcis changent la même valeur, retrouvée à l'ouverture suivante.
+#[test]
+fn the_app_zoom_is_kept() {
+    let folder = TestFolder::new();
+    let open = || {
+        open_with_tools(
+            folder.app_folder(),
+            |_| fake_tools(1),
+            900.0,
+            Arc::default(),
+        )
+    };
+    let press = |harness: &mut Harness<'_, App>, key| {
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, key);
+        harness.run();
+    };
+    let mut harness = open();
+    open_section(&mut harness, "Apparence");
+    // La barre de titre, affichée avant, a aussi un bouton « Agrandir » et un bouton « Réduire ».
+    let zoom_in = harness.get_all_by_label("Agrandir").last();
+    zoom_in.expect("the zoom button").click();
+    harness.run();
+    assert_eq!(harness.ctx.zoom_factor(), 1.1);
+    press(&mut harness, Key::Plus);
+    harness.get_by_label("120 %");
+    drop(harness);
+
+    let mut harness = open();
+    harness.run();
+    assert_eq!(harness.ctx.zoom_factor(), 1.2);
+    for _ in 0..20 {
+        press(&mut harness, Key::Plus);
+    }
+    assert_eq!(harness.ctx.zoom_factor(), 2.0);
+    for _ in 0..20 {
+        press(&mut harness, Key::Minus);
+    }
+    assert_eq!(harness.ctx.zoom_factor(), 0.5);
+    open_section(&mut harness, "Apparence");
+    let zoom_out = harness.get_all_by_label("Réduire").last();
+    let zoom_out = zoom_out.expect("the zoom button");
+    assert!(zoom_out.accesskit_node().is_disabled());
+    click(&mut harness, "Par défaut");
+    assert_eq!(harness.ctx.zoom_factor(), 1.0);
+    assert_eq!(harness.state().store.values.zoom, 100);
+}
+
+// RG-694 : une valeur impossible ne grossit pas l'appli, et laisse les autres réglages.
+#[test]
+fn a_damaged_app_zoom_is_ignored() {
+    for written in ["500", "0", "\"grand\"", "1.5"] {
+        let text = format!("log_days = 30\nzoom = {written}\n");
+        let settings: Settings = toml::from_str(&text).expect("readable settings");
+        assert_eq!(
+            (settings.zoom, settings.log_days.get()),
+            (100, 30),
+            "{written}"
+        );
+    }
+}
+
+// RG-685 : dans une note, les touches changent la note. Ailleurs, toute l'appli.
+#[test]
+fn the_keys_go_to_the_note_that_has_the_keyboard() {
+    let tools = |logger: &Arc<Logger>| -> Vec<Box<dyn Tool>> {
+        vec![Box::new(tools::notepad::NotepadTool::new(
+            logger.clone(),
+            None,
+        ))]
+    };
+    let mut harness = open_with_tools(AppFolder::new(None), tools, 900.0, Arc::default());
+    // Les emojis viennent d'une police de Windows, absente ici.
+    let tofu = egui::MissingGlyphPolicy::Tofu;
+    harness.ctx.set_missing_glyph_policy(tofu);
+    click_tab(&mut harness, "Bloc-notes");
+    click(&mut harness, "Nouvelle note");
+    let press = |harness: &mut Harness<'_, App>| {
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::Plus);
+        harness.run_steps(4);
+    };
+    harness.get_by_role(Role::MultilineTextInput).click();
+    harness.run_steps(4);
+    press(&mut harness);
+    assert_eq!(harness.state().store.values.zoom, 100);
+    harness.get_by_label("110 %");
+    harness.state_mut().view = View::Home;
+    harness.run_steps(4);
+    press(&mut harness);
+    assert_eq!(harness.state().store.values.zoom, 110);
+}

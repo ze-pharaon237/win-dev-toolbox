@@ -140,3 +140,18 @@ fn a_read_only_folder_does_not_hold_the_window() {
     folder.set_read_only(false);
     assert_eq!(kept(&folder), None);
 }
+
+// RG-694 : egui donne des points deux fois plus grands à 200 %. La place retenue est la même.
+#[test]
+fn the_app_zoom_does_not_change_the_kept_place() {
+    let folder = TestFolder::new();
+    let (mut store, _) = SettingsStore::load(&folder.app_folder());
+    store.values.zoom = 200;
+    store.save().expect("settings saved");
+    let mut harness = open(&folder);
+    harness.step();
+    assert_eq!(harness.ctx.zoom_factor(), 2.0);
+    step(&mut harness, shown_at(-200.0, 50.0, 600.0, 400.0));
+    step(&mut harness, close);
+    assert_eq!(kept(&folder), Some(NORMAL));
+}

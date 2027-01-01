@@ -148,7 +148,7 @@ fn today_opens_from_the_keyboard() {
     bench.harness.state_mut().today = Arc::new(move || day);
     bench.shortcut(ALT, 'J');
     bench.type_text("X");
-    let today = "<details open date=2026-12-23><summary>Mercredi 23 décembre 2026</summary>\nX\n</details>\nmot\n";
+    let today = "<details open date=2026-12-23><summary><s:h3>Mercredi 23 décembre 2026</s></summary>\nX\n</details>\nmot\n";
     assert_eq!(bench.body(), today);
     // RG-341 : après minuit, un autre.
     let next = day.succ_opt().expect("a date");

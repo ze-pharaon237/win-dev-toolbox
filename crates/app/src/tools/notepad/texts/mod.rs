@@ -264,6 +264,15 @@ pub struct Texts {
     /// Les titres des blocs, dans les réglages.
     pub saving_block: String,
     pub writing_block: String,
+    /// RG-677, RG-690
+    pub styles_block: String,
+    pub styles_help: String,
+    pub day_accordion: String,
+    pub titles_block: String,
+    pub titles_help: String,
+    pub title_bar: String,
+    /// RG-688
+    pub plain_zoom: String,
     pub keyboard_block: String,
     pub memory_block: String,
     pub storage_block: String,

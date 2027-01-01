@@ -1,6 +1,7 @@
 //! Les règles de l'outil, sans affichage (RG-19).
 
 pub mod copied_text;
+pub mod default_styles;
 pub mod editing;
 pub mod export;
 pub mod markdown;

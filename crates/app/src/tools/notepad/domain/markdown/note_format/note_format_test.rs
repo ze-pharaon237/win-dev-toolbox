@@ -140,7 +140,7 @@ fn a_file_that_is_not_a_note_is_refused() {
         assert_eq!(found, Err(FormatError::NotANote), "{source:?}");
     }
     assert_eq!(read(&[0xff, 0xfe, 0]), Err(FormatError::NotANote));
-    let newer = read(b"ngblays-note: 5\nname: a\n---\n");
+    let newer = read(b"ngblays-note: 6\nname: a\n---\n");
     assert_eq!(newer, Err(FormatError::Newer));
 }
 
@@ -173,7 +173,7 @@ fin
 // RG-333, RG-337, RG-341, RG-378 : chaque type de ligne, son niveau et ce qu'il retient.
 #[test]
 fn every_kind_of_line_is_written_and_read() {
-    let source = format!("ngblays-note: 3\nname: Journal\n---\n{EXAMPLE}");
+    let source = format!("ngblays-note: 5\nname: Journal\n---\n{EXAMPLE}");
     let found = read(source.as_bytes()).expect("a note");
     let date = NaiveDate::from_ymd_opt(2026, 12, 23);
     let code = |language: Option<&str>, starts_block| {
@@ -285,7 +285,7 @@ fn an_older_note_keeps_its_text() {
         ["> un", "__b__ _c_"].map(|text| (LineKind::Text, text.to_owned()))
     );
     let written = write_clear(&old);
-    assert!(written.starts_with("ngblays-note: 3\n"));
+    assert!(written.starts_with("ngblays-note: 5\n"));
     assert!(written.contains("\\> un\n"));
     let again = read(written.as_bytes()).expect("a note");
     assert_eq!(texts(&again), texts(&old));
@@ -320,4 +320,29 @@ fn a_huge_code_block_is_written_quickly() {
     assert_eq!(out.trim_end(), source);
     // Quelques millisecondes en temps normal : la marge couvre un PC très chargé.
     assert!(elapsed.as_secs() < 2, "{elapsed:?}");
+}
+
+// RG-684 : un titre de jour sans taille était affiché en H3. Il le devient vraiment, et seulement lui.
+#[test]
+fn an_older_day_keeps_its_look() {
+    let body = "\
+<details open date=2026-12-23><summary>Mercredi <s:h1>23</s></summary>
+<details><summary>a</summary>
+</details>
+</details>
+";
+    let sizes = |version: u32| -> Vec<Vec<Size>> {
+        let file = format!("ngblays-note: {version}\nname: a\n---\n{body}");
+        let note = read(file.as_bytes()).expect("a note");
+        let lines = note.lines.iter();
+        lines
+            .map(|line| line.runs().map(|(_, style)| style.size).collect())
+            .collect()
+    };
+    for version in 1..=4 {
+        let expected = [vec![Size::H3, Size::H1], vec![Size::Normal]];
+        assert_eq!(sizes(version), expected, "{version}");
+    }
+    // « Normal » choisi depuis reste.
+    assert_eq!(sizes(5), [vec![Size::Normal, Size::H1], vec![Size::Normal]]);
 }

@@ -68,14 +68,9 @@ pub fn format(visuals: &Visuals, wanted: Style) -> TextFormat {
 }
 
 /// Celle d'une ligne de la note, selon son type.
-pub fn line_format(visuals: &Visuals, kind: &LineKind, mut wanted: Style) -> TextFormat {
+pub fn line_format(visuals: &Visuals, kind: &LineKind, wanted: Style) -> TextFormat {
     if kind.is_code() {
         return code_format(visuals, CodeToken::Plain);
-    }
-    // RG-589 : seulement à l'écran.
-    let is_day = matches!(kind, LineKind::Accordion(accordion) if accordion.date.is_some());
-    if is_day && wanted.size == Size::Normal {
-        wanted.size = Size::H3;
     }
     let mut format = format(visuals, wanted);
     if *kind == LineKind::Quote && wanted.color.is_none() {

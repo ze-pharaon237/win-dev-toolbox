@@ -167,7 +167,8 @@ fn today_is_created_once_then_found_by_its_date() {
     let mut editing = Editing::new(lines("a\n"));
     editing.open_day(day(23), day(23), "Mercredi");
     editing.type_text("un");
-    let first = "<details open date=2026-12-23><summary>Mercredi</summary>\nun\n</details>\na\n";
+    let first =
+        "<details open date=2026-12-23><summary><s:h3>Mercredi</s></summary>\nun\n</details>\na\n";
     assert_eq!(body(&editing), first);
     editing.select_line(0);
     editing.type_text("Renommé");

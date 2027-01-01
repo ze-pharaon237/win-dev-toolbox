@@ -135,6 +135,12 @@ pub struct SettingsTexts {
     pub dark_2: String,
     pub language: String,
     pub language_help: String,
+    /// RG-693
+    pub zoom: String,
+    pub zoom_help: String,
+    pub zoom_in: String,
+    pub zoom_out: String,
+    pub zoom_default: String,
     pub log: String,
     pub log_enabled: String,
     pub log_enabled_help: String,
