@@ -43,6 +43,12 @@ impl TrivyTool {
             }
         } else {
             self.show_project_list(ui, texts, &mut actions);
+            // RG-658
+            let is_free = self.question.is_none() && !Popup::is_any_open(ui.ctx());
+            let is_escape = ui.input(|input| input.key_pressed(Key::Escape));
+            if is_free && is_escape && self.list_search.clear() {
+                ui.ctx().request_repaint();
+            }
         }
         // RG-240 : n'importe où dans la fenêtre, sauf devant une question.
         if self.question.is_none() {

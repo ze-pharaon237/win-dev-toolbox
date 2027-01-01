@@ -47,6 +47,7 @@ use {
     texts::Texts,
     ui::{
         files::files_to_scan::FilesToScan,
+        project_list::search_field::SearchField,
         questions::Question,
         result_block::{OpenedResult, export_dialog::Exported},
         settings_group::base_row::BaseEnd,
@@ -153,6 +154,8 @@ pub struct TrivyTool {
     /// RG-246 : ce qui est proposé avant un scan.
     choice: Option<FilesToScan>,
     question: Option<Question>,
+    /// F-89
+    list_search: SearchField,
     followed: Option<Followed>,
     is_scanning: bool,
     /// RG-318 : la base en cours de téléchargement, hors d'une série.
@@ -234,6 +237,7 @@ impl TrivyTool {
             tag: String::new(),
             choice: None,
             question: None,
+            list_search: SearchField::default(),
             followed: None,
             is_scanning: false,
             downloading: None,

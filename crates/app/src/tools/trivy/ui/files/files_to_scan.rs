@@ -196,6 +196,8 @@ impl TrivyTool {
         let Some(choice) = self.choice.take() else {
             return;
         };
+        // RG-663 : sinon, elle cacherait peut-être ces fichiers.
+        self.list_search.clear();
         let files = choice.files.into_iter().filter(|file| file.is_checked);
         let files = files.map(|file| Planned {
             file: file.file,

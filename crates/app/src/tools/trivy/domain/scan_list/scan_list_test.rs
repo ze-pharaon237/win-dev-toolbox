@@ -135,15 +135,15 @@ fn a_project_of_one_line_never_hides_a_new_file() {
     let file = "/dev/web/package-lock.json";
     let first = add(&mut list, file, "latest");
     let second = add(&mut list, file, "1.0");
-    let module = Path::new("/dev/web");
-    list.toggle(module);
+    let fold = Fold::Project(PathBuf::from("/dev/web"));
+    list.toggle(fold.clone());
     // Deux lignes repliées le restent.
     add(&mut list, file, "2.0");
-    assert!(list.is_collapsed(module));
+    assert!(list.is_collapsed(&fold));
     list.remove(&[first, second]);
-    assert!(list.is_collapsed(module));
+    assert!(list.is_collapsed(&fold));
     add(&mut list, file, "3.0");
-    assert!(!list.is_collapsed(module));
+    assert!(!list.is_collapsed(&fold));
 }
 
 // RG-277 : les projets repliés. Un projet supprimé n'y reste pas.
@@ -151,14 +151,14 @@ fn a_project_of_one_line_never_hides_a_new_file() {
 fn collapsed_projects_are_remembered() {
     let mut list = ScanList::default();
     let id = add(&mut list, &format!("/dev/web/{LOCK}"), "latest");
-    let module = Path::new("/dev/web");
-    list.toggle(module);
-    assert!(list.is_collapsed(module));
+    let fold = Fold::Project(PathBuf::from("/dev/web"));
+    list.toggle(fold.clone());
+    assert!(list.is_collapsed(&fold));
     let text = serde_json::to_string(&list).expect("written");
     let read: ScanList = serde_json::from_str(&text).expect("read");
     assert_eq!(read, list);
     list.remove(&[id]);
-    assert!(!list.is_collapsed(module));
+    assert!(!list.is_collapsed(&fold));
     assert!(list.projects().is_empty());
 }
 

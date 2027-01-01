@@ -1,37 +1,32 @@
 //! Une ligne de la liste : un fichier et son tag, avec ses nombres et ses boutons (RG-263, RG-266,
 //! RG-268).
 
-use chrono::{DateTime, Utc};
 use eframe::egui::{
-    Align, CursorIcon, FontFamily, FontId, Label, Layout, Rect, Response, RichText, Sense,
-    StrokeKind, TextStyle, Ui, UiBuilder, WidgetInfo, WidgetText,
-    accesskit::Role,
-    pos2,
-    text::{LayoutJob, TextFormat},
-    vec2,
+    Align, CursorIcon, FontId, Label, Layout, Rect, Response, RichText, Sense, StrokeKind,
+    TextStyle, Ui, UiBuilder, WidgetInfo, WidgetText, accesskit::Role, pos2, text::LayoutJob, vec2,
 };
 use egui_phosphor::regular as icons;
 
+use super::{Context, found_text, place_text};
 use crate::{
     tools::trivy::{
         domain::{
             results::report::{Severity, Summary},
             scan::Failure,
-            scan_list::{Entry, Problem, Project, State},
+            scan_list::{Entry, Level, Problem, Project, State},
         },
         texts::Texts,
-        ui::{actions::Action, project_list, questions::Removal, severity_color},
+        ui::{actions::Action, questions::Removal, severity_color},
     },
     ui::{
         components::buttons::icon_button,
-        style,
         theme::{self, Color},
     },
 };
 
 /// Entre le bord de la carte et ce qu'elle contient.
 const PADDING: f32 = 12.0;
-const INDENT: f32 = 24.0;
+pub const INDENT: f32 = 24.0;
 const TAG_WIDTH: f32 = 72.0;
 const COUNT_WIDTH: f32 = 44.0;
 const FIXABLE_WIDTH: f32 = 60.0;
@@ -42,8 +37,6 @@ const BUTTONS_WIDTH: f32 = 112.0;
 const FOLDER_WIDTH: f32 = 32.0;
 const GAP: f32 = 8.0;
 const LINE_HEIGHT: f32 = 38.0;
-/// L'espace entre deux dossiers, et avant le fichier (RG-552).
-const SLASH: &str = " / ";
 const RADIUS: u8 = 6;
 /// À la place d'un zéro, pour que les autres nombres ressortent.
 const NOTHING: &str = "–";
@@ -168,31 +161,25 @@ pub fn state<'a>(ui: &Ui, texts: &'a Texts, state: State) -> (&'static str, &'a 
     }
 }
 
-/// Ce qui entoure une ligne.
-pub struct Context<'a> {
-    pub texts: &'a Texts,
-    pub project: &'a Project<'a>,
-    /// RG-562 : cette ligne est toute la carte, et nomme donc aussi son projet.
-    pub is_alone: bool,
-    pub has_unknown: bool,
-    pub running: Option<Running>,
-    pub can_change: bool,
-    /// RG-291 : l'espace à préserver, cité par un échec.
-    pub preserved: u64,
-    pub now: DateTime<Utc>,
-}
-
-pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec<Action>) {
+pub fn show(
+    ui: &mut Ui,
+    context: &Context<'_>,
+    project: &Project<'_>,
+    entry: &Entry,
+    running: Option<Running>,
+    actions: &mut Vec<Action>,
+) {
     let &Context {
         texts,
-        project,
-        is_alone,
-        has_unknown,
-        running,
+        search,
         can_change,
+        has_unknown,
         preserved,
         now,
     } = context;
+    let is_in_group = matches!(project.level, Level::InGroup | Level::GroupRoot);
+    // RG-562, RG-654 : sans titre au-dessus, cette ligne nomme aussi son projet.
+    let names_project = !project.has_title();
     let note = note(ui, texts, entry, preserved).filter(|_| running.is_none());
     let note_height = ui.text_style_height(&TextStyle::Small) + 4.0;
     let height = LINE_HEIGHT + note.as_ref().map_or(0.0, |_| note_height);
@@ -215,7 +202,7 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     if !ui.is_rect_visible(area) {
         return;
     }
-    if !is_alone {
+    if is_in_group || !names_project {
         let stroke = ui.visuals().window_stroke;
         // Dans cette ligne, et non à cheval sur celle du dessus : il cacherait le bas de sa bordure au
         // survol.
@@ -230,15 +217,23 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     }
 
     let line = Rect::from_min_size(area.min, vec2(area.width(), LINE_HEIGHT));
-    let columns = Columns::of(line, has_unknown);
-    if is_alone {
-        show_place(ui, texts, columns.file, project, entry);
-    } else {
-        let color = ui.visuals().hyperlink_color;
-        let path = entry.file.display().to_string();
-        cell(ui, columns.file, RichText::new(file).color(color)).on_hover_text(path);
+    let mut columns = Columns::of(line, has_unknown);
+    if is_in_group && !names_project {
+        // Un niveau de plus que le titre de son projet.
+        columns.file.min.x += INDENT;
     }
-    cell(ui, columns.tag, RichText::new(&entry.tag).weak());
+    if names_project {
+        show_place(ui, context, columns.file, project, entry);
+    } else {
+        let path = entry.file.display().to_string();
+        let file = place_text::whole(ui, search, project, entry, project.folders.len());
+        cell(ui, columns.file, file).on_hover_text(path);
+    }
+    let found = search.map(|search| search.found_in(&entry.tag));
+    let font = TextStyle::Body.resolve(ui.style());
+    let color = ui.visuals().weak_text_color();
+    let tag = found_text::job(ui, &entry.tag, font, color, &found.unwrap_or_default());
+    cell(ui, columns.tag, tag);
     let summary = entry.result.as_ref().map(|result| &result.summary);
     match (running, entry.state(), summary) {
         (Some(running), ..) => {
@@ -256,7 +251,7 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
         (None, other, _) => {
             let (icon, text, color) = state(ui, texts, other);
             // RG-562 : sur une seule ligne, son icône est déjà à côté du nom.
-            let text = if is_alone {
+            let text = if names_project {
                 text.to_owned()
             } else {
                 format!("{icon} {text}")
@@ -280,7 +275,7 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
     if show_folder_button(ui, texts, columns.folder, &name) {
         actions.push(Action::OpenFolder(entry.id));
     }
-    project_list::show_buttons(
+    super::show_buttons(
         ui,
         texts,
         columns.buttons,
@@ -299,33 +294,27 @@ pub fn show(ui: &mut Ui, context: &Context<'_>, entry: &Entry, actions: &mut Vec
 fn show_folder_button(ui: &mut Ui, texts: &Texts, area: Rect, name: &str) -> bool {
     let layout = Layout::left_to_right(Align::Center);
     let ui = &mut ui.new_child(UiBuilder::new().max_rect(area).layout(layout));
-    ui.spacing_mut().button_padding.x = project_list::BUTTON_PADDING;
+    ui.spacing_mut().button_padding.x = super::BUTTON_PADDING;
     let text = &texts.open_folder;
     icon_button::show(ui, icons::FOLDER_OPEN, text, Some(name), true)
 }
 
 /// RG-562 : « dossier / module / fichier », sa taille et son état. Si la place manque, la taille et le nom
 /// de la gravité disparaissent, puis le premier dossier. L'icône reste.
-fn show_place(ui: &mut Ui, texts: &Texts, area: Rect, project: &Project<'_>, entry: &Entry) {
-    let visuals = ui.visuals();
+fn show_place(
+    ui: &mut Ui,
+    context: &Context<'_>,
+    area: Rect,
+    project: &Project<'_>,
+    entry: &Entry,
+) {
+    let texts = context.texts;
     let font = TextStyle::Body.resolve(ui.style());
     let small = TextStyle::Small.resolve(ui.style());
     let (icon, word, color) = state(ui, texts, entry.state());
     // Les autres états sont écrits à la place des nombres.
     let word = matches!(entry.state(), State::Found(_)).then(|| format!("{icon} {word}"));
     let size = texts.size(entry.bytes());
-    let place = |folders: &[String]| {
-        let mut job = LayoutJob::default();
-        let mut add = |text: &str, family: FontFamily, color| {
-            let font_id = FontId::new(font.size, family);
-            job.append(text, 0.0, TextFormat::simple(font_id, color));
-        };
-        add(&folders.join(SLASH), style::bold(), visuals.text_color());
-        add(SLASH, font.family.clone(), visuals.weak_text_color());
-        let file = entry.file_name();
-        add(&file, font.family.clone(), visuals.hyperlink_color);
-        job
-    };
     let width = |text: &str, font: &FontId| {
         let text = ui
             .painter()
@@ -337,7 +326,8 @@ fn show_place(ui: &mut Ui, texts: &Texts, area: Rect, project: &Project<'_>, ent
     let icon_width = width(icon, &font);
     let word_width = word.as_ref().map_or(icon_width, |word| width(word, &font));
     let size_width = width(&size, &small);
-    let whole = place(&project.folders);
+    let place = |first| place_text::whole(ui, context.search, project, entry, first);
+    let whole = place(0);
     let room = area.width();
     let whole_width = job_width(&whole);
     let shows_word = whole_width + word_width <= room;
@@ -345,7 +335,7 @@ fn show_place(ui: &mut Ui, texts: &Texts, area: Rect, project: &Project<'_>, ent
     let job = if whole_width + icon_width <= room {
         whole
     } else {
-        place(&project.folders[project.folders.len() - 1..])
+        place(project.folders.len().saturating_sub(1))
     };
     let state_width = if shows_word { word_width } else { icon_width };
     let place_width = job_width(&job).min(room - state_width);

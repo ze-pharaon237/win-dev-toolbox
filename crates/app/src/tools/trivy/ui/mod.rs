@@ -3,7 +3,7 @@
 pub mod actions;
 pub mod files;
 mod page;
-mod project_list;
+pub mod project_list;
 pub mod questions;
 pub mod result_block;
 mod scan_follow;

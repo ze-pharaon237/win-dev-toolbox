@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use eframe::egui::{
-    Align, Button, Key, Layout, Modifiers, Popup, Rect, RichText, Stroke, StrokeKind, Ui,
-    UiBuilder, vec2,
+    Align, Button, CursorIcon, Key, Layout, Modifiers, Popup, Rect, RichText, Stroke, StrokeKind,
+    Ui, UiBuilder, vec2,
 };
 
 use crate::{
@@ -60,7 +60,12 @@ impl EnlargedBlock {
             actions.push(Action::View(ViewAction::ShowNote));
         }
         let weak = ui.visuals().weak_text_color();
-        let label = |text: &str| Button::new(RichText::new(text).small().color(weak)).frame(false);
+        // fix-0018 : les boutons réagissent à la souris comme dans la note (RG-392). Leur couleur vient donc du
+        // style, qui en change sous la souris, et non du texte.
+        let visuals = ui.visuals_mut();
+        visuals.widgets.inactive.fg_stroke.color = weak;
+        visuals.interact_cursor = Some(CursorIcon::PointingHand);
+        let label = |text: &str| Button::new(RichText::new(text).small()).frame(false);
         let button = ui.add(label(&language_menu::label(
             self.editing.text().lines(),
             0,

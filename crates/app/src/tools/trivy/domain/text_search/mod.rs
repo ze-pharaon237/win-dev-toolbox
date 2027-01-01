@@ -1,4 +1,4 @@
-//! Chercher dans les textes d'un résultat, sans tenir compte des majuscules (RG-553).
+//! Chercher dans un texte affiché, sans tenir compte des majuscules (RG-553, RG-659).
 
 use std::ops::Range;
 
@@ -39,6 +39,28 @@ impl TextSearch {
     pub fn is_in(&self, text: &str) -> bool {
         !self.found_in(text).is_empty()
     }
+}
+
+/// Un texte coupé autour de ce qui est cherché : vrai pour ce qui est trouvé. `start` : sa place dans le
+/// texte entier, où `found` a été cherché.
+pub fn cut(text: &str, start: usize, found: &[Range<usize>]) -> Vec<(String, bool)> {
+    let letters: Vec<char> = text.chars().collect();
+    let inside = |at: usize| at.saturating_sub(start).min(letters.len());
+    let mut pieces = Vec::new();
+    let mut add = |range: Range<usize>, is_found: bool| {
+        if !range.is_empty() {
+            pieces.push((letters[range].iter().collect(), is_found));
+        }
+    };
+    let mut at = 0;
+    for range in found {
+        let range = inside(range.start)..inside(range.end);
+        add(at..range.start, false);
+        at = range.end;
+        add(range, true);
+    }
+    add(at..letters.len(), false);
+    pieces
 }
 
 /// Une lettre pour une lettre, pour que les places restent justes : « İ » en donnerait deux.

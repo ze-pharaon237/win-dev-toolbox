@@ -693,7 +693,8 @@ fn everything_fits_in_the_smallest_window() {
         };
         let line = [
             &*texts.downloading_vulnerabilities,
-            "53",
+            // Sa parenthèse : l'espace occupé peut aussi contenir 53, selon la longueur d'une date.
+            "(53",
             &*texts.common().cancel,
         ];
         let [stage, received, cancel] = line.map(|text| area(&bench, text));

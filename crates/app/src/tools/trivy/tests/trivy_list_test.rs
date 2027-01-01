@@ -22,6 +22,9 @@ use crate::tools::trivy::{
     *,
 };
 
+#[path = "trivy_groups_test.rs"]
+mod trivy_groups_test;
+
 const LOCK: &str = "common/common-test/gradle.lockfile";
 const JAR: &str = "common/common-test/build/libs/test.jar";
 const NPM: &str = "demo/front/package-lock.json";
@@ -517,7 +520,14 @@ fn the_list_fits_in_the_smallest_window() {
             assert!(window.contains_rect(area), "{text} {area:?}");
         }
         // RG-650 : entre la date et les trois autres boutons.
-        let date = area(&bench, &texts.age(Utc::now(), Utc::now()));
+        // Une seconde ou plus a pu passer depuis le scan.
+        let now = Utc::now();
+        let ages = (0..60).map(|seconds| texts.age(now - TimeDelta::seconds(seconds), now));
+        let shown = ages.into_iter().find(|age| {
+            let mut found = bench.harness.query_all_by_label(age);
+            found.next().is_some()
+        });
+        let date = area(&bench, &shown.expect("the age of the scan"));
         let folder = area(&bench, &format!("{} :", texts.open_folder));
         let rescan = area(&bench, &format!("{} :", texts.rescan));
         assert!(date.right() <= folder.left(), "{date:?} {folder:?}");

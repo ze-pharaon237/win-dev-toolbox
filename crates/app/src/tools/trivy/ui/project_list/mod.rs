@@ -1,41 +1,46 @@
-//! La liste des scans, par projet et par tag (F-53, F-54, RG-262 à RG-264, RG-289).
+//! La liste des scans, par dossier, par projet et par tag (F-53, F-54, F-88, RG-262 à RG-264, RG-289).
 
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use eframe::egui::{
-    Align, CornerRadius, CursorIcon, Label, Layout, Rect, RichText, Sense, StrokeKind, Ui,
-    UiBuilder, WidgetInfo, accesskit::Role, vec2,
-};
+use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder};
 use egui_phosphor::regular as icons;
 
-use super::{
-    actions::Action,
-    questions::{Question, Removal, What},
-};
+use super::actions::Action;
 use crate::{
     core::i18n::GapTexts,
     tools::trivy::{
         TrivyTool,
         domain::{
             results::report::Severity,
-            scan_list::{Entry, EntryId, Project},
+            scan_list::{Entry, EntryId, list_search::ListSearch},
         },
         texts::Texts,
     },
-    ui::{
-        components::{buttons::icon_button, card},
-        style,
-    },
+    ui::components::{buttons::icon_button, card},
 };
-use scan_row::{Columns, Running};
+use scan_row::Running;
 
+mod found_text;
+mod place_text;
+mod project_title;
 pub mod scan_row;
+pub mod search_field;
 
-const PROJECT_HEIGHT: f32 = 40.0;
 const CARD_GAP: f32 = 10.0;
 /// À gauche et à droite de l'icône d'un bouton.
 const BUTTON_PADDING: f32 = 8.0;
+
+/// Ce que partagent tous les titres et toutes les lignes.
+pub struct Context<'a> {
+    pub texts: &'a Texts,
+    pub search: Option<&'a ListSearch>,
+    pub can_change: bool,
+    pub has_unknown: bool,
+    /// RG-291 : l'espace à préserver, cité par un échec.
+    pub preserved: u64,
+    pub now: DateTime<Utc>,
+}
 
 impl TrivyTool {
     /// Rien ne change dans la liste pendant un scan ou une suppression (RG-09, RG-280).
@@ -56,7 +61,13 @@ impl TrivyTool {
             }
             return;
         }
-        let can_change = self.can_change_list();
+        let search = self.list_search.search();
+        let groups = list.groups(search.as_ref());
+        if groups.is_empty() {
+            // RG-662
+            ui.weak(&texts.no_file_matches);
+            return;
+        }
         // RG-558
         let mut results = list.entries().iter().flat_map(|entry| &entry.result);
         let has_unknown = results.any(|one| one.summary.count(Severity::Unknown) > 0);
@@ -64,29 +75,38 @@ impl TrivyTool {
         let now = Utc::now();
         refresh_ages(ui, list.entries(), now);
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        for project in list.projects() {
-            // RG-562, sauf si seul son chemin le distingue d'un autre (RG-264).
-            let is_alone = project.entries.len() == 1 && !project.has_twin;
-            let is_open = is_alone || !list.is_collapsed(project.module);
+        let context = Context {
+            texts,
+            search: search.as_ref(),
+            can_change: self.can_change_list(),
+            has_unknown,
+            preserved: self.settings.free_space(),
+            now,
+        };
+        for group in groups {
             // RG-516
             card::frame(ui).show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.set_width(ui.available_width());
-                if !is_alone {
-                    show_project(ui, texts, &project, is_open, can_change, actions);
+                if let Some(title) = &group.title {
+                    let is_open = self.list_search.is_open(&list, &title.fold());
+                    project_title::show(ui, &context, title, is_open, actions);
+                    if !is_open {
+                        return;
+                    }
                 }
-                for entry in project.entries.iter().filter(|_| is_open) {
-                    let context = scan_row::Context {
-                        texts,
-                        project: &project,
-                        is_alone,
-                        has_unknown,
-                        running: self.running(entry.id),
-                        can_change,
-                        preserved: self.settings.free_space(),
-                        now,
-                    };
-                    scan_row::show(ui, &context, entry, actions);
+                for project in &group.projects {
+                    if project.has_title() {
+                        let is_open = self.list_search.is_open(&list, &project.fold());
+                        project_title::show(ui, &context, project, is_open, actions);
+                        if !is_open {
+                            continue;
+                        }
+                    }
+                    for entry in &project.entries {
+                        let running = self.running(entry.id);
+                        scan_row::show(ui, &context, project, entry, running, actions);
+                    }
                 }
             });
         }
@@ -117,95 +137,6 @@ fn refresh_ages(ui: &Ui, entries: &[Entry], now: DateTime<Utc>) {
     if let Some(next) = changes.min() {
         ui.ctx().request_repaint_after(Duration::from_secs(next));
     }
-}
-
-/// Un clic n'importe où sur la ligne, hors des boutons, replie ou déplie le projet.
-fn show_project(
-    ui: &mut Ui,
-    texts: &Texts,
-    project: &Project<'_>,
-    is_open: bool,
-    can_change: bool,
-    actions: &mut Vec<Action>,
-) {
-    let size = vec2(ui.available_width(), PROJECT_HEIGHT);
-    let (line, response) = ui.allocate_exact_size(size, Sense::click());
-    // Deux projets du même nom ne se distinguent que par leur chemin.
-    let path = project.module.display().to_string();
-    let label = if project.has_twin {
-        format!("{} {path}", project.name)
-    } else {
-        project.name.clone()
-    };
-    let response = response.on_hover_cursor(CursorIcon::PointingHand);
-    response.widget_info(|| WidgetInfo::selected(Role::Button, true, is_open, &label));
-    if response.clicked() {
-        actions.push(Action::Toggle(project.module.to_owned()));
-    }
-    if !ui.is_rect_visible(line) {
-        return;
-    }
-    let visuals = ui.visuals();
-    // Le bas n'est arrondi que si la carte finit là.
-    let radius = CornerRadius::same(style::CARD_RADIUS);
-    let radius = if is_open {
-        CornerRadius {
-            sw: 0,
-            se: 0,
-            ..radius
-        }
-    } else {
-        radius
-    };
-    ui.painter()
-        .rect_filled(line, radius, visuals.faint_bg_color);
-    if response.hovered() || response.has_focus() {
-        let stroke = visuals.widgets.hovered.bg_stroke;
-        ui.painter()
-            .rect_stroke(line, radius, stroke, StrokeKind::Inside);
-    }
-    let columns = Columns::of(line, false);
-    let layout = Layout::left_to_right(Align::Center);
-    let texts_area = Rect::from_min_max(line.min, columns.buttons.left_bottom());
-    let inside = texts_area.with_min_x(columns.caret);
-    // « new_child » ne déplace pas la suite de la page, déjà placée sous la ligne.
-    {
-        let ui = &mut ui.new_child(UiBuilder::new().max_rect(inside).layout(layout));
-        let caret = if is_open {
-            icons::CARET_DOWN
-        } else {
-            icons::CARET_RIGHT
-        };
-        let mut show = |text: RichText| ui.add(Label::new(text).selectable(false).truncate());
-        show(RichText::new(caret).weak());
-        let name = RichText::new(project.folders.join(" / ")).family(style::bold());
-        show(name).on_hover_text(&path);
-        // L'état et la taille d'abord : trop long, c'est le chemin qui est coupé.
-        let files = texts.files(project.entries.len());
-        let details = format!("{files} · {}", texts.size(project.bytes()));
-        show(RichText::new(details).weak().small());
-        let (icon, state, color) = scan_row::state(ui, texts, project.state());
-        let mut show = |text: RichText| ui.add(Label::new(text).selectable(false).truncate());
-        show(RichText::new(format!("{icon} {state}")).color(color));
-        if project.has_twin {
-            show(RichText::new(&path).weak().small()).on_hover_text(&path);
-        }
-    }
-    let ids: Vec<EntryId> = project.entries.iter().map(|entry| entry.id).collect();
-    let has_copy = project.entries.iter().any(|entry| entry.copy.is_some());
-    let remove = Action::Ask(Question::Remove {
-        removal: Removal::Lines(ids.clone()),
-        what: What::Project(project.name.clone()),
-    });
-    show_buttons(
-        ui,
-        texts,
-        columns.buttons,
-        &label,
-        [can_change && has_copy, can_change, can_change],
-        [Action::Rescan(ids.clone()), Action::Update(ids), remove],
-        actions,
-    );
 }
 
 /// Les trois boutons d'un projet ou d'une ligne (RG-268) : rescanner, mettre à jour, supprimer.

@@ -24,7 +24,7 @@ use crate::{
                 job::Job,
                 series::{Item, Series},
             },
-            scan_list::{Entry, EntryId, Problem},
+            scan_list::{Entry, EntryId, Fold, Problem},
             settings::MavenAccess,
         },
         texts::Texts,
@@ -60,8 +60,8 @@ pub enum Action {
     CloseResult,
     /// RG-273
     CopyLink(String),
-    /// Replie ou déplie un projet, désigné par son dossier.
-    Toggle(PathBuf),
+    /// Replie ou déplie un projet ou un groupe.
+    Toggle(Fold),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,9 +122,13 @@ impl TrivyTool {
                 ui.copy_text(link);
                 self.brief = Some(BriefMessage::new(ui.ctx(), &texts.link_copied));
             }
-            Action::Toggle(module) => {
+            Action::Toggle(fold) => {
+                // RG-660 : rien n'est retenu après la recherche.
+                if self.list_search.toggle(&fold) {
+                    return;
+                }
                 let Some(scans) = &self.scans else { return };
-                scans.list().toggle(&module);
+                scans.list().toggle(fold);
                 self.save_soon();
             }
         }

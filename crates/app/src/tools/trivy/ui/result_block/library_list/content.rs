@@ -9,11 +9,13 @@ use eframe::egui::{Align, FontId, FontSelection, Galley, Rangef, TextStyle, Ui, 
 use super::lines::{self, Line, Piece};
 use crate::{
     tools::trivy::{
-        domain::results::{
-            library_groups::LibraryGroup,
-            report::{Severity, Vulnerability},
-            text_search::TextSearch,
-            version::Ecosystem,
+        domain::{
+            results::{
+                library_groups::LibraryGroup,
+                report::{Severity, Vulnerability},
+                version::Ecosystem,
+            },
+            text_search::{self, TextSearch},
         },
         texts::Texts,
         themes,
@@ -240,34 +242,22 @@ impl Writer<'_> {
 
     /// Le morceau, coupé autour de ce qui est cherché. `start` : sa place dans le texte entier.
     pub(super) fn marked(&self, piece: Piece, start: usize, found: &[Range<usize>]) -> Vec<Piece> {
-        let letters: Vec<char> = piece.text.chars().collect();
-        let inside = |at: usize| at.saturating_sub(start).min(letters.len());
         let mark = theme::tool_color(self.ui.visuals(), themes::FOUND);
-        let mut pieces = Vec::new();
         let mut left = piece.left;
-        let mut add = |range: Range<usize>, is_found: bool| {
-            if range.is_empty() {
-                return;
-            }
-            let mut format = piece.format.clone();
-            if is_found {
-                format.background = mark;
-            }
-            pieces.push(Piece {
-                text: letters[range].iter().collect(),
-                format,
-                // Seul le premier a une place : les autres le suivent.
-                left: mem::take(&mut left),
-            });
-        };
-        let mut at = 0;
-        for range in found {
-            let range = inside(range.start)..inside(range.end);
-            add(at..range.start, false);
-            at = range.end;
-            add(range, true);
-        }
-        add(at..letters.len(), false);
+        let pieces = text_search::cut(&piece.text, start, found).into_iter();
         pieces
+            .map(|(text, is_found)| {
+                let mut format = piece.format.clone();
+                if is_found {
+                    format.background = mark;
+                }
+                Piece {
+                    text,
+                    format,
+                    // Seul le premier a une place : les autres le suivent.
+                    left: mem::take(&mut left),
+                }
+            })
+            .collect()
     }
 }

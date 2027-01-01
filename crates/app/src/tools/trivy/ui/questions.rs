@@ -49,7 +49,11 @@ pub enum Removal {
 #[derive(Clone, Debug)]
 pub enum What {
     Project(String),
+    /// RG-655
+    Group(String),
     Everything,
+    /// RG-661 : ce que montre la recherche.
+    Shown,
     /// Les deux postes de l'espace occupé (RG-286).
     Copies,
     Results,
@@ -198,7 +202,12 @@ impl TrivyTool {
                 texts.remove_project.replace("{name}", name),
                 &texts.remove_help,
             ),
+            What::Group(name) => (
+                texts.remove_group.replace("{name}", name),
+                &texts.remove_help,
+            ),
             What::Everything => (texts.remove_everything.clone(), &texts.remove_help),
+            What::Shown => (texts.remove_shown.clone(), &texts.remove_help),
             What::Copies => (texts.clean_up_copies.clone(), &texts.clean_up_copies_help),
             What::Results => (texts.clean_up_results.clone(), &texts.clean_up_results_help),
         };
@@ -208,6 +217,9 @@ impl TrivyTool {
             (false, &*texts.common().cancel),
         ];
         let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
+            if let Removal::Lines(ids) = &removal {
+                ui.label(texts.files(ids.len()));
+            }
             ui.label(help.replace("{size}", &texts.size(bytes)));
         });
         match answer {

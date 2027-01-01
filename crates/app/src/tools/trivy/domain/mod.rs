@@ -7,3 +7,4 @@ pub mod results;
 pub mod scan;
 pub mod scan_list;
 pub mod settings;
+pub mod text_search;
