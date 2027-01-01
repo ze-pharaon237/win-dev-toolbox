@@ -198,7 +198,7 @@ impl Report {
         };
         for found in &self.vulnerabilities {
             summary.counts[found.severity as usize] += 1;
-            summary.fixable += usize::from(!found.fixed.is_empty());
+            summary.fixable += usize::from(version::is_fixable(&found.fixed));
         }
         summary
     }

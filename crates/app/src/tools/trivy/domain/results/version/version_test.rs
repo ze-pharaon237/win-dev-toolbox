@@ -116,3 +116,51 @@ fn the_fix_follows_the_rules_of_the_language() {
     let all = ["2.1.11, 2.2.4", "2.2.9, 3.0.1"];
     assert_eq!(proposed_for_all(Python, "2.2", &all), some("2.2.9"));
 }
+
+// RG-271 : d'anciennes fiches de npm donnent une condition. Seule la version à installer est affichée.
+#[test]
+fn a_condition_is_read_as_a_version() {
+    let proposed = |installed, fixed| proposed(Npm, installed, fixed);
+    let some = |version: &str| Some(version.to_owned());
+    assert_eq!(proposed("4.17.4", ">=4.17.19"), some("4.17.19"));
+    assert_eq!(proposed("0.3.0", ">= 0.5.0"), some("0.5.0"));
+    assert_eq!(proposed("0.2.0", "~0.2.2, >=0.3.2"), some("0.2.2"));
+    assert_eq!(proposed("3.10.0", "=3.10.1, >=3.10.3"), some("3.10.1"));
+    // La limite haute n'est ni affichée, ni proposée.
+    assert_eq!(proposed("3.0.0", ">=3.11 <4, >=4.5"), some("3.11"));
+    assert_eq!(proposed("4.1.0", ">=3.1.3 < 4.0.0, >=4.1.1"), some("4.1.1"));
+    assert_eq!(
+        proposed("3.5.0", ">= 3.4.5, < 4.0.0, >= 4.4.8"),
+        some("4.4.8")
+    );
+    let all = [">=4.17.19", "4.17.21", ">=4.17.5 <5.0.0"];
+    assert_eq!(proposed_for_all(Npm, "4.17.4", &all), some("4.17.21"));
+}
+
+// RG-263, RG-271 : « <0.0.0 » veut dire qu'aucune version n'est corrigée.
+#[test]
+fn a_library_never_fixed_has_no_version() {
+    assert_eq!(proposed(Npm, "1.0.0", "<0.0.0"), None);
+    assert_eq!(proposed_for_all(Npm, "1.0.0", &["<0.0.0"]), None);
+    for (fixed, expected) in [
+        ("<0.0.0", false),
+        ("", false),
+        (">=", false),
+        ("1.2", true),
+        (">1.2", true),
+    ] {
+        assert_eq!(is_fixable(fixed), expected, "{fixed}");
+    }
+}
+
+// RG-271 : la version qui suit 1.10.8 n'est pas nommée. 1.10.8 elle-même ne corrige rien.
+#[test]
+fn a_fix_after_a_version_is_said_as_such() {
+    let some = |version: &str| Some(version.to_owned());
+    assert_eq!(proposed(Npm, "1.10.8", ">1.10.8"), some("> 1.10.8"));
+    assert_eq!(proposed(Npm, "1.10.9", "> 1.10.8"), None);
+    let all = ["1.10.8", ">1.10.8"];
+    assert_eq!(proposed_for_all(Npm, "1.10.0", &all), some("> 1.10.8"));
+    let all = [">1.10.8", "1.11.0"];
+    assert_eq!(proposed_for_all(Npm, "1.10.0", &all), some("1.11.0"));
+}
