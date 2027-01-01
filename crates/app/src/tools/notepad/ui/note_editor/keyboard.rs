@@ -170,8 +170,8 @@ impl NoteEditor {
         };
         if is_outside {
             let neighbor = match direction {
-                Direction::Up => self.layout.previous(piece),
-                Direction::Down => self.layout.next(piece),
+                Direction::Up => self.layout.above_cursor(piece),
+                Direction::Down => self.layout.below_cursor(piece),
             };
             let Some(neighbor) = neighbor else {
                 // Déjà sur la première ou la dernière : jusqu'au bout.

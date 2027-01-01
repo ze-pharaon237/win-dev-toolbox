@@ -8,7 +8,7 @@ fn every_choice_is_read_back() {
     assert!(settings.converts_markdown);
     assert_eq!(settings.size_limit.bytes(), None);
     assert_eq!(settings.trash_kept.days(), Some(30));
-    assert_eq!(settings.short_block.lines(), Some(20));
+    assert_eq!(settings.short_block.lines(), 20);
     assert!(settings.saves_notes && settings.saves_files && settings.keeps_unsaved);
     assert_eq!(settings.memory_limit.megabytes(), Some(20));
     assert_eq!(MemoryLimit::None.bytes(), None);
@@ -32,7 +32,7 @@ fn every_choice_is_read_back() {
 
     let limits = SizeLimit::ALL.into_iter().zip(MemoryLimit::ALL);
     let kept = Kept::ALL.into_iter().cycle();
-    let blocks = ShortBlock::ALL.into_iter().cycle();
+    let blocks = BlockHeight::ALL.into_iter().cycle();
     let languages = CodeLanguage::ALL.into_iter().cycle();
     let choices = limits.zip(kept).zip(languages).zip(blocks);
     for ((((size_limit, memory_limit), trash_kept), last_language), short_block) in choices {
@@ -50,5 +50,15 @@ fn every_choice_is_read_back() {
         };
         let written = toml::to_string(&settings).expect("a TOML");
         assert_eq!(toml::from_str(&written), Ok(settings), "{written}");
+    }
+}
+
+// RG-434 : « Toutes » n'existe plus. Un ancien fichier se lit quand même.
+#[test]
+fn an_old_block_height_is_still_read() {
+    for (written, lines) in [("all", 100), ("10_lines", 10), ("50_lines", 50)] {
+        let settings: NotepadSettings =
+            toml::from_str(&format!("short_block = \"{written}\"")).expect("a TOML");
+        assert_eq!(settings.short_block.lines(), lines);
     }
 }

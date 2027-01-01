@@ -189,3 +189,15 @@ fn a_slow_search_never_blocks() {
     bench.wait_for_search();
     assert!(bench.has("2 résultats"));
 }
+
+// RG-674 : un résultat caché par le défilement d'un bloc. Le bloc défile, sans s'ouvrir.
+#[test]
+fn a_result_hidden_in_a_block_is_shown() {
+    let code: String = (1..=60).map(|line| format!("code {line};\n")).collect();
+    let mut bench = Bench::of(&format!("avant\n```lines=5\n{code}```\nfin\n"));
+    bench.search("code 42;");
+    assert_eq!(bench.step(Modifiers::NONE), Place::new(42, 0));
+    bench.harness.run_steps(3);
+    assert!(bench.shown().contains(&"code 42;".to_owned()) && bench.marks() == 1);
+    assert!(bench.has("Tout afficher (60 lignes)") && bench.shown().contains(&"avant".to_owned()));
+}

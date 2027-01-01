@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::{line::Line, line_kind::LineKind, visible_lines};
+use super::{block_height::BlockHeight, line::Line, line_kind::LineKind};
 use crate::core::spare_room;
 
 /// Un endroit du texte, en octets dans sa ligne.
@@ -28,7 +28,7 @@ pub struct NoteText {
     characters: usize,
     bytes: usize,
     /// RG-434 : ce qu'un long bloc de code montre.
-    short_block: usize,
+    short_block: BlockHeight,
 }
 
 impl NoteText {
@@ -39,7 +39,7 @@ impl NoteText {
         Self {
             characters: characters(&lines),
             bytes: bytes(&lines),
-            short_block: visible_lines::SHORT_BLOCK,
+            short_block: BlockHeight::default(),
             lines,
         }
     }
@@ -52,12 +52,12 @@ impl NoteText {
         &self.lines[index]
     }
 
-    pub fn short_block(&self) -> usize {
+    pub fn short_block(&self) -> BlockHeight {
         self.short_block
     }
 
-    pub fn set_short_block(&mut self, lines: usize) {
-        self.short_block = lines;
+    pub fn set_short_block(&mut self, height: BlockHeight) {
+        self.short_block = height;
     }
 
     pub fn characters(&self) -> usize {

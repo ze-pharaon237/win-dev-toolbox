@@ -15,7 +15,6 @@ use super::{
         note_text::{Lines, NoteText, Place},
         outline,
         style::Style,
-        visible_lines,
     },
 };
 use history::{Change, Group, History, Splice};
@@ -87,8 +86,6 @@ pub struct Editing {
     revision: u64,
     /// RG-345 : un bloc de code agrandi. Toutes ses lignes restent du code.
     is_code_only: bool,
-    /// RG-433 : le long bloc qui commence à cette ligne s'est ouvert pour le curseur.
-    opened_block: Option<usize>,
     /// RG-441
     new_indent: CodeIndent,
     /// RG-446 : un fichier Markdown modifié sur place.
@@ -107,7 +104,6 @@ impl Editing {
             splices: Vec::new(),
             revision: 0,
             is_code_only: false,
-            opened_block: None,
             new_indent: CodeIndent::default(),
             is_markdown_only: false,
             file_text: None,
@@ -379,12 +375,8 @@ impl Editing {
         let (upper, lower) = (line.min(other), line.max(other));
         let lines = self.text.lines();
         for edge in [upper, lower] {
-            let is_closed = lines[edge].kind().is_closed();
-            let is_cut = edge == upper
-                && !self.is_code_only
-                && visible_lines::hides_content(lines, edge, self.text.short_block());
-            if is_closed || is_cut {
-                self.open_line(edge);
+            if lines[edge].kind().is_closed() {
+                self.toggle_fold(edge);
                 return false;
             }
         }
@@ -548,12 +540,6 @@ impl Editing {
     }
 
     fn changed(&mut self, splice: Splice) {
-        // Un bloc plus bas change de place.
-        if let Some(line) = &mut self.opened_block
-            && *line >= splice.start + splice.removed
-        {
-            *line = *line + splice.added - splice.removed;
-        }
         self.splices.push(splice);
         self.revision += 1;
     }

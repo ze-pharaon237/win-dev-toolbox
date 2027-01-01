@@ -91,7 +91,10 @@ fn rect(
         .iter()
         .position(|shown| shown.piece.line >= lines.start);
     let first = first.filter(|first| shown[*first].piece.line < lines.end)?;
-    let is_start = shown[first].piece.line == lines.start && shown[first].piece.slice == 0;
+    let piece = shown[first].piece;
+    let is_start = (piece.line == lines.start && piece.slice == 0)
+        || (layout.is_first_part(piece)
+            && layout.scrolled_block(piece.line).as_ref() == Some(lines));
     let after = shown[first..]
         .iter()
         .find(|shown| shown.piece.line >= lines.end);
@@ -122,8 +125,12 @@ fn cards(frame: &Frame<'_>, layout: &LineLayout, text: &NoteText, shown: &[Shown
     if lines[first].kind().is_code() {
         starts.push(outline::block(lines, first).start);
     }
-    for shown in shown.iter().filter(|shown| shown.piece.slice == 0) {
-        let line = shown.piece.line;
+    for shown in shown {
+        let line = match layout.scrolled_block(shown.piece.line) {
+            Some(block) => block.start,
+            None if shown.piece.slice == 0 => shown.piece.line,
+            None => continue,
+        };
         let is_card = matches!(lines[line].kind(), LineKind::Accordion(_))
             || outline::starts_block(lines, line);
         if is_card && !starts.contains(&line) {

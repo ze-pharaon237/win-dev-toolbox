@@ -16,7 +16,7 @@ use eframe::egui::{
 };
 
 use crate::{
-    core::code_colors::CodeLanguage,
+    core::code_colors::{CodeLanguage, CodeToken},
     tools::notepad::{
         domain::{
             copied_text::CopiedText,
@@ -27,16 +27,19 @@ use crate::{
         },
         texts::Texts,
         themes,
+        ui::formatted_text,
     },
     ui::{components::text_field::line_numbers, style, theme},
 };
 use {
+    block_scroll::{BlockPlace, BlockScroll, Wheel},
     line_buttons::{HeldMove, LineAction, LineButtons},
     line_layout::{LineLayout, Piece},
     link_click::ClickedLink,
     scroll::{Scroll, Shown},
 };
 
+mod block_scroll;
 mod card_frames;
 mod context_menu;
 mod found_marks;
@@ -87,6 +90,11 @@ pub struct NoteEditor {
     menu_link: Option<ClickedLink>,
     /// RG-345, RG-583 : un bloc de code agrandi, posé sur le fond du bloc, avec ses propres numéros.
     is_block: bool,
+    /// RG-670
+    wheel: Option<Wheel>,
+    block_places: Vec<BlockPlace>,
+    /// À faire au début de la prochaine image : ce qui est déjà choisi pour celle-ci ne change plus.
+    next_block_scroll: Option<BlockScroll>,
 }
 
 /// RG-396 : l'élément que je viens de déplacer, encadré jusqu'à ce que je fasse autre chose.
@@ -229,15 +237,15 @@ impl NoteEditor {
         }
         self.layout
             .set_width(text.width().max(1.0), ui.pixels_per_point());
-        // Pas pendant que je sélectionne à la souris : le texte bougerait sous elle.
-        if !ui.input(|input| input.pointer.any_down()) && editing.close_left_block() {
-            self.follows_cursor = true;
-        }
+        let code = formatted_text::code_format(ui.visuals(), CodeToken::Plain);
+        let code_row = ui.fonts_mut(|fonts| fonts.row_height(&code.font_id));
+        self.layout.set_code_row(code_row);
         self.follow_text(editing);
 
+        self.scroll_waiting_block(ui);
         if response.contains_pointer() {
-            self.scroll
-                .move_by(-ui.input(|i| i.smooth_scroll_delta()).y);
+            let points = ui.input(|input| input.smooth_scroll_delta()).y;
+            self.turn_wheel(ui, -points);
         }
         scroll_bar::show(ui, id, inside, &mut self.scroll, &mut self.layout);
 
@@ -252,12 +260,17 @@ impl NoteEditor {
             };
             ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
             if !self.is_menu_open {
+                let revision = editing.revision();
                 self.handle_keyboard(ui, &filter, view, editing, copied, options);
+                if editing.revision() != revision {
+                    self.reduce_left_blocks(editing);
+                }
             }
         }
         // Avant de choisir les lignes à afficher : « Couper » peut en faire disparaître.
         response.context_menu(|ui| self.show_menu(ui, editing, copied, texts));
         if std::mem::take(&mut self.follows_cursor) {
+            self.reveal_in_block(ui, editing.selection().cursor);
             let (piece, caret) = self.caret(ui, editing.selection().cursor);
             self.scroll.reveal(ui, &mut self.layout, piece, caret, view);
         }
@@ -266,7 +279,8 @@ impl NoteEditor {
         }
         let shown = self.scroll.settle(ui, &mut self.layout, view + PADDING);
         self.follow_held_move(ui);
-        let buttons = LineButtons::new(ui, field, &frame, &shown, self, editing);
+        let bars = self.show_block_bars(ui, field, &frame, &shown);
+        let buttons = LineButtons::new(ui, field, &frame, &shown, self, editing, bars);
         self.is_menu_open = buttons.is_menu_open();
         self.handle_mouse(ui, &response, &frame, &shown, &buttons, editing);
         self.handle_links(ui, &response, &frame, &shown, &buttons, editing);
@@ -347,8 +361,11 @@ impl NoteEditor {
                 return Some(NoteRequest::CodeCopied);
             }
             LineAction::Enlarge(line) => return Some(NoteRequest::Enlarge(line)),
+            LineAction::SetHeight(line, height) => editing.set_block_height(line, height),
+            LineAction::SetReducing(line, reduces) => editing.set_reducing(line, reduces),
             // Le menu s'ouvre tout seul.
-            LineAction::PickLanguage(_) | LineAction::PickIndent(_) => {}
+            LineAction::PickLanguage(_) | LineAction::PickIndent(_) | LineAction::PickHeight(_) => {
+            }
             LineAction::SetIndent(line, indent) => {
                 editing.set_indent(line, indent);
                 return Some(NoteRequest::IndentChosen(indent));
@@ -364,6 +381,20 @@ impl NoteEditor {
             }
         }
         None
+    }
+
+    /// RG-676
+    fn reduce_left_blocks(&mut self, editing: &mut Editing) {
+        self.follow_text(editing);
+        if !self.layout.has_whole_block() {
+            return;
+        }
+        let cursor = editing.selection().cursor;
+        let before = self.cursor_place(cursor);
+        if editing.reduce_left_blocks() {
+            self.follow_text(editing);
+            self.keep_cursor_place(cursor, before);
+        }
     }
 
     /// RG-385, RG-396
@@ -468,16 +499,18 @@ impl NoteEditor {
             let moved = self.moved_line(editing);
             card_frames::paint(&painter, visuals, frame, layout, text, shown, moved);
             line_buttons::paint_marks(ui, &painter, frame, shown, self, editing);
-            paint_code_numbers(ui, painter.clip_rect(), frame, shown, editing);
+            paint_code_numbers(ui, painter.clip_rect(), frame, shown, self, editing);
         }
         if self.is_block {
-            paint_code_numbers(ui, painter.clip_rect(), frame, shown, editing);
+            paint_code_numbers(ui, painter.clip_rect(), frame, shown, self, editing);
         } else {
             paint_numbers(ui, painter.clip_rect(), frame, shown, options.marked_line);
         }
         self.paint_found(&painter, visuals, frame, shown, options.found);
         let selection = editing.selection();
         for piece in shown {
+            let clip = piece.clip(painter.clip_rect(), frame.text.top());
+            let painter = painter.with_clip_rect(clip);
             let origin = frame.text.min + piece.text;
             let mut galley = Arc::clone(&piece.galley);
             if let Some((start, end, takes_break)) = self.selected_part(piece.piece, selection) {
@@ -523,6 +556,7 @@ impl NoteEditor {
             .galley
             .pos_from_cursor(self.cursor(place, letters))
             .translate(frame.text.min.to_vec2() + shown.text);
+        let painter = &painter.with_clip_rect(shown.clip(painter.clip_rect(), frame.text.top()));
         let elapsed = ui.input(|input| input.time) - self.acted_at;
         paint_text_cursor(ui, painter, caret, elapsed);
         // Sans cela, Windows n'envoie ni les emojis de son panneau, ni les autres saisies composées.
@@ -571,6 +605,7 @@ fn paint_numbers(
         // RG-581 : dans la marge, quel que soit le retrait de la ligne.
         let row = row.with_min_x(frame.text.left());
         let line = piece.piece.line;
+        let visible = piece.clip(visible, frame.text.top());
         if marked_line == Some(line) {
             line_numbers::show_marked_number(ui, visible, row, line + 1);
         } else {
@@ -585,6 +620,7 @@ fn paint_code_numbers(
     visible: Rect,
     frame: &Frame<'_>,
     shown: &[Shown],
+    editor: &NoteEditor,
     editing: &Editing,
 ) {
     let lines = editing.text().lines();
@@ -598,6 +634,8 @@ fn paint_code_numbers(
         }
         if outline::starts_block(lines, line) {
             start = Some(line);
+        } else if let Some(block) = editor.layout.scrolled_block(line) {
+            start = Some(block.start);
         }
         let first = *start.get_or_insert_with(|| outline::block(lines, line).start);
         let Some(row) = piece.galley.rows.first() else {
@@ -605,6 +643,7 @@ fn paint_code_numbers(
         };
         let row = row.rect().translate(frame.text.min.to_vec2() + piece.text);
         let fill = theme::tool_color(ui.visuals(), themes::CODE_FILL);
+        let visible = piece.clip(visible, frame.text.top());
         line_numbers::show_small_number(ui, visible, row, line - first + 1, fill);
     }
 }

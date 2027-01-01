@@ -6,14 +6,15 @@ use chrono::NaiveDate;
 
 use super::{
     BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, FIRST_WITH_QUOTES,
-    FormatError, HEADER, HEADER_END, INDENT, NAME, Note, OPEN, QUOTE, SHORTEST_FENCE, SOURCE,
-    SUMMARY, SUMMARY_END, TAB, TASK, base, encrypted, is_escapable,
+    FormatError, HEADER, HEADER_END, HEIGHT, INDENT, NAME, Note, OPEN, QUOTE, REDUCES,
+    SHORTEST_FENCE, SOURCE, SUMMARY, SUMMARY_END, TAB, TASK, base, encrypted, is_escapable,
     tags::{has_unknown_value, is_open, read_tag},
 };
 use crate::tools::notepad::domain::{
     markdown::source::{Problem, ProblemKind, Source, SourceFormat},
     notes::protection::Protection,
     text::{
+        block_height::BlockHeight,
         code_indent::CodeIndent,
         line::{Address, Line},
         line_kind::{Accordion, CodeLine, LineKind},
@@ -186,7 +187,12 @@ impl Reader {
                 return self.close_fence();
             }
             let kind = LineKind::Code(fence.code.clone());
-            fence.code.starts_block = false;
+            // Le reste n'est que sur la première ligne.
+            fence.code = CodeLine {
+                language: fence.code.language.take(),
+                indent: fence.code.indent,
+                ..CodeLine::default()
+            };
             let line = Line::plain(source).with(kind, fence.level);
             return self.push(line);
         }
@@ -235,17 +241,34 @@ impl Reader {
     }
 }
 
-/// Un retrait inconnu fait partie du langage, qui reste tel quel (RG-378).
+/// Le langage, puis les choix de ce bloc. Un choix inconnu fait partie du langage, qui reste tel quel
+/// (RG-378).
 fn read_code_info(info: &str) -> CodeLine {
-    let (language, last) = info.rsplit_once(' ').unwrap_or(("", info));
-    let indent = last.strip_prefix(TAB).and_then(CodeIndent::find);
-    let language = if indent.is_some() { language } else { info };
-    CodeLine {
-        language: (!language.is_empty()).then(|| language.into()),
-        indent: indent.unwrap_or_default(),
+    let mut code = CodeLine {
         starts_block: true,
-        is_expanded: false,
+        ..CodeLine::default()
+    };
+    let (mut language, mut indent) = (info, None);
+    loop {
+        let (before, last) = language.rsplit_once(' ').unwrap_or(("", language));
+        if let Some(found) = last.strip_prefix(TAB).and_then(CodeIndent::find)
+            && indent.is_none()
+        {
+            indent = Some(found);
+        } else if let Some(found) = last.strip_prefix(HEIGHT).and_then(BlockHeight::find)
+            && code.height.is_none()
+        {
+            code.height = Some(found);
+        } else if last == REDUCES && !code.reduces {
+            code.reduces = true;
+        } else {
+            break;
+        }
+        language = before;
     }
+    code.indent = indent.unwrap_or_default();
+    code.language = (!language.is_empty()).then(|| language.into());
+    code
 }
 
 /// RG-359, RG-465 : mal écrite, la ligne est un simple texte, et l'erreur est rendue. Rien si ce n'est pas un

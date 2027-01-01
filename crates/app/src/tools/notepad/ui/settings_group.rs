@@ -11,8 +11,9 @@ use crate::{
         NotepadTool,
         domain::{
             notes::trash::Kept,
-            settings::{MemoryLimit, PinDelay, ShortBlock, SizeLimit},
+            settings::{MemoryLimit, PinDelay, SizeLimit},
             shortcuts::HeldKey,
+            text::block_height::BlockHeight,
         },
         texts::Texts,
     },
@@ -77,7 +78,7 @@ impl NotepadTool {
             settings.converts_markdown = converts;
         }
 
-        let blocks = ShortBlock::ALL.map(|block| (block, texts.short_block_name(block)));
+        let blocks = BlockHeight::ALL.map(|height| (height, texts.block_height_name(height)));
         let blocks = blocks.iter().map(|(block, name)| (*block, &**name));
         let (name, help) = (&texts.short_block, &texts.short_block_help);
         if let Some(block) = choices(

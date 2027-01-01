@@ -25,7 +25,8 @@ impl Editing {
     pub fn apply_source(&mut self, mut lines: Lines, texts: Option<[Arc<str>; 2]>) {
         self.history.close_group();
         let old = self.text.lines();
-        let same = |(old, new): &(&Arc<Line>, &Arc<Line>)| is_same(old, new);
+        let is_markdown = texts.is_some();
+        let same = |(old, new): &(&Arc<Line>, &Arc<Line>)| is_same(old, new, is_markdown);
         let start = old.iter().zip(&lines).take_while(same).count();
         let most = old.len().min(lines.len()) - start;
         let ends = old.iter().rev().zip(lines.iter().rev());
@@ -47,25 +48,26 @@ impl Editing {
     fn shown_in(&self, lines: &Lines, place: Place) -> Place {
         let text = NoteText::new(lines.clone());
         let place = text.nearest(place);
-        match visible_lines::shown_instead(text.lines(), place.line, self.text.short_block()) {
+        match visible_lines::shown_instead(text.lines(), place.line) {
             Some(line) => Place::new(line, text.line(line).text().len()),
             None => place,
         }
     }
 }
 
-/// Un bloc de code affiché en entier est le même : le source ne le dit pas (RG-344).
-fn is_same(old: &Arc<Line>, new: &Arc<Line>) -> bool {
+/// Ce que le source ne dit pas d'un bloc de code ne change pas : s'il est affiché en entier (RG-671) et,
+/// pour un fichier Markdown, ses autres choix (RG-673, RG-676).
+fn is_same(old: &Arc<Line>, new: &Arc<Line>, is_markdown: bool) -> bool {
     if old == new {
         return true;
     }
     let LineKind::Code(code) = old.kind() else {
         return false;
     };
-    if !code.is_expanded {
-        return false;
-    }
     let mut code = code.clone();
     code.is_expanded = false;
+    if is_markdown {
+        (code.height, code.reduces) = (None, false);
+    }
     Line::clone(old).with(LineKind::Code(code), old.level()) == **new
 }

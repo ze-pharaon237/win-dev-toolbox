@@ -34,6 +34,8 @@ use crate::{
 
 #[path = "notepad_bar_test.rs"]
 mod notepad_bar_test;
+#[path = "notepad_block_scroll_test.rs"]
+mod notepad_block_scroll_test;
 #[path = "notepad_code_test.rs"]
 mod notepad_code_test;
 #[path = "notepad_drop_test.rs"]
@@ -296,6 +298,12 @@ impl Bench {
 
     /// La molette. Vers le bas si c'est négatif.
     fn scroll(&mut self, at: Pos2, points: f32) {
+        self.turn(at, points);
+        self.harness.run_steps(10);
+    }
+
+    /// Un cran de la molette, sans attendre la fin du défilement.
+    fn turn(&mut self, at: Pos2, points: f32) {
         self.harness.hover_at(at);
         self.harness.event(Input::MouseWheel {
             unit: MouseWheelUnit::Point,
@@ -304,7 +312,6 @@ impl Bench {
             source: MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,
         });
-        self.harness.run_steps(10);
     }
 
     fn drag(&mut self, from: Pos2, to: Pos2) {

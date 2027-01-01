@@ -19,6 +19,7 @@ use crate::{
         domain::{
             editing::history::Splice,
             text::{
+                block_height::BlockHeight,
                 line::Line,
                 note_text::{NoteText, Place},
                 outline,
@@ -27,6 +28,9 @@ use crate::{
         ui::formatted_text,
     },
 };
+use code_windows::{CodeWindow, LongBlock};
+
+mod code_windows;
 
 #[cfg(test)]
 #[path = "line_layout_test.rs"]
@@ -70,6 +74,8 @@ struct LaidLine {
     slices: Vec<Slice>,
     /// RG-343 : seulement pour du code. Vide tant que la ligne n'a pas été lue.
     colors: Option<LineColors>,
+    /// Dans un bloc qui défile : ce qu'on en voit (RG-669).
+    window_height: Option<f32>,
 }
 
 impl LaidLine {
@@ -82,6 +88,7 @@ impl LaidLine {
             height: 0.0,
             slices: Vec::new(),
             colors: None,
+            window_height: None,
         };
         if line.text().len() > LONG_LINE {
             laid.slices = cut(line.text(), 0..line.text().len(), width);
@@ -136,8 +143,21 @@ impl LaidLine {
         self.add_heights();
     }
 
+    /// RG-672 : en rangées de l'écran.
+    fn estimated_rows(&self) -> usize {
+        rows(self.line.text().len(), self.width) as usize
+    }
+
+    fn hide_in_window(&mut self) {
+        self.room.is_hidden = true;
+        self.window_height = None;
+    }
+
     /// Avec ce qui l'entoure. Rien pour une ligne cachée.
     fn whole_height(&self) -> f32 {
+        if let Some(height) = self.window_height {
+            return height;
+        }
         if self.room.is_hidden {
             return 0.0;
         }
@@ -146,8 +166,13 @@ impl LaidLine {
 }
 
 fn estimate(length: usize, width: f32) -> f32 {
-    let rows = (length as f32 * LETTER_WIDTH / width.max(1.0)).ceil();
-    rows.max(1.0) * ROW_HEIGHT
+    rows(length, width) * ROW_HEIGHT
+}
+
+fn rows(length: usize, width: f32) -> f32 {
+    (length as f32 * LETTER_WIDTH / width.max(1.0))
+        .ceil()
+        .max(1.0)
 }
 
 /// Coupe une partie d'un texte en tranches, de préférence après un espace.
@@ -204,8 +229,13 @@ pub struct LineLayout {
     uncolored: Option<Range<usize>>,
     /// RG-345 : un bloc de code agrandi, sans cadre ni ligne cachée.
     is_bare: bool,
-    /// RG-434 : ce qu'un long bloc montre.
-    short_block: usize,
+    /// RG-434 : la hauteur d'un long bloc qui n'a pas la sienne.
+    short_block: BlockHeight,
+    /// RG-672 : la hauteur d'une rangée de code, écart compris.
+    code_row: f32,
+    /// RG-669 : les longs blocs de code visibles, dans l'ordre, puis ceux qui défilent.
+    long_blocks: Vec<LongBlock>,
+    windows: Vec<CodeWindow>,
     width: f32,
     /// Une autre densité d'écran change légèrement les hauteurs.
     pixels_per_point: f32,
@@ -231,6 +261,12 @@ impl LineLayout {
         self.is_moved = true;
     }
 
+    pub fn set_code_row(&mut self, height: f32) {
+        let height = height + GAP;
+        self.is_moved |= self.code_row != height;
+        self.code_row = height;
+    }
+
     /// Redonne sa place à chaque ligne. Seules celles dont la largeur change sont à remettre en page.
     fn refresh_rooms(&mut self, text: &NoteText) {
         let short_block = text.short_block();
@@ -238,13 +274,14 @@ impl LineLayout {
         if !std::mem::take(&mut self.is_moved) && !is_cut_elsewhere {
             return;
         }
-        let rooms = if self.is_bare {
-            vec![Room::default(); self.lines.len()]
+        let (rooms, code_blocks) = if self.is_bare {
+            (vec![Room::default(); self.lines.len()], Vec::new())
         } else {
-            rooms(text.lines(), short_block)
+            rooms(text.lines())
         };
         for (laid, room) in self.lines.iter_mut().zip(rooms) {
             laid.room = room;
+            laid.window_height = None;
             let width = (self.width - room.left - room.right).max(LEAST_WIDTH);
             if laid.width != width {
                 // Le texte n'a pas changé.
@@ -253,6 +290,7 @@ impl LineLayout {
                 laid.colors = colors;
             }
         }
+        self.refresh_windows(text, code_blocks);
         self.is_stale = true;
     }
 
@@ -279,6 +317,7 @@ impl LineLayout {
                 added,
             } = *splice;
             let common = removed.min(added);
+            self.shift_windows(splice);
             if removed != added {
                 let new = (common..added).map(|_| LaidLine::new(&empty, Room::default(), 0.0));
                 self.is_moved = true;
@@ -300,7 +339,11 @@ impl LineLayout {
         }
         self.is_stale = true;
         self.forget_colors(first, last);
+        let is_moved = self.is_moved;
         self.refresh_rooms(text);
+        if !is_moved {
+            self.arrange_windows(first..last);
+        }
     }
 
     /// Ces lignes ont changé : leurs couleurs sont à relire.
@@ -353,6 +396,11 @@ impl LineLayout {
 
     /// Faux pour un morceau d'avant, que la dernière modification a fait disparaître ou a caché.
     pub fn contains(&self, piece: Piece) -> bool {
+        if piece.line < self.lines.len()
+            && let Some(is_shown) = self.window_contains(piece)
+        {
+            return is_shown;
+        }
         let laid = self.lines.get(piece.line);
         laid.is_some_and(|laid| !laid.room.is_hidden && piece.slice < laid.slices.len().max(1))
     }
@@ -362,7 +410,13 @@ impl LineLayout {
         let mut line = line.min(self.lines.len().saturating_sub(1));
         // La première ligne n'est jamais cachée.
         while line > 0 && self.lines[line].room.is_hidden {
+            if let Some(piece) = self.nearest_in_window(line) {
+                return piece;
+            }
             line -= 1;
+        }
+        if let Some(piece) = self.nearest_in_window(line) {
+            return piece;
         }
         let slices = self.lines.get(line).map_or(0, |laid| laid.slices.len());
         Piece {
@@ -374,7 +428,8 @@ impl LineLayout {
     /// La place du texte de ce morceau, depuis son coin en haut à gauche.
     pub fn text_place(&self, piece: Piece) -> Vec2 {
         let room = &self.lines[piece.line].room;
-        vec2(room.left, if piece.slice == 0 { room.above } else { 0.0 })
+        let above = if piece.slice == 0 { room.above } else { 0.0 };
+        vec2(room.left, self.text_top_in_window(piece).unwrap_or(above))
     }
 
     pub fn room(&self, line: usize) -> Room {
@@ -386,18 +441,37 @@ impl LineLayout {
     }
 
     pub fn next(&self, piece: Piece) -> Option<Piece> {
+        match self.next_in_window(piece) {
+            Some(Ok(next)) => return Some(next),
+            Some(Err(below)) => return self.first_from(below),
+            None => {}
+        }
         if !self.is_last_of_line(piece) {
             return Some(Piece {
                 slice: piece.slice + 1,
                 ..piece
             });
         }
-        let mut below = piece.line + 1..self.lines.len();
-        let line = below.find(|line| !self.lines[*line].room.is_hidden)?;
-        Some(Piece { line, slice: 0 })
+        self.first_from(piece.line + 1)
+    }
+
+    /// Le premier morceau affiché à partir de cette ligne.
+    fn first_from(&self, line: usize) -> Option<Piece> {
+        (line..self.lines.len()).find_map(|line| {
+            if let Some(piece) = self.first_part(line) {
+                return Some(piece);
+            }
+            let is_hidden = self.lines[line].room.is_hidden;
+            (!is_hidden).then_some(Piece { line, slice: 0 })
+        })
     }
 
     pub fn previous(&self, piece: Piece) -> Option<Piece> {
+        match self.previous_in_window(piece) {
+            Some(Ok(previous)) => return Some(previous),
+            Some(Err(start)) => return start.checked_sub(1).map(|line| self.nearest(line)),
+            None => {}
+        }
         if piece.slice > 0 {
             return Some(Piece {
                 slice: piece.slice - 1,
@@ -463,13 +537,18 @@ impl LineLayout {
         };
         if old != height {
             laid.height += height - old;
-            self.is_stale = true;
+            // Dans un bloc qui défile, la note ne change pas de hauteur.
+            self.is_stale |= laid.window_height.is_none() && !laid.room.is_hidden;
+            self.line_grew(piece.line, height - old);
         }
         galley
     }
 
     /// Avec ce qui l'entoure, et l'écart qui le sépare du suivant.
     pub fn height(&self, piece: Piece) -> f32 {
+        if let Some(height) = self.height_in_window(piece) {
+            return height;
+        }
         let laid = &self.lines[piece.line];
         let Some(slice) = laid.slices.get(piece.slice) else {
             return laid.whole_height();
@@ -505,6 +584,9 @@ impl LineLayout {
 
     pub fn top(&mut self, piece: Piece) -> f64 {
         self.refresh();
+        if let Some(above) = self.above_in_line(piece) {
+            return self.tops[piece.line] + f64::from(above);
+        }
         let before = self.lines[piece.line].slices.iter().take(piece.slice);
         let mut inside: f32 = before.map(|slice| slice.height).sum();
         if piece.slice > 0 {
@@ -520,6 +602,9 @@ impl LineLayout {
         let line = self.tops.partition_point(|top| *top <= height);
         let line = self.nearest(line.saturating_sub(1)).line;
         let mut rest = (height - self.tops[line]) as f32;
+        if let Some(found) = self.part_at_height(line, rest) {
+            return found;
+        }
         let mut piece = Piece { line, slice: 0 };
         while !self.is_last_of_line(piece) && rest >= self.height(piece) {
             rest -= self.height(piece);

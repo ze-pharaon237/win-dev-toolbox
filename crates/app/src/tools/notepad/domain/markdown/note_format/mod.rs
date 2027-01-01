@@ -51,6 +51,10 @@ const DONE_TASK: &str = "- [x] ";
 const BULLET: &str = "- ";
 const QUOTE: &str = "> ";
 const TAB: &str = "tab=";
+/// RG-673
+const HEIGHT: &str = "lines=";
+/// RG-676
+const REDUCES: &str = "reduce=yes";
 const INDENT: &str = "  ";
 /// Entoure un bloc de code. Plus long si le code en contient déjà un.
 const SHORTEST_FENCE: usize = 3;

@@ -7,6 +7,7 @@ use chrono::NaiveDate;
 pub use crate::test_bench::{PIECES, Random};
 
 use super::text::{
+    block_height::BlockHeight,
     code_indent::CodeIndent,
     line::Line,
     line_kind::{Accordion, CodeLine, LineKind},
@@ -70,12 +71,17 @@ impl Random {
                 3 => {
                     let language = self.pick(&[None, Some("java"), Some("cobol 85")]);
                     let indent = self.pick(&CodeIndent::ALL);
+                    let chosen = self.pick(&BlockHeight::ALL);
+                    let height = self.pick(&[None, Some(chosen)]);
+                    let reduces = self.below(2) == 0;
                     for at in 0..1 + self.below(4) {
                         let kind = LineKind::Code(CodeLine {
                             language: language.map(Arc::from),
                             indent,
                             starts_block: at == 0,
                             is_expanded: false,
+                            height: height.filter(|_| at == 0),
+                            reduces: reduces && at == 0,
                         });
                         lines.push(Arc::new(Line::plain(self.text()).with(kind, level)));
                     }

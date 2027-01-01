@@ -154,8 +154,7 @@ impl NotepadTool {
             ..
         } = note;
         let size_limit = self.settings.size_limit.bytes();
-        let short_block = self.settings.short_block.lines();
-        editing.set_short_block(short_block.unwrap_or(usize::MAX));
+        editing.set_short_block(self.settings.short_block);
         editing.set_new_indent(self.settings.last_indent);
         let copied = &mut self.copied;
         match &mut note.view {

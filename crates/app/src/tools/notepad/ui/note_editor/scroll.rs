@@ -21,6 +21,21 @@ pub struct Shown {
     /// Celle du texte, depuis le coin de la zone.
     pub text: Vec2,
     pub galley: Arc<Galley>,
+    /// Dans un bloc qui défile : où commence et finit ce qu'on en voit, depuis le haut de la zone.
+    pub part: Option<(f32, f32)>,
+}
+
+impl Shown {
+    /// Ce qui dépasse de la fenêtre de son bloc n'est pas dessiné (RG-669).
+    pub fn clip(&self, visible: Rect, zone_top: f32) -> Rect {
+        let Some((top, bottom)) = self.part else {
+            return visible;
+        };
+        let part = visible
+            .with_min_y(zone_top + top)
+            .with_max_y(zone_top + bottom);
+        part.intersect(visible)
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -53,6 +68,26 @@ impl Scroll {
     /// Vers le bas si c'est positif.
     pub fn move_by(&mut self, points: f32) {
         self.hidden += points;
+    }
+
+    /// Fait défiler le bloc de cette ligne. La note ne bouge pas, même si son haut est dans ce bloc.
+    pub fn scroll_block(
+        &mut self,
+        ui: &Ui,
+        layout: &mut LineLayout,
+        line: usize,
+        change: impl FnOnce(&mut LineLayout),
+    ) {
+        layout.settle_window(ui, line);
+        let is_inside = layout
+            .scrolled_block(line)
+            .is_some_and(|block| block.contains(&self.piece.line));
+        let offset = layout.offset_in_window(self.piece).filter(|_| is_inside);
+        change(layout);
+        if let (Some(offset), Some(first)) = (offset, layout.first_part(line)) {
+            self.piece = first;
+            self.hidden += offset;
+        }
     }
 
     pub fn height(self, layout: &mut LineLayout) -> f64 {
@@ -113,13 +148,18 @@ impl Scroll {
                     bottom,
                     text: layout.text_place(piece) + vec2(0.0, top),
                     galley,
+                    part: layout
+                        .visible_part(piece)
+                        .map(|(start, end)| (top + start, top + end)),
                 });
                 top = bottom;
-                next = layout.next(piece);
+                let below = layout.next(piece);
+                next = below.map(|below| layout.entered(ui, below, true));
             }
             // La fin est affichée avec du vide dessous : tout descend.
             let empty = view - BOTTOM - top;
-            let is_at_start = self.piece == Piece::default() && self.hidden <= 0.0;
+            // Un bloc qui a défilé peut commencer la note : son premier morceau n'est alors pas affiché.
+            let is_at_start = self.hidden <= 0.0 && layout.previous(self.piece).is_none();
             if next.is_some() || empty < 0.5 || is_at_start {
                 return shown;
             }
@@ -129,11 +169,22 @@ impl Scroll {
 
     /// Ramène `hidden` dans la hauteur de son morceau.
     fn normalize(&mut self, ui: &Ui, layout: &mut LineLayout) {
+        // Ses lignes peuvent changer en étant mises en page.
+        let line = self.piece.line;
+        if layout.scrolled_block(line).is_some() {
+            let offset = layout.offset_in_window(self.piece).unwrap_or_default();
+            layout.settle_window(ui, line);
+            if let Some(first) = layout.first_part(line) {
+                self.piece = first;
+                self.hidden += offset;
+            }
+        }
         while self.hidden < 0.0 {
             let Some(previous) = layout.previous(self.piece) else {
                 self.hidden = 0.0;
                 break;
             };
+            let previous = layout.entered(ui, previous, false);
             layout.galley(ui, previous);
             self.piece = previous;
             self.hidden += layout.height(previous);
@@ -148,7 +199,7 @@ impl Scroll {
                 break;
             };
             self.hidden -= height;
-            self.piece = next;
+            self.piece = layout.entered(ui, next, true);
         }
     }
 }

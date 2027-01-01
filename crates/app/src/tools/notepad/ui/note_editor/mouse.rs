@@ -6,7 +6,7 @@ use super::{Frame, NoteEditor, line_buttons::LineButtons, scroll::Shown};
 use crate::tools::notepad::domain::{editing::Editing, text::note_text::Place};
 
 /// Au bord, la note défile d'autant plus vite que la souris est loin.
-const SCROLL_SHARE: f32 = 0.3;
+pub const SCROLL_SHARE: f32 = 0.3;
 
 impl NoteEditor {
     pub(super) fn handle_mouse(
@@ -65,11 +65,15 @@ impl NoteEditor {
             self.wanted_x = None;
             self.is_selecting = true;
         } else if self.is_selecting && response.dragged_by(PointerButton::Primary) {
-            let place = self.place_at(frame, shown, pointer);
+            // RG-674 : le bloc défile d'abord, la note ensuite.
+            let inside = self.drag_from_block(ui, editing.selection().anchor, pointer);
+            let place = self.place_at(frame, shown, inside);
             if place != editing.selection().cursor {
                 editing.move_to(place, true);
             }
-            self.scroll_from_edge(ui, frame, pointer);
+            if inside == pointer {
+                self.scroll_from_edge(ui, frame, pointer);
+            }
         }
         if !ui.input(|input| input.pointer.primary_down()) {
             self.is_selecting = false;

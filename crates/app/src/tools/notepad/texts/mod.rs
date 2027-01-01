@@ -14,9 +14,10 @@ use super::domain::{
         keeping::Failure, note_files::ReadProblem, outside_file::FileFormat,
         protection::Protection, trash::Kept,
     },
-    settings::{MemoryLimit, NotepadSettings, PinDelay, ShortBlock, SizeLimit},
+    settings::{MemoryLimit, NotepadSettings, PinDelay, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
     text::{
+        block_height::BlockHeight,
         code_indent::CodeIndent,
         line_kind::LineKind,
         style::{Formatting, Highlight, Size, TextColor},
@@ -183,6 +184,8 @@ pub struct Texts {
     json_incorrect: String,
     pub show_lines: String,
     pub show_fewer: String,
+    pub visible_lines: String,
+    pub reduces_block: String,
     pub show_source: String,
     pub leave_source: String,
     source_problem: String,
@@ -540,7 +543,12 @@ impl Texts {
         self.counted(count, &self.one_line, &self.lines)
     }
 
-    /// RG-344
+    /// RG-671
+    pub fn visible_lines(&self, count: usize) -> String {
+        self.visible_lines.replace("{count}", &count.to_string())
+    }
+
+    /// RG-671
     pub fn show_lines(&self, count: usize) -> String {
         self.show_lines.replace("{count}", &count.to_string())
     }
@@ -684,11 +692,9 @@ impl Texts {
         }
     }
 
-    pub fn short_block_name(&self, block: ShortBlock) -> String {
-        match block.lines() {
-            Some(count) => self.lines_shown.replace("{count}", &count.to_string()),
-            None => self.common().all.clone(),
-        }
+    pub fn block_height_name(&self, height: BlockHeight) -> String {
+        let count = height.lines().to_string();
+        self.lines_shown.replace("{count}", &count)
     }
 
     pub fn kept_name(&self, kept: Kept) -> String {

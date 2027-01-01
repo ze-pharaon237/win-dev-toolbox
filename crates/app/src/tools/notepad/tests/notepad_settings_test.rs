@@ -103,7 +103,7 @@ fn every_setting_is_chosen() {
     }
     let settings = &harness.state().settings;
     assert_eq!(settings.size_limit, SizeLimit::Five);
-    assert_eq!(settings.short_block.lines(), Some(50));
+    assert_eq!(settings.short_block.lines(), 50);
     assert!(!settings.converts_markdown && !settings.keeps_unsaved);
     assert!(!settings.saves_notes && !settings.saves_files);
     assert_eq!(settings.memory_limit.megabytes(), Some(100));
