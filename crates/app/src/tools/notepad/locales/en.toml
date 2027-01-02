@@ -142,7 +142,7 @@ close_search = "Close the search (Esc)"
 searching = "Searching…"
 one_result = "{count} result"
 results = "{count} results"
-result_of = "{current} of {count}"
+result_of = "{current} / {count}"
 search_everywhere = "Search all notes"
 nothing_found = "No note contains this text."
 

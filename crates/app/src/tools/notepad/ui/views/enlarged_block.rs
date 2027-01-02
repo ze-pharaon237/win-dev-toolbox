@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use eframe::egui::{
-    Align, Button, CursorIcon, Key, Layout, Modifiers, Popup, Rect, RichText, Stroke, StrokeKind,
-    Ui, UiBuilder, vec2,
+    Align, Button, Key, Layout, Modifiers, Popup, Rect, RichText, Stroke, StrokeKind, Ui,
+    UiBuilder, vec2,
 };
 
 use crate::{
@@ -67,7 +67,6 @@ impl EnlargedBlock {
         // style, qui en change sous la souris, et non du texte.
         let visuals = ui.visuals_mut();
         visuals.widgets.inactive.fg_stroke.color = weak;
-        visuals.interact_cursor = Some(CursorIcon::PointingHand);
         let label = |text: &str| Button::new(RichText::new(text).small()).frame(false);
         let button = ui.add(label(&language_menu::label(
             self.editing.text().lines(),

@@ -96,9 +96,13 @@ fn every_setting_is_chosen() {
         harness.run_steps(3);
     }
     // RG-450, RG-461, RG-395 : chacun sa ligne.
-    for row in 0..4 {
-        let buttons = harness.get_all_by_label("Non");
-        buttons.into_iter().nth(row).expect("a row").click();
+    for name in [
+        "Enregistrer les notes automatiquement",
+        "Enregistrer les fichiers automatiquement",
+        "Mettre en forme pendant la saisie",
+        "Conserver en mémoire les notes non enregistrées",
+    ] {
+        harness.get_by_role_and_label(Role::Switch, name).click();
         harness.run_steps(3);
     }
     let settings = &harness.state().settings;

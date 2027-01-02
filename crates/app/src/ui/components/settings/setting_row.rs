@@ -1,13 +1,14 @@
 //! Une ligne de la page Réglages (F-10).
 
 use eframe::egui::{
-    Align, Button, ComboBox, Layout, Margin, TextStyle, Ui, WidgetInfo, WidgetText,
-    accesskit::Role, vec2,
+    Align, ComboBox, Layout, Margin, TextStyle, Ui, WidgetInfo, WidgetText, accesskit::Role, vec2,
 };
 
 use super::setting_block;
 use crate::ui::components::dropdown;
-use crate::ui::components::{card, first_letter};
+use crate::ui::components::{
+    card, first_letter, grouped_choice, number_picker::NumberPicker, switch,
+};
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
 const LINE_GAP: f32 = 2.0;
@@ -29,7 +30,8 @@ pub fn styled_row(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnc
     card.show(ui, |ui| line(ui, name, help, content));
 }
 
-fn line(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnce(&mut Ui)) {
+/// Le contenu d'une ligne, sans sa carte.
+pub fn line(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnce(&mut Ui)) {
     let lines = 2.0 * ui.text_style_height(&TextStyle::Body) + LINE_GAP;
     let size = vec2(ui.available_width(), lines);
     // De droite à gauche : l'aide passe à la ligne dans ce que `content` lui laisse.
@@ -45,23 +47,33 @@ fn line(ui: &mut Ui, name: WidgetText, help: &str, content: impl FnOnce(&mut Ui)
     });
 }
 
-/// Une ligne avec plusieurs choix. Rend celui qui est cliqué.
+/// Une ligne dont la réponse est oui ou non (RG-695). Rend la nouvelle réponse après un clic.
+pub fn on_off(ui: &mut Ui, name: &str, help: &str, is_on: bool) -> Option<bool> {
+    let mut clicked = None;
+    row(ui, name, help, |ui| clicked = switch::show(ui, name, is_on));
+    clicked
+}
+
+/// Une ligne avec un nombre (RG-696). Rend la nouvelle valeur, si elle change.
+pub fn number(ui: &mut Ui, name: &str, help: &str, picker: NumberPicker<'_>) -> Option<u32> {
+    let mut chosen = None;
+    row(ui, name, help, |ui| chosen = picker.show(ui, name));
+    chosen
+}
+
+/// Une ligne avec plusieurs choix (RG-698). Rend celui qui est cliqué, s'il change.
 pub fn choices<'a, T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
     help: &str,
     current: T,
-    choices: impl IntoIterator<Item = (T, &'a str), IntoIter: DoubleEndedIterator>,
+    choices: impl IntoIterator<Item = (T, &'a str)>,
 ) -> Option<T> {
     let mut clicked = None;
     row(ui, name, help, |ui| {
-        // De droite à gauche : la liste est donc parcourue à l'envers.
-        for (value, label) in choices.into_iter().rev() {
-            let button = Button::selectable(value == current, label);
-            if ui.add(button.frame_when_inactive(true)).clicked() {
-                clicked = Some(value);
-            }
-        }
+        let choices: Vec<_> = choices.into_iter().collect();
+        let is_enabled = ui.is_enabled();
+        clicked = grouped_choice::show(ui, current, &choices, is_enabled);
     });
     clicked
 }

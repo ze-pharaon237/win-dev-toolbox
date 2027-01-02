@@ -56,7 +56,7 @@ mod line_room;
 mod link_click;
 mod mouse;
 mod scroll;
-mod scroll_bar;
+pub mod scroll_bar;
 mod zooming;
 
 /// Entre le bord et le texte.
@@ -75,6 +75,8 @@ pub struct NoteEditor {
     row_end: Option<Place>,
     /// Le curseur doit être ramené à l'écran.
     follows_cursor: bool,
+    /// RG-740 : la hauteur cachée par la barre de recherche, en haut de la note.
+    covered: f32,
     /// Après un clic dans la barre ou dans un menu, le clavier revient à la note.
     takes_focus: bool,
     /// RG-393 : le texte demandé au presse-papiers arrive juste après cette image.
@@ -214,6 +216,11 @@ impl NoteEditor {
         self.follows_cursor = true;
     }
 
+    /// RG-740 : ce qui est posé sur le haut de la note. Le curseur n'est jamais amené dessous.
+    pub fn set_covered(&mut self, height: f32) {
+        self.covered = height;
+    }
+
     /// Un champ de la page va prendre le clavier.
     pub fn leave_focus(&mut self) {
         self.takes_focus = false;
@@ -310,7 +317,9 @@ impl NoteEditor {
         if std::mem::take(&mut self.follows_cursor) {
             self.reveal_in_block(ui, editing.selection().cursor);
             let (piece, caret) = self.caret(ui, editing.selection().cursor);
-            self.scroll.reveal(ui, &mut self.layout, piece, caret, view);
+            let covered = self.covered;
+            self.scroll
+                .reveal(ui, &mut self.layout, piece, caret, covered, view);
         }
         if self.layout.read_colors(editing.text()) {
             ui.ctx().request_repaint();

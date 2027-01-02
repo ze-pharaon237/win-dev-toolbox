@@ -6,15 +6,14 @@ use super::confirmation::Confirmation;
 use crate::{
     core::calculation_settings::OnClose,
     tools::jwt::{JwtTool, texts::Texts},
-    ui::components::settings::{calculation_rows, setting_row::choices},
+    ui::components::settings::{calculation_rows, setting_row::on_off},
 };
 
 impl JwtTool {
     pub(in crate::tools::jwt) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
         // RG-120
-        let states = [(true, &*texts.enabled), (false, &*texts.disabled)];
         let (name, help) = (&texts.history, &texts.history_help);
-        match choices(ui, name, help, self.settings.has_history, states) {
+        match on_off(ui, name, help, self.settings.has_history) {
             Some(true) => self.settings.has_history = true,
             Some(false) if self.settings.has_history => self.ask_to_disable_history(),
             _ => {}
@@ -32,9 +31,8 @@ impl JwtTool {
         }
 
         // RG-123
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let (name, help) = (&texts.keep_secrets, &texts.keep_secrets_help);
-        let keeps_secrets = choices(ui, name, help, self.settings.keep_secrets, states);
+        let keeps_secrets = on_off(ui, name, help, self.settings.keep_secrets);
         if let Some(keeps_secrets) = keeps_secrets.filter(|it| *it != self.settings.keep_secrets) {
             self.close_page();
             self.settings.keep_secrets = keeps_secrets;

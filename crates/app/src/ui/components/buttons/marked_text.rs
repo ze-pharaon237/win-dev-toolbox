@@ -1,6 +1,8 @@
 //! Ce qu'une case à cocher et un bouton radio ont en commun : une marque, puis un texte (RG-700).
 
-use eframe::egui::{Rect, Response, Sense, StrokeKind, TextStyle, Ui, WidgetText, vec2};
+use eframe::egui::{
+    CursorIcon, Rect, Response, Sense, StrokeKind, TextStyle, Ui, WidgetText, vec2,
+};
 
 use super::checkbox::SIZE;
 
@@ -14,6 +16,7 @@ pub fn show(ui: &mut Ui, text: &str) -> (Rect, Response) {
     let height = galley.size().y.max(ui.spacing().interact_size.y);
     let size = vec2(left + galley.size().x, height);
     let (place, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
     let at = place.left_center() + vec2(left, -galley.size().y / 2.0);
     ui.painter().galley(at, galley, ui.visuals().text_color());
     let mark = Rect::from_center_size(

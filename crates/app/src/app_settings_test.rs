@@ -4,7 +4,7 @@ use eframe::egui::{Key, accesskit::Role, accesskit::Toggled};
 use egui_kittest::{Harness, kittest::NodeT, kittest::Queryable};
 
 use super::{
-    app_test::{click, click_tab, fake_tools, open_section, open_with_tools},
+    app_test::{click, click_tab, fake_tools, open_section, open_with_tools, shown_number},
     *,
 };
 use crate::{test_bench::TestFolder, tools};
@@ -183,8 +183,8 @@ fn long_settings_are_grouped_in_blocks() {
             "Analyse",
             &[
                 "Dépôts Maven pour les pom.xml",
-                "Dépendances de développement",
-                "Dépendances de test",
+                "Inclure les dépendances de développement",
+                "Inclure les dépendances de test",
             ],
         ),
         ("Résultats", &["Version proposée", "Notifications"]),
@@ -272,7 +272,7 @@ fn the_app_zoom_is_kept() {
     harness.run();
     assert_eq!(harness.ctx.zoom_factor(), 1.1);
     press(&mut harness, Key::Plus);
-    harness.get_by_label("120 %");
+    assert_eq!(shown_number(&harness, "Zoom de l'appli (%)"), "120");
     drop(harness);
 
     let mut harness = open();

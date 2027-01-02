@@ -344,7 +344,7 @@ fn the_jwt_tool_asks_and_keeps_its_pages() {
     };
     let mut harness = open();
     open_section(&mut harness, "JWT");
-    harness.get_by_label("Historique des tokens");
+    harness.get_by_role_and_label(Role::Switch, "Historique des tokens");
     click_tab(&mut harness, "JWT");
     let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
     fields.next().expect("token field").focus();

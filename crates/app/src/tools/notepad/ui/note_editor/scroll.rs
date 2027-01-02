@@ -104,13 +104,15 @@ impl Scroll {
         (self.piece, self.hidden) = layout.at_height(height);
     }
 
-    /// Défile juste assez pour montrer `caret`, dont la place part du haut de `piece`.
+    /// Défile juste assez pour montrer `caret`, dont la place part du haut de `piece`. `covered` : ce qui
+    /// est caché en haut de la zone.
     pub fn reveal(
         &mut self,
         ui: &Ui,
         layout: &mut LineLayout,
         piece: Piece,
         caret: Rect,
+        covered: f32,
         view: f32,
     ) {
         self.settle(ui, layout, view);
@@ -123,13 +125,13 @@ impl Scroll {
                 None => break,
             }
         }
-        if current == piece && top + caret.top() >= 0.0 && top + caret.bottom() <= view {
+        if current == piece && top + caret.top() >= covered && top + caret.bottom() <= view {
             return;
         }
-        let is_above = piece < self.piece || (current == piece && top + caret.top() < 0.0);
+        let is_above = piece < self.piece || (current == piece && top + caret.top() < covered);
         self.piece = piece;
         self.hidden = if is_above {
-            caret.top() - MARGIN
+            caret.top() - MARGIN - covered
         } else if layout.next(piece).is_none() {
             // Tout en bas : de quoi cliquer sous la note (RG-383).
             caret.bottom() + BOTTOM - view

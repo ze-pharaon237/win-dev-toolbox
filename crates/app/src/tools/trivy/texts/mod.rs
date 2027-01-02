@@ -139,8 +139,6 @@ pub struct Texts {
     pub dev_dependencies_help: String,
     pub gradle_test_dependencies: String,
     pub gradle_test_dependencies_help: String,
-    pub included: String,
-    pub ignored: String,
     pub own_file: String,
     pub original_not_found: String,
     pub folder: String,

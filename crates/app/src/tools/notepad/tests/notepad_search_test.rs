@@ -71,11 +71,11 @@ fn the_results_are_counted_and_visited() {
     assert_eq!(bench.marks(), 3);
     // À partir du curseur.
     for (modifiers, line, count) in [
-        (Modifiers::NONE, 1, "2 sur 3"),
-        (Modifiers::NONE, 2, "3 sur 3"),
-        (Modifiers::NONE, 0, "1 sur 3"),
-        (Modifiers::SHIFT, 2, "3 sur 3"),
-        (Modifiers::SHIFT, 1, "2 sur 3"),
+        (Modifiers::NONE, 1, "2 / 3"),
+        (Modifiers::NONE, 2, "3 / 3"),
+        (Modifiers::NONE, 0, "1 / 3"),
+        (Modifiers::SHIFT, 2, "3 / 3"),
+        (Modifiers::SHIFT, 1, "2 / 3"),
     ] {
         assert_eq!(bench.step(modifiers).line, line);
         assert!(bench.has(count), "{count}");
@@ -100,8 +100,8 @@ fn the_selected_text_is_searched() {
     bench.note().editing.select_word(Place::new(0, 1));
     bench.shortcut(ALT, 'F');
     bench.wait_for_search();
-    assert!(bench.has("1 sur 2"));
-    let place = bench.row(1, 700.0);
+    assert!(bench.has("1 / 2"));
+    let place = bench.row(1, 100.0);
     bench.click_at(place);
     bench.type_text(" mot");
     bench.wait_for_search();
@@ -150,7 +150,7 @@ fn every_note_is_searched() {
     bench.wait_for_search();
     assert_eq!(bench.shown_name().as_deref(), Some("Note 2"));
     assert_eq!(bench.selected(), "mot");
-    assert!(bench.has("1 sur 2"));
+    assert!(bench.has("1 / 2"));
 
     // `Échap` dans le champ rend toute la liste.
     bench.click("Rechercher partout");
@@ -180,7 +180,7 @@ fn a_slow_search_never_blocks() {
     assert!(bench.has("Recherche…"));
     bench.press(CTRL, Key::A);
     bench.type_text("mot");
-    let place = bench.row(0, 300.0);
+    let place = bench.row(0, 100.0);
     bench.click_at(place);
     bench.type_text("s mot");
     assert_eq!(bench.text(), "un mots mot");
@@ -200,4 +200,72 @@ fn a_result_hidden_in_a_block_is_shown() {
     bench.harness.run_steps(3);
     assert!(bench.shown().contains(&"code 42;".to_owned()) && bench.marks() == 1);
     assert!(bench.has("Tout afficher (60 lignes)") && bench.shown().contains(&"avant".to_owned()));
+}
+
+// RG-699 : à la taille minimale, avec le nombre le plus long, tout tient dans l'ordre de l'écran.
+#[test]
+fn the_search_bar_fits_in_the_smallest_window() {
+    let mut bench = Bench::of(&"a\n".repeat(10_001));
+    bench.search("a");
+    let field = bench.harness.get_by_role(Role::SearchInput).rect();
+    let count = bench.rect("10\u{a0}000+ résultats");
+    let buttons = [
+        "Résultat précédent (Maj + Entrée)",
+        "Résultat suivant (Entrée)",
+        "Fermer la recherche (Échap)",
+    ]
+    .map(|name| bench.rect(name));
+    assert!(field.width() > 100.0, "{field:?}");
+    let mut right = f32::NEG_INFINITY;
+    for place in [field, count].into_iter().chain(buttons) {
+        assert!(place.left() >= right, "{place:?} {right}");
+        right = place.right();
+    }
+    assert!(right <= bench.harness.ctx.content_rect().right());
+}
+
+// RG-740 : la barre est posée sur la note, qui ne bouge pas quand elle s'ouvre ou se ferme.
+#[test]
+fn the_search_bar_floats_over_the_note() {
+    let mut bench = Bench::of(&"une ligne assez longue, mot\n".repeat(80));
+    let note = bench.rect("Note");
+    bench.search("mot");
+    assert_eq!(bench.rect("Note"), note);
+    let close = bench.rect("Fermer la recherche (Échap)");
+    assert!(note.contains_rect(close));
+    // Un clic sur le nombre de résultats ne va pas dans le texte dessous.
+    let before = bench.note().editing.selection();
+    let count = bench.rect("80 résultats").center();
+    bench.click_at(count);
+    assert_eq!(bench.note().editing.selection(), before);
+}
+
+// RG-740 : en remontant, le résultat atteint n'est jamais caché sous la barre.
+#[test]
+fn a_result_is_never_under_the_search_bar() {
+    let text: String = (0..80).map(|line| format!("mot {line}\n")).collect();
+    let mut bench = Bench::of(&text);
+    bench.search("mot");
+    // Le dernier, puis tous les autres de bas en haut.
+    let mut seen = 0;
+    for line in (0..80).rev() {
+        assert_eq!(bench.step(Modifiers::SHIFT).line, line);
+        // Au début de la note, il n'y a plus rien à faire défiler.
+        if bench.note().editor.top_line() == 0 {
+            break;
+        }
+        seen += 1;
+        let bar = bench.rect("Fermer la recherche (Échap)");
+        let (wanted, mut top) = (format!("mot {line}"), None);
+        bench.harness.each_shape(|shape| {
+            if let Shape::Text(text) = shape
+                && text.galley.text() == wanted
+            {
+                top = Some(text.pos.y);
+            }
+        });
+        let top = top.expect("the result is on screen");
+        assert!(top >= bar.bottom(), "{line}: {top} {bar:?}");
+    }
+    assert!(seen > 50, "{seen}");
 }

@@ -143,6 +143,38 @@ pub fn click(harness: &mut Harness<'_, App>, label: &str) {
     harness.run();
 }
 
+/// RG-695 : l'interrupteur de ce réglage. Son nom est aussi celui de la ligne.
+pub fn click_switch(harness: &mut Harness<'_, App>, label: &str) {
+    harness
+        .get_by_role_and_label(Role::Switch, label)
+        .scroll_to_me();
+    harness.run();
+    harness.get_by_role_and_label(Role::Switch, label).click();
+    harness.run();
+}
+
+pub fn is_on(harness: &Harness<'_, App>, label: &str) -> bool {
+    let switch = harness.get_by_role_and_label(Role::Switch, label);
+    switch.accesskit_node().toggled() == Some(Toggled::True)
+}
+
+/// RG-696 : tape un nombre, et le valide.
+pub fn type_number(harness: &mut Harness<'_, App>, label: &str, number: &str) {
+    harness
+        .get_by_role_and_label(Role::SpinButton, label)
+        .focus();
+    harness.run();
+    harness.event(egui::Event::Text(number.to_owned()));
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+pub fn shown_number(harness: &Harness<'_, App>, label: &str) -> String {
+    let field = harness.get_by_role_and_label(Role::SpinButton, label);
+    field.accesskit_node().value().unwrap_or_default()
+}
+
 /// L'accueil a aussi une carte du même nom : l'onglet, affiché avant, vient en premier.
 pub fn click_tab(harness: &mut Harness<'_, App>, label: &str) {
     harness
@@ -572,7 +604,7 @@ fn choices_are_kept_after_a_restart() {
     assert!(!test.names().contains(&SETTINGS_FILE.to_owned()));
     click(&mut harness, "Clair");
     open_section(&mut harness, "Journal");
-    click(&mut harness, "30 jours");
+    type_number(&mut harness, "Durée de conservation (jours)", "30");
     open_section(&mut harness, "Apparence");
     click(&mut harness, "English");
     drop(harness);
@@ -582,7 +614,7 @@ fn choices_are_kept_after_a_restart() {
     click(&mut harness, "Settings");
     assert!(is_selected(&harness, "Light") && is_selected(&harness, "English"));
     open_section(&mut harness, "Log");
-    assert!(is_selected(&harness, "30 days"));
+    assert_eq!(shown_number(&harness, "Keep for (days)"), "30");
 }
 
 // RG-65, RG-66 : le niveau et l'arrêt du journal s'appliquent tout de suite, et sont retrouvés.
@@ -591,13 +623,13 @@ fn the_log_can_be_configured_and_disabled() {
     let test = TestFolder::new();
     let mut harness = open(test.app_folder(), 0, 900.0);
     open_section(&mut harness, "Journal");
-    assert!(is_selected(&harness, "Activé") && is_selected(&harness, "Informations"));
+    assert!(is_on(&harness, "Tenir un journal") && is_selected(&harness, "Informations"));
     assert!(!test.names().contains(&LOGS.to_owned()));
     click(&mut harness, "Débogage");
     let before = log(&test);
     assert!(before.ends_with("DEBUG settings saved\n"), "{before}");
 
-    click(&mut harness, "Désactivé");
+    click_switch(&mut harness, "Tenir un journal");
     let level = harness.get_by_label("Débogage");
     assert!(level.accesskit_node().is_disabled());
     open_section(&mut harness, "Apparence");
@@ -610,7 +642,7 @@ fn the_log_can_be_configured_and_disabled() {
     harness.state().logger.write(Event::SettingsStuck);
     assert_eq!(log(&test), before);
     open_section(&mut harness, "Journal");
-    assert!(is_selected(&harness, "Désactivé") && is_selected(&harness, "Débogage"));
+    assert!(!is_on(&harness, "Tenir un journal") && is_selected(&harness, "Débogage"));
 }
 
 // RG-42 : réduire la durée supprime tout de suite les fichiers devenus trop vieux.
@@ -623,7 +655,7 @@ fn a_shorter_duration_cleans_the_log_immediately() {
     fs::create_dir_all(test.path().join(LOGS)).expect("logs folder created");
     fs::write(&old, "fake").expect("fake log written");
     open_section(&mut harness, "Journal");
-    click(&mut harness, "7 jours");
+    type_number(&mut harness, "Durée de conservation (jours)", "7");
     // Le nettoyage se fait dans un autre fil.
     for _ in 0..200 {
         if !old.exists() {

@@ -120,6 +120,8 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
 | Choix groupés dans un seul cadre, comme « Texte » et « Base64 » | `ui/components/grouped_choice/` |
+| Interrupteur, sélecteur de nombre avec `−` et `+` | `ui/components/switch/`, `number_picker/` |
+| Barre de saisie : un champ et ses boutons dans un seul cadre, comme une recherche | `ui/components/input_bar/` |
 | Barre du haut d'un outil et le trait entre ses parties, ligne avec une partie contre le bord droit | `ui/components/top_bar.rs`, `sides.rs` |
 | Autres éléments communs : bloc, carte et barre, séparation à tirer, pastille d'état | `ui/components/` |
 | Logo, icône de l'exe et de la fenêtre | `crates/app/assets/`, posés par `crates/app/build.rs` et `main.rs` |

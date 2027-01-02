@@ -593,17 +593,25 @@ fn settings_change_the_next_scan() {
     let mut page = window.build(tool, |ui, tool: &mut TrivyTool| {
         tool.show_settings(ui, Language::French);
     });
-    for choice in ["20 Go", "Manuelle", "Jamais"] {
+    for choice in ["Manuelle", "Jamais"] {
         page.get_by_label(choice).click();
         page.run();
     }
     // RG-290, RG-298 : une ligne pour `package-lock.json`, une pour `gradle.lockfile`.
-    for line in 0..2 {
-        let choices: Vec<_> = page.get_all_by_label("Ignorées").collect();
-        assert_eq!(choices.len(), 2);
-        choices[line].click();
+    for name in [
+        "Inclure les dépendances de développement",
+        "Inclure les dépendances de test",
+    ] {
+        page.get_by_role_and_label(Role::Switch, name).click();
         page.run();
     }
+    // RG-697
+    page.get_by_role(Role::SpinButton).focus();
+    page.run();
+    page.event(Input::Text("20".to_owned()));
+    page.run();
+    page.key_press(Key::Enter);
+    page.run();
     // RG-309 : « Toutes » les vulnérabilités, même masquées.
     page.get_by_label("Toutes").click();
     page.run();

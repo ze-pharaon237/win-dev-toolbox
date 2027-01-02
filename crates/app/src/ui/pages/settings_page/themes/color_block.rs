@@ -1,6 +1,6 @@
 //! Un bloc de couleurs à choisir, dans Apparence ou dans la rubrique d'un outil (RG-602 à RG-607).
 
-use eframe::egui::{TextEdit, Ui, WidgetInfo, accesskit::Role as WidgetRole};
+use eframe::egui::{CursorIcon, TextEdit, Ui, WidgetInfo, accesskit::Role as WidgetRole};
 
 use super::{ThemeEditing, color_history};
 use crate::ui::components::line_field;
@@ -91,7 +91,9 @@ impl ColorBlock<'_> {
             editing.preview(self.id, role, old);
         }
         let mut picked = rgb;
-        if ui.color_edit_button_srgb(&mut picked).changed() && picked != rgb {
+        let sample = ui.color_edit_button_srgb(&mut picked);
+        let sample = sample.on_hover_cursor(CursorIcon::PointingHand);
+        if sample.changed() && picked != rgb {
             editing.preview(self.id, role, picked);
         }
 

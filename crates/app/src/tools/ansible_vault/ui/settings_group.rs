@@ -4,7 +4,7 @@ use eframe::egui::Ui;
 
 use crate::{
     tools::ansible_vault::{VaultTool, texts::Texts},
-    ui::components::settings::{calculation_rows, setting_row::choices},
+    ui::components::settings::{calculation_rows, setting_row::on_off},
 };
 
 impl VaultTool {
@@ -21,9 +21,8 @@ impl VaultTool {
         }
 
         // RG-236. RG-239 : un échec est repris et signalé à la fermeture.
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let (name, help) = (&texts.keep_password, &texts.keep_password_help);
-        if let Some(keeps) = choices(ui, name, help, self.settings.keep_password, states) {
+        if let Some(keeps) = on_off(ui, name, help, self.settings.keep_password) {
             self.settings.keep_password = keeps;
             let _ = self.apply_password_settings();
         }
@@ -31,7 +30,7 @@ impl VaultTool {
             // RG-237
             let (name, help) = (&texts.encrypt_password, &texts.encrypt_password_help);
             let current = self.settings.encrypt_password;
-            if let Some(encrypts) = choices(ui, name, help, current, states) {
+            if let Some(encrypts) = on_off(ui, name, help, current) {
                 self.settings.encrypt_password = encrypts;
                 let _ = self.apply_password_settings();
             }

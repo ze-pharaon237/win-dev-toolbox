@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer};
 mod zoom_test;
 
 pub const PLAIN: u16 = 100;
-const STEP: u16 = 10;
+pub const STEP: u16 = 10;
 pub const LEAST: u16 = 50;
 /// RG-693 : au-delà, la fenêtre n'a plus la place de s'afficher.
 pub const MOST_APP: u16 = 200;

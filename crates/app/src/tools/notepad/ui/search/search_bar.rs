@@ -1,12 +1,17 @@
-//! « Chercher » dans la note affichée : la barre sous les boutons, et la recherche elle-même, dans son
-//! propre thread (F-73, RG-360, RG-364, RG-426).
+//! « Chercher » dans la note affichée : la barre posée sur le coin de la note, et la recherche elle-même,
+//! dans son propre thread (F-73, RG-360, RG-364, RG-426, RG-740).
 
 use eframe::egui::{
-    Button, Context, Key, Modifiers, Popup, TextEdit, Ui, WidgetInfo, accesskit::Role,
+    Area, Button, Context, Id, Key, Modifiers, Order, Popup, Rect, RichText, TextEdit, Ui,
+    WidgetInfo, accesskit::Role, pos2,
 };
 use egui_phosphor::regular as icons;
 
-use crate::ui::components::{card, line_field};
+use crate::ui::components::{
+    input_bar,
+    sides::{self, Side},
+    top_bar,
+};
 use crate::{
     core::worker::Outcome,
     tools::notepad::{
@@ -18,11 +23,18 @@ use crate::{
             text::note_text::Lines,
         },
         texts::Texts,
-        ui::formatting_bar::LEAST_BUTTON,
+        ui::{formatting_bar::LEAST_BUTTON, note_editor::scroll_bar},
     },
 };
 
-const FIELD_WIDTH: f32 = 260.0;
+/// Toute la barre (RG-699).
+const WIDTH: f32 = 380.0;
+const BUTTON_GAP: f32 = 4.0;
+/// RG-740 : entre la barre et le bord de la note, et la place de la barre de défilement.
+const MARGIN: f32 = 10.0;
+const RIGHT_MARGIN: f32 = MARGIN + scroll_bar::WIDTH;
+/// Ce qui reste du fond : le texte de la note se devine dessous.
+const OPACITY: f32 = 0.7;
 
 /// Ce que le thread doit chercher.
 pub struct NoteSearch {
@@ -108,7 +120,11 @@ impl SearchBar {
         if ui.is_enabled() && !Popup::is_any_open(ui.ctx()) {
             is_open = !ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
         }
-        ui.horizontal(|ui| {
+        ui.scope(|ui| {
+            // La bordure reste visible sans le clavier : la barre est posée sur du texte.
+            let visuals = ui.visuals_mut();
+            visuals.extreme_bg_color = visuals.extreme_bg_color.gamma_multiply(OPACITY);
+            visuals.widgets.inactive.bg_stroke = visuals.window_stroke;
             let id = ui.make_persistent_id("search_bar");
             if ui.memory(|memory| memory.has_focus(id)) {
                 ui.input_mut(|input| {
@@ -120,35 +136,47 @@ impl SearchBar {
                     }
                 });
             }
-            let field = TextEdit::singleline(&mut self.text)
-                .id(id)
-                .hint_text(&texts.search)
-                .desired_width(FIELD_WIDTH);
-            let response = ui.scope(|ui| {
-                card::use_page_fields(ui);
-                line_field::add(ui, field)
+            input_bar::show(ui, f32::INFINITY, icons::MAGNIFYING_GLASS, |ui| {
+                sides::show(ui, |ui, side| {
+                    if side == Side::Left {
+                        self.show_field(ui, id, texts);
+                        return;
+                    }
+                    ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+                    let state = self.state(texts, editing);
+                    if !state.is_empty() {
+                        ui.label(RichText::new(state).weak().small());
+                    }
+                    top_bar::separator(ui);
+                    let has_found = !self.found.is_empty();
+                    for (icon, name, wanted) in [
+                        (icons::ARROW_UP, &texts.previous_result, Step::Previous),
+                        (icons::ARROW_DOWN, &texts.next_result, Step::Next),
+                    ] {
+                        if show_button(ui, icon, name, has_found) {
+                            step = Some(wanted);
+                        }
+                    }
+                    // RG-585 : à côté des flèches, pour ne pas traverser l'écran.
+                    if show_button(ui, icons::X, &texts.close_search, true) {
+                        is_open = false;
+                    }
+                });
             });
-            let response = response.inner;
-            response.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
-            if std::mem::take(&mut self.takes_focus) {
-                response.request_focus();
-            }
-            let has_found = !self.found.is_empty();
-            for (icon, name, wanted) in [
-                (icons::ARROW_UP, &texts.previous_result, Step::Previous),
-                (icons::ARROW_DOWN, &texts.next_result, Step::Next),
-            ] {
-                if show_button(ui, icon, name, has_found) {
-                    step = Some(wanted);
-                }
-            }
-            // RG-585 : à côté des flèches, pour ne pas traverser l'écran.
-            if show_button(ui, icons::X, &texts.close_search, true) {
-                is_open = false;
-            }
-            ui.weak(self.state(texts, editing));
         });
         (step, is_open)
+    }
+
+    fn show_field(&mut self, ui: &mut Ui, id: Id, texts: &Texts) {
+        let field = TextEdit::singleline(&mut self.text)
+            .id(id)
+            .hint_text(&texts.search)
+            .desired_width(f32::INFINITY);
+        let response = input_bar::field(ui, field);
+        response.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
+        if std::mem::take(&mut self.takes_focus) {
+            response.request_focus();
+        }
     }
 
     fn state(&self, texts: &Texts, editing: &Editing) -> String {
@@ -262,12 +290,36 @@ impl NotepadTool {
         }
     }
 
-    pub(in crate::tools::notepad::ui) fn show_search_bar(&mut self, ui: &mut Ui, texts: &Texts) {
+    /// RG-740 : dans le coin de la note, qui occupe `area`. Dans sa propre couche : la souris n'atteint pas
+    /// le texte dessous.
+    pub(in crate::tools::notepad::ui) fn show_search_bar(
+        &mut self,
+        ui: &Ui,
+        texts: &Texts,
+        area: Rect,
+    ) {
+        // Une fenêtre ouverte par-dessus reçoit `Échap` elle-même.
+        let is_enabled = !self.has_dialog();
         let Some(note) = &mut self.note else { return };
+        let editor = note.view.editor_mut(&mut note.editor);
         let Some(search) = &mut note.search else {
+            editor.set_covered(0.0);
             return;
         };
-        let (step, is_open) = search.show(ui, texts, note.view.editing(&note.editing));
+        editor.set_covered(MARGIN + input_bar::HEIGHT);
+        let width = WIDTH.min(area.width() - MARGIN - RIGHT_MARGIN);
+        let corner = pos2(area.right() - RIGHT_MARGIN - width, area.top() + MARGIN);
+        let bar = Area::new(Id::unique("note_search"))
+            .order(Order::Middle)
+            .fixed_pos(corner)
+            .fade_in(false);
+        let shown = bar.show(ui.ctx(), |ui| {
+            ui.set_width(width);
+            let editing = note.view.editing(&note.editing);
+            ui.add_enabled_ui(is_enabled, |ui| search.show(ui, texts, editing))
+                .inner
+        });
+        let (step, is_open) = shown.inner;
         if step.is_some() {
             search.step = step;
             ui.ctx().request_repaint();

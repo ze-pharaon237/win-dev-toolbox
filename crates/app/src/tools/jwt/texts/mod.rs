@@ -127,8 +127,6 @@ pub struct Texts {
     pub disable_and_delete: String,
     pub history: String,
     pub history_help: String,
-    pub enabled: String,
-    pub disabled: String,
     pub on_close_help: String,
     pub keep_secrets: String,
     pub keep_secrets_help: String,

@@ -142,7 +142,7 @@ close_search = "Fermer la recherche (Échap)"
 searching = "Recherche…"
 one_result = "{count} résultat"
 results = "{count} résultats"
-result_of = "{current} sur {count}"
+result_of = "{current} / {count}"
 search_everywhere = "Rechercher partout"
 nothing_found = "Aucune note ne contient ce texte."
 

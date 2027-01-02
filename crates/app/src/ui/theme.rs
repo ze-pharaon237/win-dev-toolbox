@@ -6,7 +6,7 @@ use std::{
     sync::LazyLock,
 };
 
-use eframe::egui::{self, Color32, Stroke, Visuals};
+use eframe::egui::{self, Color32, CursorIcon, Stroke, Visuals};
 use serde::{Deserialize, Deserializer, de::Error as _};
 
 use crate::core::{
@@ -259,6 +259,8 @@ fn visuals(theme: &Theme) -> Visuals {
     visuals.hyperlink_color = colors.info;
     visuals.warn_fg_color = colors.warning;
     visuals.error_fg_color = colors.error;
+    // RG-739 : tous les boutons d'egui. Un élément dessiné à la main le fait lui-même.
+    visuals.interact_cursor = Some(CursorIcon::PointingHand);
     visuals.text_cursor.stroke.color = colors.accent;
     visuals.selection.bg_fill = colors.accent;
     visuals.selection.stroke = Stroke::new(1.0, colors.text_on_accent);

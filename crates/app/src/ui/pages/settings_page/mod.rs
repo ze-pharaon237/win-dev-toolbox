@@ -3,8 +3,7 @@
 
 use std::num::NonZeroU16;
 
-use eframe::egui::{Button, Ui, WidgetInfo, accesskit::Role};
-use egui_phosphor::regular as icons;
+use eframe::egui::{Button, Ui};
 
 use crate::{
     core::{
@@ -12,12 +11,15 @@ use crate::{
         settings::{LogLevel, Settings},
         themes::Rubric,
         updates::State,
-        zoom::{self, ZoomMove},
+        zoom,
     },
     system::folder::AppFolder,
     tools::Tool,
     ui::{
-        components::settings::setting_row::{choices, row},
+        components::{
+            number_picker::NumberPicker,
+            settings::setting_row::{choices, number, on_off, row},
+        },
         style,
     },
 };
@@ -29,8 +31,8 @@ use themes::{ThemeEditing, color_block::ColorBlock, theme_list};
 
 const MAX_WIDTH: f32 = 720.0;
 
-/// ADR 0008 : durées proposées. `settings.toml` en accepte d'autres.
-const LOG_DAYS: [u16; 4] = [7, 14, 30, 90];
+/// RG-697 : en jours. `settings.toml` en accepte davantage.
+const MOST_LOG_DAYS: u32 = 365;
 
 /// Ce que je demande en cliquant, en plus des réglages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,24 +136,23 @@ fn show_appearance(
 
 /// RG-693
 fn show_zoom(ui: &mut Ui, settings: &mut Settings, texts: &SettingsTexts) {
-    let now = settings.zoom;
     row(ui, &texts.zoom, &texts.zoom_help, |ui| {
         // De droite à gauche.
         if ui.button(&texts.zoom_default).clicked() {
             settings.zoom = zoom::PLAIN;
         }
-        let mut button = |ui: &mut Ui, icon, name: &str, zoom| {
-            let wanted = zoom::moved(now, zoom, zoom::MOST_APP);
-            let button = ui.add_enabled(wanted != now, Button::new(icon));
-            // Un lecteur d'écran lit le nom, pas l'icône.
-            button.widget_info(|| WidgetInfo::labeled(Role::Button, wanted != now, name));
-            if button.on_hover_text(name).clicked() {
-                settings.zoom = wanted;
-            }
+        let picker = NumberPicker {
+            value: settings.zoom.into(),
+            limits: zoom::LEAST.into()..=zoom::MOST_APP.into(),
+            step: zoom::STEP.into(),
+            units: ["%"; 2],
+            less: &texts.zoom_out,
+            more: &texts.zoom_in,
         };
-        button(ui, icons::PLUS, &texts.zoom_in, ZoomMove::In);
-        ui.label(format!("{now} %"));
-        button(ui, icons::MINUS, &texts.zoom_out, ZoomMove::Out);
+        let chosen = picker.show(ui, &texts.zoom);
+        if let Some(zoom) = chosen.and_then(|zoom| u16::try_from(zoom).ok()) {
+            settings.zoom = zoom;
+        }
     });
 }
 
@@ -242,9 +243,8 @@ fn show_log(
 ) -> Option<Request> {
     let texts = &language.texts().settings;
     // RG-65, RG-66 : sans journal, le niveau n'a pas d'effet.
-    let states = [(true, &*texts.enabled), (false, &*texts.disabled)];
     let (name, help) = (&texts.log_enabled, &texts.log_enabled_help);
-    if let Some(enabled) = choices(ui, name, help, settings.log_enabled, states) {
+    if let Some(enabled) = on_off(ui, name, help, settings.log_enabled) {
         settings.log_enabled = enabled;
     }
     ui.add_enabled_ui(settings.log_enabled, |ui| {
@@ -259,11 +259,19 @@ fn show_log(
             settings.log_level = level;
         }
     });
-    let labels = LOG_DAYS.map(|days| format!("{days} {}", texts.days));
-    let days = LOG_DAYS.into_iter().zip(labels.iter().map(String::as_str));
+    let common = &language.texts().common;
+    let picker = NumberPicker {
+        value: settings.log_days.get().into(),
+        limits: 1..=MOST_LOG_DAYS,
+        step: 1,
+        units: [&texts.day, &texts.days],
+        less: &common.less,
+        more: &common.more,
+    };
     let (name, help) = (&texts.log_days, &texts.log_days_help);
-    let clicked = choices(ui, name, help, settings.log_days.get(), days);
-    if let Some(days) = clicked.and_then(NonZeroU16::new) {
+    let chosen = number(ui, name, help, picker);
+    let chosen = chosen.and_then(|days| u16::try_from(days).ok());
+    if let Some(days) = chosen.and_then(NonZeroU16::new) {
         settings.log_days = days;
     }
     let mut request = None;

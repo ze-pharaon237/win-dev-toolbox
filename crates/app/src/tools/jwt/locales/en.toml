@@ -126,8 +126,6 @@ disable_and_delete = "Disable and delete"
 # Réglages
 history = "Token history"
 history_help = "One page per token. Disabled: a single page"
-enabled = "Enabled"
-disabled = "Disabled"
 on_close_help = "For unpinned pages. The content is written in clear text during the session, even if it is not kept"
 keep_secrets = "Also keep secrets and keys"
 keep_secrets_help = "In clear text, in the app folder"

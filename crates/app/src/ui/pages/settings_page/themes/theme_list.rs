@@ -1,8 +1,6 @@
 //! Le choix du thème, dans Apparence : les natifs, les personnalisés, puis « + » (RG-596).
 
-use eframe::egui::{
-    Align, Button, Layout, Margin, Theme, Ui, WidgetInfo, accesskit::Role as WidgetRole,
-};
+use eframe::egui::{Button, Margin, Theme, Ui, WidgetInfo, accesskit::Role as WidgetRole};
 use egui_phosphor::regular as icons;
 
 use super::{
@@ -16,7 +14,7 @@ use crate::{
         settings::Settings,
         themes::{CustomTheme, NativeTheme, Rubric},
     },
-    ui::components::{card, messages::message},
+    ui::components::{card, messages::message, settings::setting_row},
 };
 
 const PADDING: Margin = Margin::symmetric(16, 12);
@@ -42,16 +40,9 @@ pub fn show(
     let mut wants_reload = false;
     card::frame(ui).inner_margin(PADDING).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label(&texts.settings.theme);
-                ui.weak(&texts.settings.theme_help);
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                wants_reload =
-                    file_buttons::show(ui, editing, custom.as_ref(), rubrics, &texts.themes);
-            });
+        let (name, help) = (&texts.settings.theme, &texts.settings.theme_help);
+        setting_row::line(ui, name.into(), help, |ui| {
+            wants_reload = file_buttons::show(ui, editing, custom.as_ref(), rubrics, &texts.themes);
         });
         ui.horizontal_wrapped(|ui| {
             for theme in NativeTheme::ALL {

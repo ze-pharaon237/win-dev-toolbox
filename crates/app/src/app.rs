@@ -54,6 +54,9 @@ mod app_memory_test;
 #[path = "app_notifications_test.rs"]
 mod app_notifications_test;
 #[cfg(test)]
+#[path = "app_pointer_test.rs"]
+mod app_pointer_test;
+#[cfg(test)]
 #[path = "app_settings_test.rs"]
 mod app_settings_test;
 #[cfg(test)]

@@ -448,7 +448,10 @@ fn a_cancelled_scan_is_not_announced() {
 fn notifications_can_be_turned_off() {
     let mut bench = Bench::new();
     bench.show_settings();
-    bench.click("Non");
+    let switch = Role::Switch;
+    let switch = bench.harness.get_by_role_and_label(switch, "Notifications");
+    switch.click();
+    bench.harness.run_steps(4);
     let saved = bench.harness.state_mut().changed_settings();
     let saved = saved.expect("a change");
     assert_eq!(saved["notifications"], toml::Value::Boolean(false));

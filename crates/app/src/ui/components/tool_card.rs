@@ -1,8 +1,8 @@
 //! La carte d'un outil, sur l'accueil (F-11).
 
 use eframe::egui::{
-    Frame, Label, Margin, Response, RichText, Sense, Ui, UiBuilder, WidgetInfo, accesskit::Role,
-    vec2,
+    CursorIcon, Frame, Label, Margin, Response, RichText, Sense, Ui, UiBuilder, WidgetInfo,
+    accesskit::Role, vec2,
 };
 
 use crate::{core::i18n::Language, tools::Tool, ui::style};
@@ -49,5 +49,5 @@ pub fn show(ui: &mut Ui, tool: &dyn Tool, language: Language, width: f32) -> Res
         })
         .response;
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, tool.name(language)));
-    response
+    response.on_hover_cursor(CursorIcon::PointingHand)
 }

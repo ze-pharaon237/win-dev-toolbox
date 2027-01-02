@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::pos2;
+use eframe::egui::{accesskit::Toggled, pos2};
 
 use super::*;
 use crate::{
@@ -132,6 +132,12 @@ impl Bench {
             tool.show_settings(ui, Language::French);
         })
     }
+}
+
+/// RG-695
+fn switch(harness: &mut ToolWindow<JwtTool>, name: &str) {
+    harness.get_by_role_and_label(Role::Switch, name).click();
+    harness.run();
 }
 
 fn files(folder: &TestFolder) -> Vec<PathBuf> {
@@ -573,12 +579,15 @@ fn the_history_can_be_disabled() {
         node.click();
         harness.run();
     };
-    choose(&mut harness, "Désactivé");
+    switch(&mut harness, "Historique des tokens");
     harness.get_by_label("Désactiver l'historique ?");
     choose(&mut harness, "Annuler");
     assert!(harness.state().settings.has_history);
+    // RG-695 : refusé, l'interrupteur n'a pas bougé.
+    let history = harness.get_by_role_and_label(Role::Switch, "Historique des tokens");
+    assert_eq!(history.accesskit_node().toggled(), Some(Toggled::True));
     assert_eq!(harness.state().session.list.ids().len(), 2);
-    choose(&mut harness, "Désactivé");
+    switch(&mut harness, "Historique des tokens");
     choose(&mut harness, "Désactiver et supprimer");
     assert!(!harness.state().settings.has_history);
     harness.state_mut().worker.finish();
@@ -605,10 +614,11 @@ fn settings_are_saved_and_read_again() {
     let tool = JwtTool::new(Arc::clone(&logger), app_folder.writable_root());
     let mut harness = Bench::show_settings(tool);
     assert!(harness.state_mut().changed_settings().is_none());
-    for name in ["Conserver", "Non", "500 ms"] {
+    for name in ["Conserver", "500 ms"] {
         harness.get_by_label(name).click();
         harness.run();
     }
+    switch(&mut harness, "Conserver aussi les secrets et les clés");
     harness.get_by_role(Role::ComboBox).click();
     harness.run();
     harness.get_by_label("Sans limite").scroll_to_me();

@@ -10,8 +10,11 @@ mod common_texts_test;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommonTexts {
-    pub yes: String,
-    pub no: String,
+    /// RG-696 : `−` et `+`.
+    pub less: String,
+    pub more: String,
+    /// RG-699 : la croix d'une recherche.
+    pub clear_search: String,
     pub none: String,
     pub all: String,
     pub never: String,

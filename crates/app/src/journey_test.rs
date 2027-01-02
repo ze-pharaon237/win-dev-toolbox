@@ -16,7 +16,7 @@ use egui_kittest::{
 use egui_phosphor::regular as icons;
 
 use super::{
-    app_test::{click, click_tab, fake_tools, open, open_section, open_with_tools},
+    app_test::{click, click_switch, click_tab, fake_tools, open, open_section, open_with_tools},
     *,
 };
 use crate::{
@@ -295,7 +295,7 @@ fn the_full_journey_keeps_the_text_private() {
     // RG-123 : les secrets du JWT. Ansible Vault garde son réglage : son mot de passe ne doit pas être
     // écrit pour autant avant la fermeture (RG-236).
     open_section(&mut harness, "JWT");
-    click(&mut harness, "Non");
+    click_switch(&mut harness, "Conserver aussi les secrets et les clés");
     read_a_token(&mut harness);
     read_a_vault(&mut harness);
     read_a_big_yaml(&mut harness, root);
@@ -313,7 +313,7 @@ fn the_full_journey_keeps_the_text_private() {
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for (section, labels) in [
         ("Mises à jour", ["Au démarrage", "Rechercher maintenant"]),
-        ("Journal", ["7 jours", "Ouvrir le dossier"]),
+        ("Journal", ["Diminuer", "Ouvrir le dossier"]),
         ("Apparence", ["Clair", "English"]),
     ] {
         open_section(&mut harness, section);

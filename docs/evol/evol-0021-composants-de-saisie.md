@@ -2,7 +2,7 @@
 
 **Date :** 2027-01-01
 **Concerne :** toute l'appli, outils et Réglages : F-96, nouvelle. Complète l'[ADR 0014](../adr/0014-reglages-des-outils.md) et RG-693. Remplace, dans RG-497, le cadre des petits champs, et dans RG-498, l'aspect des boutons.
-**Statut :** validé le 2027-01-01. Maquette essayée, style des icônes choisi. Livraison 1 faite (0.41.0), essayée le 2027-01-01.
+**Statut :** validé le 2027-01-01. Maquette essayée, style des icônes choisi. Livraison 1 faite (0.41.0), essayée le 2027-01-01. Livraisons 2 et 3 faites (0.42.0), essayées le 2027-01-02. RG-739 et RG-740 ajoutées le 2027-01-02, à la demande de l'utilisateur.
 
 ## Pourquoi
 
@@ -25,6 +25,8 @@ Dans les outils, c'est l'inverse : il y a trop de traits. La carte a une bordure
 | **RG-702** | Un état ne se voit jamais seulement à sa couleur : la position du rond, une coche ou un cadre le montrent aussi. Le contraste des textes respecte RG-40 |
 | **RG-703** | Tout marche au clavier, avec le composant actif bien visible, et un lecteur d'écran lit le nom, le rôle et l'état |
 | **RG-704** | Une animation dure moins d'un quart de seconde, puis l'appli ne redessine plus rien : 0 % de processeur au repos |
+| **RG-739** | **La souris est une main sur tout ce qui se clique**, et l'élément réagit au survol. Un élément désactivé garde la flèche. Vaut aussi pour tout nouveau composant |
+| **RG-740** | **La recherche dans la note flotte** dans son coin en haut à droite, comme sur la maquette. Son fond est un peu transparent, pas son texte ni ses boutons. La note ne bouge pas quand elle s'ouvre ou se ferme. En allant à un résultat, la note défile pour qu'il ne soit pas dessous, sauf tout au début, où elle ne peut plus défiler. Remplace, dans RG-426, la barre sous les boutons |
 
 ### Communs à tous les outils
 
@@ -83,10 +85,10 @@ RG-701 à RG-704 valent pour les trois.
 
 ## Critères d'acceptation
 
-- [ ] Plus aucun réglage à deux boutons Oui / Non ou Activé / Désactivé (RG-695).
-- [ ] L'historique du JWT demande toujours sa confirmation, et l'interrupteur ne bouge pas si je refuse (RG-695).
-- [ ] Le sélecteur s'arrête à ses limites, avec les boutons et au clavier. `Échap` et un texte incorrect ne changent rien (RG-696).
-- [ ] Une valeur déjà choisie dans `settings.toml` est gardée, même si elle n'était pas proposée avant (RG-697).
+- [x] Plus aucun réglage à deux boutons Oui / Non ou Activé / Désactivé (RG-695).
+- [x] L'historique du JWT demande toujours sa confirmation, et l'interrupteur ne bouge pas si je refuse (RG-695).
+- [x] Le sélecteur s'arrête à ses limites, avec les boutons et au clavier. `Échap` et un texte incorrect ne changent rien (RG-696).
+- [x] Une valeur déjà choisie dans `settings.toml` est gardée, même si elle n'était pas proposée avant (RG-697).
 - [ ] Aucun composant ne mélange deux styles dans un même écran (RG-698 à RG-700).
 - [ ] Dans un bloc, aucun champ ni bouton n'a de bordure sans le clavier ni la souris, et un champ vide se voit quand même (RG-712).
 - [ ] Chaque action qui supprime ou efface est en rouge, et aucune autre (RG-713).
@@ -95,6 +97,8 @@ RG-701 à RG-704 valent pour les trois.
 - [ ] Un thème personnalisé déjà créé se relit sans changement, et les composants suivent ses couleurs (RG-701).
 - [ ] Les composants se distinguent et se lisent dans les trois thèmes de l'appli (RG-702).
 - [ ] Chaque composant s'utilise sans la souris (RG-703).
+- [x] La souris est une main sur chaque élément des Réglages, de l'accueil et des outils (RG-739).
+- [x] La recherche dans la note ne déplace pas la note, et ne cache pas le résultat atteint (RG-740).
 - [ ] Le processeur revient à 0 % après une animation (RG-704).
 - [ ] À la main : une journée d'utilisation, dans un thème clair et un thème sombre.
 

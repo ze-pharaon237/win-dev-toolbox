@@ -15,10 +15,10 @@ use super::{
 #[path = "settings_test.rs"]
 mod settings_test;
 
-/// RG-291 : les choix proposés, en Go. `settings.toml` en accepte d'autres.
-pub const FREE_SPACES: [u32; 3] = [5, 10, 20];
-/// RG-291 : un choix écrit à la main ne descend pas plus bas.
-const LEAST_FREE_SPACE: u32 = 5;
+/// RG-291 : en Go. Un choix écrit à la main ne descend pas plus bas.
+pub const LEAST_FREE_SPACE: u32 = 5;
+/// RG-697 : `settings.toml` en accepte davantage.
+pub const MOST_FREE_SPACE: u32 = 100;
 pub const GIGABYTE: u64 = 1024 * 1024 * 1024;
 
 /// Quand mettre à jour une base périmée.

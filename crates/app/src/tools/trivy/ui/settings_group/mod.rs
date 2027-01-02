@@ -9,13 +9,16 @@ use crate::{
         domain::{
             bases::Base,
             results::library_groups::FixScope,
-            settings::{BaseUpdates, FREE_SPACES, GIGABYTE, MavenAccess},
+            settings::{BaseUpdates, LEAST_FREE_SPACE, MOST_FREE_SPACE, MavenAccess},
         },
         texts::Texts,
     },
-    ui::components::settings::{
-        setting_block,
-        setting_row::{choices, row},
+    ui::components::{
+        number_picker::NumberPicker,
+        settings::{
+            setting_block,
+            setting_row::{choices, number, on_off, row},
+        },
     },
 };
 
@@ -43,10 +46,9 @@ impl TrivyTool {
             self.settings.maven_access = answer;
         }
 
-        let states = [(true, &*texts.included), (false, &*texts.ignored)];
         let (name, help) = (&texts.dev_dependencies, &texts.dev_dependencies_help);
         let current = self.settings.dev_dependencies;
-        if let Some(is_included) = choices(ui, name, help, current, states) {
+        if let Some(is_included) = on_off(ui, name, help, current) {
             self.settings.dev_dependencies = is_included;
         }
 
@@ -54,7 +56,7 @@ impl TrivyTool {
         let name = &texts.gradle_test_dependencies;
         let help = &texts.gradle_test_dependencies_help;
         let current = self.settings.gradle_test_dependencies;
-        if let Some(is_included) = choices(ui, name, help, current, states) {
+        if let Some(is_included) = on_off(ui, name, help, current) {
             self.settings.gradle_test_dependencies = is_included;
         }
     }
@@ -72,10 +74,9 @@ impl TrivyTool {
         }
 
         // RG-67
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let (name, help) = (&texts.notifications, &texts.notifications_help);
         let current = self.settings.notifications;
-        if let Some(is_enabled) = choices(ui, name, help, current, states) {
+        if let Some(is_enabled) = on_off(ui, name, help, current) {
             self.settings.notifications = is_enabled;
         }
     }
@@ -93,10 +94,16 @@ impl TrivyTool {
 
     fn show_free_space_row(&mut self, ui: &mut Ui, texts: &Texts) {
         // RG-291
-        let sizes = FREE_SPACES.map(|size| (size, texts.size(u64::from(size) * GIGABYTE)));
-        let sizes = sizes.iter().map(|(size, text)| (*size, text.as_str()));
+        let picker = NumberPicker {
+            value: self.settings.free_space_gb,
+            limits: LEAST_FREE_SPACE..=MOST_FREE_SPACE,
+            step: 1,
+            units: [&texts.fields().gigabytes; 2],
+            less: &texts.common().less,
+            more: &texts.common().more,
+        };
         let (name, help) = (&texts.free_space_setting, &texts.free_space_setting_help);
-        if let Some(size) = choices(ui, name, help, self.settings.free_space_gb, sizes) {
+        if let Some(size) = number(ui, name, help, picker) {
             self.settings.free_space_gb = size;
         }
     }

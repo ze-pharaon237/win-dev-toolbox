@@ -2,9 +2,7 @@
 //! recherche et l'export (RG-515, RG-553).
 
 use eframe::egui::{
-    Align, Button, FontId, Id, Key, Label, Layout, Modifiers, Popup, RichText, TextEdit, TextStyle,
-    Ui, WidgetInfo,
-    accesskit::Role,
+    Align, Button, FontId, Id, Key, Label, Layout, Modifiers, Popup, RichText, TextStyle, Ui,
     text::{LayoutJob, TextFormat},
     vec2,
 };
@@ -16,16 +14,16 @@ use crate::{
     ui::{
         components::{
             buttons::{icon_button, text_button},
-            line_field,
+            input_bar::SearchBar,
             sides::{self, Side},
         },
         style, theme,
     },
 };
 
-/// La largeur du champ de recherche.
-const LEAST_SEARCH: f32 = 130.0;
-const MOST_SEARCH: f32 = 220.0;
+/// La largeur de la barre de recherche.
+const LEAST_SEARCH: f32 = 210.0;
+const MOST_SEARCH: f32 = 300.0;
 const MAX_SEARCH: usize = 200;
 
 impl OpenedResult {
@@ -160,13 +158,14 @@ fn show_list_tools(
     search_width: f32,
 ) -> bool {
     // RG-553
-    let field = TextEdit::singleline(&mut list.searched)
-        .id(search_id())
-        .hint_text(&texts.search)
-        .char_limit(MAX_SEARCH)
-        .desired_width(search_width);
-    let field = line_field::add(ui, field);
-    field.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
+    let bar = SearchBar {
+        id: search_id(),
+        width: search_width,
+        name: &texts.search,
+        clear: &texts.common().clear_search,
+        most_chars: MAX_SEARCH,
+    };
+    bar.show(ui, &mut list.searched);
     let has_shown = list.has_shown();
     let are_folded = has_shown && list.are_all_folded();
     let text = if are_folded {

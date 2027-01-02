@@ -2,8 +2,8 @@
 //! RG-204, RG-206, RG-208, RG-215, RG-226).
 
 use eframe::egui::{
-    Align, Id, Label, Layout, Rect, RichText, ScrollArea, Sense, StrokeKind, TextStyle, Ui,
-    UiBuilder, WidgetInfo,
+    Align, CursorIcon, Id, Label, Layout, Rect, RichText, ScrollArea, Sense, StrokeKind, TextStyle,
+    Ui, UiBuilder, WidgetInfo,
     accesskit::Role,
     text::{LayoutJob, TextFormat},
     vec2,
@@ -153,6 +153,7 @@ impl Row {
         let name = name_of(&entry.name, texts);
         let size = vec2(ui.available_width(), ui.spacing().interact_size.y);
         let (area, response) = ui.allocate_exact_size(size, Sense::click());
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.is_selected, name));
         if response.clicked() {
             actions.push(Action::Select(self.index));

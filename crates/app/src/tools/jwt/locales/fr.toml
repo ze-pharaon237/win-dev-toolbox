@@ -126,8 +126,6 @@ disable_and_delete = "Désactiver et supprimer"
 # Réglages
 history = "Historique des tokens"
 history_help = "Une page par token. Désactivé : une seule page"
-enabled = "Activé"
-disabled = "Désactivé"
 on_close_help = "Pour les pages non épinglées. Le contenu est écrit en clair pendant la session, même s'il n'est pas conservé"
 keep_secrets = "Conserver aussi les secrets et les clés"
 keep_secrets_help = "En clair, dans le dossier de l'application"

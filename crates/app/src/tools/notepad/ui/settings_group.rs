@@ -23,7 +23,7 @@ use crate::{
     },
     ui::components::settings::{
         setting_block,
-        setting_row::{choices, list, row, styled_row},
+        setting_row::{choices, list, on_off, row, styled_row},
     },
 };
 
@@ -64,7 +64,6 @@ impl NotepadTool {
     fn show_saving_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         // Un seul emprunt des réglages : deux de leurs champs sont modifiables à la fois.
         let settings = &mut *self.settings;
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         for (name, help, value) in [
             (
                 &texts.saves_notes,
@@ -77,7 +76,7 @@ impl NotepadTool {
                 &mut settings.saves_files,
             ),
         ] {
-            if let Some(is_automatic) = choices(ui, name, help, *value, states) {
+            if let Some(is_automatic) = on_off(ui, name, help, *value) {
                 *value = is_automatic;
             }
         }
@@ -85,9 +84,8 @@ impl NotepadTool {
 
     fn show_writing_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let (name, help) = (&texts.converts, &texts.converts_help);
-        if let Some(converts) = choices(ui, name, help, settings.converts_markdown, states) {
+        if let Some(converts) = on_off(ui, name, help, settings.converts_markdown) {
             settings.converts_markdown = converts;
         }
 
@@ -175,7 +173,6 @@ impl NotepadTool {
 
     fn show_memory_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
-        let states = [(true, &*texts.common().yes), (false, &*texts.common().no)];
         let limits = SizeLimit::ALL.map(|limit| (limit, texts.limit_name(limit)));
         let limits = limits.iter().map(|(limit, name)| (*limit, &**name));
         let (name, help) = (&texts.size_limit, &texts.size_limit_help);
@@ -202,7 +199,7 @@ impl NotepadTool {
             settings.memory_limit = limit;
         }
         let (name, help) = (&texts.keeps_unsaved, &texts.keeps_unsaved_help);
-        if let Some(keeps) = choices(ui, name, help, settings.keeps_unsaved, states) {
+        if let Some(keeps) = on_off(ui, name, help, settings.keeps_unsaved) {
             settings.keeps_unsaved = keeps;
         }
     }

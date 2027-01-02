@@ -20,6 +20,8 @@ pub use self::{
     tool_window::{Drawn, ToolWindow, WindowBuilder},
 };
 
+pub mod pointer;
+
 mod dropped_file;
 mod random;
 mod test_folder;

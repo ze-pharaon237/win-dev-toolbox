@@ -116,16 +116,7 @@ impl NotepadTool {
     }
 
     fn show_note_and_bars(&mut self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        if self.is_note_shown() {
-            // Une fenêtre ouverte par-dessus reçoit `Échap` elle-même.
-            // Fermée, elle ne doit pas laisser de vide : la note commence à la hauteur de la liste.
-            if self.note.as_ref().is_some_and(|note| note.search.is_some()) {
-                ui.add_enabled_ui(!self.has_dialog(), |ui| self.show_search_bar(ui, texts));
-            }
-        }
-        let (Some(note), Some(list)) = (&mut self.note, &self.list) else {
-            return;
-        };
+        let Some(note) = &mut self.note else { return };
         let problem = note
             .problem
             .map(|problem| (problem, note.outside.is_some()));
@@ -147,6 +138,13 @@ impl NotepadTool {
         );
         let spacing = ui.spacing().item_spacing.y;
         let field = Rect::from_min_max(area.min, pos2(area.right(), bottom.top() - spacing));
+        if self.is_note_shown() {
+            // Avant la note : `Échap` et `Entrée` sont d'abord pour la recherche.
+            self.show_search_bar(ui, texts, field);
+        }
+        let (Some(note), Some(list)) = (&mut self.note, &self.list) else {
+            return;
+        };
         let name = list.name(note.id);
         let OpenNote {
             editing,

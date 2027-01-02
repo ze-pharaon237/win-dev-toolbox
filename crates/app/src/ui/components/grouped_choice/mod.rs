@@ -1,7 +1,8 @@
 //! Des choix groupés : de deux à cinq réponses dans un seul cadre, et celle choisie mise en valeur (RG-698).
 
 use eframe::egui::{
-    FontId, Rect, Sense, StrokeKind, TextStyle, Ui, WidgetInfo, accesskit::Role, pos2, vec2,
+    CursorIcon, FontId, Rect, Sense, StrokeKind, TextStyle, Ui, WidgetInfo, accesskit::Role, pos2,
+    vec2,
 };
 
 #[cfg(test)]
@@ -36,6 +37,7 @@ pub fn show<T: Copy + PartialEq>(
             let place = Rect::from_min_max(pos2(left, inside.top()), pos2(right, inside.bottom()));
             left = right;
             let response = ui.interact(place, frame.id.with(index), Sense::click());
+            let response = response.on_hover_cursor(CursorIcon::PointingHand);
             let is_current = *choice == current;
             response.widget_info(|| {
                 WidgetInfo::selected(Role::RadioButton, is_enabled, is_current, *text)
