@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icons;
 
+use crate::ui::components::{card, line_field};
 use crate::{
     core::worker::Outcome,
     tools::notepad::{
@@ -123,7 +124,11 @@ impl SearchBar {
                 .id(id)
                 .hint_text(&texts.search)
                 .desired_width(FIELD_WIDTH);
-            let response = ui.add(field);
+            let response = ui.scope(|ui| {
+                card::use_page_fields(ui);
+                line_field::add(ui, field)
+            });
+            let response = response.inner;
             response.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
             if std::mem::take(&mut self.takes_focus) {
                 response.request_focus();

@@ -116,6 +116,7 @@ impl VaultTool {
         let by_label = rows.map(|row| (row.name.clone(), row.field.text().to_owned()));
         Passwords {
             single: self.password.text().to_owned(),
+            single_label: self.label.clone(),
             by_label: by_label.collect(),
         }
     }

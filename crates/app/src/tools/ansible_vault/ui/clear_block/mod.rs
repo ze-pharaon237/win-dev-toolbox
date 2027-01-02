@@ -67,8 +67,8 @@ impl VaultTool {
             area,
             name,
             |ui| {
-                toggles = lock_button(ui, texts.fields(), name, is_locked, can_edit);
                 clicks.show(ui, texts.fields(), name, can_copy, can_edit);
+                toggles = lock_button(ui, texts.fields(), name, is_locked, can_edit);
             },
             |ui, title| {
                 bottom_messages(ui, self.has_clear_messages(), |ui| {

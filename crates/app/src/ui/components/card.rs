@@ -14,6 +14,13 @@ pub fn frame(ui: &Ui) -> Frame {
         .corner_radius(style::CARD_RADIUS)
 }
 
+/// RG-712 : un champ posé sur la page, hors d'une carte, garde un fond et une bordure pour se voir.
+pub fn use_page_fields(ui: &mut Ui) {
+    let visuals = ui.visuals_mut();
+    visuals.extreme_bg_color = visuals.window_fill;
+    visuals.widgets.inactive.bg_stroke = visuals.window_stroke;
+}
+
 /// RG-500 : des éléments sur une ligne, dans une carte de toute la largeur.
 pub fn bar<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
     let card = frame(ui).inner_margin(BAR_PADDING);

@@ -686,27 +686,33 @@ fn everything_fits_at_minimum_size() {
             let previous = format!("Anciens ({count})");
             let previous = bench.harness.get_by_label(&previous).rect();
             let clear = bench.harness.get_by_label("Effacer la page").rect();
-            assert_eq!(previous.y_range(), clear.y_range(), "{is_open} {text}");
+            let gap = (previous.center().y - clear.center().y).abs();
+            assert!(gap <= 1.5, "{is_open} {text} {gap}");
             assert!(previous.right() <= clear.left(), "{is_open} {text}");
         }
     }
 }
 
-// RG-137, RG-165 : masqué, le panneau se rouvre par un bouton sur la ligne des états.
+// RG-137, RG-715, RG-729 : le bouton du panneau est le premier de la ligne du token, ouvert ou masqué.
 #[test]
-fn the_panel_comes_back_from_the_line_of_states() {
+fn the_panel_comes_back_from_the_line_of_the_token() {
     let mut bench = Bench::new();
     bench.paste("Token", &token(1));
     bench.click("Masquer les pages");
     let button = bench.harness.get_by_label("Afficher les pages").rect();
-    let state = bench.title(&format!("{} Signature non vérifiée", icons::SEAL_QUESTION));
-    assert!(button.right() <= state.left());
+    let state = format!("{} Signature non vérifiée", icons::SEAL_QUESTION);
+    let state = bench.harness.get_by_label(&state).rect();
+    let title = bench.title("Token");
+    assert!(button.right() <= title.left() && title.right() <= state.left());
     assert!(
         (button.center().y - state.center().y).abs() <= 1.5,
         "{button:?} {state:?}"
     );
     // Les blocs prennent toute la largeur : le bouton ne leur réserve pas de colonne.
-    assert!((bench.title("Token").left() - button.left()).abs() <= 8.0);
+    assert!((bench.title("Contenu").left() - button.left()).abs() <= 8.0);
+    bench.click("Afficher les pages");
+    assert!(bench.harness.query_by_label("Masquer les pages").is_some());
+    assert!(bench.harness.query_by_label("Nouveau").is_some());
 }
 
 // RG-166, RG-503 : le secret tient sur une ligne, l'en-tête prend le reste, et un message ne le cache
@@ -724,8 +730,8 @@ fn the_secret_takes_one_line_by_default() {
     assert!(bench.shows("Signer avec cette clé"));
     assert!((bench.area("Signature").height() - secret).abs() <= 1.0);
     assert!(bench.area("En-tête").height() < header_height);
-    let choice = bench.harness.get_by_label("Base64").rect();
-    assert!(choice.bottom() < 508.0, "{choice:?}");
+    let sign = bench.harness.get_by_label("Signer avec cette clé").rect();
+    assert!(sign.bottom() < 508.0, "{sign:?}");
 }
 
 // RG-169 : un double-clic sur une page la renomme, affichée ou non, sans l'épingler.

@@ -83,10 +83,17 @@ pub fn bar(
         place.left_top() + vec2((WIDTH - HANDLE_WIDTH) / 2.0, top),
         vec2(HANDLE_WIDTH, handle as f32),
     );
+    let widgets = &ui.visuals().widgets;
+    let is_lit = response.hovered() || response.dragged();
+    let look = if is_lit {
+        widgets.active
+    } else {
+        widgets.noninteractive
+    };
     Some(Bar {
         place: seen,
         moved_to: moved,
         handle,
-        color: ui.style().interact(&response).bg_stroke.color,
+        color: look.bg_stroke.color,
     })
 }

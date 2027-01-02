@@ -196,8 +196,11 @@ fn scans_are_listed_by_project() {
         panic!("vulnerabilities expected");
     };
     let texts = Texts::of(Language::French);
-    let name = format!("{} {}", icons::SHIELD_WARNING, texts.severity_name(worst));
-    assert!(bench.has(&name));
+    // RG-724 : son nom n'est plus écrit, mais un lecteur d'écran le lit sur son icône.
+    let name = texts.severity_name(worst);
+    let marks = bench.harness.query_all_by_role_and_label(Role::Label, name);
+    assert!(marks.count() > 0);
+    assert!(!bench.painted().iter().any(|text| text.contains(name)));
     assert!(bench.has(&format!("{}/{}", summary.fixable, summary.total())));
     assert!(bench.has(CLEAN_STATE));
 }

@@ -74,7 +74,7 @@ pub(in crate::tools::ansible_vault::domain) struct Value {
 #[derive(Clone)]
 pub(in crate::tools::ansible_vault::domain) struct OpenedValue {
     pub secret: Arc<Secret>,
-    /// RG-229 : le champ de mot de passe qui l'a ouverte, dans l'ordre de `labels`.
+    /// RG-730 : le champ de mot de passe de son étiquette, dans l'ordre de `labels`.
     pub field: usize,
 }
 
@@ -85,7 +85,7 @@ pub struct List {
     pub(in crate::tools::ansible_vault::domain) values: Vec<Value>,
     /// RG-214 : pour chaque étiquette, son mot de passe quand sa dernière valeur s'est ouverte.
     pub(in crate::tools::ansible_vault::domain) kept: Vec<String>,
-    /// Les mots de passe du dernier calcul : ils n'ouvrent aucune des valeurs qui restent.
+    /// Les mots de passe du dernier calcul, un par étiquette : ils n'ouvrent pas ses valeurs qui restent.
     pub(in crate::tools::ansible_vault::domain) tried: Vec<String>,
 }
 
@@ -245,6 +245,15 @@ impl List {
         entries.all(|(entry, value)| entry.label != Some(label) || value.opened.is_some())
     }
 
+    /// RG-736 : combien de valeurs de cette étiquette sont ouvertes, et combien elle en a.
+    pub fn opened_of(&self, label: usize) -> (usize, usize) {
+        let entries = self.document.entries.iter().zip(&self.values);
+        let own = entries.filter(|(entry, _)| entry.label == Some(label));
+        own.fold((0, 0), |(opened, total), (_, value)| {
+            (opened + usize::from(value.opened.is_some()), total + 1)
+        })
+    }
+
     /// RG-229 : les valeurs qui suivent ce champ.
     fn followers(&self, field: usize) -> impl Iterator<Item = &OpenedValue> {
         let opened = self.values.iter().filter_map(|value| value.opened.as_ref());
@@ -319,7 +328,7 @@ impl List {
         Ok(self.state(passwords))
     }
 
-    /// RG-209 : avec le mot de passe de son étiquette, puis avec les autres.
+    /// RG-730 : avec le mot de passe de son étiquette, et jamais avec celui d'une autre.
     fn open(
         &mut self,
         passwords: &[String],
@@ -327,50 +336,40 @@ impl List {
         cancel: &Cancel,
     ) -> Result<(), Cancelled> {
         let typed: Vec<_> = passwords.iter().map(|text| password::clean(text)).collect();
-        let is_known = |text: &str| self.tried.iter().any(|tried| tried == text);
-        let new: Vec<_> = (0..typed.len())
-            .filter(|field| !typed[*field].is_empty() && !is_known(typed[*field]))
-            .collect();
-        let has_password = typed.iter().any(|text| !text.is_empty());
+        let tried = &self.tried;
+        let is_new = |field: usize| {
+            let is_known = tried.get(field).is_some_and(|tried| tried == typed[field]);
+            !typed[field].is_empty() && !is_known
+        };
         let entries = self.document.entries.iter().zip(&mut self.values);
         let closed: Vec<_> = entries
             .filter_map(|(entry, value)| {
                 let vault = entry.vault.as_ref().ok()?;
-                value
-                    .opened
-                    .is_none()
-                    .then_some((entry.label, vault, value))
+                // Une valeur lisible a toujours une étiquette, même vide.
+                let field = entry.label?;
+                if typed[field].is_empty() {
+                    // RG-731 : il manque, même si les autres champs sont remplis.
+                    value.problem = None;
+                }
+                (value.opened.is_none() && is_new(field)).then_some((field, vault, value))
             })
             .collect();
-        if !new.is_empty() {
+        if !closed.is_empty() {
             progress.start(closed.len());
         }
-        for (label, vault, value) in closed {
+        for (field, vault, value) in closed {
             cancel.check()?;
-            let own = new.iter().copied().filter(|field| Some(*field) == label);
-            let others = new.iter().copied().filter(|field| Some(*field) != label);
-            // Le même mot de passe dans deux champs ne s'essaie qu'une fois.
-            let mut done: Vec<&str> = Vec::new();
-            let known = value.problem.take().unwrap_or(Problem::WrongPassword);
-            value.problem = has_password.then_some(known);
-            for field in own.chain(others) {
-                let password = typed[field];
-                if done.contains(&password) {
-                    continue;
+            let password = typed[field];
+            match open(&vault.pasted.digits, password, cancel)? {
+                Ok(content) => {
+                    let secret = Arc::new(Secret {
+                        content,
+                        password: password.to_owned(),
+                    });
+                    value.opened = Some(OpenedValue { secret, field });
+                    value.problem = None;
                 }
-                done.push(password);
-                match open(&vault.pasted.digits, password, cancel)? {
-                    Ok(content) => {
-                        let secret = Arc::new(Secret {
-                            content,
-                            password: password.to_owned(),
-                        });
-                        value.opened = Some(OpenedValue { secret, field });
-                        value.problem = None;
-                        break;
-                    }
-                    Err(problem) => value.problem = Some(problem),
-                }
+                Err(problem) => value.problem = Some(problem),
             }
             progress.step();
         }

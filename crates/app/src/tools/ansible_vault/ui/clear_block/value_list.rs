@@ -20,6 +20,7 @@ use crate::{
     ui::components::{
         block,
         buttons::{block_buttons::copy_button, icon_button},
+        grouped_choice,
         messages::{field_messages::bottom_messages, message},
     },
 };
@@ -56,24 +57,24 @@ impl VaultTool {
             (area, None)
         };
         let mut copies_all = false;
-        block::show(
-            ui,
-            list_area,
-            &texts.clear_text,
-            |ui| {
-                copies_all = icon_button::show(ui, icons::COPY, &texts.copy_all, None, can_copy);
-            },
-            |ui, title| {
+        block::frame(ui, list_area, &texts.clear_text, |ui| {
+            // RG-737
+            let left = |ui: &mut Ui| {
+                let title = block::title(ui, &texts.clear_text);
                 self.show_views(ui, texts, actions);
-                bottom_messages(ui, has_message, |ui| {
-                    message::warning(ui, &texts.closed_values(closed));
-                });
-                match self.settings.view {
-                    View::List => self.show_list(ui, texts, actions),
-                    View::Yaml => self.show_clear_yaml(ui, title, texts, actions),
-                }
-            },
-        );
+                title
+            };
+            let title = block::title_line(ui, left, |ui| {
+                copies_all = icon_button::show(ui, icons::COPY, &texts.copy_all, None, can_copy);
+            });
+            bottom_messages(ui, has_message, |ui| {
+                message::warning(ui, &texts.closed_values(closed));
+            });
+            match self.settings.view {
+                View::List => self.show_list(ui, texts, actions),
+                View::Yaml => self.show_clear_yaml(ui, title, texts, actions),
+            }
+        });
         if copies_all {
             actions.push(Action::CopyAll);
         }
@@ -84,14 +85,12 @@ impl VaultTool {
 
     /// RG-215
     fn show_views(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        ui.horizontal(|ui| {
-            for (view, text) in [(View::List, &texts.list), (View::Yaml, &texts.yaml)] {
-                let is_current = self.settings.view == view;
-                if ui.selectable_label(is_current, text).clicked() && !is_current {
-                    actions.push(Action::View(view));
-                }
-            }
-        });
+        let choices = [
+            (View::List, texts.list.as_str()),
+            (View::Yaml, texts.yaml.as_str()),
+        ];
+        let chosen = grouped_choice::show(ui, self.settings.view, &choices, true);
+        actions.extend(chosen.map(Action::View));
     }
 
     fn selected_title(&self, texts: &Texts) -> Option<String> {

@@ -8,6 +8,7 @@ use crate::tools::trivy::{
     domain::scan_list::{Fold, ScanList, list_search::ListSearch},
     texts::Texts,
 };
+use crate::ui::components::line_field;
 
 const MAX_SEARCH: usize = 200;
 
@@ -64,7 +65,7 @@ impl SearchField {
             .hint_text(&texts.search)
             .char_limit(MAX_SEARCH)
             .desired_width(width);
-        let field = ui.add(field).on_hover_text(&texts.list_search_help);
+        let field = line_field::add(ui, field).on_hover_text(&texts.list_search_help);
         field.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
         if field.changed() {
             self.folded.clear();

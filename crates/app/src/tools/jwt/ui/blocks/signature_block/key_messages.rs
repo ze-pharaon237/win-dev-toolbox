@@ -17,6 +17,24 @@ use crate::{
 };
 
 impl JwtTool {
+    pub(super) fn has_key_messages(&self) -> bool {
+        let notes = &self.report.key;
+        self.key.too_long
+            || self.key.is_blank()
+            || notes.problem.is_some()
+            || notes.weak_size().is_some()
+            || self.waits_for_a_private_key()
+    }
+
+    /// RG-96
+    fn waits_for_a_private_key(&self) -> bool {
+        let is_waiting = matches!(
+            self.report.signature,
+            Some(Signature::Stale | Signature::ToSign)
+        );
+        is_waiting && self.report.key.is_public()
+    }
+
     pub(super) fn key_messages(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
         self.sign_button(ui, texts, actions);
         too_long_message(ui, &self.key, self.settings.text_limit(), texts);
@@ -32,12 +50,7 @@ impl JwtTool {
             let minimum = RECOMMENDED_RSA.to_string();
             message::warning(ui, &text.replace("{minimum}", &minimum));
         }
-        // RG-96
-        let is_waiting_for_key = matches!(
-            self.report.signature,
-            Some(Signature::Stale | Signature::ToSign)
-        );
-        if is_waiting_for_key && notes.is_public() {
+        if self.waits_for_a_private_key() {
             message::info(ui, &texts.key_is_public);
         }
     }

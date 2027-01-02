@@ -159,7 +159,7 @@ impl Splitter {
             } else {
                 CursorIcon::ResizeVertical
             });
-            let stroke = ui.visuals().widgets.hovered.bg_stroke;
+            let stroke = ui.visuals().widgets.active.bg_stroke;
             if is_columns {
                 ui.painter()
                     .vline(handle.center().x, handle.y_range(), stroke);

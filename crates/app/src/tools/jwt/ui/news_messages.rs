@@ -1,7 +1,7 @@
 //! Ce que la session doit m'annoncer, en haut de la page : session retrouvée, page illisible,
 //! enregistrement impossible (RG-124, RG-134, RG-135).
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Layout, TextStyle, Ui};
 use egui_phosphor::regular as icons;
 
 use crate::{
@@ -36,7 +36,12 @@ fn closable(ui: &mut Ui, texts: &Texts, text: &str, show: fn(&mut Ui, &str)) -> 
     let line = |ui: &mut Ui| {
         ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
             let is_clicked = icon_button::discreet(ui, icons::X, &texts.common().hide_message);
-            ui.with_layout(Layout::top_down(Align::Min), |ui| show(ui, text));
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                // La première ligne est au milieu de la croix.
+                let line = ui.text_style_height(&TextStyle::Body);
+                ui.add_space((icon_button::HEIGHT - line) / 2.0);
+                show(ui, text);
+            });
             is_clicked
         })
         .inner

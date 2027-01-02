@@ -14,6 +14,7 @@ use chrono::Local;
 use eframe::egui::{Context, Ui};
 
 use super::{dropped_file::DropRefusal, loading::DiskEnd};
+use crate::ui::components::buttons::radio_button;
 use crate::{
     system::{file_dialog, folder},
     tools::notepad::{
@@ -228,7 +229,7 @@ fn show_choices(ui: &mut Ui, texts: &Texts, to_open: &mut FileToOpen, is_automat
         (true, !to_open.is_on_network, &texts.open_in_place, help),
     ] {
         ui.add_enabled_ui(is_enabled, |ui| {
-            ui.radio_value(&mut to_open.is_in_place, value, name);
+            radio_button::value(ui, &mut to_open.is_in_place, value, name);
         });
         ui.indent(value, |ui| ui.weak(help));
     }

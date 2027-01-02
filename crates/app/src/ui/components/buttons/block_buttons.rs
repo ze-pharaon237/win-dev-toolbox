@@ -3,7 +3,7 @@
 use eframe::egui::Ui;
 use egui_phosphor::regular as icons;
 
-use super::icon_button;
+use super::icon_button::{self, Look};
 use crate::{core::i18n::FieldTexts, ui::components::text_field::TextField};
 
 /// « Copier » et « Coller » d'un bloc, cliqués ou non pendant cette image.
@@ -26,9 +26,9 @@ impl Clicks {
         can_copy: bool,
         can_paste: bool,
     ) {
-        self.copy = copy_button(ui, texts, block, can_copy);
         let icon = icons::CLIPBOARD_TEXT;
         self.paste = icon_button::show(ui, icon, &texts.replace, Some(block), can_paste);
+        self.copy = copy_button(ui, texts, block, can_copy);
     }
 
     /// Colle dans le champ si c'est demandé. Rend vrai s'il faut copier le bloc.
@@ -44,7 +44,7 @@ pub fn copy_button(ui: &mut Ui, texts: &FieldTexts, block: &str, can_copy: bool)
     icon_button::show(ui, icons::COPY, &texts.copy, Some(block), can_copy)
 }
 
-/// RG-150
+/// RG-150, RG-714
 pub fn lock_button(
     ui: &mut Ui,
     texts: &FieldTexts,
@@ -52,10 +52,10 @@ pub fn lock_button(
     is_locked: bool,
     is_enabled: bool,
 ) -> bool {
-    let (icon, text) = if is_locked {
-        (icons::LOCK_SIMPLE, &texts.locked)
+    let (icon, text, look) = if is_locked {
+        (icons::LOCK_SIMPLE, &texts.locked, Look::Locked)
     } else {
-        (icons::LOCK_SIMPLE_OPEN, &texts.unlocked)
+        (icons::LOCK_SIMPLE_OPEN, &texts.unlocked, Look::Plain)
     };
-    icon_button::show(ui, icon, text, Some(block), is_enabled)
+    icon_button::styled(ui, icon, text, Some(block), is_enabled, look)
 }

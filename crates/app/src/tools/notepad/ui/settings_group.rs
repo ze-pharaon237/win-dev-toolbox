@@ -4,6 +4,7 @@
 use eframe::egui::{ComboBox, Context, Ui, WidgetInfo, accesskit::Role};
 
 use super::{files::loading::DiskEnd, formatting_bar::formatted};
+use crate::ui::components::{buttons::checkbox, dropdown};
 use crate::{
     core::logger::Event,
     system::folder,
@@ -116,18 +117,18 @@ impl NotepadTool {
             let shown = formatted(ui, name, style.style());
             styled_row(ui, shown.into(), "", |ui| {
                 // De droite à gauche.
-                ui.checkbox(&mut style.strike, &texts.strike);
-                ui.checkbox(&mut style.underline, &texts.underline);
-                ui.checkbox(&mut style.italic, &texts.italic);
-                ui.checkbox(&mut style.bold, &texts.bold);
+                checkbox::show(ui, &mut style.strike, &texts.strike);
+                checkbox::show(ui, &mut style.underline, &texts.underline);
+                checkbox::show(ui, &mut style.italic, &texts.italic);
+                checkbox::show(ui, &mut style.bold, &texts.bold);
                 let list = ComboBox::from_id_salt(name)
                     .width(SIZE_WIDTH)
-                    .selected_text(texts.size_name(style.size))
-                    .show_ui(ui, |ui| {
-                        for size in Size::ALL {
-                            ui.selectable_value(&mut style.size, size, texts.size_name(size));
-                        }
-                    });
+                    .selected_text(texts.size_name(style.size));
+                let list = dropdown::show(ui, list, |ui| {
+                    for size in Size::ALL {
+                        ui.selectable_value(&mut style.size, size, texts.size_name(size));
+                    }
+                });
                 let info = || WidgetInfo::labeled(Role::ComboBox, true, name);
                 list.response.widget_info(info);
             });
@@ -146,8 +147,8 @@ impl NotepadTool {
             };
             let shown = formatted(ui, texts.size_name(size), style);
             styled_row(ui, shown.into(), "", |ui| {
-                ui.checkbox(&mut look.bar, &texts.title_bar);
-                ui.checkbox(&mut look.bold, &texts.bold);
+                checkbox::show(ui, &mut look.bar, &texts.title_bar);
+                checkbox::show(ui, &mut look.bold, &texts.bold);
             });
         }
     }

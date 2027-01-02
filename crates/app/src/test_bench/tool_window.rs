@@ -9,7 +9,7 @@ use std::{
 };
 
 use eframe::egui::{
-    Context, Event, Galley, Modifiers, PointerButton, Pos2, Rect, Shape, TextStyle, Ui, Vec2,
+    Context, Event, Galley, Key, Modifiers, PointerButton, Pos2, Rect, Shape, TextStyle, Ui, Vec2,
     accesskit::Role, vec2,
 };
 use egui_kittest::{
@@ -252,6 +252,43 @@ impl<T> ToolWindow<T> {
             }
         });
         texts
+    }
+
+    /// RG-543 : sur la ligne qui passe à cette hauteur, la touche Tab va de gauche à droite. Rend le nombre
+    /// d'éléments atteints.
+    pub fn count_tab_stops_at(&mut self, y: f32) -> usize {
+        let stops = self.tab_stops_at(y);
+        let count = stops.len();
+        // Elle part de l'élément qui a le clavier : un seul retour à gauche, au début de la ligne.
+        let goes_back = |index: &usize| stops[(index + 1) % count].left() < stops[*index].left();
+        let returns = (0..count).filter(goes_back).count();
+        assert!(returns <= 1, "{stops:?}");
+        count
+    }
+
+    /// Ce que la touche Tab atteint sur la ligne qui passe à cette hauteur, dans l'ordre.
+    fn tab_stops_at(&mut self, y: f32) -> Vec<Rect> {
+        let mut stops: Vec<Rect> = Vec::new();
+        let mut first = None;
+        for _ in 0..80 {
+            self.harness.key_press(Key::Tab);
+            self.harness.run_steps(2);
+            let id = self.harness.ctx.memory(|memory| memory.focused());
+            let Some(id) = id else { continue };
+            if first == Some(id) {
+                break;
+            }
+            first.get_or_insert(id);
+            let focused = self
+                .harness
+                .ctx
+                .read_response(id)
+                .expect("a focused widget");
+            if focused.rect.y_range().contains(y) {
+                stops.push(focused.rect);
+            }
+        }
+        stops
     }
 
     pub fn shows(&self, part: &str) -> bool {

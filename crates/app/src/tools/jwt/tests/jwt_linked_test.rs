@@ -489,7 +489,7 @@ fn every_title_has_room_for_its_buttons() {
         // Le premier bouton de chaque bloc : c'est lui qui toucherait le titre.
         let first_buttons = [
             (&texts.token, texts.original.clone()),
-            (&texts.signature, paste(&texts.signature)),
+            (&texts.signature, texts.algorithm.clone()),
             (&texts.header, paste(&texts.header)),
             (&texts.content, texts.dates.clone()),
         ];
@@ -519,7 +519,7 @@ fn every_title_has_room_for_its_buttons() {
     }
 }
 
-// RG-138 : à la taille minimale, le plus long message laisse voir le secret et ses deux choix.
+// RG-138, RG-718 : à la taille minimale, le plus long message laisse voir le secret, sous ses deux choix.
 #[test]
 fn a_long_message_leaves_room_for_the_secret() {
     let mut bench = Bench::new();
@@ -528,15 +528,15 @@ fn a_long_message_leaves_room_for_the_secret() {
     let field = bench.area("Signature");
     let choice = bench.harness.get_by_label("Base64").rect();
     assert!(field.height() >= 14.0, "{field:?}");
-    assert!(field.bottom() <= choice.top(), "{field:?} {choice:?}");
-    assert!(choice.bottom() < 508.0, "{choice:?}");
+    assert!(choice.bottom() <= field.top(), "{field:?} {choice:?}");
+    assert!(field.bottom() < 508.0, "{field:?}");
 
     // Deux avertissements et « Signer » à la fois.
     bench.paste_over("Signature", " court");
     let field = bench.area("Signature");
     let choice = bench.harness.get_by_label("Base64").rect();
     assert!(field.height() >= 14.0, "{field:?}");
-    assert!(field.bottom() <= choice.top(), "{field:?} {choice:?}");
+    assert!(choice.bottom() <= field.top(), "{field:?} {choice:?}");
     bench.click("Signer avec cette clé");
     assert_eq!(bench.signature(), Some(Signature::Valid));
 }

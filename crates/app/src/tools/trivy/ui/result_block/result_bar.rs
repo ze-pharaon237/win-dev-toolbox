@@ -2,8 +2,8 @@
 //! recherche et l'export (RG-515, RG-553).
 
 use eframe::egui::{
-    Align, Button, FontId, Frame, Id, Key, Label, Layout, Margin, Modifiers, Popup, RichText,
-    TextEdit, TextStyle, Ui, WidgetInfo,
+    Align, Button, FontId, Id, Key, Label, Layout, Modifiers, Popup, RichText, TextEdit, TextStyle,
+    Ui, WidgetInfo,
     accesskit::Role,
     text::{LayoutJob, TextFormat},
     vec2,
@@ -13,11 +13,16 @@ use egui_phosphor::regular as icons;
 use super::{OpenedResult, library_list::LibraryList, severity_filter};
 use crate::{
     tools::trivy::{domain::results::report::Report, texts::Texts, ui::actions::Action},
-    ui::{components::buttons::text_button, style},
+    ui::{
+        components::{
+            buttons::{icon_button, text_button},
+            line_field,
+            sides::{self, Side},
+        },
+        style, theme,
+    },
 };
 
-/// Autour du tag.
-const TAG_MARGIN: f32 = 6.0;
 /// La largeur du champ de recherche.
 const LEAST_SEARCH: f32 = 130.0;
 const MOST_SEARCH: f32 = 220.0;
@@ -34,24 +39,28 @@ impl OpenedResult {
         actions: &mut Vec<Action>,
     ) {
         ui.horizontal(|ui| {
-            let back = format!("{} {}", icons::ARROW_LEFT, texts.back);
-            if ui.button(back).clicked() {
+            // RG-728
+            ui.visuals_mut().widgets.inactive.weak_bg_fill = theme::NO_FILL;
+            if icon_button::show(ui, icons::ARROW_LEFT, &texts.back, None, true) {
                 actions.push(Action::CloseResult);
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                // De droite à gauche.
+            sides::show(ui, |ui, side| {
+                if side == Side::Left {
+                    self.show_place(ui);
+                    return;
+                }
                 let buttons = [
-                    (
-                        icons::DOWNLOAD_SIMPLE,
-                        [&texts.common().update, &texts.update],
-                        can_change,
-                        Action::Update(vec![self.id]),
-                    ),
                     (
                         icons::ARROWS_CLOCKWISE,
                         [&texts.rescan_short, &texts.rescan],
                         can_change && has_copy,
                         Action::Rescan(vec![self.id]),
+                    ),
+                    (
+                        icons::DOWNLOAD_SIMPLE,
+                        [&texts.common().update, &texts.update],
+                        can_change,
+                        Action::Update(vec![self.id]),
                     ),
                 ];
                 for (icon, [text, help], is_enabled, action) in buttons {
@@ -61,9 +70,6 @@ impl OpenedResult {
                         actions.push(action);
                     }
                 }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    self.show_place(ui);
-                });
             });
         });
     }
@@ -73,7 +79,7 @@ impl OpenedResult {
         let (strong, weak) = (visuals.text_color(), visuals.weak_text_color());
         let font = TextStyle::Small.resolve(ui.style());
         let tag = ui.painter().layout_no_wrap(self.tag.clone(), font, weak);
-        let tag_width = tag.size().x + 2.0 * TAG_MARGIN + ui.spacing().item_spacing.x;
+        let tag_width = tag.size().x + ui.spacing().item_spacing.x;
 
         let mut place = LayoutJob::default();
         let format = |family, color| TextFormat {
@@ -92,11 +98,7 @@ impl OpenedResult {
         ui.allocate_ui_with_layout(vec2(room, height), layout, |ui| {
             ui.add(Label::new(place).truncate());
         });
-        Frame::new()
-            .stroke(ui.visuals().window_stroke)
-            .corner_radius(4)
-            .inner_margin(Margin::symmetric(TAG_MARGIN as i8, 1))
-            .show(ui, |ui| ui.label(RichText::new(&self.tag).weak().small()));
+        ui.label(RichText::new(&self.tag).weak().small());
     }
 }
 
@@ -123,56 +125,60 @@ pub fn show_tools(
     let right = folds[0].max(folds[1]) + text_button::width(ui, &export);
     let filter = severity_filter::width(ui, texts, &summary);
     let is_one_line = filter + right + LEAST_SEARCH <= ui.available_width();
+    // La place qui reste à la recherche, à côté du filtre ou sur sa propre ligne.
+    let taken = right + if is_one_line { filter } else { 0.0 };
+    let gaps = 3.0 * ui.spacing().item_spacing.x;
+    let search = (ui.available_width() - taken - gaps).clamp(LEAST_SEARCH, MOST_SEARCH);
     let mut is_asked = false;
-    ui.horizontal(|ui| {
-        // À gauche d'abord : un clic sur une gravité compte pour la suite.
+    let show_filter = |ui: &mut Ui, list: &mut LibraryList| {
         if let Some(severity) = severity_filter::show(ui, texts, &summary, &list.filter) {
             list.toggle(ui, severity);
             ui.ctx().request_repaint();
         }
-        if is_one_line {
-            is_asked = show_list_tools(ui, texts, list, can_export, &export);
-        }
-    });
+    };
     if !is_one_line {
-        ui.horizontal(|ui| is_asked = show_list_tools(ui, texts, list, can_export, &export));
+        ui.horizontal(|ui| show_filter(ui, list));
     }
+    ui.horizontal(|ui| {
+        sides::show(ui, |ui, side| match side {
+            // À gauche d'abord : un clic sur une gravité compte pour la suite.
+            Side::Left if is_one_line => show_filter(ui, list),
+            Side::Left => {}
+            Side::Right => is_asked = show_list_tools(ui, texts, list, can_export, &export, search),
+        });
+    });
     is_asked
 }
 
-/// La recherche, « Tout replier » et l'export, contre le bord droit.
+/// La recherche, « Tout replier » et l'export, de gauche à droite.
 fn show_list_tools(
     ui: &mut Ui,
     texts: &Texts,
     list: &mut LibraryList,
     can_export: bool,
     export: &str,
+    search_width: f32,
 ) -> bool {
-    let layout = Layout::right_to_left(Align::Center);
-    ui.with_layout(layout, |ui| {
-        let has_shown = list.has_shown();
-        let button = ui.add_enabled(can_export && has_shown, Button::new(export));
-        let is_asked = button.clicked();
-        let are_folded = has_shown && list.are_all_folded();
-        let text = if are_folded {
-            &texts.unfold_all
-        } else {
-            &texts.fold_all
-        };
-        if ui.add_enabled(has_shown, Button::new(text)).clicked() {
-            list.fold_all(ui, !are_folded);
-        }
-        // RG-553
-        let field = TextEdit::singleline(&mut list.searched)
-            .id(search_id())
-            .hint_text(&texts.search)
-            .char_limit(MAX_SEARCH)
-            .desired_width(ui.available_width().min(MOST_SEARCH));
-        let field = ui.add(field);
-        field.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
-        is_asked
-    })
-    .inner
+    // RG-553
+    let field = TextEdit::singleline(&mut list.searched)
+        .id(search_id())
+        .hint_text(&texts.search)
+        .char_limit(MAX_SEARCH)
+        .desired_width(search_width);
+    let field = line_field::add(ui, field);
+    field.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, &texts.search));
+    let has_shown = list.has_shown();
+    let are_folded = has_shown && list.are_all_folded();
+    let text = if are_folded {
+        &texts.unfold_all
+    } else {
+        &texts.fold_all
+    };
+    if ui.add_enabled(has_shown, Button::new(text)).clicked() {
+        list.fold_all(ui, !are_folded);
+    }
+    let button = ui.add_enabled(can_export && has_shown, Button::new(export));
+    button.clicked()
 }
 
 fn search_id() -> Id {

@@ -1,5 +1,6 @@
 //! Le champ qui remplace un nom pendant qu'on le change (RG-169, RG-352).
 
+use crate::ui::components::line_field;
 use eframe::egui::{Key, TextEdit, Ui, Vec2, WidgetInfo, accesskit::Role};
 
 const MAX_NAME: usize = 60;
@@ -33,7 +34,7 @@ impl NameField {
             .char_limit(MAX_NAME)
             .desired_width(width)
             .margin(padding);
-        let response = ui.add(field);
+        let response = line_field::add(ui, field);
         response.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, label));
         if !self.has_started {
             self.has_started = true;

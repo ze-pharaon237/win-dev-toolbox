@@ -2,13 +2,13 @@
 //! RG-655).
 
 use eframe::egui::{
-    Align, CornerRadius, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, StrokeKind,
-    TextStyle, Ui, UiBuilder, WidgetInfo, accesskit::Role, vec2,
+    Align, CursorIcon, FontId, Label, Layout, Rect, RichText, Sense, TextStyle, Ui, UiBuilder,
+    WidgetInfo, accesskit::Role, vec2,
 };
 use egui_phosphor::regular as icons;
 
 use super::{
-    Context, found_text, place_text,
+    ButtonPlace, Context, found_text, place_text,
     scan_row::{self, Columns},
     show_buttons,
 };
@@ -23,8 +23,6 @@ use crate::{
     ui::style,
 };
 
-const HEIGHT: f32 = 40.0;
-
 /// Un clic n'importe où sur la ligne, hors des boutons, replie ou déplie ce qui est en dessous.
 pub fn show(
     ui: &mut Ui,
@@ -35,7 +33,7 @@ pub fn show(
 ) {
     let (texts, can_change) = (context.texts, context.can_change);
     let is_in_group = project.level == Level::InGroup;
-    let size = vec2(ui.available_width(), HEIGHT);
+    let size = vec2(ui.available_width(), scan_row::LINE_HEIGHT);
     let (line, response) = ui.allocate_exact_size(size, Sense::click());
     // Deux projets du même nom ne se distinguent que par leur chemin.
     let path = project.module.display().to_string();
@@ -52,38 +50,12 @@ pub fn show(
     if !ui.is_rect_visible(line) {
         return;
     }
-    let visuals = ui.visuals();
-    // Le bas n'est arrondi que si la carte finit là.
-    let radius = CornerRadius::same(style::CARD_RADIUS);
-    let radius = if is_in_group {
-        CornerRadius::ZERO
-    } else if is_open {
-        CornerRadius {
-            sw: 0,
-            se: 0,
-            ..radius
-        }
-    } else {
-        radius
-    };
-    if is_in_group {
-        let stroke = visuals.window_stroke;
-        ui.painter()
-            .hline(line.x_range(), line.top() + stroke.width / 2.0, stroke);
-    } else {
-        ui.painter()
-            .rect_filled(line, radius, visuals.faint_bg_color);
-    }
-    if response.hovered() || response.has_focus() {
-        let stroke = visuals.widgets.hovered.bg_stroke;
-        ui.painter()
-            .rect_stroke(line, radius, stroke, StrokeKind::Inside);
-    }
+    scan_row::paint_background(ui, line, &response);
     let columns = Columns::of(line, false);
     let layout = Layout::left_to_right(Align::Center);
     let texts_area = Rect::from_min_max(line.min, columns.buttons.left_bottom());
     let indent = if is_in_group { scan_row::INDENT } else { 0.0 };
-    let inside = texts_area.with_min_x(columns.caret + indent);
+    let inside = texts_area.with_min_x(columns.mark + indent);
     // « new_child » ne déplace pas la suite de la page, déjà placée sous la ligne.
     {
         let ui = &mut ui.new_child(UiBuilder::new().max_rect(inside).layout(layout));
@@ -95,7 +67,14 @@ pub fn show(
         let color = ui.visuals().text_color();
         let font = FontId::new(TextStyle::Body.resolve(ui.style()).size, style::bold());
         let name = place_text::folders(ui, context.search, project, (font, color));
-        ui.add(Label::new(RichText::new(caret).weak()).selectable(false));
+        // Le nom est aligné sur celui des fichiers.
+        let mark = vec2(scan_row::INDENT, inside.height());
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.allocate_ui_with_layout(mark, layout, |ui| {
+            ui.set_min_width(mark.x);
+            ui.add(Label::new(RichText::new(caret).weak()).selectable(false));
+        });
+        ui.spacing_mut().item_spacing.x = 8.0;
         let name = ui.add(Label::new(name).selectable(false).truncate());
         name.on_hover_text(&path);
         // L'état et la taille d'abord : trop long, c'est le chemin qui est coupé.
@@ -104,7 +83,9 @@ pub fn show(
         let (icon, state, color) = scan_row::state(ui, texts, project.state());
         let mut show = |text: RichText| ui.add(Label::new(text).selectable(false).truncate());
         show(RichText::new(details).weak().small());
-        show(RichText::new(format!("{icon} {state}")).color(color));
+        // RG-724
+        let mark = show(scan_row::state_icon(icon, color)).on_hover_text(state);
+        mark.widget_info(|| WidgetInfo::labeled(Role::Label, true, state));
         if project.has_twin {
             let found = context.search.map(|search| search.found_in(&path));
             let font = TextStyle::Small.resolve(ui.style());
@@ -127,7 +108,10 @@ pub fn show(
     show_buttons(
         ui,
         texts,
-        columns.buttons,
+        &ButtonPlace {
+            area: columns.buttons,
+            is_under_mouse: response.contains_pointer(),
+        },
         &label,
         [can_change && has_copy, can_change, can_change],
         [Action::Rescan(ids.clone()), Action::Update(ids), remove],

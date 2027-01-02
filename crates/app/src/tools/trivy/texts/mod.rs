@@ -55,6 +55,8 @@ pub struct Texts {
     pub not_analyzed_help: String,
     pub one_incomplete: String,
     pub many_incomplete: String,
+    pub one_library: String,
+    pub many_libraries: String,
     pub incomplete_help: String,
     pub inexact_versions: String,
     pub old_go_mod: String,
@@ -466,6 +468,10 @@ impl Texts {
             0 => self.incomplete_state.clone(),
             count => counted(count, &self.one_incomplete, &self.many_incomplete),
         }
+    }
+
+    pub fn libraries(&self, count: usize) -> String {
+        counted(count, &self.one_library, &self.many_libraries)
     }
 
     /// RG-639, RG-640, RG-648

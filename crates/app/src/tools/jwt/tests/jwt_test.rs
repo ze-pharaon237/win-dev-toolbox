@@ -675,7 +675,8 @@ fn json_lines_are_numbered() {
     let only = |found: &[(usize, f32)]| found.iter().map(|(number, _)| *number).collect::<Vec<_>>();
 
     let mut bench = Bench::new();
-    assert!(numbers(&bench, "Token").is_empty());
+    // RG-738 : le token aussi, même vide.
+    assert_eq!(only(&numbers(&bench, "Token")), [1]);
     bench.paste("En-tête", "{\"alg\":\"none\"}");
     assert_eq!(only(&numbers(&bench, "En-tête")), [1, 2, 3]);
 

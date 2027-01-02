@@ -4,6 +4,7 @@ use crate::test_bench::TestFolder;
 fn passwords() -> Passwords {
     Passwords {
         single: "faux-un".to_owned(),
+        single_label: String::new(),
         by_label: vec![("dev".to_owned(), "faux-deux".to_owned())],
     }
 }

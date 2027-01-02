@@ -320,7 +320,8 @@ fn an_incomplete_result_is_never_clean() {
     bench.settings().maven_access = MavenAccess::Allow;
     bench.drop_file("pom.xml", POM);
     bench.settle();
-    assert!(bench.has("Incomplet : 1 bibliothèque"));
+    // RG-727 : « Incomplet » à la place des nombres, et combien à côté du fichier.
+    assert!(bench.has("Incomplet") && bench.has("1 bibliothèque"));
     assert!(!bench.has(CLEAN_STATE));
 }
 
@@ -339,7 +340,9 @@ fn a_skipped_part_is_explained() {
         let mut bench = Bench::new();
         bench.drop_file(name, content);
         bench.settle();
-        assert!(bench.has(state), "{name}");
+        for part in state.split(" : ") {
+            assert!(bench.has(part), "{name}: {part}");
+        }
         assert!(!bench.has(CLEAN_STATE), "{name}");
         bench.open_result();
         assert!(bench.has(state) && bench.has(reason), "{name}");

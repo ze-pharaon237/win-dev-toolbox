@@ -3,6 +3,7 @@
 use eframe::egui::{Button, Ui};
 
 use super::pages_panel::PageAction;
+use crate::ui::components::buttons::text_button;
 use crate::{
     tools::jwt::{
         domain::pages::page_list::{Entry, PageId},
@@ -70,7 +71,11 @@ pub fn show(
             (pin, can_pin, PageAction::Pin(entry.id, !entry.is_pinned)),
             (&texts.common().delete, true, PageAction::Delete(entry.id)),
         ] {
-            if ui.add_enabled(is_enabled, Button::new(text)).clicked() {
+            let button = match action {
+                PageAction::Delete(_) => text_button::removal(ui, text),
+                _ => Button::new(text),
+            };
+            if ui.add_enabled(is_enabled, button).clicked() {
                 actions.push(action);
                 ui.close();
             }

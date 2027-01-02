@@ -115,16 +115,18 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor/` |
 | Champ de texte du JWT et d'Ansible Vault : son clavier, sa souris, son menu du clic droit, ses numéros de ligne, ses couleurs, son `Ctrl` + `Z` | `ui/components/text_field/` |
 | Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter/` |
-| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher | `ui/components/buttons/` |
+| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher, bouton qui masque le panneau de gauche | `ui/components/buttons/` |
 | Message dans la page, sous un champ, qui s'efface seul, ou bandeau en haut | `ui/components/messages/` |
 | Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
+| Choix groupés dans un seul cadre, comme « Texte » et « Base64 » | `ui/components/grouped_choice/` |
+| Barre du haut d'un outil et le trait entre ses parties, ligne avec une partie contre le bord droit | `ui/components/top_bar.rs`, `sides.rs` |
 | Autres éléments communs : bloc, carte et barre, séparation à tirer, pastille d'état | `ui/components/` |
 | Logo, icône de l'exe et de la fenêtre | `crates/app/assets/`, posés par `crates/app/build.rs` et `main.rs` |
 | Couleurs générales et coloration du code, puis couleurs d'un outil | `crates/app/themes/`, `tools/<outil>/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
 | Zoom de toute l'appli, puis zoom de la note | `ui/app_zoom.rs`, `tools/notepad/ui/note_editor/zooming.rs` |
-| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block.rs` |
+| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block/` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
 | Réglages, langues, journal, calculs, notifications, mises à jour, limites du zoom, lecture des couleurs du code | `core/` |

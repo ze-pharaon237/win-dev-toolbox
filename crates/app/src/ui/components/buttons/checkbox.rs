@@ -1,14 +1,37 @@
-//! Le dessin d'une case à cocher. La zone du clic et le nom lu par un lecteur d'écran restent chez
-//! l'appelant : ils changent d'un endroit à l'autre.
+//! Une case à cocher avec son texte (RG-700), et son dessin seul, pour les tâches du bloc-notes. Dans ce
+//! cas, la zone du clic et le nom lu par un lecteur d'écran restent chez l'appelant.
 
-use eframe::egui::{Align2, FontId, Painter, Rect, Stroke, StrokeKind, Visuals, vec2};
+use eframe::egui::{
+    Align2, FontId, Painter, Rect, Response, Stroke, StrokeKind, Ui, Visuals, WidgetInfo,
+    accesskit::Role, vec2,
+};
 use egui_phosphor::regular as icons;
 
-const SIZE: f32 = 16.0;
+use super::marked_text;
+
+pub(super) const SIZE: f32 = 16.0;
 const RADIUS: f32 = 4.0;
-const EDGE: f32 = 1.5;
+pub(super) const EDGE: f32 = 1.5;
 /// Ce qui reste de la couleur d'une case qui ne se coche pas.
 const DISABLED: f32 = 0.4;
+
+/// Un clic sur la case ou sur son texte change sa valeur.
+pub fn show(ui: &mut Ui, is_checked: &mut bool, text: &str) -> Response {
+    let (mark, mut response) = marked_text::show(ui, text);
+    if response.clicked() {
+        *is_checked = !*is_checked;
+        response.mark_changed();
+    }
+    let is_enabled = ui.is_enabled();
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, is_enabled, *is_checked, text));
+    let look = Checkbox {
+        is_checked: *is_checked,
+        is_hovered: response.hovered(),
+        is_enabled,
+    };
+    look.paint(ui.painter(), ui.visuals(), mark);
+    response
+}
 
 #[derive(Clone, Copy)]
 pub struct Checkbox {

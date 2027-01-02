@@ -1,6 +1,6 @@
 //! Les groupes de la liste et sa recherche (F-88, F-89).
 
-use eframe::egui::{Event as Input, Key, Modifiers};
+use eframe::egui::{Event as Input, Key, Modifiers, Shape, vec2};
 
 use super::*;
 
@@ -71,6 +71,51 @@ fn projects_of_one_folder_share_a_card() {
     bench.wait_for_removal();
     assert_eq!(bench.files(), ["package-lock.json"]);
     assert!(bench.has(FRONT));
+}
+
+// RG-725 : un espace plus grand autour d'un groupe qu'entre deux fichiers seuls. Les noms sont alignés, et un cran
+// plus loin sous un titre. Aucun trait ne sépare deux lignes.
+#[test]
+fn groups_are_spaced_and_aligned() {
+    let mut bench = Bench::new();
+    // Assez large pour que tous les dossiers soient écrits.
+    bench.harness.set_size(vec2(1400.0, 800.0));
+    bench.drop_project(&[WEB, API, ROOT, NPM, "a/seul/package-lock.json"]);
+    bench.click("Scanner 5 fichiers");
+    bench.settle();
+    let row = |line: &str| {
+        let node = bench.harness.get_by_role_and_label(Role::Button, line);
+        node.rect()
+    };
+    let rows = [
+        "a.seul:latest package-lock.json",
+        "demo.front:latest package-lock.json",
+        "video",
+        ROOT_LINE,
+        API_LINE,
+        WEB_LINE,
+    ];
+    let rows = rows.map(row);
+    let gaps = rows.windows(2).map(|pair| pair[1].top() - pair[0].bottom());
+    let gaps: Vec<_> = gaps.map(f32::round).collect();
+    let (files, group) = (gaps[0], gaps[1]);
+    assert!(files > 0.0 && group >= files + 8.0, "{gaps:?}");
+    assert_eq!(gaps[2..], [0.0; 3]);
+
+    let left = |name: &str| {
+        let node = bench.harness.get_by_role_and_label(Role::Label, name);
+        node.rect().left().round()
+    };
+    assert_eq!(left("video"), left("demo / front / package-lock.json"));
+    let inside = left("yarn.lock");
+    assert!(inside > left("video") + 20.0);
+    assert_eq!(inside, left("web / package-lock.json"));
+    let group = rows[2].union(rows[5]);
+    bench.harness.each_shape(|shape| {
+        if let Shape::LineSegment { points, .. } = shape {
+            assert!(!group.contains(points[0]), "{points:?}");
+        }
+    });
 }
 
 // RG-658 à RG-660, RG-662 : ce qui est trouvé est déplié, puis tout revient.

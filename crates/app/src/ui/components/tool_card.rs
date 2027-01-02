@@ -17,10 +17,16 @@ pub fn show(ui: &mut Ui, tool: &dyn Tool, language: Language, width: f32) -> Res
     let accent = ui.visuals().selection.bg_fill;
     let response = ui
         .scope_builder(UiBuilder::new().sense(Sense::click()), |ui| {
-            let visuals = *ui.style().interact(&ui.response());
+            let (response, visuals) = (ui.response(), ui.visuals());
+            let (fill, edge) = if response.hovered() || response.has_focus() {
+                let lit = visuals.widgets.active;
+                (lit.weak_bg_fill, lit.bg_stroke)
+            } else {
+                (visuals.window_fill, visuals.window_stroke)
+            };
             Frame::new()
-                .fill(visuals.weak_bg_fill)
-                .stroke(visuals.bg_stroke)
+                .fill(fill)
+                .stroke(edge)
                 .corner_radius(style::CARD_RADIUS)
                 .inner_margin(Margin::same(CARD_PADDING))
                 .show(ui, |ui| {

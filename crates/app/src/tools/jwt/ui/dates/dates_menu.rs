@@ -1,15 +1,18 @@
 //! Le bouton « Dates » du bloc « Contenu » (RG-126).
 
-use eframe::egui::{Button, Ui, WidgetInfo, accesskit::Role, containers::menu::MenuButton};
+use eframe::egui::{Ui, WidgetInfo, accesskit::Role, containers::menu::MenuButton};
 use egui_phosphor::regular as icons;
 
-use crate::tools::jwt::{domain::token::dates::Lifetime, texts::Texts};
+use crate::{
+    tools::jwt::{domain::token::dates::Lifetime, texts::Texts},
+    ui::components::buttons::icon_button,
+};
 
 /// Rend le choix cliqué.
 pub fn show(ui: &mut Ui, texts: &Texts, is_enabled: bool) -> Option<Lifetime> {
     let mut chosen = None;
     ui.add_enabled_ui(is_enabled, |ui| {
-        let button = Button::new(icons::CALENDAR_DOTS).small();
+        let button = icon_button::plain(ui, icons::CALENDAR_DOTS);
         let (response, _) = MenuButton::from_button(button).ui(ui, |ui| {
             for lifetime in Lifetime::ALL {
                 let text = match lifetime {

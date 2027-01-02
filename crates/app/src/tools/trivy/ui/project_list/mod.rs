@@ -3,21 +3,22 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder};
+use eframe::egui::{Align, Frame, Layout, Margin, Rect, Ui, UiBuilder};
 use egui_phosphor::regular as icons;
 
 use super::actions::Action;
+use crate::ui::components::buttons::icon_button::Look;
 use crate::{
     core::i18n::GapTexts,
     tools::trivy::{
         TrivyTool,
         domain::{
             results::report::Severity,
-            scan_list::{Entry, EntryId, list_search::ListSearch},
+            scan_list::{Entry, EntryId, Project, list_search::ListSearch},
         },
         texts::Texts,
     },
-    ui::components::{buttons::icon_button, card},
+    ui::components::buttons::icon_button,
 };
 use scan_row::Running;
 
@@ -27,9 +28,16 @@ mod project_title;
 pub mod scan_row;
 pub mod search_field;
 
-const CARD_GAP: f32 = 10.0;
+/// RG-725 : entre deux fichiers seuls, puis autour d'un groupe.
+const FILE_GAP: f32 = 8.0;
+const GROUP_GAP: f32 = 16.0;
+/// Au-dessus et au-dessous des lignes d'un groupe.
+const GROUP_PADDING: Margin = Margin::symmetric(0, 4);
+const GROUP_RADIUS: u8 = 10;
 /// À gauche et à droite de l'icône d'un bouton.
-const BUTTON_PADDING: f32 = 8.0;
+const BUTTON_PADDING: f32 = 5.5;
+/// RG-726 : tant que la souris n'est pas sur la ligne.
+const BUTTONS_OPACITY: f32 = 0.75;
 
 /// Ce que partagent tous les titres et toutes les lignes.
 pub struct Context<'a> {
@@ -74,7 +82,7 @@ impl TrivyTool {
         scan_row::show_titles(ui, texts, has_unknown);
         let now = Utc::now();
         refresh_ages(ui, list.entries(), now);
-        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        ui.spacing_mut().item_spacing.y = 0.0;
         let context = Context {
             texts,
             search: search.as_ref(),
@@ -83,10 +91,21 @@ impl TrivyTool {
             preserved: self.settings.free_space(),
             now,
         };
-        for group in groups {
-            // RG-516
-            card::frame(ui).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
+        let mut was_file = true;
+        for (index, group) in groups.into_iter().enumerate() {
+            // RG-725 : un fichier seul n'a pas de titre.
+            let is_file = group.title.is_none() && !group.projects.iter().any(Project::has_title);
+            ui.add_space(match index {
+                0 => FILE_GAP / 2.0,
+                _ if is_file && was_file => FILE_GAP,
+                _ => GROUP_GAP,
+            });
+            was_file = is_file;
+            let frame = Frame::new()
+                .fill(ui.visuals().window_fill)
+                .corner_radius(GROUP_RADIUS)
+                .inner_margin(GROUP_PADDING);
+            frame.show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 if let Some(title) = &group.title {
                     let is_open = self.list_search.is_open(&list, &title.fold());
@@ -139,27 +158,46 @@ fn refresh_ages(ui: &Ui, entries: &[Entry], now: DateTime<Utc>) {
     }
 }
 
+/// Où sont des boutons, et si la souris est sur leur ligne.
+pub struct ButtonPlace {
+    pub area: Rect,
+    pub is_under_mouse: bool,
+}
+
+impl ButtonPlace {
+    /// RG-726 : des boutons serrés, plus nets quand la souris est sur leur ligne.
+    fn prepare(&self, ui: &mut Ui) -> Ui {
+        let layout = Layout::left_to_right(Align::Center);
+        let mut ui = ui.new_child(UiBuilder::new().max_rect(self.area).layout(layout));
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.spacing_mut().button_padding.x = BUTTON_PADDING;
+        if !self.is_under_mouse {
+            ui.multiply_opacity(BUTTONS_OPACITY);
+        }
+        ui
+    }
+}
+
 /// Les trois boutons d'un projet ou d'une ligne (RG-268) : rescanner, mettre à jour, supprimer.
 pub fn show_buttons(
     ui: &mut Ui,
     texts: &Texts,
-    area: Rect,
+    place: &ButtonPlace,
     name: &str,
     are_enabled: [bool; 3],
     wanted: [Action; 3],
     actions: &mut Vec<Action>,
 ) {
-    let layout = Layout::left_to_right(Align::Center);
-    let ui = &mut ui.new_child(UiBuilder::new().max_rect(area).layout(layout));
-    ui.spacing_mut().item_spacing.x = 4.0;
-    ui.spacing_mut().button_padding.x = BUTTON_PADDING;
+    let ui = &mut place.prepare(ui);
     let buttons = [
-        (icons::ARROWS_CLOCKWISE, &texts.rescan),
-        (icons::DOWNLOAD_SIMPLE, &texts.update),
-        (icons::TRASH, &texts.common().delete),
+        (icons::ARROWS_CLOCKWISE, &texts.rescan, Look::Plain),
+        (icons::DOWNLOAD_SIMPLE, &texts.update, Look::Plain),
+        (icons::TRASH, &texts.common().delete, Look::ListRemoval),
     ];
-    for (((icon, text), is_enabled), action) in buttons.into_iter().zip(are_enabled).zip(wanted) {
-        if icon_button::show(ui, icon, text, Some(name), is_enabled) {
+    for (((icon, text, look), is_enabled), action) in
+        buttons.into_iter().zip(are_enabled).zip(wanted)
+    {
+        if icon_button::styled(ui, icon, text, Some(name), is_enabled, look) {
             actions.push(action);
         }
     }

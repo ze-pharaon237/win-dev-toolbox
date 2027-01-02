@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 
 use super::setting_block;
+use crate::ui::components::dropdown;
 use crate::ui::components::{card, first_letter};
 
 const ROW_PADDING: Margin = Margin::symmetric(16, 12);
@@ -77,7 +78,7 @@ pub fn list<T: Copy + PartialEq>(
     let mut clicked = None;
     row(ui, name, help, |ui| {
         let list = ComboBox::from_id_salt(name).selected_text(current.1);
-        let response = list.show_ui(ui, |ui| {
+        let response = dropdown::show(ui, list, |ui| {
             let shown = choices.iter().map(|(value, label)| {
                 let choice = ui.selectable_label(*value == current.0, label);
                 if choice.clicked() {

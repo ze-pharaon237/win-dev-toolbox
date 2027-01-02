@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use eframe::egui::{Context, Key, Modifiers, TextEdit, Ui, WidgetInfo, accesskit::Role};
 
 use super::search_bar::NoteSearch;
+use crate::ui::components::{card, line_field};
 use crate::{
     core::worker::{Cancel, Cancelled, Outcome, Worker},
     tools::notepad::{
@@ -78,7 +79,11 @@ impl Everywhere {
             .id(id)
             .hint_text(&texts.search_everywhere)
             .desired_width(f32::INFINITY);
-        let response = ui.add(field);
+        let response = ui.scope(|ui| {
+            card::use_page_fields(ui);
+            line_field::add(ui, field)
+        });
+        let response = response.inner;
         // `Échap` a déjà retiré le clavier au champ. Ici, elle le vide, et rien d'autre ne la reçoit.
         if response.lost_focus()
             && !self.text.is_empty()

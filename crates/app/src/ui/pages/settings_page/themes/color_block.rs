@@ -3,6 +3,7 @@
 use eframe::egui::{TextEdit, Ui, WidgetInfo, accesskit::Role as WidgetRole};
 
 use super::{ThemeEditing, color_history};
+use crate::ui::components::line_field;
 use crate::{
     core::{
         i18n::{ColorText, ColorTexts, Language},
@@ -100,7 +101,7 @@ impl ColorBlock<'_> {
         let field = TextEdit::singleline(&mut code)
             .char_limit(7)
             .desired_width(CODE_WIDTH);
-        let response = ui.add(field);
+        let response = line_field::add(ui, field);
         response.widget_info(|| WidgetInfo::labeled(WidgetRole::TextInput, true, &text.name));
         if response.has_focus() {
             editing.typed = Some((role, code));
