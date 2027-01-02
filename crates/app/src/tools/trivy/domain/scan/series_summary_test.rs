@@ -3,14 +3,17 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::tools::trivy::domain::{
     files::accepted_file::FileKind,
-    results::report::{self, Summary},
+    results::{
+        report::{self, Summary},
+        version::Ecosystem,
+    },
     scan::Failure,
     scan_list::scan_list_test::result,
 };
 
 fn answer(name: &str) -> Summary {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools/trivy/test_trivy");
-    let report = report::read(&folder.join(name), Default::default());
+    let report = report::read(&folder.join(name), Ecosystem::Npm, Default::default());
     report.expect("readable").summary()
 }
 

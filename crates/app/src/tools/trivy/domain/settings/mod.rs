@@ -15,10 +15,10 @@ use super::{
 #[path = "settings_test.rs"]
 mod settings_test;
 
-/// RG-291 : les choix proposés, en Go. `settings.toml` en accepte d'autres.
-pub const FREE_SPACES: [u32; 3] = [5, 10, 20];
-/// RG-291 : un choix écrit à la main ne descend pas plus bas.
-const LEAST_FREE_SPACE: u32 = 5;
+/// RG-291 : en Go. Un choix écrit à la main ne descend pas plus bas.
+pub const LEAST_FREE_SPACE: u32 = 5;
+/// RG-697 : `settings.toml` en accepte davantage.
+pub const MOST_FREE_SPACE: u32 = 100;
 pub const GIGABYTE: u64 = 1024 * 1024 * 1024;
 
 /// Quand mettre à jour une base périmée.
@@ -47,7 +47,7 @@ pub struct TrivySettings {
     pub free_space_gb: u32,
     pub base_updates: BaseUpdates,
     pub maven_access: MavenAccess,
-    /// Celles d'un `package-lock.json`.
+    /// RG-638 : celles de Node.js, et de certains fichiers de PHP et de Python.
     pub dev_dependencies: bool,
     /// RG-298 : celles d'un `gradle.lockfile`.
     pub gradle_test_dependencies: bool,
@@ -78,12 +78,30 @@ impl Default for TrivySettings {
 }
 
 impl TrivySettings {
-    /// RG-290, RG-298 : Trivy n'a qu'une option pour les deux. Elle ne sert pas aux autres fichiers.
+    /// RG-290, RG-298, RG-638 : Trivy n'a qu'une option pour tous les fichiers.
     pub fn includes_dev_dependencies(&self, kind: FileKind) -> bool {
         match kind {
-            FileKind::PackageLock => self.dev_dependencies,
+            FileKind::PackageLock
+            | FileKind::PnpmLock
+            | FileKind::BunLock
+            | FileKind::ComposerLock
+            | FileKind::UvLock
+            // RG-648 : Trivy les ignore toujours. Le réglage dit seulement s'il faut le signaler.
+            | FileKind::PipfileLock => self.dev_dependencies,
             FileKind::GradleLock => self.gradle_test_dependencies,
+            // L'option ne change rien pour eux.
             FileKind::Pom | FileKind::Jar => false,
+            // Rien ne dit à coup sûr lesquelles servent au développement : aucune n'est écartée.
+            FileKind::YarnLock
+            | FileKind::GoMod
+            | FileKind::CargoLock
+            | FileKind::PubspecLock
+            | FileKind::PackageResolved
+            | FileKind::PodfileLock
+            | FileKind::JuliaManifest
+            | FileKind::Requirements
+            | FileKind::PoetryLock
+            | FileKind::Pylock => true,
         }
     }
 

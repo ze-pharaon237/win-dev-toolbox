@@ -1,4 +1,4 @@
-//! Sous le secret d'un algorithme `HS…` : son encodage, « Signer », puis ce qui ne va pas (RG-81,
+//! Sous le secret d'un algorithme `HS…` : « Signer », puis ce qui ne va pas (RG-81,
 //! RG-83, RG-87).
 
 use eframe::egui::Ui;
@@ -6,7 +6,7 @@ use eframe::egui::Ui;
 use crate::{
     tools::jwt::{
         JwtTool,
-        domain::signing::secret::{Encoding, SecretProblem},
+        domain::signing::secret::SecretProblem,
         texts::Texts,
         ui::{actions::Action, blocks::field_messages::too_long_message},
     },
@@ -14,21 +14,16 @@ use crate::{
 };
 
 impl JwtTool {
+    pub(super) fn has_secret_messages(&self) -> bool {
+        let notes = &self.report.secret;
+        self.secret.too_long
+            || notes.problem.is_some()
+            || notes.too_short.is_some()
+            || notes.has_outer_space
+    }
+
     pub(super) fn secret_messages(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        // RG-83
-        ui.horizontal_wrapped(|ui| {
-            ui.label(&texts.secret_in);
-            for (encoding, text) in [
-                (Encoding::Text, &texts.secret_text),
-                (Encoding::Base64, &texts.secret_base64),
-            ] {
-                let is_current = self.encoding == encoding;
-                if ui.radio(is_current, text).clicked() && !is_current {
-                    actions.push(Action::Encoding(encoding));
-                }
-            }
-            self.sign_button(ui, texts, actions);
-        });
+        self.sign_button(ui, texts, actions);
         too_long_message(ui, &self.secret, self.settings.text_limit(), texts);
         let notes = &self.report.secret;
         match notes.problem {

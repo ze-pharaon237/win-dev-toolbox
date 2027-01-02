@@ -4,6 +4,7 @@
 use eframe::egui::{Context, Label, ScrollArea, Ui};
 
 use super::dialog;
+use crate::ui::components::buttons::checkbox;
 use crate::{
     core::i18n::{ClosingTexts, CommonTexts, Language},
     tools::Answer,
@@ -80,7 +81,7 @@ pub fn show(ctx: &Context, question: &mut Question, language: Language) -> Optio
         // RG-102 : les outils concernés, sans citer leur contenu.
         ui.label(texts.tools.replace("{tools}", &question.tools.join(", ")));
         show_warnings(ui, &question.warnings);
-        ui.checkbox(&mut question.is_remembered, &texts.remember);
+        checkbox::show(ui, &mut question.is_remembered, &texts.remember);
     })?;
     Some(match decision {
         Decision::Close(Some(answer)) => Decision::Close(Some(Answer {

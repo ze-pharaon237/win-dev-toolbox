@@ -48,17 +48,20 @@ fn seeing_a_tool_reads_only_its_notifications() {
     assert_eq!(notifications.all().len(), 2);
 }
 
-// RG-321
+// RG-321, RG-710
 #[test]
 fn a_result_in_the_settings_is_also_seen_there() {
     let mut notifications = Notifications::default();
     notifications.receive(0, news("scan"));
     let base = News {
-        is_in_settings: true,
+        settings_tab: Some(1),
         ..news("base")
     };
     notifications.receive(1, base);
-    notifications.see(|_, is_in_settings| is_in_settings);
+    // Un autre onglet ne le montre pas.
+    notifications.see(|_, tab| tab == Some(0));
+    assert_eq!(notifications.unread(), 2);
+    notifications.see(|_, tab| tab == Some(1));
     assert!(notifications.has_unseen(0) && !notifications.has_unseen(1));
     assert_eq!(notifications.unread(), 1);
 }

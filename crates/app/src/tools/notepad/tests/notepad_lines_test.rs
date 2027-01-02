@@ -392,7 +392,7 @@ fn a_moved_line_stays_on_screen() {
     assert_eq!(bench.cursor(), Place::new(59, 1));
 }
 
-// RG-344, RG-346 : un long bloc, ouvert, copié, puis réduit.
+// RG-671, RG-346 : un long bloc, ouvert, copié, puis réduit.
 #[test]
 fn a_long_block_is_cut_then_opened() {
     let code: Vec<String> = (1..=30).map(|line| format!("  ligne {line}")).collect();
@@ -410,13 +410,14 @@ fn a_long_block_is_cut_then_opened() {
     bench.harness.step();
     let commands = &bench.harness.output().platform_output.commands;
     assert!(commands.contains(&OutputCommand::CopyText(code.join("\n"))));
-    let bottom = bench.editor().center();
+    // Sous le bloc : le code ne défile pas.
+    let bottom = bench.editor().center_bottom() - vec2(0.0, 4.0);
     bench.scroll(bottom, -2000.0);
-    bench.click("Afficher les 30 lignes");
+    bench.click("Tout afficher (30 lignes)");
     let bottom = bench.editor().center();
     bench.scroll(bottom, -2000.0);
     assert!(has_line(&bench, 30));
-    bench.click("N'afficher que 20 lignes");
+    bench.click("Réduire");
     assert!(!has_line(&bench, 30));
 }
 

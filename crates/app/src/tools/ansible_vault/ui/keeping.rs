@@ -109,7 +109,7 @@ impl VaultTool {
     }
 
     /// RG-239 : met ce qui est déjà gardé en accord avec les réglages. Rend faux en cas d'échec.
-    pub(super) fn apply_password_settings(&self) -> bool {
+    pub(in crate::tools::ansible_vault) fn apply_password_settings(&self) -> bool {
         let result = if self.settings.keep_password {
             self.kept.convert_passwords(self.settings.encrypt_password)
         } else {

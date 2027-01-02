@@ -1,13 +1,24 @@
 # Texts of the Trivy tool, in English. RG-60 : la même liste que fr.toml. « {mot} » est remplacé.
 language = "en"
 name = "Trivy"
-description = "Find known vulnerabilities in the libraries of a Node.js or Java project"
+description = "Find known vulnerabilities in the libraries of a project"
 
 # Choix du fichier
 file = "File…"
 file_filter = "Accepted files"
 empty_page = "Choose a file or a folder to scan, or drop it here."
-not_accepted = "This file is not accepted. Choose a package-lock.json, a gradle.lockfile, a pom.xml or a .jar."
+not_accepted = "This file is not accepted. Choose one of these files:\n{files}"
+# RG-636 : dans les deux messages de refus.
+accepted_files = """
+- Node.js: package-lock.json, yarn.lock, pnpm-lock.yaml, bun.lock
+- Java: gradle.lockfile, pom.xml, .jar
+- Python: requirements.txt, Pipfile.lock, poetry.lock, uv.lock, pylock.toml
+- Go: go.mod
+- Rust: Cargo.lock
+- PHP: composer.lock
+- Dart: pubspec.lock
+- Swift: Package.resolved, Podfile.lock
+- Julia: Manifest.toml"""
 own_file = "This file is a copy kept by the app, not a project. Choose the original file."
 one_file = "Drop one file or folder at a time."
 busy = "A scan is already running. Wait until it ends, or cancel it."
@@ -17,7 +28,7 @@ folder = "Folder…"
 tag = "Tag"
 tag_help = "Empty: latest. Unaccented letters, digits, dot, hyphen and underscore."
 wrong_tag = "This tag contains a forbidden character. Use unaccented letters, digits, “.”, “_” or “-”."
-nothing_found = "No file to scan in this folder. Files searched for: package-lock.json, gradle.lockfile, pom.xml and .jar. Folders such as node_modules and src are skipped."
+nothing_found = "No file to scan in this folder. Folders such as node_modules, vendor and src are skipped. Files searched for:\n{files}"
 unreachable = "The folder or file cannot be reached: {path}. Check that it still exists, and that WSL is running if it is located there."
 searching = "Searching {folder}"
 scan_one = "Scan 1 file"
@@ -68,6 +79,10 @@ no_match = "No vulnerability matches."
 reading = "Reading the result…"
 remove_project = "Delete {name} from the list?"
 remove_everything = "Delete the whole list?"
+remove_group = "Delete the group {name} from the list?"
+remove_shown = "Delete the files shown from the list?"
+list_search_help = "Folder, file or tag. For example: shop/web"
+no_file_matches = "No file matches."
 remove_help = "{size} will be freed: copies and results. The original files are not modified."
 list_set_aside = "The saved list could not be read. It was set aside in session/trivy/list.invalid.json, and the tool starts with an empty list."
 list_not_saved = "The list could not be saved. Check the free space: the latest changes would be lost when closing."
@@ -80,7 +95,13 @@ not_analyzed = "Nothing to analyze"
 not_analyzed_help = "Trivy found no library in this file. It may be damaged or empty: this does not prove that it has no vulnerabilities."
 one_incomplete = "Incomplete: 1 library"
 many_incomplete = "Incomplete: {count} libraries"
+one_library = "1 library"
+many_libraries = "{count} libraries"
 incomplete_help = "Trivy did not find their version or their dependencies. Some vulnerabilities may be missing."
+inexact_versions = "In a requirements.txt, Trivy only analyzes exact versions, written with “==”. The other lines are skipped: some vulnerabilities may be missing."
+old_go_mod = "This go.mod is older than Go 1.17: its indirect dependencies are not analyzed. Some vulnerabilities may be missing."
+old_pnpm_lock = "This pnpm-lock.yaml is older than version 9: Trivy skips its development dependencies. Some vulnerabilities may be missing."
+pipfile_develop = "Trivy skips the development dependencies of a Pipfile.lock. Some vulnerabilities may be missing."
 update_failed_vulnerabilities = "The vulnerability database could not be updated. The scan used the one from {date}."
 update_failed_java = "The Java database could not be updated. The scan used the one from {date}."
 outdated_vulnerabilities = "The vulnerability database is out of date: it is from {date}. Its updates are set to “Manual”."
@@ -130,6 +151,8 @@ clean_up_java = "Delete the Java database?"
 clean_up_help = "{size} will be freed. The database will be downloaded again by the next scan that needs it."
 not_removed = "Some items could not be deleted. Another program may be using a file: try again in a moment."
 folder_not_opened = "The folder could not be opened."
+open_folder = "Open folder"
+folder_missing = "Folder not found"
 
 # Fichiers gardés
 copies = "Copied files"
@@ -154,7 +177,9 @@ scan_offline = "Scan offline"
 do_not_show = "Do not show again"
 
 # Réglages
-scan_block = "Scan"
+scan_tab = "Scan"
+base_tab = "Databases and space"
+scan_block = "Analysis"
 result_block = "Results"
 base_block = "Trivy and its databases"
 space_block = "Disk space"
@@ -166,12 +191,10 @@ with_scan = "During a scan"
 by_hand = "Manual"
 maven_access = "Maven repositories for pom.xml files"
 maven_access_help = "Trivy sends them the name and version of the libraries. Without them, the result may be incomplete"
-dev_dependencies = "Development dependencies"
-dev_dependencies_help = "Those of a package-lock.json"
-gradle_test_dependencies = "Test dependencies"
+dev_dependencies = "Include development dependencies"
+dev_dependencies_help = "For package-lock.json, pnpm-lock.yaml, bun.lock, composer.lock and uv.lock. Trivy cannot exclude them elsewhere"
+gradle_test_dependencies = "Include test dependencies"
 gradle_test_dependencies_help = "Those of a gradle.lockfile"
-included = "Included"
-ignored = "Ignored"
 
 # Détail et export
 without_one_fix = "1 without a fix"
@@ -260,6 +283,10 @@ many_critical = "{count} critical"
 one_high = "1 high"
 many_high = "{count} high"
 none_serious = "{found}, none critical or high"
+
+# Les titres des groupes de couleurs (RG-741)
+severity_colors = "Severities"
+mark_colors = "Severity markers"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.severity]

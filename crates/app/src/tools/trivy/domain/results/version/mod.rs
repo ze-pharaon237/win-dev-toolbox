@@ -2,24 +2,48 @@
 
 use std::{cmp::Ordering, iter::Peekable, str::Chars};
 
+use self::fixed_version::{FixedVersion, listed};
+use super::{cocoapods_version, python_version};
 use crate::tools::trivy::domain::files::accepted_file::FileKind;
+
+mod fixed_version;
+
+pub use self::fixed_version::is_fixable;
 
 #[cfg(test)]
 #[path = "version_test.rs"]
 mod version_test;
 
-/// Les deux familles de versions. Elles ne classent pas « 1.0-jre » et « 1.0 » de la même façon.
+/// RG-642 : les familles de versions. Elles ne classent pas « 1.0-jre » et « 1.0 » de la même façon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ecosystem {
+    /// Les règles de semver : Node.js, Go, Rust, PHP, Dart, Julia, et Swift sans CocoaPods.
     Npm,
     Java,
+    Python,
+    CocoaPods,
 }
 
 impl Ecosystem {
     pub fn of(kind: FileKind) -> Self {
         match kind {
-            FileKind::PackageLock => Self::Npm,
             FileKind::GradleLock | FileKind::Pom | FileKind::Jar => Self::Java,
+            FileKind::Requirements
+            | FileKind::PipfileLock
+            | FileKind::PoetryLock
+            | FileKind::UvLock
+            | FileKind::Pylock => Self::Python,
+            FileKind::PodfileLock => Self::CocoaPods,
+            FileKind::PackageLock
+            | FileKind::YarnLock
+            | FileKind::PnpmLock
+            | FileKind::BunLock
+            | FileKind::GoMod
+            | FileKind::CargoLock
+            | FileKind::ComposerLock
+            | FileKind::PubspecLock
+            | FileKind::PackageResolved
+            | FileKind::JuliaManifest => Self::Npm,
         }
     }
 
@@ -27,7 +51,16 @@ impl Ecosystem {
         match self {
             Self::Npm => compare_npm(a, b),
             Self::Java => compare_java(a, b),
+            Self::Python => python_version::compare(a, b),
+            Self::CocoaPods => cocoapods_version::compare(a, b),
         }
+    }
+
+    /// RG-647 : Trivy ne sait pas comparer le nom d'une branche, et ne le dit pas. En Java, une vraie
+    /// version peut commencer par une lettre, comme « Finchley.SR1 ».
+    pub fn can_compare(self, version: &str) -> bool {
+        let version = version.trim_start_matches(['v', 'V', '=']);
+        self == Self::Java || version.starts_with(|letter: char| letter.is_ascii_digit())
     }
 }
 
@@ -161,61 +194,65 @@ fn compare_npm(a: &str, b: &str) -> Ordering {
     })
 }
 
-/// Un nombre passe avant un mot. Les nombres se comparent par leur longueur, puis chiffre à chiffre.
-fn npm_part(text: &str) -> (bool, usize, String) {
+/// Un nombre passe avant un mot.
+fn npm_part(text: &str) -> (bool, Number) {
     if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) {
-        let number = text.trim_start_matches('0');
-        (false, number.len(), number.to_owned())
+        (false, number(text))
     } else {
-        (true, 0, text.to_owned())
+        (true, (0, text.to_owned()))
     }
 }
 
-/// « 2.12.2, 2.15.0 », tel que Trivy l'écrit.
-fn listed(fixed: &str) -> impl Iterator<Item = &str> {
-    fixed
-        .split(',')
-        .map(str::trim)
-        .filter(|version| !version.is_empty())
+/// Les nombres se comparent par leur longueur, puis chiffre à chiffre : aucun n'est trop long.
+pub(super) type Number = (usize, String);
+
+pub(super) fn number(digits: &str) -> Number {
+    let digits = digits.trim_start_matches('0');
+    (digits.len(), digits.to_owned())
 }
 
 /// RG-271 : la plus petite version corrigée supérieure à celle installée.
 pub fn proposed(ecosystem: Ecosystem, installed: &str, fixed: &str) -> Option<String> {
     listed(fixed)
-        .filter(|version| ecosystem.compare(version, installed).is_gt())
-        .min_by(|a, b| ecosystem.compare(a, b))
-        .map(str::to_owned)
+        .filter(|version| version.against(ecosystem, installed).is_gt())
+        .min_by(|a, b| a.compare(ecosystem, *b))
+        .map(FixedVersion::text)
 }
 
 /// RG-271, RG-311 : la plus petite version qui corrige à coup sûr toutes les vulnérabilités corrigeables.
 /// `fixed` : les versions corrigées de chacune, telles que Trivy les écrit.
 pub fn proposed_for_all(ecosystem: Ecosystem, installed: &str, fixed: &[&str]) -> Option<String> {
-    let is_higher = |version: &&str| ecosystem.compare(version, installed).is_gt();
-    let fixable: Vec<Vec<&str>> = fixed
+    let is_higher = |version: &FixedVersion<'_>| version.against(ecosystem, installed).is_gt();
+    let fixable: Vec<Vec<FixedVersion<'_>>> = fixed
         .iter()
         .map(|fixed| listed(fixed).filter(is_higher).collect())
         .filter(|versions: &Vec<_>| !versions.is_empty())
         .collect();
-    let mut candidates: Vec<&str> = fixable.iter().flatten().copied().collect();
-    candidates.sort_by(|a, b| ecosystem.compare(a, b));
+    let mut candidates: Vec<FixedVersion<'_>> = fixable.iter().flatten().copied().collect();
+    candidates.sort_by(|a, b| a.compare(ecosystem, *b));
     candidates.dedup();
     // La plus grande de toutes convient toujours : il y a une réponse dès qu'il y a un correctif.
-    let is_enough = |candidate: &&str| {
+    let is_enough = |candidate: &FixedVersion<'_>| {
         let mut fixable = fixable.iter();
-        fixable.all(|versions| is_fixed_by(ecosystem, candidate, versions))
+        fixable.all(|versions| is_fixed_by(ecosystem, *candidate, versions))
     };
-    candidates.into_iter().find(is_enough).map(str::to_owned)
+    let found = candidates.into_iter().find(is_enough);
+    found.map(FixedVersion::text)
 }
 
 /// Au-delà de la dernière version corrigée, toujours. Entre deux, seulement dans la même branche :
 /// avec « 2.12.2, 2.15.0 », 2.12.4 est corrigée, mais 2.13.0 ne l'est peut-être pas.
-fn is_fixed_by(ecosystem: Ecosystem, candidate: &str, versions: &[&str]) -> bool {
-    let reached = |version: &&&str| ecosystem.compare(candidate, version).is_ge();
+fn is_fixed_by(
+    ecosystem: Ecosystem,
+    candidate: FixedVersion<'_>,
+    versions: &[FixedVersion<'_>],
+) -> bool {
+    let reached = |version: &&FixedVersion<'_>| candidate.compare(ecosystem, **version).is_ge();
     versions.iter().all(|version| reached(&version))
         || versions
             .iter()
             .filter(reached)
-            .any(|version| branch(version) == branch(candidate))
+            .any(|version| branch(version.version) == branch(candidate.version))
 }
 
 /// Les deux premiers nombres : la branche de « 2.12.4 » est 2.12.

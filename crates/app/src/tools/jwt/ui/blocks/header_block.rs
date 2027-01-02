@@ -55,10 +55,10 @@ impl JwtTool {
             area,
             RichText::new(&texts.header).color(color),
             |ui| {
-                toggles = lock_button(ui, texts.fields(), &texts.header, is_locked, true);
-                clicks.copy_and_paste(ui, texts.fields(), &texts.header, can_copy);
                 // RG-114
                 formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.header, can_copy);
+                toggles = lock_button(ui, texts.fields(), &texts.header, is_locked, true);
             },
             |ui, title| {
                 json_messages(ui, field, report, limit, texts);

@@ -16,7 +16,7 @@ use egui_kittest::{
 use egui_phosphor::regular as icons;
 
 use super::{
-    app_test::{click, click_tab, fake_tools, open, open_section, open_with_tools},
+    app_test::{click, click_switch, click_tab, fake_tools, open, open_section, open_with_tools},
     *,
 };
 use crate::{
@@ -139,7 +139,7 @@ fn read_a_vault(harness: &mut Harness<'_, App>) {
     harness.run_steps(8);
     harness.event(egui::Event::Paste(VAULT_TYPED.to_owned()));
     wait_for_state(harness, &state(icons::LOCK, "Chiffré"));
-    click(harness, "Vault brut. Passer en « Valeur YAML »");
+    click(harness, "YAML");
     let is_field = |node: &Node<'_>| node.accesskit_node().role() == Role::TextInput;
     let mut nodes = harness.get_all_by_label("Nom");
     nodes.find(is_field).expect("a field").focus();
@@ -295,7 +295,7 @@ fn the_full_journey_keeps_the_text_private() {
     // RG-123 : les secrets du JWT. Ansible Vault garde son réglage : son mot de passe ne doit pas être
     // écrit pour autant avant la fermeture (RG-236).
     open_section(&mut harness, "JWT");
-    click(&mut harness, "Non");
+    click_switch(&mut harness, "Conserver aussi les secrets et les clés");
     read_a_token(&mut harness);
     read_a_vault(&mut harness);
     read_a_big_yaml(&mut harness, root);
@@ -312,8 +312,8 @@ fn the_full_journey_keeps_the_text_private() {
     fs::remove_dir(&blocker).expect("fake folder removed");
     // La recherche passe par un faux programme : le vrai est observé à part, sous Windows.
     for (section, labels) in [
-        ("Mises à jour", ["Au démarrage", "Rechercher maintenant"]),
-        ("Journal", ["7 jours", "Ouvrir le dossier"]),
+        ("À propos", ["Ouvrir", "Rechercher maintenant"]),
+        ("Journal", ["Diminuer", "Ouvrir le dossier"]),
         ("Apparence", ["Clair", "English"]),
     ] {
         open_section(&mut harness, section);

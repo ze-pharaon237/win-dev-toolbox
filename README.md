@@ -8,7 +8,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 - **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
-- **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un `package-lock.json`, d'un `gradle.lockfile`, d'un `pom.xml` ou d'un `.jar`, choisi ou déposé dans la fenêtre, ou de tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Un résultat est rangé par bibliothèque, avec la version à installer. Il se filtre par gravité, se parcourt avec une recherche et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord. Elles se mettent à jour et se nettoient depuis les réglages, et l'espace occupé est toujours affiché.
+- **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un projet Node.js, Java, Python, Go, Rust, PHP, Dart, Swift ou Julia, à partir de son fichier de verrouillage (`package-lock.json`, `yarn.lock`, `pom.xml`, `requirements.txt`, `go.mod`…) ou d'un `.jar`. Le fichier est choisi ou déposé dans la fenêtre, ou cherché dans tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Les projets d'un même dossier sont groupés, et la liste se parcourt avec une recherche. Un résultat est rangé par bibliothèque, avec la version à installer. Il se filtre par gravité, se parcourt avec une recherche et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord. Elles se mettent à jour et se nettoient depuis les réglages, et l'espace occupé est toujours affiché.
 - **Bloc-notes** : écrire, mettre en forme au mot près et retrouver ses notes à l'ouverture suivante. La liste de gauche a deux groupes, les notes ouvertes et toutes les notes, avec les épinglées en haut, et l'ordre se change à la souris. Une note supprimée reste dans la corbeille, 30 jours si on ne change rien. Gras, italique, souligné, barré, code, couleur, surlignage et taille se mettent avec un bouton, ou [en tapant quelques marques](docs/syntaxe-bloc-notes.md), rappelées par le bouton « ? », avec les gestes utiles. La note se range en accordéons, tâches, puces et blocs de code, placés les uns dans les autres, et « Aujourd'hui » ouvre l'accordéon du jour. Une vue ne montre que les tâches. Le code est coloré dans 24 langages, avec une taille de tabulation par bloc, et le JSON se remet en page. Un clic sur un lien le copie. La recherche ignore les accents et les majuscules, dans la note ou dans toutes. Une note, ou une sélection, s'exporte en `.md`, `.txt` ou `.json`. Un fichier `.md` ou `.txt` s'ouvre aussi, avec le bouton ou en le déposant dans la fenêtre : l'appli en importe une copie, ou le modifie sur place. Le Markdown collé est mis en forme. Un bouton montre le code source de la note, qui se modifie aussi. Chaque bouton a un raccourci, affiché quand on maintient `Alt`. Une note peut être chiffrée avec le compte Windows : son fichier est alors illisible ailleurs, et rien ne permet de la récupérer si le compte est perdu. Sous Windows 11, elle peut aussi demander le PIN, l'empreinte ou le visage avant de s'afficher. Tout est enregistré pendant la frappe. Un réglage permet de choisir soi-même le moment, pour les notes ou pour les fichiers : une copie de secours protège alors ce qui n'est pas encore enregistré.
 
 ## Installer
@@ -32,7 +32,7 @@ gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon23
 
 ### Mettre à jour
 
-Dans les réglages, « Rechercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
+Dans les réglages, rubrique « À propos », « Rechercher maintenant », puis « Télécharger et installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche automatique peut être activée : à chaque démarrage, puis toutes les heures, toutes les 6 heures ou une fois par jour tant que l'appli est ouverte. Au choix, elle prévient seulement, ou télécharge d'abord la nouvelle version. L'installation attend toujours un clic. La même rubrique remet tous les réglages à leur valeur par défaut, sans supprimer de fichier.
 
 L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle le font :
 
@@ -88,8 +88,10 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Barre de titre, onglets, bouton « Mémoire » et son panneau, boutons de la fenêtre | `ui/components/title_bar/` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages, son menu à gauche, la liste des thèmes et leurs couleurs, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
-| Un bloc de réglages : son titre et sa carte. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/setting_block.rs`, `calculation_rows.rs` |
+| Page Réglages : son menu à gauche, ses onglets, l'onglet « Couleurs », Apparence, Journal, À propos et la réinitialisation | `ui/pages/settings_page/` : `settings_menu.rs`, `section_tabs.rs`, `colors_tab.rs`, `appearance_tab.rs`, `log_section.rs`, `about_section.rs`, `reset_dialog.rs` |
+| La liste des thèmes et le choix d'une couleur | `ui/pages/settings_page/themes/` |
+| Une barre d'onglets | `ui/components/tab_bar/` |
+| Un bloc de réglages : son titre, sa carte, une ligne ou un interrupteur, et un tableau. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/` : `setting_block.rs`, `setting_card.rs`, `setting_row.rs`, `setting_table.rs`, `calculation_rows.rs` |
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs`, ou le dossier `settings_group/` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/dialogs/` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages/` |
@@ -98,7 +100,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Ansible Vault, « Chiffré » : le vault, bouton « Vault brut » ou « Valeur YAML », nom. Couleurs des deux blocs | `tools/ansible_vault/ui/encrypted_block/`, `vault_colors/` |
 | Ansible Vault, « Clair » : le texte, ou les valeurs d'un YAML en liste ou dans le fichier complet | `tools/ansible_vault/ui/clear_block/` |
 | Trivy : barre de la liste, fichiers à cocher, scan en cours | `tools/trivy/ui/files/` |
-| Trivy : liste des projets, une de ses lignes, résultat ouvert et sa barre, avec la recherche | `tools/trivy/ui/project_list/`, `result_block/` |
+| Trivy : liste des projets, sa recherche, le titre d'un projet ou d'un groupe, une de ses lignes, résultat ouvert et sa barre, avec la recherche | `tools/trivy/ui/project_list/`, `result_block/` |
 | Trivy, dans un résultat : filtre par gravité, bibliothèques et vulnérabilités, export CSV | `tools/trivy/ui/result_block/` |
 | Trivy : messages, espace occupé et date des bases, fichiers gardés du plus lourd au plus léger, questions | `tools/trivy/ui/trivy_messages.rs`, `space_panel/`, `questions.rs` |
 | Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/settings_group/base_row.rs`, `tools/trivy/ui/scan_news.rs` |
@@ -106,7 +108,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes, barre du haut : ses trois parties, les boutons de la liste et les tâches restantes. Icônes en couleur | `tools/notepad/ui/top_bar.rs`, `color_icons.rs` |
 | Bloc-notes : question et risques du chiffrement, note verrouillée, demande du PIN | `tools/notepad/ui/encryption/` |
 | Bloc-notes : barre de mise en forme et ses menus, choix d'une date, d'un langage ou de la tabulation | `tools/notepad/ui/formatting_bar/` |
-| Bloc-notes : aide « ? », bulle d'un lien, barre du bas et caractères sélectionnés, messages, lettres des raccourcis, réglages | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `selected_count.rs`, `note_messages.rs`, `shortcut_keys.rs`, `settings_group.rs` |
+| Bloc-notes : aide « ? », bulle d'un lien, barre du bas et caractères sélectionnés, messages, lettres des raccourcis, barre sous un titre, réglages et leurs tableaux de styles | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `selected_count.rs`, `note_messages.rs`, `shortcut_keys.rs`, `heading_bar.rs`, `settings_group/` |
 | Bloc-notes : recherche dans la note et dans toutes | `tools/notepad/ui/search/` |
 | Bloc-notes : export, ouverture ou dépôt d'un fichier, bouton « Enregistrer », notes non enregistrées | `tools/notepad/ui/files/` |
 | Bloc-notes : vue des tâches, code source de la note, bloc de code agrandi | `tools/notepad/ui/views/` |
@@ -115,18 +117,23 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes : la note, son clavier, sa souris, son menu du clic droit, sa barre de défilement | `tools/notepad/ui/note_editor/` |
 | Champ de texte du JWT et d'Ansible Vault : son clavier, sa souris, son menu du clic droit, ses numéros de ligne, ses couleurs, son `Ctrl` + `Z` | `ui/components/text_field/` |
 | Listes déroulantes : aller à un choix avec sa première lettre | `ui/components/first_letter/` |
-| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher | `ui/components/buttons/` |
+| Boutons « Copier », « Coller » et cadenas d'un bloc, bouton icône, bouton avec un menu, case à cocher, bouton qui masque le panneau de gauche | `ui/components/buttons/` |
 | Message dans la page, sous un champ, qui s'efface seul, ou bandeau en haut | `ui/components/messages/` |
 | Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
+| Choix groupés dans un seul cadre, comme « Texte » et « Base64 » | `ui/components/grouped_choice/` |
+| Interrupteur, sélecteur de nombre avec `−` et `+` | `ui/components/switch/`, `number_picker/` |
+| Barre de saisie : un champ et ses boutons dans un seul cadre, comme une recherche | `ui/components/input_bar/` |
+| Barre du haut d'un outil et le trait entre ses parties, ligne avec une partie contre le bord droit | `ui/components/top_bar.rs`, `sides.rs` |
 | Autres éléments communs : bloc, carte et barre, séparation à tirer, pastille d'état | `ui/components/` |
 | Logo, icône de l'exe et de la fenêtre | `crates/app/assets/`, posés par `crates/app/build.rs` et `main.rs` |
 | Couleurs générales et coloration du code, puis couleurs d'un outil | `crates/app/themes/`, `tools/<outil>/themes/`, appliquées par `ui/theme.rs` |
 | Police, tailles et espacements | `ui/style.rs` |
-| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block.rs` |
+| Zoom de toute l'appli, puis zoom de la note | `ui/app_zoom.rs`, `tools/notepad/ui/note_editor/zooming.rs` |
+| L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block/` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
-| Réglages, langues, journal, calculs, notifications, mises à jour, lecture des couleurs du code | `core/` |
+| Réglages, langues, journal, calculs, notifications, mises à jour, limites du zoom, lecture des couleurs du code | `core/` |
 | Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, mémoire rendue à Windows, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil

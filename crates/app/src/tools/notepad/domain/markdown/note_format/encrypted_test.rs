@@ -1,12 +1,14 @@
 use std::sync::Arc;
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+
 use crate::{
-    system::user_secret::REFUSED,
+    system::user_secret::{REFUSED, protect},
     tools::notepad::domain::{
         markdown::note_format::{FormatError, Note, read, read_name, write},
         notes::protection::Protection,
         random_test::Random,
-        text::line::Line,
+        text::{line::Line, style::Size},
     },
 };
 
@@ -65,4 +67,20 @@ fn an_undecipherable_note_is_an_error() {
     }
     let newer = file.replace("encrypted: windows", "encrypted: autre");
     assert_eq!(read(newer.as_bytes()), Err(FormatError::Newer));
+}
+
+// RG-684 : la version qui compte est celle du texte chiffré.
+#[test]
+fn an_older_encrypted_day_keeps_its_look() {
+    for (version, expected) in [(3, Size::H3), (5, Size::Normal)] {
+        let clear = format!(
+            "ngblays-note: {version}\nname: a\nencrypted: windows\n---\n\
+            <details open date=2026-12-23><summary>Mercredi</summary>\n</details>\n"
+        );
+        let sealed = STANDARD.encode(protect(clear.as_bytes()).expect("sealed"));
+        let file = format!("ngblays-note: 4\nname: a\nencrypted: windows\n---\n{sealed}\n");
+        let note = read(file.as_bytes()).expect("a note");
+        let sizes: Vec<_> = note.lines[0].runs().map(|(_, style)| style.size).collect();
+        assert_eq!(sizes, [expected], "{version}");
+    }
 }

@@ -1,8 +1,11 @@
 //! Les couleurs de Trivy (RG-626).
 
-use crate::core::{
-    theme_contrast::MAIN,
-    themes::{self, Role, ToolColors},
+use crate::{
+    core::{
+        theme_contrast::MAIN,
+        themes::{self, ColorGroup, Role, ToolColors},
+    },
+    tools::trivy::texts::Texts,
 };
 
 #[cfg(test)]
@@ -25,6 +28,24 @@ pub const FIXED_VERSION: Role = Role::new("trivy", "fixed_version");
 pub const FIXED_FILL: Role = Role::new("trivy", "fixed_fill");
 /// RG-553 : ce que la recherche surligne.
 pub const FOUND: Role = Role::new("trivy", "found");
+
+/// RG-741
+pub fn color_groups(texts: &'static Texts) -> Vec<ColorGroup> {
+    vec![
+        ColorGroup {
+            title: &texts.severity_colors,
+            colors: &[CRITICAL, HIGH, MEDIUM, LOW],
+        },
+        ColorGroup {
+            title: &texts.mark_colors,
+            colors: &[CRITICAL_MARK, HIGH_MARK, MEDIUM_MARK, LOW_MARK],
+        },
+        ColorGroup {
+            title: &texts.result_block,
+            colors: &[FIXED_VERSION, FIXED_FILL, FOUND],
+        },
+    ]
+}
 
 pub const COLORS: ToolColors = ToolColors {
     light: include_str!("light.toml"),

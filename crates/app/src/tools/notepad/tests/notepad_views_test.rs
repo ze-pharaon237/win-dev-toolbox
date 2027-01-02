@@ -1,6 +1,6 @@
 //! La vue des tâches (F-80) et un bloc de code agrandi (RG-345).
 
-use eframe::egui::Shape;
+use eframe::egui::{CursorIcon, Shape};
 
 use super::*;
 
@@ -166,4 +166,38 @@ fn an_enlarged_block_keeps_its_buttons() {
     bench.click("Réduire (Échap)");
     assert!(bench.has("Agrandir") && bench.body().contains("\n  \"a\": ["));
     assert!(bench.body().starts_with("```java"));
+}
+
+// fix-0018, RG-392 : ses boutons réagissent à la souris comme ceux du bloc dans la note.
+#[test]
+fn the_buttons_of_an_enlarged_block_react_to_the_mouse() {
+    let mut bench = Bench::of("```json\n{\"a\":[1]}\n```\nfin\n");
+    bench.click("Agrandir");
+    let menu = |name: &str| format!("{name} {}", icons::CARET_DOWN);
+    let color_of = |bench: &Bench, name: &str| {
+        let shapes = &bench.harness.output().shapes;
+        let found = shapes.iter().find_map(|shape| match &shape.shape {
+            Shape::Text(shape) if shape.galley.text() == name => Some(shape.fallback_color),
+            _ => None,
+        });
+        found.expect("a painted button")
+    };
+    let names = [
+        menu("JSON"),
+        menu("Tab : 4"),
+        "Formater".to_owned(),
+        "Copier".to_owned(),
+        "Réduire (Échap)".to_owned(),
+    ];
+    for name in &names {
+        let place = bench.rect(name).center();
+        bench.harness.hover_at(place + vec2(0.0, 200.0));
+        bench.harness.run_steps(3);
+        let at_rest = color_of(&bench, name);
+        bench.harness.hover_at(place);
+        bench.harness.run_steps(3);
+        let cursor = bench.harness.output().platform_output.cursor_icon;
+        assert_eq!(cursor, CursorIcon::PointingHand, "{name}");
+        assert_ne!(color_of(&bench, name), at_rest, "{name}");
+    }
 }

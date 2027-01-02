@@ -53,7 +53,6 @@ pub struct Texts {
     pub private_key: String,
     pub public_key: String,
     pub key_size: String,
-    pub secret_in: String,
     pub secret_text: String,
     pub secret_base64: String,
     pub sign: String,
@@ -107,6 +106,7 @@ pub struct Texts {
     pub encrypted: String,
     pub old_tokens: String,
     pub old_tokens_help: String,
+    pub pages: String,
     pub new_page: String,
     pub hide_pages: String,
     pub show_pages: String,
@@ -127,12 +127,12 @@ pub struct Texts {
     pub disable_and_delete: String,
     pub history: String,
     pub history_help: String,
-    pub enabled: String,
-    pub disabled: String,
     pub on_close_help: String,
     pub keep_secrets: String,
     pub keep_secrets_help: String,
     pub max_text_help: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub token_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

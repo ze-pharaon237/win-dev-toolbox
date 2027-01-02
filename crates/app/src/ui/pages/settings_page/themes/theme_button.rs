@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 use egui_phosphor::regular as icons;
 
+use crate::ui::components::buttons::text_button;
 use crate::{
     core::{
         i18n::{Language, SettingsTexts},
@@ -98,7 +99,13 @@ pub fn show_custom(
                 read_only.or(is_kept),
             ),
         ] {
-            let mut response = ui.add_enabled(problem.is_none(), Button::new(name));
+            let mut response = {
+                let button = match each {
+                    ThemeAction::Delete => text_button::removal(ui, name),
+                    _ => Button::new(name),
+                };
+                ui.add_enabled(problem.is_none(), button)
+            };
             if let Some(problem) = problem {
                 response = response.on_disabled_hover_text(problem);
             }

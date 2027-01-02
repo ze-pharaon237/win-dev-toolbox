@@ -2,7 +2,7 @@
 
 Appli Windows de bureau qui regroupe mes petits outils de dev et fonctionne en local.
 
-**État :** les quatre outils prévus sont faits. Reste à finir la v1 : améliorations de l'interface et derniers essais. Stack : Rust et egui, après comparaison de cinq démos.
+**État :** les quatre outils prévus sont faits. L'appli continue d'évoluer, et la v1 n'est plus une priorité. Stack : Rust et egui, après comparaison de cinq démos.
 
 **Règle de base :** on avance étape par étape, et on ne code rien avant d'avoir défini et validé ce qu'on construit (voir [Méthode](#méthode--cadrer-avant-de-coder)).
 
@@ -313,3 +313,5 @@ Critères clés :
 | 2026-12-31 | Thèmes personnalisés avant la v1. Remplace, pour le thème, la décision du 2026-12-30 | Le thème sombre est à revoir, autant faire les deux ensemble ([evol-0009](evol/evol-0009-themes-personnalises.md)) |
 | 2026-12-31 | Avant la v1 : voir et vider la mémoire, et les couleurs d'un outil dans son dossier. Après : un champ de texte ligne par ligne pour le JWT et Ansible Vault | Le champ est un gros chantier ([evol-0011](evol/evol-0011-memoire-liberable.md), [evol-0012](evol/evol-0012-couleurs-dans-les-outils.md), [evol-0013](evol/evol-0013-champ-ligne-par-ligne.md)) |
 | 2026-12-31 | Le champ de texte ligne par ligne passe avant la v1 | Même après la suppression d'un texte de 249 Ko, la RAM restait au-dessus de 100 Mo ([evol-0013](evol/evol-0013-champ-ligne-par-ligne.md), [ADR 0055](adr/0055-champ-de-texte-ligne-par-ligne.md)) |
+| 2027-01-01 | La v1 n'est plus une priorité. Trivy passe d'abord, avec d'autres langages | L'appli publiée suffit au quotidien ([evol-0014](evol/evol-0014-trivy-autres-langages.md)) |
+| 2027-01-01 | F-21 et F-22 annulées : ni icône près de l'horloge, ni démarrage avec Windows | L'appli garde son contenu et s'ouvre vite : la fermer souvent est plus économe ([ADR 0006](adr/0006-zone-de-notification-et-demarrage.md)) |

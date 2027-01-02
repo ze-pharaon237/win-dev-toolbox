@@ -28,7 +28,7 @@ use super::{
     ui::trivy_messages,
     *,
 };
-use crate::test_bench::{Drawn, FakeDrop, ToolWindow, WindowBuilder, logger};
+use crate::test_bench::{Drawn, FakeDrop, ToolWindow, WindowBuilder, logger, show_all_settings};
 
 #[path = "trivy_detail_test.rs"]
 mod trivy_detail_test;
@@ -96,7 +96,7 @@ impl Bench {
             // Comme l'appli, avant chaque image.
             received.borrow_mut().extend(tool.follow(ui.ctx()));
             if is_settings.get() {
-                tool.show_settings(ui, language);
+                show_all_settings(ui, tool, language);
             } else {
                 tool.ui(ui, language);
             }
@@ -260,13 +260,21 @@ fn a_picked_file_is_scanned() {
     assert!(bench.has(CLEAN_STATE));
 }
 
-// RG-241 : le refus cite les fichiers acceptés. Rien n'est lancé.
+// RG-636 : le refus cite les fichiers acceptés. Rien n'est lancé.
 #[test]
 fn another_file_is_refused_with_the_list() {
     let mut bench = Bench::new();
-    let file = bench.fake.project_file("yarn.lock", "");
+    let file = bench.fake.project_file("package.json", "");
     bench.look_at(file);
-    for name in ["package-lock.json", "gradle.lockfile", "pom.xml", ".jar"] {
+    for name in [
+        "package-lock.json",
+        "gradle.lockfile",
+        "pom.xml",
+        ".jar",
+        "requirements.txt",
+        "go.mod",
+        "Manifest.toml",
+    ] {
         assert!(bench.has(name), "{name}");
     }
     assert!(bench.has("n'est pas accepté"));
@@ -312,8 +320,34 @@ fn an_incomplete_result_is_never_clean() {
     bench.settings().maven_access = MavenAccess::Allow;
     bench.drop_file("pom.xml", POM);
     bench.settle();
-    assert!(bench.has("Incomplet : 1 bibliothèque"));
+    // RG-727 : « Incomplet » à la place des nombres, et combien à côté du fichier.
+    assert!(bench.has("Incomplet") && bench.has("1 bibliothèque"));
     assert!(!bench.has(CLEAN_STATE));
+}
+
+// RG-639, RG-640 : avec le nombre de lignes, ou sans nombre, et toujours la raison.
+#[test]
+fn a_skipped_part_is_explained() {
+    for (name, content, state, reason) in [
+        (
+            "requirements.txt",
+            "flask\ndjango>=2\n",
+            "Incomplet : 2 bibliothèques",
+            "versions exactes",
+        ),
+        ("go.mod", "module a\n\ngo 1.16\n", "Incomplet", "Go 1.17"),
+    ] {
+        let mut bench = Bench::new();
+        bench.drop_file(name, content);
+        bench.settle();
+        for part in state.split(" : ") {
+            assert!(bench.has(part), "{name}: {part}");
+        }
+        assert!(!bench.has(CLEAN_STATE), "{name}");
+        bench.open_result();
+        assert!(bench.has(state) && bench.has(reason), "{name}");
+        assert!(!bench.has(CLEAN_STATE), "{name}");
+    }
 }
 
 // RG-285 : la question, « Scanner sans réseau », puis « Autoriser » avec « Ne plus afficher ».
@@ -557,19 +591,27 @@ fn settings_change_the_next_scan() {
     let tool = TrivyTool::new(logger(&bench.fake.test.app_folder()), None);
     let window = WindowBuilder::new().size(720.0, 1900.0);
     let mut page = window.build(tool, |ui, tool: &mut TrivyTool| {
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
-    for choice in ["20 Go", "Manuelle", "Jamais"] {
+    for choice in ["Manuelle", "Jamais"] {
         page.get_by_label(choice).click();
         page.run();
     }
     // RG-290, RG-298 : une ligne pour `package-lock.json`, une pour `gradle.lockfile`.
-    for line in 0..2 {
-        let choices: Vec<_> = page.get_all_by_label("Ignorées").collect();
-        assert_eq!(choices.len(), 2);
-        choices[line].click();
+    for name in [
+        "Inclure les dépendances de développement",
+        "Inclure les dépendances de test",
+    ] {
+        page.get_by_role_and_label(Role::Switch, name).click();
         page.run();
     }
+    // RG-697
+    page.get_by_role(Role::SpinButton).focus();
+    page.run();
+    page.event(Input::Text("20".to_owned()));
+    page.run();
+    page.key_press(Key::Enter);
+    page.run();
     // RG-309 : « Toutes » les vulnérabilités, même masquées.
     page.get_by_label("Toutes").click();
     page.run();
@@ -662,7 +704,8 @@ fn everything_fits_in_the_smallest_window() {
         };
         let line = [
             &*texts.downloading_vulnerabilities,
-            "53",
+            // Sa parenthèse : l'espace occupé peut aussi contenir 53, selon la longueur d'une date.
+            "(53",
             &*texts.common().cancel,
         ];
         let [stage, received, cancel] = line.map(|text| area(&bench, text));

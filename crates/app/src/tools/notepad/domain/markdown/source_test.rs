@@ -4,6 +4,7 @@ use crate::tools::notepad::domain::{
     markdown::note_format::Note,
     notes::outside_file::{FileFormat, Original},
     random_test::{PIECES, Random},
+    text::block_height::BlockHeight,
     written_test::{lines, written},
 };
 
@@ -213,4 +214,19 @@ fn a_markdown_file_keeps_its_exact_text() {
     editing.redo();
     editing.redo();
     assert_eq!(exact(&editing), twice);
+}
+
+// RG-673, RG-676 : les choix d'un bloc ne changent pas un `.md`, et modifier son source les garde.
+#[test]
+fn the_choices_of_a_block_do_not_change_a_markdown_file() {
+    let text = "~~~java\na\nb\n~~~\nfin\n";
+    let original = Original::read(text.as_bytes()).expect("some text");
+    let mut editing = Editing::new(original.lines(FileFormat::Markdown));
+    editing.keep_to_markdown();
+    editing.set_block_height(0, BlockHeight::new(3));
+    editing.set_reducing(0, true);
+    let kind = editing.text().line(0).kind().clone();
+    assert_eq!(original.markdown(editing.text().lines(), None), text);
+    change(&original, &mut editing, |text| text.replace("fin", "FIN"));
+    assert_eq!(*editing.text().line(0).kind(), kind);
 }

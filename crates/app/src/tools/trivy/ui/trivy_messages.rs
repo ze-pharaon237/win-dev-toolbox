@@ -1,8 +1,8 @@
 //! Le volet « Messages de Trivy », fermé au départ (RG-251, RG-296).
 
 use eframe::egui::{
-    CollapsingHeader, FontSelection, Frame, Id, ScrollArea, TextBuffer, TextEdit, TextStyle, Ui,
-    style::ScrollStyle, text::LayoutJob,
+    CollapsingHeader, CursorIcon, FontSelection, Frame, Id, ScrollArea, TextBuffer, TextEdit,
+    TextStyle, Ui, style::ScrollStyle, text::LayoutJob,
 };
 
 use crate::{
@@ -21,7 +21,7 @@ impl TrivyTool {
     pub(super) fn show_messages(&self, ui: &mut Ui, texts: &Texts) {
         let Some(scan) = &self.followed else { return };
         let header = CollapsingHeader::new(&texts.messages).id_salt("trivy_messages");
-        header.show(ui, |ui| {
+        let shown = header.show(ui, |ui| {
             // Toujours visibles si le texte dépasse. Sinon, egui les cache sans la souris.
             ui.spacing_mut().scroll = ScrollStyle::solid();
             // Suit la dernière ligne, sauf si je remonte.
@@ -32,6 +32,8 @@ impl TrivyTool {
             let text = scan.live.progress.all_messages();
             area.show(ui, |ui| show_text(ui, &text));
         });
+        let title = shown.header_response;
+        title.on_hover_cursor(CursorIcon::PointingHand);
     }
 }
 

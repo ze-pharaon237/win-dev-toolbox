@@ -30,7 +30,6 @@ remove_key = "Retirer la clé"
 private_key = "Clé privée {type}"
 public_key = "Clé publique {type}"
 key_size = "{key}, {bits} bits"
-secret_in = "Secret en :"
 secret_text = "Texte"
 secret_base64 = "Base64"
 sign = "Signer avec cette clé"
@@ -100,6 +99,7 @@ encrypted = "Contenu chiffré, non pris en charge."
 # Pages et anciens tokens
 old_tokens = "Anciens ({count})"
 old_tokens_help = "Les tokens remplacés dans cette page"
+pages = "Pages"
 new_page = "Nouveau"
 hide_pages = "Masquer les pages"
 show_pages = "Afficher les pages"
@@ -126,12 +126,13 @@ disable_and_delete = "Désactiver et supprimer"
 # Réglages
 history = "Historique des tokens"
 history_help = "Une page par token. Désactivé : une seule page"
-enabled = "Activé"
-disabled = "Désactivé"
 on_close_help = "Pour les pages non épinglées. Le contenu est écrit en clair pendant la session, même s'il n'est pas conservé"
 keep_secrets = "Conserver aussi les secrets et les clés"
 keep_secrets_help = "En clair, dans le dossier de l'application"
 max_text_help = "Au-delà de 250 Ko, un texte s'ouvre en lecture seule"
+
+# Les titres des groupes de couleurs (RG-741)
+token_colors = "Parties du token"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.token]

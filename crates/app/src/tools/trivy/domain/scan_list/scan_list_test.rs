@@ -1,5 +1,8 @@
 use super::*;
-use crate::tools::trivy::domain::results::report;
+use crate::tools::trivy::domain::{
+    files::skipped_part::{SkipReason, SkippedPart},
+    results::{report, version::Ecosystem},
+};
 
 const LOCK: &str = "package-lock.json";
 
@@ -23,7 +26,7 @@ fn clean() -> Summary {
 
 fn vulnerable() -> Summary {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tools/trivy/test_trivy/npm.json");
-    let report = report::read(&path, BTreeSet::new()).expect("readable");
+    let report = report::read(&path, Ecosystem::Npm, BTreeSet::new()).expect("readable");
     report.summary()
 }
 
@@ -93,6 +96,13 @@ fn a_project_shows_its_worst_line() {
     let mut incomplete = clean();
     incomplete.incomplete = 2;
     assert_eq!(set(2, incomplete), State::Incomplete);
+    // RG-640 : il en manque, sans savoir combien.
+    let mut skipped = clean();
+    skipped.skipped = Some(SkippedPart {
+        reason: SkipReason::OldGoMod,
+        libraries: 0,
+    });
+    assert_eq!(set(2, skipped), State::Incomplete);
     assert_eq!(set(1, Summary::default()), State::NotAnalyzed);
     let worst = vulnerable();
     assert!(matches!(worst.state(), State::Found(_)));
@@ -125,15 +135,15 @@ fn a_project_of_one_line_never_hides_a_new_file() {
     let file = "/dev/web/package-lock.json";
     let first = add(&mut list, file, "latest");
     let second = add(&mut list, file, "1.0");
-    let module = Path::new("/dev/web");
-    list.toggle(module);
+    let fold = Fold::Project(PathBuf::from("/dev/web"));
+    list.toggle(fold.clone());
     // Deux lignes repliées le restent.
     add(&mut list, file, "2.0");
-    assert!(list.is_collapsed(module));
+    assert!(list.is_collapsed(&fold));
     list.remove(&[first, second]);
-    assert!(list.is_collapsed(module));
+    assert!(list.is_collapsed(&fold));
     add(&mut list, file, "3.0");
-    assert!(!list.is_collapsed(module));
+    assert!(!list.is_collapsed(&fold));
 }
 
 // RG-277 : les projets repliés. Un projet supprimé n'y reste pas.
@@ -141,13 +151,22 @@ fn a_project_of_one_line_never_hides_a_new_file() {
 fn collapsed_projects_are_remembered() {
     let mut list = ScanList::default();
     let id = add(&mut list, &format!("/dev/web/{LOCK}"), "latest");
-    let module = Path::new("/dev/web");
-    list.toggle(module);
-    assert!(list.is_collapsed(module));
+    let fold = Fold::Project(PathBuf::from("/dev/web"));
+    list.toggle(fold.clone());
+    assert!(list.is_collapsed(&fold));
     let text = serde_json::to_string(&list).expect("written");
     let read: ScanList = serde_json::from_str(&text).expect("read");
     assert_eq!(read, list);
     list.remove(&[id]);
-    assert!(!list.is_collapsed(module));
+    assert!(!list.is_collapsed(&fold));
     assert!(list.projects().is_empty());
+}
+
+// RG-277 : un résumé gardé par la 0.36.0, qui ne connaissait pas ce que Trivy saute.
+#[test]
+fn an_older_summary_is_still_read() {
+    let old = r#"{"is_analyzed":true,"counts":[0,0,0,0,0],"fixable":0,"incomplete":0}"#;
+    let summary: Summary = serde_json::from_str(old).expect("readable");
+    assert_eq!(summary, clean());
+    assert_eq!(summary.state(), State::Clean);
 }

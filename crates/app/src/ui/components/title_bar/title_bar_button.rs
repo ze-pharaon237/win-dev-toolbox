@@ -1,8 +1,8 @@
 //! Un bouton de la barre de titre : un onglet, l'accueil, les réglages ou un bouton de la fenêtre.
 
 use eframe::egui::{
-    Align2, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Ui, WidgetInfo,
-    accesskit::Role, pos2, vec2,
+    Align2, CursorIcon, FontId, Pos2, Rect, Response, Sense, Stroke, StrokeKind, TextStyle, Ui,
+    WidgetInfo, accesskit::Role, pos2, vec2,
 };
 
 /// Hauteur de la barre de titre.
@@ -100,6 +100,7 @@ impl<'a> TitleBarButton<'a> {
         let size = vec2(width, HEIGHT);
         // Capte aussi le glissement : sinon, bouger un peu en cliquant déplacerait la fenêtre.
         let (rect, response) = ui.allocate_exact_size(size, Sense::click_and_drag());
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
         response.widget_info(|| match self.selected {
             Some(selected) => WidgetInfo::selected(Role::Button, true, selected, self.label),
             None => WidgetInfo::labeled(Role::Button, true, self.label),

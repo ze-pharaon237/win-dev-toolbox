@@ -6,8 +6,9 @@ use super::{Editing, Selection, history::Splice};
 use crate::tools::notepad::domain::{
     search::Found,
     text::{
+        block_height::BlockHeight,
         line::Line,
-        line_kind::{Accordion, LineKind},
+        line_kind::{Accordion, CodeLine, LineKind},
         note_text::{Lines, Place},
         outline, visible_lines,
     },
@@ -47,62 +48,51 @@ impl Editing {
         }
     }
 
-    /// RG-344 : tout le bloc, ou ses 20 premières lignes.
+    /// RG-671 : tout le bloc, ou sa hauteur choisie.
     pub fn toggle_expanded(&mut self, line: usize) {
+        self.change_shown_block(line, |code| code.is_expanded = !code.is_expanded);
+    }
+
+    /// RG-671
+    pub fn set_block_height(&mut self, line: usize, height: BlockHeight) {
+        self.change_shown_block(line, |code| code.height = Some(height));
+    }
+
+    /// RG-676
+    pub fn set_reducing(&mut self, line: usize, reduces: bool) {
+        self.change_shown_block(line, |code| code.reduces = reduces);
+    }
+
+    fn change_shown_block(&mut self, line: usize, change: impl Fn(&mut CodeLine)) {
         let start = outline::block(self.text.lines(), line).start;
         if let LineKind::Code(code) = self.text.line(start).kind() {
             let mut code = code.clone();
-            code.is_expanded = !code.is_expanded;
-            // RG-433 : ouvert ou fermé au bouton, il le reste.
-            self.opened_block = None;
+            change(&mut code);
             self.set_shown_kind(start, LineKind::Code(code));
-            self.select(self.selection);
         }
     }
 
-    /// Montre ce que cache cette ligne visible.
-    pub(super) fn open_line(&mut self, line: usize) {
+    /// RG-676 : réduit les blocs affichés en entier où le curseur n'est pas, si leur case est cochée. Rend
+    /// vrai s'il y en avait.
+    pub fn reduce_left_blocks(&mut self) -> bool {
         let lines = self.text.lines();
-        if lines[line].kind().is_closed() {
-            self.toggle_fold(line);
-        } else if lines[line].kind().is_code()
-            && visible_lines::hides_content(lines, line, self.text.short_block())
-        {
-            let start = outline::block(lines, line).start;
-            self.toggle_expanded(line);
-            self.opened_block = Some(start);
+        let cursor = self.selection.cursor.line;
+        let starts = (0..lines.len()).filter(|line| {
+            outline::starts_block(lines, *line)
+                && visible_lines::is_expanded(lines, *line)
+                && visible_lines::reduces(lines, *line)
+                && !(*line..outline::block_end(lines, *line)).contains(&cursor)
+        });
+        let starts: Vec<usize> = starts.collect();
+        for start in &starts {
+            self.toggle_expanded(*start);
         }
-    }
-
-    /// RG-433 : un long bloc ouvert pour le curseur se referme quand la sélection n'y est plus. Rend vrai
-    /// si c'est arrivé.
-    pub fn close_left_block(&mut self) -> bool {
-        let Some(start) = self.opened_block else {
-            return false;
-        };
-        let lines = self.text.lines();
-        if start >= lines.len()
-            || !outline::starts_block(lines, start)
-            || !visible_lines::is_expanded(lines, start)
-        {
-            self.opened_block = None;
-            return false;
-        }
-        let block = start..outline::block_end(lines, start);
-        let (first, last) = (self.selection.start().line, self.selection.end().line);
-        if first < block.end && last >= block.start {
-            return false;
-        }
-        self.toggle_expanded(start);
-        true
+        !starts.is_empty()
     }
 
     /// RG-434
-    pub fn set_short_block(&mut self, lines: usize) {
-        if self.text.short_block() != lines {
-            self.text.set_short_block(lines);
-            self.show_cursor();
-        }
+    pub fn set_short_block(&mut self, height: BlockHeight) {
+        self.text.set_short_block(height);
     }
 
     /// Ouvre ce qui cache le curseur.
@@ -110,7 +100,7 @@ impl Editing {
         // De l'extérieur vers l'intérieur : chaque tour ouvre une ligne.
         while let Some(line) = self.shown_instead(self.selection.cursor.line) {
             let selection = self.selection;
-            self.open_line(line);
+            self.toggle_fold(line);
             // Ouvrir ne déplace pas la sélection.
             self.selection = selection;
         }

@@ -1,8 +1,11 @@
 //! Les couleurs d'Ansible Vault (RG-626).
 
-use crate::core::{
-    theme_contrast::MAIN,
-    themes::{Role, ToolColors},
+use crate::{
+    core::{
+        theme_contrast::MAIN,
+        themes::{ColorGroup, Role, ToolColors},
+    },
+    tools::ansible_vault::texts::Texts,
 };
 
 #[cfg(test)]
@@ -11,6 +14,14 @@ mod themes_test;
 
 /// RG-541 : la première ligne d'un vault, `$ANSIBLE_VAULT;…`.
 pub const HEADER: Role = Role::new("vault", "header");
+
+/// RG-741
+pub fn color_groups(texts: &'static Texts) -> Vec<ColorGroup> {
+    vec![ColorGroup {
+        title: &texts.vault_colors,
+        colors: &[HEADER],
+    }]
+}
 
 pub const COLORS: ToolColors = ToolColors {
     light: include_str!("light.toml"),

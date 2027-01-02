@@ -26,8 +26,10 @@ mod note_format_test;
 
 const HEADER: &str = "ngblays-note: ";
 /// RG-381 : la version 1 n'avait pas de citation, et « > » y était un texte (RG-438). La version 2 n'avait
-/// que deux titres (RG-521). Une note chiffrée a la sienne (ADR 0053).
-const VERSION: u32 = 3;
+/// que deux titres (RG-521). Une note chiffrée a la sienne, la 4 (ADR 0053). Avant la version 5, le titre d'un
+/// accordéon du jour n'avait pas sa taille : il était seulement affiché en H3 (RG-684).
+const VERSION: u32 = 5;
+const FIRST_WITH_DAY_SIZES: u32 = 5;
 const FIRST_WITH_QUOTES: u32 = 2;
 const NAME: &str = "name: ";
 /// RG-469 : seulement quand le texte qui suit est à garder tel quel.
@@ -51,6 +53,10 @@ const DONE_TASK: &str = "- [x] ";
 const BULLET: &str = "- ";
 const QUOTE: &str = "> ";
 const TAB: &str = "tab=";
+/// RG-673
+const HEIGHT: &str = "lines=";
+/// RG-676
+const REDUCES: &str = "reduce=yes";
 const INDENT: &str = "  ";
 /// Entoure un bloc de code. Plus long si le code en contient déjà un.
 const SHORTEST_FENCE: usize = 3;

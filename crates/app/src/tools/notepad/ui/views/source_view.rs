@@ -9,6 +9,7 @@ use crate::{
         NotepadTool, OpenNote, Undo, View,
         domain::{
             copied_text::CopiedText,
+            default_styles::TitleLooks,
             editing::{Editing, Selection},
             markdown::{
                 note_format::Note,
@@ -126,6 +127,7 @@ impl SourceView {
         }
     }
 
+    #[expect(clippy::too_many_arguments, reason = "la note, et ce qui l'entoure")]
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -134,6 +136,7 @@ impl SourceView {
         texts: &Texts,
         size_limit: Option<usize>,
         found: &[Found],
+        zoom: u16,
     ) -> Option<NoteRequest> {
         let options = EditorOptions {
             move_key: HeldKey::Off,
@@ -141,6 +144,8 @@ impl SourceView {
             size_limit,
             found,
             marked_line: self.problem.map(|problem| problem.line),
+            zoom,
+            titles: TitleLooks::default(),
         };
         self.editor
             .show(ui, area, &mut self.editing, copied, texts, options)

@@ -1,8 +1,8 @@
 //! La carte d'un outil, sur l'accueil (F-11).
 
 use eframe::egui::{
-    Frame, Label, Margin, Response, RichText, Sense, Ui, UiBuilder, WidgetInfo, accesskit::Role,
-    vec2,
+    CursorIcon, Frame, Label, Margin, Response, RichText, Sense, Ui, UiBuilder, WidgetInfo,
+    accesskit::Role, vec2,
 };
 
 use crate::{core::i18n::Language, tools::Tool, ui::style};
@@ -17,10 +17,16 @@ pub fn show(ui: &mut Ui, tool: &dyn Tool, language: Language, width: f32) -> Res
     let accent = ui.visuals().selection.bg_fill;
     let response = ui
         .scope_builder(UiBuilder::new().sense(Sense::click()), |ui| {
-            let visuals = *ui.style().interact(&ui.response());
+            let (response, visuals) = (ui.response(), ui.visuals());
+            let (fill, edge) = if response.hovered() || response.has_focus() {
+                let lit = visuals.widgets.active;
+                (lit.weak_bg_fill, lit.bg_stroke)
+            } else {
+                (visuals.window_fill, visuals.window_stroke)
+            };
             Frame::new()
-                .fill(visuals.weak_bg_fill)
-                .stroke(visuals.bg_stroke)
+                .fill(fill)
+                .stroke(edge)
                 .corner_radius(style::CARD_RADIUS)
                 .inner_margin(Margin::same(CARD_PADDING))
                 .show(ui, |ui| {
@@ -43,5 +49,5 @@ pub fn show(ui: &mut Ui, tool: &dyn Tool, language: Language, width: f32) -> Res
         })
         .response;
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, tool.name(language)));
-    response
+    response.on_hover_cursor(CursorIcon::PointingHand)
 }

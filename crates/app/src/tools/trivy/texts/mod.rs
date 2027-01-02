@@ -6,6 +6,7 @@ use chrono::{DateTime, Local, NaiveDate, Utc};
 
 use super::domain::{
     bases::Base,
+    files::skipped_part::SkipReason,
     results::{csv_export::Column, report::Severity},
     scan::{Failure, OldBase, progress::Stage, trivy_output::Received},
 };
@@ -35,6 +36,7 @@ pub struct Texts {
     pub file_filter: String,
     pub empty_page: String,
     pub not_accepted: String,
+    pub accepted_files: String,
     pub one_file: String,
     pub busy: String,
     pub copying: String,
@@ -53,7 +55,13 @@ pub struct Texts {
     pub not_analyzed_help: String,
     pub one_incomplete: String,
     pub many_incomplete: String,
+    pub one_library: String,
+    pub many_libraries: String,
     pub incomplete_help: String,
+    pub inexact_versions: String,
+    pub old_go_mod: String,
+    pub old_pnpm_lock: String,
+    pub pipfile_develop: String,
     pub update_failed_vulnerabilities: String,
     pub update_failed_java: String,
     pub outdated_vulnerabilities: String,
@@ -98,6 +106,12 @@ pub struct Texts {
     pub clean_up_help: String,
     pub not_removed: String,
     pub folder_not_opened: String,
+    pub open_folder: String,
+    pub folder_missing: String,
+    pub list_search_help: String,
+    pub no_file_matches: String,
+    pub remove_group: String,
+    pub remove_shown: String,
     pub download_title: String,
     pub download_sizes: String,
     pub download_help: String,
@@ -108,7 +122,9 @@ pub struct Texts {
     pub allow: String,
     pub scan_offline: String,
     pub do_not_show: String,
-    /// Les titres des blocs, dans les réglages.
+    /// RG-705 : les onglets des réglages, puis les titres de leurs blocs.
+    pub scan_tab: String,
+    pub base_tab: String,
     pub scan_block: String,
     pub result_block: String,
     pub base_block: String,
@@ -125,8 +141,6 @@ pub struct Texts {
     pub dev_dependencies_help: String,
     pub gradle_test_dependencies: String,
     pub gradle_test_dependencies_help: String,
-    pub included: String,
-    pub ignored: String,
     pub own_file: String,
     pub original_not_found: String,
     pub folder: String,
@@ -262,6 +276,9 @@ pub struct Texts {
     pub one_high: String,
     pub many_high: String,
     pub none_serious: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub severity_colors: String,
+    pub mark_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }
@@ -358,6 +375,11 @@ impl Texts {
         }
     }
 
+    /// RG-636 : `text` est un message de refus. La liste n'est écrite qu'une fois.
+    pub fn with_files(&self, text: &str) -> String {
+        text.replace("{files}", &self.accepted_files)
+    }
+
     /// RG-246
     pub fn scan(&self, count: usize) -> String {
         counted(count, &self.scan_one, &self.scan_many)
@@ -443,9 +465,26 @@ impl Texts {
         }
     }
 
-    /// RG-283
+    /// RG-283. 0 : il en manque, sans savoir combien (RG-640).
     pub fn incomplete(&self, count: usize) -> String {
-        counted(count, &self.one_incomplete, &self.many_incomplete)
+        match count {
+            0 => self.incomplete_state.clone(),
+            count => counted(count, &self.one_incomplete, &self.many_incomplete),
+        }
+    }
+
+    pub fn libraries(&self, count: usize) -> String {
+        counted(count, &self.one_library, &self.many_libraries)
+    }
+
+    /// RG-639, RG-640, RG-648
+    pub fn skipped(&self, reason: SkipReason) -> &str {
+        match reason {
+            SkipReason::InexactVersions => &self.inexact_versions,
+            SkipReason::OldGoMod => &self.old_go_mod,
+            SkipReason::OldPnpmLock => &self.old_pnpm_lock,
+            SkipReason::PipfileDevelop => &self.pipfile_develop,
+        }
     }
 
     /// Le nom d'une base, et à quoi elle sert (RG-286).

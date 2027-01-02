@@ -6,7 +6,7 @@ use eframe::egui::{ViewportId, accesskit::Role};
 use egui_kittest::{Harness, kittest::Queryable};
 
 use super::{
-    app_test::{click, click_tab, open_section, open_with_tools},
+    app_test::{click, click_tab, open_section, open_tab, open_with_tools},
     *,
 };
 use crate::core::notifications::{News, NewsText, Outcome};
@@ -35,6 +35,9 @@ impl Tool for BusyTool {
     }
     fn settings_name(&self) -> Option<&'static str> {
         Some(self.0)
+    }
+    fn settings_tabs(&self, _language: Language) -> Vec<&'static str> {
+        vec!["Un", "Deux"]
     }
     fn follow(&mut self, _ctx: &egui::Context) -> Option<News> {
         self.1.borrow_mut().news.take()
@@ -225,31 +228,41 @@ fn a_working_tool_is_marked() {
     assert!(bench.has("Alpha, en cours") && !bench.has("Beta, en cours"));
 }
 
-// RG-321, RG-495 : les réglages d'un outil montrent aussi certains de ses résultats.
+// RG-321, RG-495, RG-710 : un onglet des réglages d'un outil montre aussi certains de ses résultats.
 #[test]
 fn the_settings_of_a_tool_show_some_results() {
     let mut bench = Bench::new();
     let base = || {
         let mut base = news();
-        base.is_in_settings = true;
+        base.settings_tab = Some(1);
         base
     };
     open_section(&mut bench.harness, "Beta");
+    open_tab(&mut bench.harness, "Deux");
     assert!(!bench.finish(1, base()));
     assert_eq!(bench.count(), 0);
     // Un scan, lui, ne s'y voit pas.
     bench.finish(1, news());
     assert_eq!(bench.unread(), 1);
-    // Une autre rubrique ne montre pas ce résultat, même celle d'un autre outil.
-    for section in ["Apparence", "Alpha"] {
-        open_section(&mut bench.harness, section);
-        bench.finish(1, base());
-    }
+    // Une autre rubrique ne montre pas ce résultat, même celle d'un autre outil. Un autre onglet non plus.
+    open_section(&mut bench.harness, "Apparence");
+    bench.finish(1, base());
+    open_section(&mut bench.harness, "Alpha");
+    open_tab(&mut bench.harness, "Deux");
+    assert_eq!(bench.unread(), 2);
+    open_section(&mut bench.harness, "Beta");
+    assert_eq!(bench.unread(), 1);
+    open_tab(&mut bench.harness, "Un");
+    bench.finish(1, base());
+    bench.finish(1, base());
     assert_eq!(bench.unread(), 3);
     click(&mut bench.harness, "Accueil");
     click(&mut bench.harness, "Réglages");
     assert_eq!(bench.unread(), 3);
     open_section(&mut bench.harness, "Beta");
+    assert_eq!(bench.unread(), 3);
+    open_tab(&mut bench.harness, "Deux");
+    bench.harness.run_steps(2);
     assert_eq!(bench.unread(), 1);
 }
 

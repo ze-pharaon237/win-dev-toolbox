@@ -85,25 +85,35 @@ fn every_setting_is_chosen() {
     let mut bench = with_notes(&folder, &["un", "deux"]);
     bench.harness.run_steps(seconds(5.0));
     bench.settle();
-    let window = WindowBuilder::new().size(852.0, 1300.0);
+    let window = WindowBuilder::new().size(852.0, 2000.0);
     let tool = bench.harness.into_tool();
     let mut harness = window.build(tool, |ui, tool: &mut NotepadTool| {
         tool.follow(ui.ctx());
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
-    for name in ["5 Mo", "100 Mo", "50", "90 jours"] {
+    for name in ["5 Mo", "100 Mo", "90 jours"] {
         harness.get_by_label(name).click();
         harness.run_steps(3);
     }
+    // RG-747 : 21 lignes, puis de nouveau 20.
+    let by_default = "Par défaut : Lignes affichées d'un bloc de code";
+    for (button, lines) in [("Augmenter", 21), (by_default, 20), ("Augmenter", 21)] {
+        harness.get_by_label(button).click();
+        harness.run_steps(3);
+        assert_eq!(harness.state().settings.short_block.lines(), lines);
+    }
     // RG-450, RG-461, RG-395 : chacun sa ligne.
-    for row in 0..4 {
-        let buttons = harness.get_all_by_label("Non");
-        buttons.into_iter().nth(row).expect("a row").click();
+    for name in [
+        "Enregistrer les notes automatiquement",
+        "Enregistrer les fichiers automatiquement",
+        "Mettre en forme pendant la saisie",
+        "Conserver en mémoire les notes non enregistrées",
+    ] {
+        harness.get_by_role_and_label(Role::Switch, name).click();
         harness.run_steps(3);
     }
     let settings = &harness.state().settings;
     assert_eq!(settings.size_limit, SizeLimit::Five);
-    assert_eq!(settings.short_block.lines(), Some(50));
     assert!(!settings.converts_markdown && !settings.keeps_unsaved);
     assert!(!settings.saves_notes && !settings.saves_files);
     assert_eq!(settings.memory_limit.megabytes(), Some(100));

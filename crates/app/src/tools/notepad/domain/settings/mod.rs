@@ -4,15 +4,16 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
+    default_styles::{DefaultStyles, TitleLooks},
     notes::trash::Kept,
     shortcuts::HeldKey,
     text::{
+        block_height::BlockHeight,
         code_indent::CodeIndent,
         style::{Highlight, TextColor},
-        visible_lines::SHORT_BLOCK,
     },
 };
-use crate::core::{code_colors::CodeLanguage, i18n::MEGABYTE};
+use crate::core::{code_colors::CodeLanguage, i18n::MEGABYTE, zoom};
 
 #[cfg(test)]
 #[path = "settings_test.rs"]
@@ -92,33 +93,6 @@ impl MemoryLimit {
     }
 }
 
-/// RG-434 : les lignes qu'un long bloc de code montre.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ShortBlock {
-    #[serde(rename = "10_lines")]
-    Ten,
-    #[default]
-    #[serde(rename = "20_lines")]
-    Twenty,
-    #[serde(rename = "50_lines")]
-    Fifty,
-    #[serde(rename = "all")]
-    All,
-}
-
-impl ShortBlock {
-    pub const ALL: [Self; 4] = [Self::Ten, Self::Twenty, Self::Fifty, Self::All];
-
-    pub fn lines(self) -> Option<usize> {
-        match self {
-            Self::Ten => Some(10),
-            Self::Twenty => Some(SHORT_BLOCK),
-            Self::Fifty => Some(50),
-            Self::All => None,
-        }
-    }
-}
-
 /// RG-567 : au-delà de ce délai, une note déverrouillée redemande le PIN.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PinDelay {
@@ -179,7 +153,7 @@ pub struct NotepadSettings {
     pub shortcut_key: HeldKey,
     pub move_key: HeldKey,
     pub size_limit: SizeLimit,
-    pub short_block: ShortBlock,
+    pub short_block: BlockHeight,
     /// RG-395 : la mise en forme pendant la frappe.
     pub converts_markdown: bool,
     pub trash_kept: Kept,
@@ -190,6 +164,12 @@ pub struct NotepadSettings {
     /// RG-461 : au-delà de cette limite, une note non enregistrée reste en mémoire.
     pub keeps_unsaved: bool,
     pub pin_delay: PinDelay,
+    /// RG-687 : le zoom de la note, en pour cent.
+    #[serde(deserialize_with = "zoom::read_note")]
+    pub zoom: u16,
+    /// RG-677, RG-690. En dernier : le format TOML veut les sections après les valeurs simples.
+    pub default_styles: DefaultStyles,
+    pub titles: TitleLooks,
 }
 
 impl Default for NotepadSettings {
@@ -202,7 +182,7 @@ impl Default for NotepadSettings {
             shortcut_key: HeldKey::default(),
             move_key: HeldKey::default(),
             size_limit: SizeLimit::default(),
-            short_block: ShortBlock::default(),
+            short_block: BlockHeight::default(),
             converts_markdown: true,
             trash_kept: Kept::default(),
             saves_notes: true,
@@ -210,6 +190,9 @@ impl Default for NotepadSettings {
             memory_limit: MemoryLimit::default(),
             keeps_unsaved: true,
             pin_delay: PinDelay::default(),
+            zoom: zoom::PLAIN,
+            default_styles: DefaultStyles::default(),
+            titles: TitleLooks::default(),
         }
     }
 }

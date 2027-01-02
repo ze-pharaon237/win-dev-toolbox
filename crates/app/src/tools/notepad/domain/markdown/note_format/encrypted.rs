@@ -14,7 +14,8 @@ use crate::system::user_secret;
 #[path = "encrypted_test.rs"]
 mod encrypted_test;
 
-/// Une appli plus ancienne refuse cette version, et ne modifie donc pas la note.
+/// Une appli d'avant le chiffrement refuse cette version, et ne modifie donc pas la note. Le texte chiffré a
+/// son propre en-tête, avec la version des notes ordinaires.
 pub(super) const VERSION: u32 = 4;
 
 /// `clear` : la note au format habituel. RG-525 : `None` si Windows refuse.

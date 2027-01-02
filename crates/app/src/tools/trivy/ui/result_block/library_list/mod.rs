@@ -9,11 +9,13 @@ use eframe::egui::{Galley, Id, ScrollArea, Shape, TextStyle, Tooltip, Ui};
 use crate::{
     core::i18n::Language,
     tools::trivy::{
-        domain::results::{
-            library_groups::{self, FixScope, LibraryGroup, SeverityFilter},
-            report::{Severity, Summary, Vulnerability},
+        domain::{
+            results::{
+                library_groups::{self, FixScope, LibraryGroup, SeverityFilter},
+                report::{Severity, Summary, Vulnerability},
+                version::Ecosystem,
+            },
             text_search::TextSearch,
-            version::Ecosystem,
         },
         texts::Texts,
     },

@@ -1,7 +1,7 @@
 //! Le bloc « Signature » : l'algorithme, puis le secret ou la clé (RG-80 à RG-88, RG-107, RG-112).
 //! Les messages sous le champ sont dans `signature_block/`.
 
-use eframe::egui::{Id, Rect, RichText, Ui};
+use eframe::egui::{Button, Id, Rect, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use super::algorithm_list;
@@ -12,6 +12,7 @@ use crate::{
             analysis::{ContentKind, Part, Problem},
             signing::{
                 algorithm::{Named, Needs},
+                secret::Encoding,
                 signature::{Obstacle, Signature},
             },
         },
@@ -23,12 +24,16 @@ use crate::{
         components::{
             block,
             buttons::{block_buttons::Clicks, icon_button},
+            grouped_choice,
             messages::{field_messages::bottom_messages, message},
             text_field::{Options, TextField, line_height},
         },
         theme,
     },
 };
+
+/// RG-718 : la place du titre, de l'algorithme et des trois boutons.
+const OTHERS_WIDTH: f32 = 300.0;
 
 mod key_messages;
 mod secret_messages;
@@ -85,12 +90,27 @@ impl JwtTool {
         let is_encrypted = self.kind == ContentKind::Encrypted;
         let can_choose = self.report.header.error.is_none() && !is_encrypted;
         let color = theme::tool_color(ui.visuals(), themes::SIGNATURE);
-        block::show(
-            ui,
-            area,
-            RichText::new(&texts.signature).color(color),
-            |ui| {
-                chosen = algorithm_list::show(ui, texts, algorithm, can_choose);
+        // RG-718 : sur une ligne, ou « Texte », « Base64 » et les boutons sous le titre.
+        let encodings = [
+            (Encoding::Text, texts.secret_text.as_str()),
+            (Encoding::Base64, texts.secret_base64.as_str()),
+        ];
+        let has_encodings = needs == Needs::Secret;
+        let current = self.encoding;
+        let mut encoding = None;
+        block::frame(ui, area, &texts.signature, |ui| {
+            let encodings_width = if has_encodings {
+                grouped_choice::width(ui, encodings.iter().map(|(_, text)| *text))
+            } else {
+                0.0
+            };
+            let is_one_line = encodings_width + OTHERS_WIDTH <= ui.available_width();
+            let mut show_encodings = |ui: &mut Ui| {
+                if has_encodings {
+                    encoding = grouped_choice::show(ui, current, &encodings, true);
+                }
+            };
+            let mut show_buttons = |ui: &mut Ui| {
                 if summary.is_some() {
                     removes_key = icon_button::show(ui, icons::X, &texts.remove_key, None, true);
                 } else {
@@ -105,40 +125,59 @@ impl JwtTool {
                 }
                 let name = &texts.signature;
                 clicks.show(ui, texts.fields(), name, can_copy, has_field);
-            },
-            |ui, title| {
-                if !has_field {
-                    self.no_secret_message(ui, texts);
-                    return;
-                }
-                // RG-166 : le titre, un secret d'une ligne, et ses messages en entier.
-                let title_height = area.height() - ui.available_height();
-                let messages = bottom_messages(ui, true, |ui| {
-                    if is_key {
-                        self.key_messages(ui, texts, actions);
-                    } else {
-                        self.secret_messages(ui, texts, actions);
-                    }
-                    if self.report.signature == Some(Signature::Impossible(Obstacle::Critical)) {
-                        message::warning(ui, &texts.critical);
-                    }
-                });
-                let height = (title_height + line_height(ui) + messages).ceil();
-                if self.signature_height.replace(height) != Some(height) {
-                    ui.ctx().request_repaint();
-                }
-                let options = Options {
-                    is_masked: !is_shown,
-                    summary: summary.as_deref(),
-                    ..Options::new(id, title, &texts.signature, texts.fields(), limit)
+            };
+            let text = RichText::new(&texts.signature).color(color);
+            let title = if is_one_line {
+                let left = |ui: &mut Ui| {
+                    let title = block::title(ui, text);
+                    show_encodings(ui);
+                    title
                 };
+                block::title_line(ui, left, |ui| {
+                    chosen = algorithm_list::show(ui, texts, algorithm, can_choose);
+                    show_buttons(ui);
+                })
+            } else {
+                let title = block::title_line(
+                    ui,
+                    |ui| block::title(ui, text),
+                    |ui| chosen = algorithm_list::show(ui, texts, algorithm, can_choose),
+                );
+                block::title_line(ui, show_encodings, show_buttons);
+                title
+            };
+            if !has_field {
+                self.no_secret_message(ui, texts);
+                return;
+            }
+            // RG-166 : le titre, un secret d'une ligne, et ses messages en entier.
+            let title_height = area.height() - ui.available_height();
+            let messages = bottom_messages(ui, self.has_signature_messages(is_key), |ui| {
                 if is_key {
-                    actions.extend(self.key.show(ui, &options).map(Action::Key));
+                    self.key_messages(ui, texts, actions);
                 } else {
-                    actions.extend(self.secret.show(ui, &options).map(Action::Secret));
+                    self.secret_messages(ui, texts, actions);
                 }
-            },
-        );
+                if self.report.signature == Some(Signature::Impossible(Obstacle::Critical)) {
+                    message::warning(ui, &texts.critical);
+                }
+            });
+            let height = (title_height + line_height(ui) + messages).ceil();
+            if self.signature_height.replace(height) != Some(height) {
+                ui.ctx().request_repaint();
+            }
+            let options = Options {
+                is_masked: !is_shown,
+                summary: summary.as_deref(),
+                ..Options::new(id, title, &texts.signature, texts.fields(), limit)
+            };
+            if is_key {
+                actions.extend(self.key.show(ui, &options).map(Action::Key));
+            } else {
+                actions.extend(self.secret.show(ui, &options).map(Action::Secret));
+            }
+        });
+        actions.extend(encoding.map(Action::Encoding));
         actions.extend(chosen.map(Action::Algorithm));
         if toggles {
             self.is_secret_shown = !self.is_secret_shown;
@@ -156,6 +195,17 @@ impl JwtTool {
         }
     }
 
+    /// Sans message, rien ne doit être posé sur le bas du champ : il prendrait le clic.
+    fn has_signature_messages(&self, is_key: bool) -> bool {
+        let is_critical = self.report.signature == Some(Signature::Impossible(Obstacle::Critical));
+        let has_own = if is_key {
+            self.has_key_messages()
+        } else {
+            self.has_secret_messages()
+        };
+        is_critical || has_own || self.can_sign()
+    }
+
     fn no_secret_message(&self, ui: &mut Ui, texts: &Texts) {
         if self.kind == ContentKind::Encrypted {
             message::info(ui, &texts.encrypted);
@@ -171,7 +221,12 @@ impl JwtTool {
     /// RG-107 : « Signer avec cette clé », si elle pourrait signer ce token et qu'il ne l'est pas avec
     /// elle.
     fn sign_button(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        if self.can_sign() && ui.button(&texts.sign).clicked() {
+        if !self.can_sign() {
+            return;
+        }
+        let selection = ui.visuals().selection;
+        let text = RichText::new(&texts.sign).color(selection.stroke.color);
+        if ui.add(Button::new(text).fill(selection.bg_fill)).clicked() {
             actions.push(Action::Sign);
         }
     }

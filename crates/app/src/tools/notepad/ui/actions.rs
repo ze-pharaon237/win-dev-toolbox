@@ -11,7 +11,10 @@ use super::{
     views::{enlarged_block::EnlargedBlock, task_view::TaskView},
 };
 use crate::{
-    core::code_colors::CodeLanguage,
+    core::{
+        code_colors::CodeLanguage,
+        zoom::{MOST_NOTE, moved},
+    },
     tools::notepad::{
         NotepadTool, Undo, View,
         domain::{
@@ -233,6 +236,10 @@ impl NotepadTool {
             NoteRequest::JsonIncorrect(line) => {
                 let text = texts.json_incorrect(line);
                 self.message = Some(BriefMessage::error(ctx, &text));
+            }
+            NoteRequest::Zoom(zoom) => {
+                self.settings.zoom = moved(self.settings.zoom, zoom, MOST_NOTE);
+                ctx.request_repaint();
             }
             NoteRequest::CodeCopied => {
                 self.message = Some(BriefMessage::new(ctx, &texts.code_copied));

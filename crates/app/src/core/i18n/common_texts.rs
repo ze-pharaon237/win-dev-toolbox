@@ -10,8 +10,13 @@ mod common_texts_test;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommonTexts {
-    pub yes: String,
-    pub no: String,
+    /// RG-696 : `−` et `+`.
+    pub less: String,
+    pub more: String,
+    /// RG-747 : remet la valeur de départ d'un réglage.
+    pub by_default: String,
+    /// RG-699 : la croix d'une recherche.
+    pub clear_search: String,
     pub none: String,
     pub all: String,
     pub never: String,
@@ -44,7 +49,12 @@ pub struct CommonTexts {
     pub too_long: String,
     /// Le format d'une date et son heure.
     pub date_format: String,
+    /// Le même, sans l'heure.
+    pub day_format: String,
 
+    /// RG-743 : deux groupes de réglages, dans JWT et Ansible Vault. Le second aussi dans le bloc-notes.
+    pub keeping_block: String,
+    pub typing_block: String,
     pub on_close: String,
     pub update_delay: String,
     pub update_delay_help: String,

@@ -1,11 +1,9 @@
 //! La place de chaque ligne dans la note : son retrait, et ce qui l'entoure (cadre d'un accordéon, case
 //! d'une tâche, en-tête d'un bloc de code).
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
-use crate::tools::notepad::domain::text::{
-    line::Line, line_kind::LineKind, outline, visible_lines,
-};
+use crate::tools::notepad::domain::text::{line::Line, line_kind::LineKind, outline};
 
 /// Entre un cadre et ce qui l'entoure.
 pub const CARD_GAP: f32 = 4.0;
@@ -24,12 +22,27 @@ pub const TITLE_BUTTONS: f32 = 3.0 * 28.0;
 pub const TITLE_RIGHT: f32 = TITLE_BUTTONS + 90.0;
 const CARD_RIGHT: f32 = 12.0;
 pub const CODE_MARGIN: f32 = 12.0;
-/// L'en-tête d'un bloc de code, et sa dernière rangée s'il est long (RG-344).
+/// L'en-tête d'un bloc de code, et sa dernière rangée s'il est long (RG-671).
 pub const CODE_HEADER: f32 = 30.0;
 pub const CODE_FOOTER: f32 = 28.0;
 /// RG-583 : un chiffre, puis l'écart avec le code.
 const CODE_DIGIT: f32 = 7.0;
 const CODE_NUMBER_GAP: f32 = 16.0;
+/// RG-690 : sous un titre, pour sa barre.
+pub const TITLE_BAR_SPACE: f32 = 6.0;
+
+/// RG-686 : la part du zoom que suivent les largeurs autour du texte.
+const ACROSS_SHARE: f32 = 0.3;
+
+/// Le zoom des retraits, des marges et des boutons, en largeur. Agrandis autant que le texte, ils ne lui
+/// laisseraient plus de place.
+pub fn across(zoom: f32) -> f32 {
+    if zoom > 1.0 {
+        1.0 + (zoom - 1.0) * ACROSS_SHARE
+    } else {
+        zoom
+    }
+}
 
 /// En points. `left` et `right` partent des bords de la note.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -41,6 +54,26 @@ pub struct Room {
     /// RG-583 : celle des numéros d'un bloc de code, déjà comptée dans `left`.
     pub numbers: f32,
     pub is_hidden: bool,
+}
+
+impl Room {
+    /// RG-686 : `zoom` vaut 1 à 100 %. L'écart entre un numéro et le code ne change pas.
+    pub fn zoomed(self, zoom: f32) -> Self {
+        let numbers = if self.numbers > 0.0 {
+            (self.numbers - CODE_NUMBER_GAP) * zoom + CODE_NUMBER_GAP
+        } else {
+            0.0
+        };
+        let across = across(zoom);
+        Self {
+            left: (self.left - self.numbers) * across + numbers,
+            right: self.right * across,
+            above: self.above * zoom,
+            below: self.below * zoom,
+            numbers,
+            is_hidden: self.is_hidden,
+        }
+    }
 }
 
 /// Une ligne qui en contient d'autres, tant qu'on n'en est pas sorti.
@@ -57,8 +90,10 @@ fn edges(open: &[Container]) -> (f32, f32) {
         .map_or((0.0, 0.0), |container| (container.left, container.right))
 }
 
-/// En un seul passage : une note peut avoir un million de lignes.
-pub fn rooms(lines: &[Arc<Line>], short_block: usize) -> Vec<Room> {
+/// Avec les blocs de code qui ne sont pas dans un accordéon replié. En un seul passage : une note peut
+/// avoir un million de lignes.
+pub fn rooms(lines: &[Arc<Line>]) -> (Vec<Room>, Vec<Range<usize>>) {
+    let mut code_blocks = Vec::new();
     let mut rooms = vec![Room::default(); lines.len()];
     let mut open: Vec<Container> = Vec::new();
     // La dernière ligne visible : un cadre se ferme dessous.
@@ -72,23 +107,17 @@ pub fn rooms(lines: &[Arc<Line>], short_block: usize) -> Vec<Room> {
         let (left, right) = edges(&open);
         if line.kind().is_code() {
             let end = outline::block_end(lines, at);
-            let is_long = end - at > short_block;
-            let shown = if is_long && !visible_lines::is_expanded(lines, at) {
-                short_block
-            } else {
-                end - at
-            };
             let digits = (end - at).to_string().len();
             let numbers = digits as f32 * CODE_DIGIT + CODE_NUMBER_GAP;
-            for (index, room) in rooms[at..end].iter_mut().enumerate() {
+            for room in &mut rooms[at..end] {
                 room.left = left + CODE_MARGIN + numbers;
                 room.numbers = numbers;
                 room.right = right + CODE_MARGIN;
-                room.is_hidden = index >= shown;
             }
             rooms[at].above = CARD_GAP + CODE_HEADER + ROW_PADDING;
-            last = at + shown - 1;
-            rooms[last].below = CARD_END + if is_long { CODE_FOOTER } else { 0.0 };
+            last = end - 1;
+            rooms[last].below = CARD_END;
+            code_blocks.push(at..end);
             at = end;
             continue;
         }
@@ -135,5 +164,5 @@ pub fn rooms(lines: &[Arc<Line>], short_block: usize) -> Vec<Room> {
     if let Some(room) = rooms.get_mut(last) {
         room.below += CARD_END * cards.count() as f32;
     }
-    rooms
+    (rooms, code_blocks)
 }

@@ -61,7 +61,7 @@ fn waker() -> (Sender<()>, Receiver<()>) {
     mpsc::channel()
 }
 
-// RG-50 : installer demande une version annoncée, puis un clic.
+// RG-749, RG-750 : installer demande une version annoncée, puis un clic.
 #[test]
 fn nothing_is_downloaded_before_a_version_is_announced() {
     let ready = Reply::Ready(version("0.7.0"), DIGEST);
@@ -71,12 +71,12 @@ fn nothing_is_downloaded_before_a_version_is_announced() {
     assert_eq!((updates.state(), updates.poll()), (State::Idle, None));
 
     let (sender, done) = waker();
-    updates.check(true, move || {
+    updates.check(Origin::Startup, move || {
         let _ = sender.send(());
     });
     assert_eq!(updates.state(), State::Checking);
     // Un second clic pendant la recherche ne fait rien.
-    updates.check(false, || {});
+    updates.check(Origin::Click, || {});
     let reply = wait(&mut updates, &done);
     assert_eq!(reply, Some(Reply::Available(version("0.7.0"))));
     assert_eq!(updates.state(), State::Available(version("0.7.0")));
@@ -84,28 +84,79 @@ fn nothing_is_downloaded_before_a_version_is_announced() {
     assert_eq!(program.calls(), [CHECK]);
 
     let (sender, done) = waker();
-    updates.download(move || {
+    updates.download_to_install(move || {
         let _ = sender.send(());
     });
+    assert!(!updates.can_search_again());
     assert_eq!(wait(&mut updates, &done), Some(ready));
+    assert!(updates.installs_next());
+    assert_eq!(updates.origin(), Origin::Click);
     assert!(updates.install(DIGEST));
     drop(updates);
     let install = format!("install {DIGEST}");
     assert_eq!(program.calls(), [CHECK, DOWNLOAD, &install, "stop"]);
 }
 
-// RG-50 : même si le programme répond de travers, une recherche ne mène jamais à une installation.
+// RG-749 : même si le programme répond de travers, une recherche ne mène jamais à une installation.
 #[test]
 fn a_check_never_leads_to_an_installation() {
     let program = FakeUpdater::answering([Reply::Ready(version("0.7.0"), DIGEST)]);
     let mut updates = Updates::new(program);
     let (sender, done) = waker();
-    updates.check(false, move || {
+    updates.check(Origin::Click, move || {
         let _ = sender.send(());
     });
     let reply = wait(&mut updates, &done);
     assert_eq!(reply, Some(Reply::Failed(Failure::Invalid)));
     assert_eq!(updates.state(), State::Failed(Failure::Invalid));
+}
+
+// RG-749, RG-750 : téléchargée sans clic, une version attend, et n'est plus cherchée (RG-751).
+#[test]
+fn a_downloaded_version_waits() {
+    let ready = Reply::Ready(version("0.7.0"), DIGEST);
+    let program = FakeUpdater::answering([Reply::Available(version("0.7.0")), ready]);
+    let mut updates = Updates::new(program.clone());
+    assert!(updates.can_search_again());
+    let (sender, done) = waker();
+    updates.check(Origin::Interval, move || {
+        let _ = sender.send(());
+    });
+    assert!(!updates.can_search_again());
+    wait(&mut updates, &done);
+    assert!(!updates.can_search_again());
+
+    let (sender, done) = waker();
+    updates.download(move || {
+        let _ = sender.send(());
+    });
+    assert_eq!(wait(&mut updates, &done), Some(ready));
+    assert_eq!(updates.state(), State::Ready(version("0.7.0"), DIGEST));
+    assert!(!updates.installs_next() && !updates.can_search_again());
+    assert_eq!(updates.origin(), Origin::Interval);
+    assert_eq!(program.calls(), [CHECK, DOWNLOAD]);
+}
+
+// RG-749 : le nettoyage du démarrage effacerait un fichier téléchargé trop tôt.
+#[test]
+fn a_download_waits_for_the_cleaning() {
+    let ready = Reply::Ready(version("0.7.0"), DIGEST);
+    let program = FakeUpdater::answering([ready]);
+    let mut updates = Updates::new(program.clone());
+    updates.state = State::Available(version("0.7.0"));
+    let (end, cleaning) = mpsc::channel::<()>();
+    updates.cleaning = Some(thread::spawn(move || {
+        let _ = cleaning.recv();
+    }));
+    let (sender, done) = waker();
+    updates.download(move || {
+        let _ = sender.send(());
+    });
+    thread::sleep(Duration::from_millis(50));
+    assert!(program.calls().is_empty());
+    drop(end);
+    assert_eq!(wait(&mut updates, &done), Some(ready));
+    assert_eq!(program.calls(), [DOWNLOAD]);
 }
 
 #[test]

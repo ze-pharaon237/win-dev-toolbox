@@ -177,9 +177,11 @@ pub fn line_height(ui: &Ui) -> f32 {
     ui.text_style_height(&TextStyle::Monospace) + PADDING.sum().y
 }
 
-/// La hauteur du texte sans cadre, de une à `most` lignes, coupé à la largeur du champ (RG-502).
+/// La hauteur d'un texte sans cadre, avec ses numéros de ligne, de une à `most` lignes, coupé à la largeur
+/// du champ (RG-502, RG-738).
 pub fn text_height(ui: &Ui, text: &str, most: usize) -> f32 {
-    let columns = columns(ui, ui.available_width());
+    let numbers = line_numbers::width(ui, line_numbers::count_breaks(text) + 1);
+    let columns = columns(ui, ui.available_width() - numbers.ceil());
     let rows = text
         .split('\n')
         .map(|line| line.len().div_ceil(columns).max(1));

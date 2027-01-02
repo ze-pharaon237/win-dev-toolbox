@@ -8,7 +8,7 @@ use eframe::egui::{Painter, Rect, Stroke, StrokeKind, Visuals, pos2};
 use super::{
     Frame,
     line_layout::LineLayout,
-    line_room::{CARD_END, CARD_GAP, CODE_MARGIN, TITLE_MARGIN},
+    line_room::{CARD_END, CARD_GAP, CODE_MARGIN, TITLE_MARGIN, across},
     scroll::Shown,
 };
 use crate::{
@@ -58,7 +58,9 @@ pub fn paint(
         let lines = outline::element(text.lines(), line);
         if let Some(rect) = rect(frame, layout, shown, &lines) {
             let left = frame.text.left() + left_of(layout, text, line);
-            let rect = rect.shrink2([0.0, CARD_GAP / 2.0].into()).with_min_x(left);
+            let rect = rect
+                .shrink2([0.0, CARD_GAP * frame.zoom / 2.0].into())
+                .with_min_x(left);
             let edge = Stroke::new(MOVED_WIDTH, visuals.selection.bg_fill);
             painter.rect_stroke(rect, RADIUS, edge, StrokeKind::Outside);
         }
@@ -75,9 +77,10 @@ pub fn left_of(layout: &LineLayout, text: &NoteText, line: usize) -> f32 {
         LineKind::Task { .. } => TASK_MARGIN,
         LineKind::Bullet => BULLET_MARGIN,
         LineKind::Quote => QUOTE_MARGIN,
-        LineKind::Code(_) => CODE_MARGIN + layout.room(line).numbers,
+        LineKind::Code(_) => CODE_MARGIN,
     };
-    layout.room(line).left - margin
+    let room = layout.room(line);
+    room.left - room.numbers - margin * across(layout.zoom())
 }
 
 /// Ce que ces lignes occupent à l'écran, sur toute la largeur. Rien si aucune n'est affichée.
@@ -91,7 +94,10 @@ fn rect(
         .iter()
         .position(|shown| shown.piece.line >= lines.start);
     let first = first.filter(|first| shown[*first].piece.line < lines.end)?;
-    let is_start = shown[first].piece.line == lines.start && shown[first].piece.slice == 0;
+    let piece = shown[first].piece;
+    let is_start = (piece.line == lines.start && piece.slice == 0)
+        || (layout.is_first_part(piece)
+            && layout.scrolled_block(piece.line).as_ref() == Some(lines));
     let after = shown[first..]
         .iter()
         .find(|shown| shown.piece.line >= lines.end);
@@ -122,8 +128,12 @@ fn cards(frame: &Frame<'_>, layout: &LineLayout, text: &NoteText, shown: &[Shown
     if lines[first].kind().is_code() {
         starts.push(outline::block(lines, first).start);
     }
-    for shown in shown.iter().filter(|shown| shown.piece.slice == 0) {
-        let line = shown.piece.line;
+    for shown in shown {
+        let line = match layout.scrolled_block(shown.piece.line) {
+            Some(block) => block.start,
+            None if shown.piece.slice == 0 => shown.piece.line,
+            None => continue,
+        };
         let is_card = matches!(lines[line].kind(), LineKind::Accordion(_))
             || outline::starts_block(lines, line);
         if is_card && !starts.contains(&line) {
@@ -142,18 +152,19 @@ fn cards(frame: &Frame<'_>, layout: &LineLayout, text: &NoteText, shown: &[Shown
         };
         // Plusieurs cadres peuvent finir sous la même ligne : le plus grand finit le plus bas.
         let around = cards.iter().filter(|card| card.lines.end == range.end);
-        let below = CARD_END * around.count() as f32 + CARD_GAP;
+        let gap = CARD_GAP * frame.zoom;
+        let below = CARD_END * frame.zoom * around.count() as f32 + gap;
         let room = layout.room(start);
         let right = if kind.is_code() {
-            room.right - CODE_MARGIN
+            room.right - CODE_MARGIN * frame.across
         } else {
-            room.right - super::line_room::TITLE_RIGHT
+            room.right - super::line_room::TITLE_RIGHT * frame.across
         };
         cards.push(Card {
             rect: Rect::from_min_max(
                 pos2(
                     whole.left() + left_of(layout, text, start),
-                    whole.top() + CARD_GAP,
+                    whole.top() + gap,
                 ),
                 pos2(whole.right() - right, whole.bottom() - below),
             ),

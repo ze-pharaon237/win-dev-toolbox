@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 
-use super::code_indent::CodeIndent;
+use super::{block_height::BlockHeight, code_indent::CodeIndent};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum LineKind {
@@ -39,8 +39,12 @@ pub struct CodeLine {
     pub indent: CodeIndent,
     /// Sépare deux blocs qui se touchent.
     pub starts_block: bool,
-    /// RG-344 : sur la première ligne d'un bloc, affiché en entier. Pas écrit dans le fichier.
+    /// RG-671 : sur la première ligne d'un bloc, affiché en entier. Pas écrit dans le fichier.
     pub is_expanded: bool,
+    /// RG-671 : sur la première ligne d'un bloc, sa hauteur en lignes. Sans choix, celle du réglage.
+    pub height: Option<BlockHeight>,
+    /// RG-676 : sur la première ligne d'un bloc, sa case « Réduire en écrivant ailleurs ».
+    pub reduces: bool,
 }
 
 impl LineKind {
@@ -55,6 +59,8 @@ impl LineKind {
         indent: CodeIndent::Four,
         starts_block: true,
         is_expanded: false,
+        height: None,
+        reduces: false,
     });
 
     /// RG-333 : d'autres lignes peuvent être placées dessous.

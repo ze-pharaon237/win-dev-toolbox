@@ -10,7 +10,7 @@ use std::{
         Arc, Mutex,
         mpsc::{self, Receiver, TryRecvError},
     },
-    thread,
+    thread::{self, JoinHandle},
     time::Duration,
 };
 
@@ -44,15 +44,28 @@ pub enum State {
     Checking,
     UpToDate,
     Available(Version),
-    /// Jusqu'à la fermeture de l'appli, installation comprise.
     Downloading(Version),
+    /// RG-750 : sur le disque, et son empreinte est la bonne. L'installation attend un clic.
+    Ready(Version, Digest),
     Failed(Failure),
+}
+
+/// Ce qui a lancé la dernière recherche, ou le dernier téléchargement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Click,
+    Startup,
+    /// RG-748 : l'appli est restée ouverte assez longtemps.
+    Interval,
 }
 
 pub struct Updates {
     state: State,
-    /// Vrai si personne n'a demandé la dernière recherche : son résultat est alors annoncé.
-    automatic: bool,
+    origin: Origin,
+    /// RG-750 : le clic qui a lancé le téléchargement demandait aussi l'installation.
+    installs_next: bool,
+    /// Le nettoyage du démarrage, dans son fil.
+    cleaning: Option<JoinHandle<()>>,
     answer: Option<Receiver<Reply>>,
     program: Arc<dyn UpdateProgram>,
 }
@@ -61,7 +74,9 @@ impl Updates {
     pub fn new(program: Arc<dyn UpdateProgram>) -> Self {
         Self {
             state: State::Idle,
-            automatic: false,
+            origin: Origin::Click,
+            installs_next: false,
+            cleaning: None,
             answer: None,
             program,
         }
@@ -77,33 +92,64 @@ impl Updates {
         self.state = state;
     }
 
-    pub fn is_automatic(&self) -> bool {
-        self.automatic
+    pub fn origin(&self) -> Origin {
+        self.origin
+    }
+
+    pub fn installs_next(&self) -> bool {
+        self.installs_next
+    }
+
+    /// RG-751 : rien n'est en cours, et aucune version n'est déjà trouvée.
+    pub fn can_search_again(&self) -> bool {
+        let is_found = matches!(self.state, State::Available(_) | State::Ready(..));
+        self.answer.is_none() && !is_found
     }
 
     /// `wake` est appelée à l'arrivée de la réponse, pour redessiner la fenêtre.
-    pub fn check(&mut self, automatic: bool, wake: impl FnOnce() + Send + 'static) {
+    pub fn check(&mut self, origin: Origin, wake: impl FnOnce() + Send + 'static) {
         if self.answer.is_none() {
             self.state = State::Checking;
-            self.automatic = automatic;
+            self.origin = origin;
             self.ask(CHECK, wake);
         }
     }
 
-    /// RG-50 : seulement après un clic, et pour une version déjà annoncée.
+    /// RG-749 : sans clic, pour une version que la recherche vient de trouver. Elle attendra ensuite.
     pub fn download(&mut self, wake: impl FnOnce() + Send + 'static) {
+        self.start_download(false, wake);
+    }
+
+    /// RG-750 : après un clic. L'installation suit.
+    pub fn download_to_install(&mut self, wake: impl FnOnce() + Send + 'static) {
+        self.origin = Origin::Click;
+        self.start_download(true, wake);
+    }
+
+    fn start_download(&mut self, installs_next: bool, wake: impl FnOnce() + Send + 'static) {
         if let State::Available(version) = self.state {
             self.state = State::Downloading(version);
-            self.automatic = false;
+            self.installs_next = installs_next;
             self.ask(DOWNLOAD, wake);
         }
+    }
+
+    /// ADR 0013 : efface ce qui reste d'une mise à jour, dans un autre fil.
+    pub fn clean(&mut self, root: PathBuf) {
+        self.cleaning = Some(thread::spawn(move || clean(&root)));
     }
 
     fn ask(&mut self, action: &'static str, wake: impl FnOnce() + Send + 'static) {
         let (sender, receiver) = mpsc::channel();
         self.answer = Some(receiver);
         let program = Arc::clone(&self.program);
+        // Le nettoyage effacerait le fichier téléchargé : il passe d'abord.
+        let cleaning = (action == DOWNLOAD).then(|| self.cleaning.take());
         thread::spawn(move || {
+            if let Some(cleaning) = cleaning.flatten() {
+                // Un nettoyage raté n'empêche pas de télécharger.
+                let _ = cleaning.join();
+            }
             // Si l'appli s'est fermée entre-temps, personne n'attend plus la réponse.
             let _ = sender.send(program.ask(action));
             wake();
@@ -122,10 +168,10 @@ impl Updates {
             (_, Reply::UpToDate) => (State::UpToDate, reply),
             (_, Reply::Failed(failure)) => (State::Failed(failure), reply),
             (State::Checking, Reply::Available(version)) => (State::Available(version), reply),
-            (State::Downloading(_), Reply::Ready(version, _)) => {
-                (State::Downloading(version), reply)
+            (State::Downloading(_), Reply::Ready(version, digest)) => {
+                (State::Ready(version, digest), reply)
             }
-            // RG-50 : une recherche ne peut jamais mener à une installation.
+            // RG-749 : une recherche ne peut jamais mener à une installation.
             _ => {
                 let failure = Failure::Invalid;
                 (State::Failed(failure), Reply::Failed(failure))
@@ -133,13 +179,6 @@ impl Updates {
         };
         self.state = state;
         Some(reply)
-    }
-
-    /// RG-53 : l'appli reste finalement ouverte. La version peut être redemandée.
-    pub fn postpone(&mut self) {
-        if let State::Downloading(version) = self.state {
-            self.state = State::Available(version);
-        }
     }
 
     /// Rend vrai si l'appli doit maintenant se fermer.
@@ -241,7 +280,7 @@ impl UpdateProgram for Updater {
 /// Supprime ce qui reste d'une mise à jour. Juste après une installation, l'ancien `updater.exe`
 /// finit de se fermer : il faut parfois plusieurs essais.
 /// ADR 0016 : jusqu'à la 0.8.0, ce dossier était dans `cache/`, qui ne sert plus.
-pub fn clean(root: &Path) {
+fn clean(root: &Path) {
     let folders = [root.join(CACHE).join(UPDATE_FOLDER), root.join(OLD_CACHE)];
     for _ in 0..5 {
         let is_left = |folder: &PathBuf| match fs::remove_dir_all(folder) {

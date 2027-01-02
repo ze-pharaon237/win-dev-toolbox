@@ -9,8 +9,8 @@ Deux fonctionnalités sont prévues pour plus tard, hors des sept livraisons des
 
 | N° | Fonctionnalité | Options | Statut |
 |---|---|---|---|
-| **F-21** | Icône dans la zone de notification, à côté de l'horloge | Afficher l'icône. Fermer la fenêtre laisse l'appli tourner. Réduire la fenêtre la cache dans cette zone | Prévu |
-| **F-22** | Démarrage avec Windows | Lancer l'appli à l'ouverture de session. La lancer cachée, sans ouvrir de fenêtre | Prévu |
+| **F-21** | Icône dans la zone de notification, à côté de l'horloge | Afficher l'icône. Fermer la fenêtre laisse l'appli tourner. Réduire la fenêtre la cache dans cette zone | Annulé |
+| **F-22** | Démarrage avec Windows | Lancer l'appli à l'ouverture de session. La lancer cachée, sans ouvrir de fenêtre | Annulé |
 
 ## À trancher au cadrage
 

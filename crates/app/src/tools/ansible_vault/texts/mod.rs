@@ -31,7 +31,6 @@ pub struct Texts {
     pub value_name: String,
     pub file: String,
     pub yaml_value: String,
-    pub switch_form: String,
     pub show_password: String,
     pub hide_password: String,
     pub erase: String,
@@ -76,6 +75,7 @@ pub struct Texts {
     pub one_closed: String,
     pub values_closed: String,
     pub ignored_password: String,
+    pub useless_password: String,
     pub ignored_only_password: String,
     pub folded_values: String,
     pub not_a_value: String,
@@ -88,6 +88,8 @@ pub struct Texts {
     pub encrypt_password: String,
     pub encrypt_password_help: String,
     pub max_text_help: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub vault_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

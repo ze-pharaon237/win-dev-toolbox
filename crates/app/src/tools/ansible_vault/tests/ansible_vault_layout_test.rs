@@ -11,23 +11,167 @@ fn bench(width: f32) -> Bench {
     bench
 }
 
-// RG-511, RG-549 : une ligne si tout tient, sinon deux. Le mot de passe suit l'état, puis vient l'étiquette.
+// RG-719, RG-734 : une ligne si tout tient, sinon les états, puis le mot de passe. Dans l'ordre : l'état, le
+// mot de passe, l'œil, l'étiquette et « Effacer ».
 #[test]
 fn the_bar_has_one_line_or_two() {
-    for (width, is_one_line) in [(LARGE, true), (852.0, false)] {
+    for (width, is_ignored, is_one_line) in [
+        (LARGE, false, true),
+        (LARGE, true, true),
+        (852.0, false, true),
+        (852.0, true, false),
+    ] {
         let mut bench = bench(width);
         bench.paste("Mot de passe", PASSWORD);
-        bench.paste("Chiffré", &with_label(NAMED, "dev"));
-        let password = bench.area("Mot de passe");
-        let erase = bench.harness.get_by_label("Effacer").rect();
-        assert_eq!(password.y_range().contains(erase.center().y), is_one_line);
-        let state = format!("{} Déchiffré", icons::LOCK_OPEN);
-        let state = bench.harness.get_by_label(&state).rect();
-        if is_one_line {
-            assert!(password.left() - state.right() < 150.0, "{password:?}");
+        let mut vault = with_label(NAMED, "dev");
+        if is_ignored {
+            vault = vault.replace(";1.2;", ";1.1;");
         }
-        let label = bench.harness.get_by_label("Vault ID : dev").rect();
-        assert!(password.right() < label.left() && password.y_range().contains(label.center().y));
+        bench.paste("Chiffré", &vault);
+        let case = format!("{width} {is_ignored}");
+        let password = bench.area("Mot de passe");
+        let place = |label: &str| bench.harness.get_by_label(label).rect();
+        let state = place(&format!("{} Déchiffré", icons::LOCK_OPEN));
+        let (eye, erase) = (place("Afficher le mot de passe"), place("Effacer"));
+        let is_beside = |area: Rect| password.y_range().contains(area.center().y);
+        assert_eq!(is_beside(state), is_one_line, "{case}");
+        assert!(is_beside(eye) && is_beside(erase), "{case}");
+        assert!(
+            password.right() <= eye.left() && eye.right() <= erase.left(),
+            "{case}"
+        );
+        assert!(password.width() > 150.0 && erase.right() <= width, "{case}");
+        if !is_ignored {
+            let label = place("Vault ID dev");
+            assert!(is_beside(label) && eye.right() <= label.left(), "{case}");
+            assert!(label.right() <= erase.left(), "{case}");
+        }
+    }
+}
+
+// RG-734 : les deux états les plus longs ensemble, dans les deux langues. Aucun n'est coupé ni recouvert.
+#[test]
+fn the_longest_states_fit_in_both_languages() {
+    for language in Language::ALL {
+        let texts = Texts::of(language);
+        for width in [LARGE, 852.0] {
+            let mut bench = Bench::with(linked::run, &AppFolder::new(None), language);
+            bench.harness.set_size(vec2(width, 600.0));
+            bench.harness.run();
+            let vault = with_label(NAMED, "dev").replace(";1.2;", ";1.1;");
+            bench.paste(&texts.encrypted, &vault);
+            let place = |label: &str| bench.harness.get_by_label(label).rect();
+            let state = place(&format!("{} {}", icons::PASSWORD, texts.missing_password));
+            let warning = place(&format!("{} {}", icons::WARNING, texts.ignored_vault_id));
+            let case = format!("{language:?} {width}: {state:?} {warning:?}");
+            assert!(state.right() <= warning.left(), "{case}");
+            assert!(warning.right() <= width, "{case}");
+            let password = bench.area(&texts.password);
+            let is_beside = password.y_range().contains(warning.center().y);
+            assert!(!is_beside || warning.right() <= password.left(), "{case}");
+            assert!(password.width() > 150.0, "{case}");
+            for text in [&texts.missing_password, &texts.ignored_vault_id] {
+                assert!(bench.shows(text), "{case}");
+            }
+        }
+    }
+}
+
+// RG-543 : la touche Tab suit la barre de gauche à droite.
+#[test]
+fn the_tab_key_follows_the_bar() {
+    let mut bench = bench(LARGE);
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste("Chiffré", &with_label(NAMED, "dev"));
+    for y in [
+        bench.area("Mot de passe").center().y,
+        bench.area("Nom").center().y,
+    ] {
+        assert!(bench.count_tab_stops_at(y) >= 3);
+    }
+}
+
+// RG-735 : trois champs par ligne, ou deux dans une petite fenêtre. Au-delà de trois lignes, ils défilent, et
+// les blocs gardent leur place.
+#[test]
+fn the_passwords_are_side_by_side() {
+    let text = |count: usize| {
+        let values = (0..count).map(|index| {
+            let (key, label) = (format!("k{index}: "), format!("id{index}"));
+            value_for_tests(&key, &label, "x", PASSWORD)
+        });
+        values.collect::<String>()
+    };
+    for (width, columns) in [(LARGE, 3), (852.0, 2)] {
+        let mut bench = bench(width);
+        bench.paste("Chiffré", &text(4));
+        let areas: Vec<_> = (0..4)
+            .map(|index| bench.area(&format!("id{index} (1)")))
+            .collect();
+        for (index, area) in areas.iter().enumerate() {
+            let is_first_line = area.top() == areas[0].top();
+            assert_eq!(is_first_line, index < columns, "{width} {index}");
+            assert!(
+                area.width() > 80.0 && area.right() <= width,
+                "{width} {area:?}"
+            );
+        }
+        bench.paste_over("Chiffré", &text(12));
+        let block = bench.area("Chiffré");
+        assert!(block.top() < 300.0 && block.height() > 150.0, "{block:?}");
+    }
+}
+
+// RG-736 : ce que chaque mot de passe ouvre, sans cliquer.
+#[test]
+fn each_password_says_what_it_opens() {
+    let mut bench = bench(LARGE);
+    let text = value_for_tests("a: ", "dev", "un", PASSWORD)
+        + &value_for_tests("b: ", "dev", "deux", PASSWORD)
+        + &value_for_tests("c: ", "prod", "trois", "autre")
+        + &value_for_tests("d: ", "test", "quatre", PASSWORD)
+        + &value_for_tests("e: ", "test", "cinq", "autre");
+    bench.paste("Chiffré", &text);
+    let beside = |bench: &Bench, field: &str, state: &str| {
+        let area = bench.area(field);
+        let mut nodes = bench.harness.query_all_by_label(state);
+        nodes.any(|node| {
+            let at = node.rect().center();
+            area.y_range().contains(at.y) && at.x > area.right() && at.x < area.right() + 40.0
+        })
+    };
+    for field in ["dev (2)", "prod (1)", "test (2)"] {
+        assert!(beside(&bench, field, "Mot de passe manquant"), "{field}");
+    }
+    bench.paste("dev (2)", PASSWORD);
+    bench.paste("prod (1)", "faux");
+    bench.paste("test (2)", PASSWORD);
+    assert!(beside(&bench, "dev (2)", "2 valeurs déchiffrées sur 2"));
+    assert!(beside(&bench, "test (2)", "1 valeur déchiffrée sur 2"));
+    let wrong = "Mot de passe incorrect, ou vault modifié.";
+    assert!(beside(&bench, "prod (1)", wrong));
+    assert!(bench.shows("prod : ce mot de passe n'ouvre aucune valeur."));
+    assert!(!bench.shows("dev : ce mot de passe n'ouvre"));
+}
+
+// RG-720, RG-721 : le nom est sur la ligne de titre, seulement avec « YAML », et rétrécit si la place manque.
+#[test]
+fn the_name_is_beside_its_form() {
+    for width in [LARGE, 852.0] {
+        let mut bench = bench(width);
+        let form = bench.harness.get_by_label(VALUE_FORM).rect();
+        let name = bench.area("Nom");
+        let paste = "Coller à la place du texte : Chiffré";
+        let paste = bench.harness.get_by_label(paste).rect();
+        assert!(name.y_range().contains(form.center().y), "{width}");
+        assert!(
+            form.right() <= name.left() && name.right() <= paste.left(),
+            "{width}"
+        );
+        bench.click(FILE_FORM);
+        assert!(!bench.shows("Nom"), "{width}");
+        bench.click(VALUE_FORM);
+        assert!(bench.shows("Nom"), "{width}");
     }
 }
 
@@ -39,9 +183,9 @@ fn only_several_passwords_have_their_own_lines() {
         value_for_tests("a: ", first, "un", PASSWORD)
             + &value_for_tests("b: ", second, "deux", PASSWORD)
     };
-    bench.paste("Mot de passe", PASSWORD);
-    for (labels, shown) in [(["", ""], None), (["dev", "dev"], Some("Vault ID : dev"))] {
+    for (labels, shown) in [(["", ""], None), (["dev", "dev"], Some("Vault ID dev"))] {
         bench.paste_over("Chiffré", &two(labels[0], labels[1]));
+        bench.paste("Mot de passe", PASSWORD);
         assert!(bench.shows("2 valeurs déchiffrées sur 2"));
         let erase = bench.harness.get_by_label("Effacer").rect();
         let password = bench.area("Mot de passe");
@@ -53,6 +197,7 @@ fn only_several_passwords_have_their_own_lines() {
     // RG-214 : sans nommer une étiquette qui n'existe pas.
     let other = value_for_tests("c: ", "", "trois", "autre");
     bench.paste_over("Chiffré", &(two("", "") + &other));
+    bench.paste("Mot de passe", PASSWORD);
     bench.paste_over("Mot de passe", "faux");
     assert!(bench.shows("Ce mot de passe ne modifie pas le fichier"));
 
@@ -69,7 +214,7 @@ fn a_label_that_ansible_ignores_is_noticed() {
     let ignored = |vault: &str| vault.replace(";1.1;AES256", ";1.1;AES256;dev");
     let text = format!("{} Vault ID ignoré en 1.1", icons::WARNING);
     let yaml = value_for_tests("a: ", "", "un", PASSWORD);
-    let yaml = ignored(&yaml) + &yaml;
+    let yaml = ignored(&yaml).repeat(2);
     for width in [LARGE, 852.0] {
         let mut bench = bench(width);
         bench.paste("Mot de passe", PASSWORD);
@@ -108,7 +253,7 @@ fn a_vault_is_never_wrapped() {
     }
 }
 
-// RG-547 : un vault illisible n'a pas d'autre forme.
+// RG-720 : un vault illisible n'a pas d'autre forme.
 #[test]
 fn an_unreadable_vault_has_no_other_form() {
     let mut bench = bench(LARGE);

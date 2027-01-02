@@ -21,7 +21,10 @@ use super::{Entry, EntryId, KeptCopy, KeptResult, ScanList};
 use crate::{
     system::safe_file,
     tools::trivy::domain::{
-        results::report::{self, Report},
+        results::{
+            report::{self, Report},
+            version::Ecosystem,
+        },
         scan::Staged,
     },
 };
@@ -194,14 +197,19 @@ impl KeptScans {
 
     /// RG-278 : une erreur marque la ligne « À rescanner ».
     pub fn read_report(&self, id: EntryId) -> io::Result<Report> {
-        let result = self.list().get(id).and_then(|entry| entry.result.clone());
-        let result = result.ok_or(io::ErrorKind::NotFound)?;
-        let read = report::read(&result_path(&self.folder, result.number), BTreeSet::new());
+        let kept = self
+            .list()
+            .get(id)
+            .and_then(|entry| Some((entry.kind, entry.result.clone()?)));
+        let (kind, result) = kept.ok_or(io::ErrorKind::NotFound)?;
+        let path = result_path(&self.folder, result.number);
+        let read = report::read(&path, Ecosystem::of(kind), BTreeSet::new());
         match read {
             Ok(mut report) => {
                 // RG-283 : une partie n'était que dans les messages de Trivy.
                 report.incomplete = result.summary.incomplete;
-                Ok(report)
+                // RG-639 : et une autre, dans la copie, peut-être supprimée depuis.
+                Ok(report.with_skipped(result.summary.skipped))
             }
             Err(error) => {
                 let mut list = self.list();

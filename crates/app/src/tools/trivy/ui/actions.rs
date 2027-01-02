@@ -1,7 +1,11 @@
 //! Ce que je demande dans l'outil, et ce qu'il en fait. Le choix des fichiers est dans
 //! `files_to_scan.rs`.
 
-use std::{path::PathBuf, sync::Arc, thread};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, mpsc},
+    thread,
+};
 
 use eframe::egui::{Context, Ui};
 
@@ -20,7 +24,7 @@ use crate::{
                 job::Job,
                 series::{Item, Series},
             },
-            scan_list::{Entry, EntryId, Problem},
+            scan_list::{Entry, EntryId, Fold, Problem},
             settings::MavenAccess,
         },
         texts::Texts,
@@ -42,6 +46,8 @@ pub enum Action {
     DownloadBase(Base),
     /// RG-293
     OpenLocation(Location),
+    /// RG-650 : le vrai dossier de ce fichier.
+    OpenFolder(EntryId),
     /// RG-268, RG-287 : avec confirmation.
     Ask(Question),
     /// Sans confirmation : une seule ligne, ou une seule copie (RG-294).
@@ -54,8 +60,8 @@ pub enum Action {
     CloseResult,
     /// RG-273
     CopyLink(String),
-    /// Replie ou déplie un projet, désigné par son dossier.
-    Toggle(PathBuf),
+    /// Replie ou déplie un projet ou un groupe.
+    Toggle(Fold),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +111,7 @@ impl TrivyTool {
             Action::Cancel => self.cancel_job(ui.ctx()),
             Action::DownloadBase(base) => self.ask_to_download_base(ui, base),
             Action::OpenLocation(location) => self.open_location(location),
+            Action::OpenFolder(id) => self.open_original_folder(ui, id),
             Action::Ask(question) => self.question = Some(question),
             Action::Remove(removal) => self.remove(ui, &removal),
             Action::Rescan(ids) => self.scan_again(ui, &ids, true),
@@ -115,9 +122,13 @@ impl TrivyTool {
                 ui.copy_text(link);
                 self.brief = Some(BriefMessage::new(ui.ctx(), &texts.link_copied));
             }
-            Action::Toggle(module) => {
+            Action::Toggle(fold) => {
+                // RG-660 : rien n'est retenu après la recherche.
+                if self.list_search.toggle(&fold) {
+                    return;
+                }
                 let Some(scans) = &self.scans else { return };
-                scans.list().toggle(&module);
+                scans.list().toggle(fold);
                 self.save_soon();
             }
         }
@@ -139,6 +150,43 @@ impl TrivyTool {
         };
         let opened = folder.map(|folder| folder::open(&folder));
         self.space.is_not_opened = !matches!(opened, Some(Ok(())));
+    }
+
+    /// RG-652 : hors du fil de l'interface, car WSL peut mettre du temps à répondre (RG-07).
+    fn open_original_folder(&mut self, ui: &Ui, id: EntryId) {
+        let Some(scans) = &self.scans else { return };
+        let list = scans.list();
+        let folder = list.get(id).and_then(Entry::original_folder);
+        let Some(folder) = folder.map(Path::to_owned) else {
+            return;
+        };
+        drop(list);
+        self.refusal = None;
+        let (sender, receiver) = mpsc::channel();
+        self.opening_folder = Some(receiver);
+        let ctx = ui.ctx().clone();
+        thread::spawn(move || {
+            let missing = folder::open_existing(&folder).is_err().then_some(folder);
+            // Si l'appli s'est fermée entre-temps, personne n'attend plus la réponse.
+            let _ = sender.send(missing);
+            ctx.request_repaint();
+        });
+    }
+
+    pub(in crate::tools::trivy) fn follow_folder(&mut self, ui: &Ui, texts: &Texts) {
+        let Some(opening) = &self.opening_folder else {
+            return;
+        };
+        match opening.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => return,
+            Ok(Some(folder)) => {
+                // Le chemin est en haut de la page, qui a pu défiler : ce message-ci se voit toujours.
+                self.brief = Some(BriefMessage::error(ui.ctx(), &texts.folder_missing));
+                self.refusal = Some(Refusal::Unreachable(folder));
+            }
+            Ok(None) | Err(mpsc::TryRecvError::Disconnected) => {}
+        }
+        self.opening_folder = None;
     }
 
     fn scan_again(&mut self, ui: &Ui, ids: &[EntryId], is_kept: bool) {

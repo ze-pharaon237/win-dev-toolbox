@@ -1,8 +1,11 @@
 //! Les couleurs du JWT (RG-626) : les trois parties d'un token (RG-504).
 
-use crate::core::{
-    theme_contrast::MAIN,
-    themes::{Role, ToolColors},
+use crate::{
+    core::{
+        theme_contrast::MAIN,
+        themes::{ColorGroup, Role, ToolColors},
+    },
+    tools::jwt::texts::Texts,
 };
 
 #[cfg(test)]
@@ -12,6 +15,14 @@ mod themes_test;
 pub const HEADER: Role = Role::new("token", "header");
 pub const CONTENT: Role = Role::new("token", "content");
 pub const SIGNATURE: Role = Role::new("token", "signature");
+
+/// RG-741
+pub fn color_groups(texts: &'static Texts) -> Vec<ColorGroup> {
+    vec![ColorGroup {
+        title: &texts.token_colors,
+        colors: &[HEADER, CONTENT, SIGNATURE],
+    }]
+}
 
 pub const COLORS: ToolColors = ToolColors {
     light: include_str!("light.toml"),

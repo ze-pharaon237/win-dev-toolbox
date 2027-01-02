@@ -105,8 +105,10 @@ tab_size = "Tab: {size}"
 indents = ["1 space", "2 spaces", "3 spaces", "4 spaces", "8 spaces", "Tab character"]
 format_json = "Format"
 json_incorrect = "Invalid JSON on line {line}: nothing was changed"
-show_lines = "Show all {count} lines"
-show_fewer = "Show only {count} lines"
+visible_lines = "Visible lines: {count}"
+show_lines = "Show all ({count} lines)"
+show_fewer = "Reduce"
+reduces_block = "Reduce when writing elsewhere"
 
 # Liens
 link = "Link"
@@ -140,7 +142,7 @@ close_search = "Close the search (Esc)"
 searching = "Searching…"
 one_result = "{count} result"
 results = "{count} results"
-result_of = "{current} of {count}"
+result_of = "{current} / {count}"
 search_everywhere = "Search all notes"
 nothing_found = "No note contains this text."
 
@@ -196,11 +198,25 @@ held_key = "{key} + the letter shown"
 size_limit = "Maximum note size"
 size_limit_help = "Above this size, pasting is refused. Expect about 4 MB of RAM per MB of text"
 short_block = "Lines shown in a code block"
-short_block_help = "A longer block is shortened, with a button to show all of it"
+short_block_help = "A longer block scrolls. Its height can be changed in the note"
+line_unit = "line"
+lines_unit = "lines"
 lines_shown = "{count}"
 megabytes = "{count} MB"
+writing_tab = "Writing"
+styles_tab = "Styles"
+files_tab = "Files"
 saving_block = "Saving"
-writing_block = "Writing"
+styles_block = "Accordions and quotes"
+styles_help = "For new accordions and new quotes. Notes already written do not change"
+day_accordion = "Day accordion"
+element = "Element"
+title_level = "Heading"
+code_blocks = "Code blocks"
+titles_block = "Headings"
+titles_help = "On screen only, in all notes. The file of a note does not change"
+title_bar = "Line below"
+plain_zoom = "Back to 100%"
 keyboard_block = "Keyboard"
 memory_block = "Size and memory"
 storage_block = "Trash and folder"
@@ -252,6 +268,7 @@ gestures = [
     ["Click on a link", "Copy its address"],
     ["Ctrl + Shift + V", "Paste as plain text"],
     ["Ctrl + S", "Save the note immediately"],
+    ["Ctrl + wheel, or Ctrl + + and Ctrl + -", "Zoom in the note. Ctrl + 0 goes back to 100%"],
     [".md or .txt file dropped on the note", "Open it, as with the “Open” button"],
     ["Click on “to do”", "Show only the tasks. A click on one goes to it"],
     ["Escape", "Back to the note, from the tasks, an enlarged block or the trash"],
@@ -337,6 +354,12 @@ pin_delay_help = "Even if the note has stayed open. The note is saved, then lock
 one_hour = "{count} hour"
 hours = "{count} hours"
 one_day = "{count} day"
+
+# Les titres des groupes de couleurs (RG-741)
+text_colors = "Text"
+highlight_colors = "Highlights"
+code_colors = "Code"
+accordion_colors = "Accordions"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.text_colors]

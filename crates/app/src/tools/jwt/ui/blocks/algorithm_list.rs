@@ -2,6 +2,7 @@
 
 use eframe::egui::{ComboBox, Grid, Ui, WidgetInfo, accesskit::Role};
 
+use crate::ui::components::dropdown;
 use crate::{
     tools::jwt::{
         domain::signing::algorithm::{Algorithm, Named},
@@ -26,7 +27,7 @@ pub fn show(ui: &mut Ui, texts: &Texts, current: Named, is_enabled: bool) -> Opt
         let list = ComboBox::from_id_salt("algorithm")
             .selected_text(text)
             .width(WIDTH);
-        let response = list.show_ui(ui, |ui| {
+        let response = dropdown::show(ui, list, |ui| {
             let mut shown = Vec::new();
             Grid::new("algorithms").show(ui, |ui| {
                 for family in Algorithm::ALL.chunks(COLUMNS) {

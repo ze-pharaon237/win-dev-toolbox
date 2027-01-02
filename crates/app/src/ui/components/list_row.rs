@@ -2,8 +2,8 @@
 //! Le menu des Réglages s'en sert aussi, sans détail ni épingle (RG-493).
 
 use eframe::egui::{
-    Rect, Response, RichText, Sense, StrokeKind, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo,
-    WidgetText, accesskit::Role, vec2,
+    CursorIcon, Rect, Response, RichText, Sense, StrokeKind, TextStyle, TextWrapMode, Ui, Vec2,
+    WidgetInfo, WidgetText, accesskit::Role, vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -61,6 +61,7 @@ impl ListRow<'_> {
         let height = name.size().y + details_height + 2.0 * PADDING.y;
 
         let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.is_current, &label));
         let visuals = ui.visuals();
         let painter = ui.painter();

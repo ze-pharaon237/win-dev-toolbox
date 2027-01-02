@@ -22,8 +22,8 @@ use crate::{
     },
 };
 
-pub mod form_button;
-pub mod name_row;
+pub mod form_choice;
+pub mod value_name;
 
 /// Un message ne cite pas plus de lignes.
 const SHOWN_LINES: usize = 5;
@@ -54,46 +54,44 @@ impl VaultTool {
         let (form, can_switch) = (self.shown_form(), self.can_switch_form());
         let can_copy = self.can_copy_encrypted();
         let is_locked = self.encrypted.is_locked();
-        block::show(
-            ui,
-            area,
-            &texts.encrypted,
-            |ui| {
-                toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true);
+        block::frame(ui, area, &texts.encrypted, |ui| {
+            // RG-720, RG-721
+            let left = |ui: &mut Ui| {
+                let title = block::title(ui, &texts.encrypted);
+                new_form = form_choice::show(ui, form, can_switch, texts);
+                if form == Form::YamlValue && self.list.is_none() {
+                    self.show_value_name(ui, texts, actions);
+                }
+                title
+            };
+            let title = block::title_line(ui, left, |ui| {
                 clicks.copy_and_paste(ui, texts.fields(), &texts.encrypted, can_copy);
-                new_form = form_button::show(ui, form, can_switch, texts);
-            },
-            |ui, title| {
-                // RG-228
-                if self.list.is_none() && self.form == Form::YamlValue {
-                    self.show_name_row(ui, texts, actions);
+                toggles = lock_button(ui, texts.fields(), &texts.encrypted, is_locked, true);
+            });
+            bottom_messages(ui, self.has_messages(), |ui| {
+                self.encrypted_messages(ui, texts, actions);
+            });
+            large_warning(ui, &self.encrypted, None, texts.fields());
+            let limit = self.settings.encrypted_limit();
+            let options = Options {
+                is_bare: true,
+                has_numbers: true,
+                keeps_lines: true,
+                colors: vault_colors::ENCRYPTED,
+                ..Options::new(id(), title, &texts.encrypted, texts.fields(), limit)
+            };
+            let size = self.encrypted.text().len();
+            let (change, copied) = private_copy::catch(ui, |ui| self.encrypted.show(ui, &options));
+            // RG-186 : un vault qui n'est plus le bon ne se copie d'aucune façon.
+            if let Some(copied) = copied.filter(|_| can_copy) {
+                if copied.len() == size && change.is_none() {
+                    actions.push(Action::CopyEncrypted);
+                } else {
+                    ui.copy_text(copied);
                 }
-                bottom_messages(ui, self.has_messages(), |ui| {
-                    self.encrypted_messages(ui, texts, actions);
-                });
-                large_warning(ui, &self.encrypted, None, texts.fields());
-                let limit = self.settings.encrypted_limit();
-                let options = Options {
-                    is_bare: true,
-                    has_numbers: true,
-                    keeps_lines: true,
-                    colors: vault_colors::ENCRYPTED,
-                    ..Options::new(id(), title, &texts.encrypted, texts.fields(), limit)
-                };
-                let size = self.encrypted.text().len();
-                let (change, copied) =
-                    private_copy::catch(ui, |ui| self.encrypted.show(ui, &options));
-                // RG-186 : un vault qui n'est plus le bon ne se copie d'aucune façon.
-                if let Some(copied) = copied.filter(|_| can_copy) {
-                    if copied.len() == size && change.is_none() {
-                        actions.push(Action::CopyEncrypted);
-                    } else {
-                        ui.copy_text(copied);
-                    }
-                }
-                actions.extend(change.map(Action::Encrypted));
-            },
-        );
+            }
+            actions.extend(change.map(Action::Encrypted));
+        });
         actions.extend(new_form.map(Action::Form));
         if toggles {
             self.encrypted.toggle_lock();

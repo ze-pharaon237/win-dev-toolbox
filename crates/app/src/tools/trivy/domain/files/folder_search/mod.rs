@@ -14,14 +14,22 @@ use crate::core::worker::{Cancel, Cancelled};
 #[path = "folder_search_test.rs"]
 mod folder_search_test;
 
-/// RG-242 : jamais parcourus.
-const IGNORED: [&str; 6] = [
+/// RG-242, RG-643 : jamais parcourus.
+const IGNORED: [&str; 13] = [
     "node_modules",
     ".git",
     ".gradle",
     "gradle",
     ".vscode",
     "src",
+    // Des bibliothèques installées : PHP, Go, Python, Swift et Dart.
+    "vendor",
+    "gomod",
+    ".venv",
+    "venv",
+    ".build",
+    "Pods",
+    ".dart_tool",
 ];
 
 /// RG-245 : le dossier en cours, écrit par le parcours et lu par l'affichage.
@@ -52,7 +60,7 @@ pub struct Found {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
     Files(Found),
-    /// RG-241
+    /// RG-636
     NotAccepted,
     /// RG-305
     OwnFile,
@@ -83,7 +91,8 @@ pub fn look_at(
         let found = search(chosen, &own, current, cancel)?;
         return Ok(found.map_or(Answer::Unreachable, Answer::Files));
     }
-    let kind = FileKind::of(chosen).filter(|_| data.is_file());
+    let kind = data.is_file().then(|| FileKind::of(chosen));
+    let kind = kind.flatten();
     Ok(kind.map_or(Answer::NotAccepted, |kind| {
         Answer::Files(Found {
             files: vec![(chosen.to_owned(), kind)],

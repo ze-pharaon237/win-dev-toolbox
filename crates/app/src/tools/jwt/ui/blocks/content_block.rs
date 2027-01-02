@@ -65,10 +65,10 @@ impl JwtTool {
             area,
             RichText::new(&texts.content).color(color),
             |ui| {
-                toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json);
-                clicks.copy_and_paste(ui, texts.fields(), &texts.content, can_copy);
-                formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
                 lifetime = dates_menu::show(ui, texts, can_date);
+                formats = icon_button::show(ui, icons::BRACKETS_CURLY, &texts.format, None, true);
+                clicks.copy_and_paste(ui, texts.fields(), &texts.content, can_copy);
+                toggles = lock_button(ui, texts.fields(), &texts.content, is_locked, is_json);
             },
             |ui, title| {
                 json_messages(ui, field, report, limit, texts);

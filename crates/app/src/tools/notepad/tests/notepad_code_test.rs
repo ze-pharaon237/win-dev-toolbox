@@ -2,10 +2,7 @@
 
 use eframe::egui::{Color32, Shape};
 
-use super::{
-    domain::{settings::ShortBlock, text::code_indent::CodeIndent},
-    *,
-};
+use super::{domain::text::code_indent::CodeIndent, *};
 use crate::core::code_colors::CodeLanguage;
 
 const ALT: Modifiers = Modifiers::ALT;
@@ -209,29 +206,6 @@ fn the_language_is_chosen_in_an_enlarged_block() {
     bench.pick_language(CodeLanguage::JavaScript);
     bench.press(Modifiers::NONE, Key::Escape);
     assert_eq!(bench.body(), "```javascript\nint a;\n```\n");
-}
-
-// RG-433 : un long code collé se referme dès que je clique ailleurs. RG-434 : à la longueur choisie.
-#[test]
-fn a_long_pasted_block_is_cut() {
-    let mut bench = Bench::of("debut\n```\n\n```\n");
-    bench.harness.state_mut().settings.short_block = ShortBlock::Ten;
-    bench.put_cursor(1, 0);
-    let code: Vec<String> = (1..=40).map(|line| format!("ligne {line}")).collect();
-    bench.paste(&code.join("\n"));
-    assert!(bench.shown().contains(&"ligne 40".to_owned()));
-    bench.press(CTRL, Key::Home);
-    bench.harness.run_steps(3);
-    assert!(bench.has("Afficher les 40 lignes"));
-    assert!(bench.shown().contains(&"ligne 10".to_owned()));
-    assert!(!bench.shown().contains(&"ligne 11".to_owned()));
-    // Changé dans les réglages, sans rien toucher à la note.
-    bench.harness.state_mut().settings.short_block = ShortBlock::All;
-    bench.harness.run_steps(3);
-    assert!(bench.shown().contains(&"ligne 11".to_owned()) && !bench.has("Afficher les 40 lignes"));
-    // `Ctrl` + `Z` ne connaît que le collage.
-    bench.press(CTRL, Key::Z);
-    assert_eq!(bench.body(), "debut\n```\n\n```\n");
 }
 
 // RG-441, RG-388 : la taille choisie dans l'en-tête sert à `Tab`, et aux blocs suivants.

@@ -154,6 +154,8 @@ impl Editing {
                 indent: self.new_indent,
                 starts_block: true,
                 is_expanded: false,
+                height: None,
+                reduces: false,
             });
             let block = Arc::new(Line::empty(kind, level));
             let after = Selection::at(Place::new(range.start, 0));
@@ -180,6 +182,8 @@ impl Editing {
                 indent: self.new_indent,
                 starts_block: at == 0,
                 is_expanded: false,
+                height: None,
+                reduces: false,
             };
             Arc::new(Line::plain(text).with(LineKind::Code(code), level))
         });

@@ -40,6 +40,7 @@ impl Page {
             encrypted: encrypted.to_owned(),
             passwords: Passwords {
                 single: password.to_owned(),
+                single_label: String::new(),
                 by_label: Vec::new(),
             },
             progress: Arc::default(),

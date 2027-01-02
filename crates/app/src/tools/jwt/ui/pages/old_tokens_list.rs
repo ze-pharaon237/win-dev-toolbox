@@ -1,11 +1,12 @@
 //! La liste déroulante des anciens tokens de la page (RG-130, RG-164, RG-168).
 
 use eframe::egui::{
-    Align, Button, Layout, ScrollArea, Ui, WidgetInfo, accesskit::Role,
+    Align, Button, Layout, RichText, ScrollArea, Ui, WidgetInfo, accesskit::Role,
     containers::menu::MenuButton,
 };
 use egui_phosphor::regular as icons;
 
+use crate::ui::components::buttons::icon_button::Look;
 use crate::{
     tools::jwt::{domain::pages::old_tokens::OldTokens, texts::Texts, ui::actions::Action},
     ui::components::buttons::icon_button,
@@ -20,12 +21,11 @@ pub fn show(ui: &mut Ui, texts: &Texts, old_tokens: &OldTokens, now: i64) -> Opt
     let count = old_tokens.iter().len();
     ui.add_enabled_ui(count > 0, |ui| {
         let name = texts.old_tokens.replace("{count}", &count.to_string());
-        let text = format!(
-            "{} {name} {}",
-            icons::CLOCK_COUNTER_CLOCKWISE,
-            icons::CARET_DOWN
-        );
-        let button = MenuButton::from_button(Button::new(text).small());
+        // RG-716 : seulement leur nombre. Leur nom est lu par un lecteur d'écran.
+        let icon = icons::CLOCK_COUNTER_CLOCKWISE;
+        let text = format!("{icon} {count} {}", icons::CARET_DOWN);
+        let button = Button::new(RichText::new(text).weak()).small();
+        let button = MenuButton::from_button(button.frame_when_inactive(false));
         let (response, _) = button.ui(ui, |ui| {
             ui.set_width(WIDTH);
             ScrollArea::vertical()
@@ -37,12 +37,13 @@ pub fn show(ui: &mut Ui, texts: &Texts, old_tokens: &OldTokens, now: i64) -> Opt
                         ui.horizontal(|ui| {
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 // La ligne entière nomme son bouton, pour un lecteur d'écran.
-                                let is_removed = icon_button::show(
+                                let is_removed = icon_button::styled(
                                     ui,
                                     icons::X,
                                     &texts.common().delete,
                                     Some(&text),
                                     true,
+                                    Look::ListRemoval,
                                 );
                                 if is_removed {
                                     chosen = Some(Action::ForgetOld(index));

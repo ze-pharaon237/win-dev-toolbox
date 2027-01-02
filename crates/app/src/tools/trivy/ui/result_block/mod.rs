@@ -225,16 +225,18 @@ impl OpenedResult {
 
 /// Ce que le nombre de vulnérabilités ne dit pas, avec son explication.
 fn show_state(ui: &mut Ui, texts: &Texts, report: &Report, old_bases: &[OldBase]) {
-    let is_clean = report.vulnerabilities.is_empty() && report.incomplete == 0;
-    if !report.is_analyzed || is_clean || report.incomplete > 0 {
+    let summary = report.summary();
+    let is_incomplete = summary.is_incomplete();
+    let is_clean = report.vulnerabilities.is_empty() && !is_incomplete;
+    if !report.is_analyzed || is_clean || is_incomplete {
         ui.horizontal_wrapped(|ui| {
             if !report.is_analyzed {
                 state_badge::show(ui, Tone::Warning, icons::QUESTION, &texts.not_analyzed);
             } else if is_clean {
                 state_badge::show(ui, Tone::Good, icons::SHIELD_CHECK, &texts.clean);
             }
-            if report.incomplete > 0 {
-                let text = texts.incomplete(report.incomplete);
+            if is_incomplete {
+                let text = texts.incomplete(summary.missing());
                 state_badge::show(ui, Tone::Warning, icons::WARNING, &text);
             }
         });
@@ -244,6 +246,9 @@ fn show_state(ui: &mut Ui, texts: &Texts, report: &Report, old_bases: &[OldBase]
     }
     if report.incomplete > 0 {
         message::warning(ui, &texts.incomplete_help);
+    }
+    if let Some(part) = report.skipped {
+        message::warning(ui, texts.skipped(part.reason));
     }
     for &old in old_bases {
         message::warning(ui, &texts.old_base(old));

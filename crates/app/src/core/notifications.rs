@@ -38,8 +38,8 @@ pub struct News {
     texts: [NewsText; Language::ALL.len()],
     /// RG-67 : ni message ni ajout dans la cloche. Le repère sur l'onglet reste.
     pub is_silent: bool,
-    /// RG-321 : le résultat se voit aussi dans la page Réglages.
-    pub is_in_settings: bool,
+    /// RG-321, RG-710 : l'onglet de ses réglages où le résultat se voit aussi.
+    pub settings_tab: Option<usize>,
 }
 
 impl News {
@@ -48,7 +48,7 @@ impl News {
             outcome,
             texts: Language::ALL.map(text),
             is_silent: false,
-            is_in_settings: false,
+            settings_tab: None,
         }
     }
 
@@ -80,8 +80,8 @@ pub struct Notifications {
     /// De la plus récente à la plus ancienne.
     kept: VecDeque<Notification>,
     next: u64,
-    /// RG-33 : les outils qui ont un résultat non vu, et s'il se voit aussi dans les réglages.
-    unseen: Vec<(usize, bool)>,
+    /// RG-33 : les outils qui ont un résultat non vu, et l'onglet de leurs réglages où il se voit aussi.
+    unseen: Vec<(usize, Option<usize>)>,
     message: Option<Message>,
 }
 
@@ -100,7 +100,7 @@ impl Notifications {
 
     /// Seulement si je suis ailleurs (RG-31).
     pub fn receive(&mut self, tool: usize, news: News) {
-        self.unseen.push((tool, news.is_in_settings));
+        self.unseen.push((tool, news.settings_tab));
         if news.is_silent {
             return;
         }
@@ -116,13 +116,13 @@ impl Notifications {
         self.message = Some(Message { number, end: None });
     }
 
-    /// RG-32, RG-279 : ce que montre la page affichée devient lu. `is_shown` reçoit l'outil, et si son
-    /// résultat se voit aussi dans les réglages.
-    pub fn see(&mut self, is_shown: impl Fn(usize, bool) -> bool) {
+    /// RG-32, RG-279 : ce que montre la page affichée devient lu. `is_shown` reçoit l'outil, et
+    /// l'onglet de ses réglages où le résultat se voit aussi.
+    pub fn see(&mut self, is_shown: impl Fn(usize, Option<usize>) -> bool) {
         self.unseen
-            .retain(|&(tool, is_in_settings)| !is_shown(tool, is_in_settings));
+            .retain(|&(tool, settings_tab)| !is_shown(tool, settings_tab));
         for kept in &mut self.kept {
-            kept.is_read |= is_shown(kept.tool, kept.news.is_in_settings);
+            kept.is_read |= is_shown(kept.tool, kept.news.settings_tab);
         }
         // Le message d'un résultat déjà sous mes yeux ne sert plus.
         if self.message().is_none_or(|shown| shown.is_read) {

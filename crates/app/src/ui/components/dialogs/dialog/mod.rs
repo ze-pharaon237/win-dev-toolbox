@@ -2,7 +2,7 @@
 
 use eframe::egui::{Align, Button, Context, Frame, Id, Layout, Margin, Modal, RichText, Ui, vec2};
 
-use crate::ui::style;
+use crate::ui::{style, theme::Color};
 
 #[cfg(test)]
 #[path = "dialog_test.rs"]
@@ -23,11 +23,40 @@ pub fn show<T: Copy, const COUNT: usize>(
     show_choices(ctx, title, WIDTH, buttons, cancel, body)
 }
 
+/// RG-713 : la même, quand son premier bouton supprime. Il est rempli en rouge.
+pub fn show_removal<T: Copy, const COUNT: usize>(
+    ctx: &Context,
+    title: &str,
+    buttons: [(T, &str); COUNT],
+    cancel: T,
+    body: impl FnOnce(&mut Ui),
+) -> Option<T> {
+    let visuals = &ctx.global_style().visuals;
+    let main = (visuals.error_fg_color, visuals.panel_fill);
+    let buttons = buttons.map(|(value, text)| (value, text, None));
+    draw(ctx, title, WIDTH, main, buttons, cancel, body)
+}
+
 /// Comme `show`, avec une autre largeur. Un bouton suivi d'une raison est grisé, et la montre au survol.
 pub fn show_choices<T: Copy, const COUNT: usize>(
     ctx: &Context,
     title: &str,
     width: f32,
+    buttons: [(T, &str, Option<&str>); COUNT],
+    cancel: T,
+    body: impl FnOnce(&mut Ui),
+) -> Option<T> {
+    let selection = ctx.global_style().visuals.selection;
+    let main = (selection.bg_fill, selection.stroke.color);
+    draw(ctx, title, width, main, buttons, cancel, body)
+}
+
+/// `main` : le fond et le texte du bouton principal.
+fn draw<T: Copy, const COUNT: usize>(
+    ctx: &Context,
+    title: &str,
+    width: f32,
+    main: (Color, Color),
     buttons: [(T, &str, Option<&str>); COUNT],
     cancel: T,
     body: impl FnOnce(&mut Ui),
@@ -50,8 +79,7 @@ pub fn show_choices<T: Copy, const COUNT: usize>(
         ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
             for (index, (value, text, problem)) in buttons.into_iter().enumerate() {
                 let button = if index == 0 {
-                    let text = RichText::new(text).color(visuals.selection.stroke.color);
-                    Button::new(text).fill(visuals.selection.bg_fill)
+                    Button::new(RichText::new(text).color(main.1)).fill(main.0)
                 } else {
                     Button::new(text)
                 };

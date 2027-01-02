@@ -323,6 +323,8 @@ fn kept_passwords_open_everything() {
         let mut bench = disk.open_again();
         assert!(bench.shows("2 valeurs déchiffrées sur 2"));
         bench.paste_over("Chiffré", FILE);
+        // RG-732 : ce vault n'a pas d'étiquette.
+        bench.paste("Mot de passe", PASSWORD);
         assert_eq!(bench.clear(), FILE_TEXT);
         bench.close(Some(KEEP));
         let mut bench = disk.open_again();

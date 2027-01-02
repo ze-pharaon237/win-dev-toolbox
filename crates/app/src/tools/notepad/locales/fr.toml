@@ -105,8 +105,10 @@ tab_size = "Tab : {size}"
 indents = ["1 espace", "2 espaces", "3 espaces", "4 espaces", "8 espaces", "Tabulation"]
 format_json = "Formater"
 json_incorrect = "JSON incorrect à la ligne {line} : aucune modification"
-show_lines = "Afficher les {count} lignes"
-show_fewer = "N'afficher que {count} lignes"
+visible_lines = "Lignes visibles : {count}"
+show_lines = "Tout afficher ({count} lignes)"
+show_fewer = "Réduire"
+reduces_block = "Réduire en écrivant ailleurs"
 
 # Liens
 link = "Lien"
@@ -140,7 +142,7 @@ close_search = "Fermer la recherche (Échap)"
 searching = "Recherche…"
 one_result = "{count} résultat"
 results = "{count} résultats"
-result_of = "{current} sur {count}"
+result_of = "{current} / {count}"
 search_everywhere = "Rechercher partout"
 nothing_found = "Aucune note ne contient ce texte."
 
@@ -196,11 +198,25 @@ held_key = "{key} + la lettre affichée"
 size_limit = "Taille maximale d'une note"
 size_limit_help = "Au-delà, un collage est refusé. Prévoir environ 4 Mo de RAM par Mo de texte"
 short_block = "Lignes affichées d'un bloc de code"
-short_block_help = "Un bloc plus long est coupé, avec un bouton pour tout afficher"
+short_block_help = "Un bloc plus long défile. Sa hauteur peut être changée dans la note"
+line_unit = "ligne"
+lines_unit = "lignes"
 lines_shown = "{count}"
 megabytes = "{count} Mo"
+writing_tab = "Écriture"
+styles_tab = "Styles"
+files_tab = "Fichiers"
 saving_block = "Enregistrement"
-writing_block = "Écriture"
+styles_block = "Accordéons et citations"
+styles_help = "Pour les prochains accordéons et les prochaines citations. Les notes déjà écrites ne changent pas"
+day_accordion = "Accordéon du jour"
+element = "Élément"
+title_level = "Titre"
+code_blocks = "Blocs de code"
+titles_block = "Titres"
+titles_help = "Seulement à l'écran, dans toutes les notes. Le fichier d'une note ne change pas"
+title_bar = "Barre dessous"
+plain_zoom = "Revenir à 100 %"
 keyboard_block = "Clavier"
 memory_block = "Taille et mémoire"
 storage_block = "Corbeille et dossier"
@@ -252,6 +268,7 @@ gestures = [
     ["Clic sur un lien", "Copier son adresse"],
     ["Ctrl + Maj + V", "Coller en texte brut"],
     ["Ctrl + S", "Enregistrer la note immédiatement"],
+    ["Ctrl + molette, ou Ctrl + + et Ctrl + -", "Zoomer dans la note. Ctrl + 0 revient à 100 %"],
     ["Fichier .md ou .txt déposé sur la note", "L'ouvrir, comme avec le bouton « Ouvrir »"],
     ["Clic sur « à faire »", "Afficher seulement les tâches. Un clic sur l'une d'elles y mène"],
     ["Échap", "Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille"],
@@ -337,6 +354,12 @@ pin_delay_help = "Même si la note est restée ouverte. La note est enregistrée
 one_hour = "{count} heure"
 hours = "{count} heures"
 one_day = "{count} jour"
+
+# Les titres des groupes de couleurs (RG-741)
+text_colors = "Texte"
+highlight_colors = "Surlignages"
+code_colors = "Code"
+accordion_colors = "Accordéons"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.text_colors]

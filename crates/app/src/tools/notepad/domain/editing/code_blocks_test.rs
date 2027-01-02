@@ -1,4 +1,5 @@
 use super::*;
+use crate::tools::notepad::domain::text::{block_height::BlockHeight, visible_lines};
 
 fn body(editing: &Editing) -> String {
     written(editing.text().lines())
@@ -67,17 +68,6 @@ fn erasing_never_mixes_code_and_text() {
     assert_eq!(body(&editing), "```\nb\n```\n");
 }
 
-// RG-344 : écrire au-delà de la vingtième ligne montre tout le bloc.
-#[test]
-fn a_block_opens_when_the_cursor_needs_it() {
-    let mut editing = Editing::new(lines(&format!("```\n{}```\n", "x\n".repeat(20))));
-    editing.move_to(Place::new(19, 1), false);
-    editing.start_line();
-    assert_eq!(editing.selection().cursor, Place::new(20, 0));
-    editing.toggle_expanded(0);
-    assert_eq!(editing.selection().cursor, Place::new(19, 1));
-}
-
 // RG-345 : agrandi, modifié, puis réduit. Une seule action dans la note.
 #[test]
 fn an_enlarged_block_comes_back_as_one_action() {
@@ -87,9 +77,6 @@ fn an_enlarged_block_comes_back_as_one_action() {
     let mut block = 1..3;
     let mut enlarged = Editing::of_block(note.text().lines()[block.clone()].to_vec());
     enlarged.move_to(Place::new(1, 4), false);
-    // RG-344 : aucune limite de 20 lignes ici.
-    let long = Editing::of_block(lines(&format!("```\n{}```\n", "x\n".repeat(30))));
-    assert!((0..30).all(|line| long.shown_instead(line).is_none()));
     for _ in 0..3 {
         // RG-410 : ici, une ligne vide ne sort pas du bloc.
         enlarged.start_line();
@@ -140,46 +127,70 @@ fn the_language_of_an_enlarged_block_comes_back() {
     assert_eq!(body(&note), "```yaml\na\n```\n");
 }
 
-// RG-433 : ouvert pour le curseur, un long bloc se referme quand il en sort. Pas s'il a été ouvert au bouton.
+// RG-671, RG-673, RG-676 : les choix d'un bloc sont gardés avec la note. Pas « Tout afficher ».
 #[test]
-fn a_long_block_closes_behind_the_cursor() {
-    let body = format!("debut\n```\n{}```\nfin\n", "x\n".repeat(30));
-    let mut editing = Editing::new(lines(&body));
-    editing.go_to(25);
-    assert!(editing.shown_instead(25).is_none() && !editing.close_left_block());
-    // Une ligne de plus au-dessus : c'est toujours le même bloc.
-    editing.move_to(Place::new(0, 0), false);
+fn the_choices_of_a_block_are_kept() {
+    let code = "x\n".repeat(30);
+    let mut editing = Editing::new(lines(&format!("a\n```java tab=2\n{code}```\n")));
+    editing.set_block_height(20, BlockHeight::new(5));
+    editing.set_reducing(3, true);
+    editing.toggle_expanded(10);
+    let written = body(&editing);
+    let info = "```java tab=2 lines=5 reduce=yes\n";
+    assert_eq!(written, format!("a\n{info}{code}```\n"));
+    let read = lines(&written);
+    let LineKind::Code(first) = read[1].kind() else {
+        panic!("a code line");
+    };
+    assert_eq!(first.language.as_deref(), Some("java"));
+    assert!(first.reduces && !first.is_expanded);
+    assert_eq!(first.height, Some(BlockHeight::new(5)));
+    // Ils survivent à un changement de langage, à `Entrée` et au bloc agrandi.
+    editing.set_language(5, CodeLanguage::Php);
+    editing.select(Selection::at(Place::new(1, 1)));
     editing.start_line();
-    assert!(editing.close_left_block());
-    assert_eq!(editing.shown_instead(26), Some(21));
-    // Une sélection qui le touche encore le garde ouvert.
-    editing.go_to(26);
-    editing.move_to(Place::new(0, 0), true);
-    assert!(!editing.close_left_block());
-    editing.move_to(Place::new(0, 0), false);
-    assert!(editing.close_left_block());
-
-    editing.toggle_expanded(2);
-    editing.go_to(26);
-    editing.go_to(0);
-    assert!(!editing.close_left_block());
-    assert!(editing.shown_instead(26).is_none());
+    let enlarged = Editing::of_block(editing.text().lines()[1..32].to_vec());
+    editing.replace_block(&(1..32), enlarged.text().lines());
+    let info = info.replace("java", "php");
+    assert_eq!(
+        body(&editing),
+        format!("a\n{info}x\n\n{}```\n", "x\n".repeat(29))
+    );
 }
 
-// RG-434
+// RG-378 : un choix inconnu, ou écrit deux fois, fait partie du langage. Rien n'est perdu.
 #[test]
-fn the_length_of_a_cut_block_is_chosen() {
-    let mut editing = Editing::new(lines(&format!("```\n{}```\nfin\n", "x\n".repeat(30))));
-    editing.go_to(30);
-    for (short, shown) in [
-        (10, Some(9)),
-        (50, None),
-        (usize::MAX, None),
-        (20, Some(19)),
+fn an_unknown_choice_stays_in_the_language() {
+    for info in [
+        "java lines=7",
+        "lines=5 lines=10",
+        "reduce=no",
+        "reduce=yes cobol 85",
+        "lines=100",
+        "cobol 85 tab=8 reduce=yes",
     ] {
-        editing.set_short_block(short);
-        assert_eq!(editing.shown_instead(29), shown);
+        let written = format!("```{info}\nx\n```\n");
+        assert_eq!(body(&Editing::new(lines(&written))), written, "{info}");
     }
+}
+
+// RG-676 : chaque bloc a sa case.
+#[test]
+fn only_a_checked_block_is_reduced() {
+    let block = format!("```\n{}```\n", "x\n".repeat(30));
+    let mut editing = Editing::new(lines(&format!("{block}a\n{block}b\n")));
+    let is_open =
+        |editing: &Editing, line| visible_lines::is_expanded(editing.text().lines(), line);
+    for start in [0, 31] {
+        editing.toggle_expanded(start);
+    }
+    editing.set_reducing(31, true);
+    editing.move_to(Place::new(40, 0), false);
+    // Le curseur y est.
+    assert!(!editing.reduce_left_blocks() && is_open(&editing, 31));
+    editing.move_to(Place::new(30, 0), false);
+    assert!(editing.reduce_left_blocks());
+    assert!(is_open(&editing, 0) && !is_open(&editing, 31));
 }
 
 /// Avec le curseur dans la première ligne, à cette place.

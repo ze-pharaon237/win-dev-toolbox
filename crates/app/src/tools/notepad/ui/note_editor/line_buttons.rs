@@ -1,30 +1,35 @@
 //! Ce qui se clique dans la note, à côté du texte : la flèche d'un accordéon et ses trois boutons, la
-//! case d'une tâche, l'en-tête d'un bloc de code (RG-337, RG-339, RG-344, RG-384, RG-392).
+//! case d'une tâche, l'en-tête et la dernière rangée d'un bloc de code (RG-337, RG-339, RG-384, RG-392, RG-671).
 
 use eframe::egui::{
-    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, TextStyle, Ui,
-    WidgetInfo, accesskit::Role, pos2, vec2,
+    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rangef, Rect, Response, Sense, TextStyle,
+    Ui, WidgetInfo, accesskit::Role, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
 use super::{
     Frame, NoteEditor,
     card_frames::left_of,
+    line_layout::{LineLayout, Piece},
     line_room::{
         CARD_GAP, CODE_FOOTER, CODE_HEADER, CODE_MARGIN, ROW_PADDING, TASK_MARGIN, TITLE_BUTTONS,
         TITLE_MARGIN, TITLE_RIGHT,
     },
     scroll::Shown,
+    scroll_bar::Bar,
 };
 use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::{
         domain::{
             editing::{Direction, Editing},
-            text::{code_indent::CodeIndent, line_kind::LineKind, outline, visible_lines},
+            text::{
+                block_height::BlockHeight, code_indent::CodeIndent, line_kind::LineKind, outline,
+                visible_lines,
+            },
         },
         texts::Texts,
-        ui::formatting_bar::language_menu,
+        ui::{formatting_bar::language_menu, heading_bar},
     },
     ui::components::buttons::checkbox::Checkbox,
 };
@@ -37,6 +42,9 @@ const ICON: f32 = 16.0;
 const RADIUS: f32 = 4.0;
 const QUOTE_BAR: f32 = 3.0;
 const BULLET_RADIUS: f32 = 2.5;
+/// Une case devant son texte, et l'écart entre les deux.
+const CHOICE: f32 = 22.0;
+const CHOICE_GAP: f32 = 6.0;
 
 /// L'effet d'un clic. Un numéro est celui d'une ligne de la note.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -47,7 +55,12 @@ pub enum LineAction {
     ToggleDone(usize),
     CopyCode(usize),
     Enlarge(usize),
+    /// RG-671
     Expand(usize),
+    PickHeight(usize),
+    SetHeight(usize, BlockHeight),
+    /// RG-676
+    SetReducing(usize, bool),
     /// RG-425 : ouvre le menu, puis le choix.
     PickLanguage(usize),
     SetLanguage(usize, CodeLanguage),
@@ -80,6 +93,8 @@ enum Look {
     Icon(&'static str),
     Checkbox(bool),
     Text(String),
+    /// Une case et son texte.
+    Choice(bool, String),
 }
 
 pub struct LineButtons {
@@ -87,6 +102,11 @@ pub struct LineButtons {
     /// RG-425
     chosen: Option<LineAction>,
     is_menu_open: bool,
+    /// RG-669 : la barre de chaque bloc qui défile, qui n'est pas au texte non plus.
+    bars: Vec<Bar>,
+    /// RG-686
+    zoom: f32,
+    across: f32,
 }
 
 impl LineButtons {
@@ -98,11 +118,15 @@ impl LineButtons {
         shown: &[Shown],
         editor: &NoteEditor,
         editing: &Editing,
+        bars: Vec<Bar>,
     ) -> Self {
         let mut buttons = Self {
             buttons: Vec::new(),
             chosen: None,
             is_menu_open: false,
+            bars,
+            zoom: frame.zoom,
+            across: frame.across,
         };
         if editing.is_code_only() {
             return buttons;
@@ -124,8 +148,10 @@ impl LineButtons {
                     } else {
                         icons::CARET_RIGHT
                     };
-                    let rect =
-                        Rect::from_min_size(row.rect.min, vec2(ARROW_WIDTH, row.rect.height()));
+                    let rect = Rect::from_min_size(
+                        row.rect.min,
+                        vec2(ARROW_WIDTH * frame.across, row.rect.height()),
+                    );
                     buttons.add(
                         ui,
                         area,
@@ -142,7 +168,10 @@ impl LineButtons {
                     }
                 }
                 LineKind::Task { is_done } if is_first => {
-                    let rect = Rect::from_min_size(row.rect.min, vec2(TASK_MARGIN, ROW));
+                    let rect = Rect::from_min_size(
+                        row.rect.min,
+                        vec2(TASK_MARGIN * frame.across, ROW * frame.zoom),
+                    );
                     let look = Look::Checkbox(*is_done);
                     let name = lines[line].text();
                     buttons.add(
@@ -156,12 +185,27 @@ impl LineButtons {
                     );
                 }
                 LineKind::Code(_) => {
-                    if is_first && outline::starts_block(lines, line) {
+                    let piece = shown_piece.piece;
+                    if starts_shown_block(editor, editing, piece) {
                         buttons.add_code_header(ui, area, &row, line, editing, texts);
                     }
-                    let is_last = shown.get(at + 1).is_none_or(|next| next.piece.line != line);
+                    let is_last = match editor.layout.scrolled_block(line) {
+                        Some(_) => editor.layout.is_last_part(piece),
+                        None => {
+                            outline::block_end(lines, line) == line + 1
+                                && shown.get(at + 1).is_none_or(|next| next.piece.line != line)
+                        }
+                    };
                     if is_last {
-                        buttons.add_code_footer(ui, area, &row, line, editing, texts);
+                        buttons.add_code_footer(
+                            ui,
+                            area,
+                            &row,
+                            line,
+                            editing,
+                            texts,
+                            &editor.layout,
+                        );
                     }
                 }
                 _ => {}
@@ -197,6 +241,9 @@ impl LineButtons {
         let mut response = ui.interact(visible, Id::unique(("notepad_line", action)), sense);
         response.widget_info(|| match look {
             Look::Checkbox(is_done) => WidgetInfo::selected(Role::CheckBox, true, is_done, name),
+            Look::Choice(is_checked, _) => {
+                WidgetInfo::selected(Role::CheckBox, true, is_checked, name)
+            }
             _ => WidgetInfo::labeled(Role::Button, is_enabled, name),
         });
         if matches!(look, Look::Icon(_)) {
@@ -226,7 +273,7 @@ impl LineButtons {
         editing: &Editing,
         texts: &Texts,
     ) {
-        let left = row.rect.right() - TITLE_BUTTONS;
+        let left = row.rect.right() - TITLE_BUTTONS * self.across;
         for (at, (action, icon, name, is_enabled)) in [
             (
                 LineAction::Move(line, Direction::Up),
@@ -245,8 +292,8 @@ impl LineButtons {
         .into_iter()
         .enumerate()
         {
-            let min = pos2(left + ROW * at as f32, row.rect.top());
-            let rect = Rect::from_min_size(min, vec2(ROW, ROW));
+            let min = pos2(left + ROW * self.across * at as f32, row.rect.top());
+            let rect = Rect::from_min_size(min, vec2(ROW * self.across, ROW * self.zoom));
             self.add(ui, area, action, rect, Look::Icon(icon), name, is_enabled);
         }
     }
@@ -273,9 +320,9 @@ impl LineButtons {
         .chain(is_json.then_some(format))
         {
             let look = Look::Text(name.clone());
-            let width = width(ui, name) + 2.0 * CODE_MARGIN;
+            let width = width(ui, name) + 2.0 * CODE_MARGIN * self.across;
             let min = pos2(right - width, row.header);
-            let rect = Rect::from_min_size(min, vec2(width, CODE_HEADER));
+            let rect = Rect::from_min_size(min, vec2(width, CODE_HEADER * self.zoom));
             self.add(ui, area, action, rect, look, name, true);
             right -= width;
         }
@@ -299,9 +346,9 @@ impl LineButtons {
     ) {
         let current = editing.indent(line);
         let label = language_menu::indent_label(current, texts);
-        let width = width(ui, &label) + 2.0 * CODE_MARGIN;
+        let width = width(ui, &label) + 2.0 * CODE_MARGIN * self.across;
         let min = pos2(right - width, row.header);
-        let rect = Rect::from_min_size(min, vec2(width, CODE_HEADER));
+        let rect = Rect::from_min_size(min, vec2(width, CODE_HEADER * self.zoom));
         let action = LineAction::PickIndent(line);
         let look = Look::Text(label.clone());
         let button = self.add(ui, area, action, rect, look, &label, true);
@@ -324,7 +371,10 @@ impl LineButtons {
     ) {
         let label = language_menu::label(editing.text().lines(), line, texts);
         let name = format!("{} : {label}", texts.language_of_block);
-        let size = vec2(width(ui, &label) + 2.0 * CODE_MARGIN, CODE_HEADER);
+        let size = vec2(
+            width(ui, &label) + 2.0 * CODE_MARGIN * self.across,
+            CODE_HEADER * self.zoom,
+        );
         let rect = Rect::from_min_size(pos2(row.rect.left(), row.header), size);
         let action = LineAction::PickLanguage(line);
         let button = self.add(ui, area, action, rect, Look::Text(label), &name, true);
@@ -336,7 +386,8 @@ impl LineButtons {
         self.is_menu_open |= Popup::menu(&button).is_open();
     }
 
-    /// RG-344 : sous la dernière ligne affichée d'un long bloc.
+    /// RG-671, RG-676 : sous la dernière ligne affichée d'un long bloc.
+    #[expect(clippy::too_many_arguments, reason = "tout ce qui change cette rangée")]
     fn add_code_footer(
         &mut self,
         ui: &Ui,
@@ -345,36 +396,54 @@ impl LineButtons {
         line: usize,
         editing: &Editing,
         texts: &Texts,
+        layout: &LineLayout,
     ) {
-        let lines = editing.text().lines();
-        let short_block = editing.text().short_block();
-        let is_cut = visible_lines::hides_content(lines, line, short_block);
-        if !is_cut && outline::block_end(lines, line) > line + 1 {
+        let Some(block) = layout.long_block(line) else {
             return;
-        }
-        let block = outline::block(lines, line);
-        if block.len() <= short_block {
-            return;
-        }
-        let name = if is_cut {
-            texts.show_lines(block.len())
-        } else {
-            texts
-                .show_fewer
-                .replace("{count}", &short_block.to_string())
         };
-        let rect = Rect::from_min_max(
-            pos2(row.rect.left(), row.text_bottom),
-            pos2(row.rect.right(), row.text_bottom + CODE_FOOTER),
-        );
-        let look = Look::Text(name.clone());
-        self.add(ui, area, LineAction::Expand(line), rect, look, &name, true);
+        let (lines, start) = (editing.text().lines(), block.lines.start);
+        let mut left = row.rect.left();
+        let (zoom, across) = (self.zoom, self.across);
+        let mut next = |label: &str, extra: f32| {
+            let padding = 2.0 * CODE_MARGIN * across + extra * zoom;
+            let size = vec2(width(ui, label) + padding, CODE_FOOTER * zoom);
+            let rect = Rect::from_min_size(pos2(left, row.text_bottom), size);
+            left += size.x;
+            rect
+        };
+        if !block.is_whole {
+            let default = editing.text().short_block();
+            let height = visible_lines::block_height(lines, start, default);
+            let label = language_menu::height_label(height, texts);
+            let (rect, look) = (next(&label, 0.0), Look::Text(label.clone()));
+            let action = LineAction::PickHeight(start);
+            let button = self.add(ui, area, action, rect, look, &label, true);
+            if let Some(button) = button {
+                if let Some(height) = language_menu::show_heights(ui, &button, texts, height) {
+                    self.chosen = Some(LineAction::SetHeight(start, height));
+                }
+                self.is_menu_open |= Popup::menu(&button).is_open();
+            }
+        }
+        let name = if block.is_whole {
+            texts.show_fewer.clone()
+        } else {
+            texts.show_lines(block.lines.len())
+        };
+        let (rect, look) = (next(&name, 0.0), Look::Text(name.clone()));
+        self.add(ui, area, LineAction::Expand(start), rect, look, &name, true);
+        let reduces = visible_lines::reduces(lines, start);
+        let name = &texts.reduces_block;
+        let (rect, look) = (next(name, CHOICE), Look::Choice(reduces, name.clone()));
+        let action = LineAction::SetReducing(start, !reduces);
+        self.add(ui, area, action, rect, look, name, true);
     }
 
     pub fn contains(&self, pointer: Pos2) -> bool {
         self.buttons
             .iter()
             .any(|button| button.rect.contains(pointer))
+            || self.bars.iter().any(|bar| bar.place.contains(pointer))
     }
 
     pub fn clicked(&self) -> Option<LineAction> {
@@ -388,6 +457,9 @@ impl LineButtons {
 
     pub fn paint(&self, ui: &Ui, painter: &Painter) {
         let visuals = ui.visuals();
+        for bar in &self.bars {
+            bar.paint(painter);
+        }
         for button in &self.buttons {
             let color = if !button.is_enabled {
                 visuals.weak_text_color().gamma_multiply(0.4)
@@ -402,8 +474,8 @@ impl LineButtons {
                     if button.is_hovered && button.is_enabled {
                         painter.rect_filled(rect, RADIUS, visuals.faint_bg_color);
                     }
-                    let top = rect.with_max_y(rect.top() + ROW.min(rect.height()));
-                    let font = FontId::proportional(ICON);
+                    let top = rect.with_max_y(rect.top() + (ROW * self.zoom).min(rect.height()));
+                    let font = FontId::proportional(ICON * self.zoom);
                     painter.text(top.center(), Align2::CENTER_CENTER, icon, font, color);
                 }
                 Look::Checkbox(is_done) => {
@@ -412,21 +484,37 @@ impl LineButtons {
                         is_hovered: button.is_hovered,
                         is_enabled: button.is_enabled,
                     };
-                    checkbox.paint(painter, visuals, rect);
+                    checkbox.paint_zoomed(painter, visuals, rect, self.zoom);
                 }
                 Look::Text(text) => {
                     let font = TextStyle::Small.resolve(ui.style());
-                    let is_footer = matches!(button.action, LineAction::Expand(_));
-                    let (place, align) = if is_footer {
-                        let left = rect.left_center() + vec2(CODE_MARGIN, 0.0);
-                        (left, Align2::LEFT_CENTER)
-                    } else {
-                        (rect.center(), Align2::CENTER_CENTER)
+                    painter.text(rect.center(), Align2::CENTER_CENTER, text, font, color);
+                }
+                Look::Choice(is_checked, text) => {
+                    let checkbox = Checkbox {
+                        is_checked: *is_checked,
+                        is_hovered: button.is_hovered,
+                        is_enabled: button.is_enabled,
                     };
-                    painter.text(place, align, text, font, color);
+                    let left = rect.left() + CODE_MARGIN * self.across;
+                    let zone = rect
+                        .with_min_x(left)
+                        .with_max_x(left + (CHOICE - CHOICE_GAP) * self.zoom);
+                    checkbox.paint_zoomed(painter, visuals, zone, self.zoom);
+                    let font = TextStyle::Small.resolve(ui.style());
+                    let place = pos2(left + CHOICE * self.zoom, rect.center().y);
+                    painter.text(place, Align2::LEFT_CENTER, text, font, color);
                 }
             }
         }
+    }
+}
+
+/// La première ligne affichée d'un bloc porte son en-tête.
+fn starts_shown_block(editor: &NoteEditor, editing: &Editing, piece: Piece) -> bool {
+    match editor.layout.scrolled_block(piece.line) {
+        Some(_) => editor.layout.is_first_part(piece),
+        None => piece.slice == 0 && outline::starts_block(editing.text().lines(), piece.line),
     }
 }
 
@@ -445,20 +533,26 @@ impl Row {
         let room = editor.layout.room(line);
         let is_code = editing.text().line(line).kind().is_code();
         let right = if is_code {
-            room.right - CODE_MARGIN
+            room.right - CODE_MARGIN * frame.across
         } else {
-            (room.right - TITLE_RIGHT).max(0.0)
+            (room.right - TITLE_RIGHT * frame.across).max(0.0)
         };
         let origin = frame.text.min;
-        let top = origin.y + shown.text.y - ROW_PADDING;
-        let text_bottom = origin.y + shown.text.y + shown.galley.size().y + ROW_PADDING;
+        let top = origin.y + shown.text.y - ROW_PADDING * frame.zoom;
+        let text_bottom = match shown.part {
+            Some((_, bottom)) => origin.y + bottom,
+            None => origin.y + shown.text.y + shown.galley.size().y + ROW_PADDING * frame.zoom,
+        };
         let left = origin.x + left_of(&editor.layout, editing.text(), line);
         Self {
             rect: Rect::from_min_max(
                 pos2(left, top),
-                pos2(frame.text.right() - right, text_bottom.max(top + ROW)),
+                pos2(
+                    frame.text.right() - right,
+                    text_bottom.max(top + ROW * frame.zoom),
+                ),
             ),
-            header: origin.y + shown.top + CARD_GAP,
+            header: origin.y + shown.top + CARD_GAP * frame.zoom,
             text_bottom,
         }
     }
@@ -484,6 +578,7 @@ pub fn paint_marks(
     if editing.is_code_only() {
         return;
     }
+    let (zoom, across) = (frame.zoom, frame.across);
     let lines = editing.text().lines();
     let visuals = ui.visuals();
     let weak = visuals.weak_text_color();
@@ -492,9 +587,17 @@ pub fn paint_marks(
     let is_quote = |line: usize| lines.get(line).map(|line| line.kind()) == Some(&LineKind::Quote);
     for piece in shown {
         let line = piece.piece.line;
+        // RG-690 : sous la dernière rangée du titre, jusqu'au bord de ce qui le contient.
+        if editor.layout.has_bar(line) && editor.layout.is_last_of_line(piece.piece) {
+            let origin = frame.text.min + piece.text;
+            let right = frame.text.right() - editor.layout.room(line).right;
+            let bottom = origin.y + piece.galley.size().y;
+            let across = Rangef::new(origin.x, right);
+            heading_bar::paint(painter, visuals, across, bottom, zoom);
+        }
         if is_quote(line) {
             let origin = frame.text.min;
-            let left = origin.x + piece.text.x - super::line_room::QUOTE_MARGIN;
+            let left = origin.x + piece.text.x - super::line_room::QUOTE_MARGIN * across;
             // fix-0004 : sous la dernière ligne, la place d'un cadre qui se ferme n'est pas à la citation.
             let continues = is_quote(line + 1) && editor.layout.room(line).below == 0.0;
             let bottom = if continues {
@@ -503,7 +606,7 @@ pub fn paint_marks(
                 piece.bottom.min(piece.text.y + piece.galley.size().y)
             };
             let min = pos2(left, origin.y + piece.top);
-            let max = pos2(left + QUOTE_BAR, origin.y + bottom);
+            let max = pos2(left + QUOTE_BAR * zoom, origin.y + bottom);
             painter.rect_filled(
                 Rect::from_min_max(min, max),
                 0.0,
@@ -511,42 +614,47 @@ pub fn paint_marks(
             );
         }
     }
-    for piece in shown.iter().filter(|shown| shown.piece.slice == 0) {
+    for piece in shown {
         let line = piece.piece.line;
+        let starts_block =
+            lines[line].kind().is_code() && starts_shown_block(editor, editing, piece.piece);
+        if piece.piece.slice != 0 && !starts_block {
+            continue;
+        }
         let row = Row::new(frame, piece, editor, editing);
-        let middle = row.rect.top() + ROW / 2.0;
+        let middle = row.rect.top() + ROW * zoom / 2.0;
         match lines[line].kind() {
             LineKind::Bullet => {
                 let first_row = piece.galley.rows.first().map_or(0.0, |row| row.height());
                 let center = pos2(
-                    row.rect.left() + super::line_room::BULLET_MARGIN / 2.0,
+                    row.rect.left() + super::line_room::BULLET_MARGIN * across / 2.0,
                     frame.text.top() + piece.text.y + first_row / 2.0,
                 );
-                painter.circle_filled(center, BULLET_RADIUS, visuals.text_color());
+                painter.circle_filled(center, BULLET_RADIUS * zoom, visuals.text_color());
             }
             LineKind::Accordion(accordion) => {
                 if lines[line].text().is_empty() {
                     let font = TextStyle::Body.resolve(ui.style());
-                    let place = pos2(row.rect.left() + TITLE_MARGIN, middle);
+                    let place = pos2(row.rect.left() + TITLE_MARGIN * across, middle);
                     let hint = &frame.texts.empty_title;
                     painter.text(place, Align2::LEFT_CENTER, hint, font, weak);
                 }
                 if !accordion.is_open {
                     let count = outline::element(lines, line).len() - 1;
-                    let place = pos2(row.rect.right() - TITLE_BUTTONS, middle);
+                    let place = pos2(row.rect.right() - TITLE_BUTTONS * across, middle);
                     let count = frame.texts.lines(count);
                     painter.text(place, Align2::RIGHT_CENTER, count, small.clone(), weak);
                 }
             }
-            LineKind::Code(_) if outline::starts_block(lines, line) => {
+            LineKind::Code(_) if starts_block => {
                 let language = width(ui, &language_menu::label(lines, line, frame.texts));
-                let count = frame.texts.lines(outline::block_end(lines, line) - line);
+                let count = frame.texts.lines(outline::block(lines, line).len());
                 let place = pos2(
-                    row.rect.left() + language + 3.0 * CODE_MARGIN,
-                    row.header + CODE_HEADER / 2.0,
+                    row.rect.left() + language + 3.0 * CODE_MARGIN * across,
+                    row.header + CODE_HEADER * zoom / 2.0,
                 );
                 painter.text(place, Align2::LEFT_CENTER, count, small.clone(), weak);
-                let y = row.header + CODE_HEADER;
+                let y = row.header + CODE_HEADER * zoom;
                 painter.hline(row.rect.x_range(), y, visuals.window_stroke);
             }
             _ => {}

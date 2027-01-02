@@ -8,11 +8,12 @@ use std::{
 };
 
 use eframe::egui::{
-    Align, Button, Checkbox, Frame, Label, Layout, Margin, Rect, RichText, ScrollArea,
-    TextWrapMode, Ui, UiBuilder, pos2, vec2,
+    Align, Button, Frame, Label, Layout, Margin, Rect, RichText, ScrollArea, TextWrapMode, Ui,
+    UiBuilder, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
 
+use crate::ui::components::buttons::checkbox;
 use crate::{
     core::worker::Outcome,
     tools::trivy::{
@@ -196,6 +197,8 @@ impl TrivyTool {
         let Some(choice) = self.choice.take() else {
             return;
         };
+        // RG-663 : sinon, elle cacherait peut-être ces fichiers.
+        self.list_search.clear();
         let files = choice.files.into_iter().filter(|file| file.is_checked);
         let files = files.map(|file| Planned {
             file: file.file,
@@ -248,11 +251,10 @@ impl TrivyTool {
             let checked = choice.checked();
             ui.horizontal(|ui| {
                 let mut are_all_checked = checked == choice.files.len() && checked > 0;
-                let select_all = Checkbox::new(&mut are_all_checked, &texts.fields().select_all);
-                if ui
-                    .add_enabled(!choice.files.is_empty(), select_all)
-                    .changed()
-                {
+                let select_all = ui.add_enabled_ui(!choice.files.is_empty(), |ui| {
+                    checkbox::show(ui, &mut are_all_checked, &texts.fields().select_all)
+                });
+                if select_all.inner.changed() {
                     for file in &mut choice.files {
                         file.is_checked = are_all_checked;
                     }
@@ -300,7 +302,7 @@ fn show_file(ui: &mut Ui, file: &mut FileToScan, tag: &str) {
     // « new_child » ne déplace pas la suite de la page, déjà placée sous la ligne.
     let mut left = ui.new_child(UiBuilder::new().max_rect(path).layout(layout));
     left.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
-    left.checkbox(&mut file.is_checked, &file.shown_path)
+    checkbox::show(&mut left, &mut file.is_checked, &file.shown_path)
         .on_hover_text(file.file.display().to_string());
     let project = Rect::from_min_max(pos2(middle, line.top()), line.max);
     let text = format!("{} {}:{tag}", icons::ARROW_RIGHT, file.project);

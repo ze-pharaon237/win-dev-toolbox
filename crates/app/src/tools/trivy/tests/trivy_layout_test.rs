@@ -52,44 +52,94 @@ impl Bench {
         self.harness.output().platform_output.cursor_icon
     }
 
-    /// Les traits dessinés après la bordure de cet élément survolé, et qui la touchent.
-    fn covered_edges(&self, area: Rect) -> usize {
-        let shapes = &self.harness.output().shapes;
-        let is_frame = |shape: &Shape| {
-            matches!(shape, Shape::Rect(rect)
-                if rect.stroke.width > 0.0 && rect.rect == area && rect.fill == Color32::TRANSPARENT)
-        };
-        let frame = shapes.iter().position(|shape| is_frame(&shape.shape));
-        let frame = frame.expect("a border around the hovered row");
-        let after = shapes[frame + 1..].iter();
-        let lines = after.filter(|shape| match &shape.shape {
-            Shape::LineSegment { points, stroke } => {
-                let top = points[0].y - stroke.width / 2.0;
-                let bottom = points[0].y + stroke.width / 2.0;
-                points[0].y == points[1].y && top < area.bottom() && bottom > area.top()
+    /// Le fond et la largeur de bordure des cadres dessinés sur cette ligne, sans dépasser.
+    fn frames_in(&self, row: Rect) -> Vec<(Color32, f32)> {
+        let mut found = Vec::new();
+        self.harness.each_shape(|shape| {
+            if let Shape::Rect(frame) = shape
+                && row.contains_rect(frame.rect)
+                && frame.rect.width() > row.width() * 0.9
+            {
+                found.push((frame.fill, frame.stroke.width));
             }
-            _ => false,
         });
-        lines.count()
+        found
+    }
+
+    /// La couleur de la corbeille de cette ligne.
+    fn trash_color(&self, row: Rect) -> Color32 {
+        let mut found = None;
+        self.harness.each_shape(|shape| {
+            if let Shape::Text(text) = shape
+                && text.galley.text() == icons::TRASH
+                && row.contains_rect(text.visual_bounding_rect())
+            {
+                found = Some(text.fallback_color.gamma_multiply(text.opacity_factor));
+            }
+        });
+        found.expect("a trash icon")
     }
 }
 
-// RG-559 : la bordure de la ligne survolée est entière, même si une autre ligne la suit. La souris est une
-// main sur tout ce qui se clique.
+// RG-559, RG-725, RG-726 : la ligne sous la souris a un fond léger, sans bordure, et des boutons plus nets. La
+// souris est une main sur tout ce qui se clique.
 #[test]
-fn the_border_of_a_hovered_row_is_whole() {
+fn the_row_under_the_mouse_has_a_light_background() {
     let mut bench = Bench::new();
     bench.scan(&["demo/api/a.jar", "demo/api/b.jar", "demo/api/c.jar"]);
+    let visuals = bench.harness.ctx.global_style().visuals.clone();
+    let light = visuals.widgets.inactive.weak_bg_fill;
     for label in [
         "demo.api",
         "demo.api:latest a.jar",
         "demo.api:latest b.jar",
         "demo.api:latest c.jar",
     ] {
+        bench.harness.remove_cursor();
+        bench.harness.run_steps(3);
         let area = bench.row(label);
+        assert_eq!(bench.frames_in(area), [], "{label}");
+        let pale = bench.trash_color(area);
         let at = area.left_center() + vec2(40.0, 0.0);
         assert_eq!(bench.cursor_on(at), CursorIcon::PointingHand, "{label}");
-        assert_eq!(bench.covered_edges(area), 0, "{label}");
+        assert_eq!(bench.frames_in(area), [(light, 0.0)], "{label}");
+        assert!(bench.trash_color(area).a() > pale.a(), "{label}");
+        // Sur un bouton de la ligne aussi.
+        bench.cursor_on(area.right_center() - vec2(28.0, 0.0));
+        assert_eq!(bench.frames_in(area), [(light, 0.0)], "{label}");
+    }
+}
+
+// RG-727 : à droite du nom du fichier s'il y a la place, sinon dessous, et toujours dans sa ligne.
+#[test]
+fn what_is_incomplete_is_beside_the_file() {
+    let long = "un-dossier-au-nom-vraiment-tres-long";
+    for (folder, width, is_beside) in [("site", 1400.0, true), (long, 852.0, false)] {
+        let mut bench = Bench::new();
+        bench.harness.set_size(vec2(width, 508.0));
+        let name = format!("demo/{folder}/requirements.txt");
+        let file = bench.fake.project_file(&name, "flask\ndjango>=2\n");
+        bench.look_at(file);
+        bench.click("Scanner 1 fichier");
+        bench.settle();
+        let place = |text: &str| {
+            let mut found = bench.harness.query_all_by_label_contains(text);
+            let node = found.find(|node| node.accesskit_node().role() == Role::Label);
+            node.unwrap_or_else(|| panic!("no {text}")).rect()
+        };
+        let (file, note) = (place("requirements.txt"), place("2 bibliothèques"));
+        let row = bench.row(&format!("demo.{folder}:latest requirements.txt"));
+        assert!(row.contains_rect(note), "{row:?} {note:?}");
+        // RG-724 : l'icône, au début de la ligne, dit son état à un lecteur d'écran.
+        let mut marks = bench.harness.query_all_by_label("Incomplet");
+        assert!(marks.any(|mark| mark.rect().right() <= file.left()));
+        if is_beside {
+            assert!(file.right() <= note.left(), "{file:?} {note:?}");
+            assert!(file.y_range().contains(note.center().y));
+        } else {
+            assert!(note.top() >= file.bottom() - 1.0, "{file:?} {note:?}");
+            assert!((file.left() - note.left()).abs() < 1.0);
+        }
     }
 }
 
@@ -127,14 +177,22 @@ fn projects_of_one_line_are_distinct_in_the_smallest_window() {
         let shown = format!("{name} / package-lock.json");
         let label = bench.harness.get_by_label(&shown).rect();
         assert!(WINDOW.contains_rect(label), "{label:?}");
-        let icons = bench.harness.query_all_by_label(icons::SHIELD_WARNING);
-        let mut icons = icons.map(|icon| icon.rect());
-        let is_beside = |icon: Rect| label.y_range().contains(icon.center().y);
-        assert!(icons.any(|icon| is_beside(icon) && icon.left() >= label.right()));
+        // RG-724 : au début de la ligne.
+        let mut is_found = false;
+        bench.harness.each_shape(|shape| {
+            if let Shape::Text(text) = shape
+                && text.galley.text() == icons::SHIELD_WARNING
+            {
+                let icon = text.visual_bounding_rect();
+                let is_beside = label.y_range().contains(icon.center().y);
+                is_found |= is_beside && icon.right() <= label.left();
+            }
+        });
+        assert!(is_found, "{name}");
     }
 }
 
-// RG-556 : les trois actions, toutes en icône ou toutes en texte.
+// RG-722 : les trois actions, toutes en icône ou toutes en texte. La recherche a la place qui reste.
 #[test]
 fn the_three_actions_change_together() {
     let mut bench = Bench::new();
@@ -159,10 +217,37 @@ fn the_three_actions_change_together() {
         // Aucun ne recouvre l'espace occupé, ni lui le tag.
         let space = bench.harness.get_by_label(&bench.space_label()).rect();
         let tag = bench.harness.get_by_role(Role::TextInput).rect();
-        assert!(tag.right() <= space.left(), "{width} {tag:?} {space:?}");
+        let search = bench.harness.get_by_role(Role::SearchInput).rect();
+        assert!(tag.right() <= search.left(), "{width} {tag:?} {search:?}");
+        assert!(
+            search.right() <= space.left(),
+            "{width} {search:?} {space:?}"
+        );
+        assert!(search.width() > 100.0, "{width} {search:?}");
         widths.push(are_texts[0]);
     }
     assert!(!widths[0] && widths.last() == Some(&true));
+}
+
+// RG-543
+#[test]
+fn the_tab_key_follows_the_bar() {
+    let mut bench = Bench::new();
+    bench.scan(&["demo/front/package-lock.json"]);
+    let y = bench.harness.get_by_role(Role::TextInput).rect().center().y;
+    // Fichier, dossier, tag, recherche, espace occupé, puis les trois actions.
+    assert_eq!(bench.harness.count_tab_stops_at(y), 8);
+
+    // Un résultat ouvert : « Retour » et ses deux actions, puis les outils de la liste.
+    bench.fake.answer("scan.json", VULNERABLE);
+    bench.scan(&["demo/front/package-lock.json"]);
+    bench.open_result();
+    for (label, least) in [("Retour", 3), ("Exporter…", 3)] {
+        let mut nodes = bench.harness.query_all_by_label_contains(label);
+        let y = nodes.next().expect(label).rect().center().y;
+        drop(nodes);
+        assert!(bench.harness.count_tab_stops_at(y) >= least, "{label}");
+    }
 }
 
 // RG-557 : la date dans la bulle, et le bouton la signale si elle est périmée ou absente.
@@ -172,10 +257,12 @@ fn an_outdated_base_is_signalled() {
     let is_signalled = |bench: &mut Bench| {
         bench.harness.state_mut().measure_space();
         bench.harness.run_steps(3);
-        let buttons = bench.harness.query_all_by_label_contains(icons::WARNING);
-        let mut labels = buttons.filter_map(|node| node.accesskit_node().label());
-        labels.any(|label| label.contains("Espace occupé"))
-            || bench.space_label().contains(icons::WARNING)
+        // RG-723 : le bouton n'affiche que la taille.
+        let painted = bench.painted();
+        let mut buttons = painted
+            .iter()
+            .filter(|text| text.ends_with(icons::CARET_DOWN));
+        buttons.any(|text| text.starts_with(icons::WARNING))
     };
     assert!(!is_signalled(&mut bench));
     assert!(!bench.has("valable jusqu'au"));
@@ -257,7 +344,7 @@ fn the_detail_scrolls_under_its_bar() {
     bench.drop_file("package-lock.json", "{}");
     bench.settle();
     bench.open_result();
-    let back = button(icons::ARROW_LEFT, "Retour");
+    let back = "Retour".to_owned();
     let before = bench.row(&back);
     let first = bench.area_of("demo-00");
     bench.harness.hover_at(first.center());

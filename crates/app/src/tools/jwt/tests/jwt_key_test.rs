@@ -50,6 +50,39 @@ fn every_algorithm_signs_from_the_list() {
     }
 }
 
+// RG-718 : avec une clé, résumée ou non, ou sans rien à saisir, rien ne dépasse dans la plus petite fenêtre.
+#[test]
+fn the_title_line_of_a_key_fits_in_the_smallest_window() {
+    for (algorithm, key, first) in [
+        ("RS256", "", "Afficher la clé"),
+        ("RS256", keys::RSA, REMOVE),
+        ("none", "", "Afficher le secret"),
+    ] {
+        let mut bench = Bench::with_algorithm(algorithm);
+        if !key.is_empty() {
+            bench.paste("Signature", key);
+        }
+        assert!(bench.harness.query_by_label("Base64").is_none());
+        let place = |label: &str| bench.harness.get_by_label(label).rect();
+        let title = [bench.title("Signature"), place("Algorithme")];
+        let buttons = [
+            place(first),
+            place("Coller à la place du texte : Signature"),
+            place("Copier : Signature"),
+        ];
+        for pair in title.windows(2).chain(buttons.windows(2)) {
+            assert!(pair[0].right() <= pair[1].left() + 0.5, "{first} {pair:?}");
+            let gap = pair[0].center().y - pair[1].center().y;
+            assert!(gap.abs() <= 3.0, "{first} {pair:?}");
+        }
+        // Sur une seconde ligne, sous l'algorithme.
+        assert!(title[1].bottom() <= buttons[0].top(), "{first}");
+        for last in [title[1], buttons[2]] {
+            assert!(last.right() <= 852.0, "{first} {last:?}");
+        }
+    }
+}
+
 // RG-86, RG-139, RG-149 : la clé reconnue laisse sa place à son résumé, se copie, se remplace et se
 // retire.
 #[test]

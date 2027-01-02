@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use super::{
     BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, HEADER, HEADER_END,
-    INDENT, LINE_TAGS, NAME, Note, OPEN, QUOTE, SHORTEST_FENCE, SOURCE, SUMMARY, SUMMARY_END, TAB,
-    TASK, VERSION, base, is_escapable,
+    HEIGHT, INDENT, LINE_TAGS, NAME, Note, OPEN, QUOTE, REDUCES, SHORTEST_FENCE, SOURCE, SUMMARY,
+    SUMMARY_END, TAB, TASK, VERSION, base, is_escapable,
     tags::{color_name, has_unknown_value, highlight_name, read_tag},
 };
 use crate::tools::notepad::domain::{
@@ -118,17 +118,19 @@ fn close_accordion(out: &mut String, open: &mut Vec<u8>) {
     }
 }
 
-/// Le langage, puis le retrait s'il n'est pas celui de départ (RG-441).
+/// Le langage, puis ce qui n'est pas comme au départ : le retrait (RG-441), la hauteur (RG-673) et la
+/// case (RG-676).
 fn write_code_info(out: &mut String, code: &CodeLine) {
-    let language = code.language.as_deref().unwrap_or_default();
-    out.push_str(language);
-    if code.indent != CodeIndent::default() {
-        if !language.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(TAB);
-        out.push_str(code.indent.written());
-    }
+    let indent = (code.indent != CodeIndent::default()).then(|| code.indent.written());
+    let height = code.height.map(|height| height.lines().to_string());
+    let words = [
+        code.language.as_deref().map(str::to_owned),
+        indent.map(|indent| format!("{TAB}{indent}")),
+        height.map(|height| format!("{HEIGHT}{height}")),
+        code.reduces.then(|| REDUCES.to_owned()),
+    ];
+    let words: Vec<String> = words.into_iter().flatten().collect();
+    out.push_str(&words.join(" "));
 }
 
 /// Un accent grave de plus que le plus long début de ligne du code, comme en Markdown.

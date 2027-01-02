@@ -185,7 +185,7 @@ fn a_final_line_break_is_noticed_in_a_value() {
     let mut bench = Bench::new();
     bench.open();
     assert!(!bench.shows(message));
-    bench.click(FILE_FORM);
+    bench.click(VALUE_FORM);
     bench.settle();
     assert!(bench.shows(message));
     assert_eq!(read(bench.encrypted(), PASSWORD), FILE_TEXT);
@@ -216,7 +216,7 @@ fn the_form_and_the_name_can_change() {
     assert_eq!(bench.tool().form, Form::YamlValue);
     bench.open();
     assert_eq!(bench.tool().form, Form::File);
-    bench.click(FILE_FORM);
+    bench.click(VALUE_FORM);
     bench.settle();
     bench.paste("Nom", "db");
     assert!(bench.encrypted().starts_with("db: !vault |\n          $"));
@@ -226,7 +226,7 @@ fn the_form_and_the_name_can_change() {
     bench.settle();
     assert!(bench.shows("Nom : lettres sans accent") && bench.shows("Non à jour"));
     assert_eq!(bench.copy(), Vec::<String>::new());
-    bench.click(VALUE_FORM);
+    bench.click(FILE_FORM);
     bench.settle();
     assert_eq!(bench.encrypted(), FILE);
     assert!(!bench.shows("Nom : lettres sans accent") && bench.shows("Déchiffré"));
@@ -247,7 +247,7 @@ fn the_label_is_the_one_written_in_the_vault() {
     assert!(!bench.shows("Vault ID"));
     let labelled = with_label(FILE, "prod");
     bench.paste_over("Chiffré", &labelled);
-    assert!(bench.shows("Vault ID : prod"));
+    assert!(bench.shows("Vault ID prod"));
     assert_eq!(bench.copy(), [&*labelled]);
     bench.type_over("Clair", "autre");
     bench.settle();

@@ -1,8 +1,11 @@
 //! Les couleurs du bloc-notes (RG-626) : texte mis en forme, surlignages, code et accordéons.
 
-use crate::core::{
-    theme_contrast::MAIN,
-    themes::{self, Role, ToolColors},
+use crate::{
+    core::{
+        theme_contrast::MAIN,
+        themes::{self, ColorGroup, Role, ToolColors},
+    },
+    tools::notepad::texts::Texts,
 };
 
 #[cfg(test)]
@@ -30,6 +33,28 @@ pub const CODE_EDGE: Role = Role::new("code", "edge");
 pub const ACCORDION_FILL: Role = Role::new("accordion", "fill");
 pub const ACCORDION_NESTED_FILL: Role = Role::new("accordion", "nested_fill");
 pub const ACCORDION_EDGE: Role = Role::new("accordion", "edge");
+
+/// RG-741
+pub fn color_groups(texts: &'static Texts) -> Vec<ColorGroup> {
+    vec![
+        ColorGroup {
+            title: &texts.text_colors,
+            colors: &[RED, ORANGE, GREEN, BLUE, GRAY],
+        },
+        ColorGroup {
+            title: &texts.highlight_colors,
+            colors: &[YELLOW_MARK, GREEN_MARK, BLUE_MARK, RED_MARK],
+        },
+        ColorGroup {
+            title: &texts.code_colors,
+            colors: &[CODE_FILL, CODE_EDGE],
+        },
+        ColorGroup {
+            title: &texts.accordion_colors,
+            colors: &[ACCORDION_FILL, ACCORDION_NESTED_FILL, ACCORDION_EDGE],
+        },
+    ]
+}
 
 pub const COLORS: ToolColors = ToolColors {
     light: include_str!("light.toml"),

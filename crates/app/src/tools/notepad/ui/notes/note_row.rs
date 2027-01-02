@@ -1,8 +1,9 @@
 //! Une note dans la liste. Celle qui est affichée touche la page, comme un onglet (RG-575, RG-576).
 
 use eframe::egui::{
-    Align2, CornerRadius, FontId, Id, Rect, Response, RichText, Sense, Stroke, StrokeKind,
-    TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, accesskit::Role, pos2, vec2,
+    Align2, CornerRadius, CursorIcon, FontId, Id, Rect, Response, RichText, Sense, Stroke,
+    StrokeKind, TextStyle, TextWrapMode, Ui, Vec2, WidgetInfo, WidgetText, accesskit::Role, pos2,
+    vec2,
 };
 use egui_phosphor::regular as icons;
 
@@ -86,12 +87,17 @@ impl NoteRow<'_> {
         let height = name.size().y + LINE_GAP + details.size().y + 2.0 * PADDING.y;
 
         let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-        let row = ui.interact(rect, self.id, Sense::click_and_drag());
+        let mut row = ui.interact(rect, self.id, Sense::click_and_drag());
+        // Déplacée, elle a le curseur du glissement.
+        if !row.dragged() {
+            row = row.on_hover_cursor(CursorIcon::PointingHand);
+        }
         let label = format!("{} : {}", self.name, self.details);
         row.widget_info(|| WidgetInfo::selected(Role::Button, true, self.is_current, &label));
         let zone = Rect::from_min_max(pos2(rect.right() - CROSS, rect.top()), rect.max);
         let cross = self.is_open.then(|| {
             let cross = ui.interact(zone, row.id.with("close"), Sense::click());
+            let cross = cross.on_hover_cursor(CursorIcon::PointingHand);
             cross.widget_info(|| WidgetInfo::labeled(Role::Button, true, &self.close));
             cross
         });

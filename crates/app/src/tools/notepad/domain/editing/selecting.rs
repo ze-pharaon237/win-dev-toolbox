@@ -45,7 +45,7 @@ impl Editing {
         if self.is_code_only {
             return None;
         }
-        visible_lines::shown_instead(self.text.lines(), line, self.text.short_block())
+        visible_lines::shown_instead(self.text.lines(), line)
     }
 
     /// Le bout du titre replié, pour un endroit qu'il cache.
@@ -80,7 +80,7 @@ impl Editing {
             let next = if self.is_code_only {
                 Some(line + 1).filter(|next| *next < self.text.lines().len())
             } else {
-                visible_lines::next(self.text.lines(), line, self.text.short_block())
+                visible_lines::next(self.text.lines(), line)
             };
             return match next {
                 Some(line) => Place::new(line, 0),

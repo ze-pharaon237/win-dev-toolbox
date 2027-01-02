@@ -43,6 +43,12 @@ impl TrivyTool {
             }
         } else {
             self.show_project_list(ui, texts, &mut actions);
+            // RG-658
+            let is_free = self.question.is_none() && !Popup::is_any_open(ui.ctx());
+            let is_escape = ui.input(|input| input.key_pressed(Key::Escape));
+            if is_free && is_escape && self.list_search.clear() {
+                ui.ctx().request_repaint();
+            }
         }
         // RG-240 : n'importe où dans la fenêtre, sauf devant une question.
         if self.question.is_none() {
@@ -68,13 +74,17 @@ impl TrivyTool {
         }
         match &self.refusal {
             None => {}
-            Some(Refusal::NotAccepted) => message::error(ui, &texts.not_accepted),
+            Some(Refusal::NotAccepted) => {
+                message::error(ui, &texts.with_files(&texts.not_accepted));
+            }
             Some(Refusal::OwnFile) => message::error(ui, &texts.own_file),
             Some(Refusal::OneFile) => message::error(ui, &texts.one_file),
             Some(Refusal::Busy) => message::warning(ui, &texts.busy),
             Some(Refusal::BusyWithBase) => message::warning(ui, &texts.busy_base),
             Some(Refusal::FolderReadOnly) => message::error(ui, &texts.folder_read_only),
-            Some(Refusal::NothingFound) => message::warning(ui, &texts.nothing_found),
+            Some(Refusal::NothingFound) => {
+                message::warning(ui, &texts.with_files(&texts.nothing_found));
+            }
             Some(Refusal::Unreachable(path)) => {
                 let path = path.display().to_string();
                 message::error(ui, &texts.unreachable.replace("{path}", &path));

@@ -15,7 +15,12 @@ use super::{
     scan::{Failure, OldBase},
 };
 
+use list_search::ListSearch;
+use project_groups::Group;
+
 pub mod kept_scans;
+pub mod list_search;
+pub mod project_groups;
 
 #[cfg(test)]
 #[path = "scan_list_test.rs"]
@@ -77,7 +82,7 @@ pub enum State {
     Clean,
     /// RG-255
     NotAnalyzed,
-    /// RG-283 : rien trouvé, mais il manque des bibliothèques.
+    /// RG-283, RG-639 : rien trouvé, mais il manque des bibliothèques.
     Incomplete,
     ToRescan,
     NoResult(Problem),
@@ -87,6 +92,11 @@ impl Entry {
     pub fn file_name(&self) -> String {
         let name = self.file.file_name().unwrap_or_default();
         name.to_string_lossy().into_owned()
+    }
+
+    /// RG-650 : celui du vrai fichier, jamais celui de la copie.
+    pub fn original_folder(&self) -> Option<&Path> {
+        self.file.parent()
     }
 
     pub fn state(&self) -> State {
@@ -134,25 +144,72 @@ impl Summary {
         match worst {
             Some(severity) => State::Found(severity),
             None if !self.is_analyzed => State::NotAnalyzed,
-            None if self.incomplete > 0 => State::Incomplete,
+            None if self.is_incomplete() => State::Incomplete,
             None => State::Clean,
         }
     }
 }
 
-/// Un groupe de la liste (RG-262).
+/// Ce qu'un titre replie, désigné par son dossier. Un groupe et un projet peuvent avoir le même (RG-656).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Fold {
+    Project(PathBuf),
+    Group(PathBuf),
+}
+
+/// La place d'un projet dans la liste (RG-653, RG-654).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// Seul dans sa carte.
+    Card,
+    /// Le dossier commun, avec toutes les lignes du groupe.
+    GroupTitle,
+    InGroup,
+    /// Ses fichiers sont directement dans le dossier du groupe.
+    GroupRoot,
+}
+
+/// Les lignes d'un même dossier (RG-262).
 pub struct Project<'a> {
     /// RG-264 : c'est son dossier qui distingue un projet, pas son nom.
     pub module: &'a Path,
     pub name: String,
-    /// RG-552 : le même nom, dossier par dossier.
+    /// RG-552 : le même nom, dossier par dossier. Dans un groupe, sans ce que dit déjà son titre.
     pub folders: Vec<String>,
     /// RG-264 : un autre projet a le même nom.
     pub has_twin: bool,
+    /// Le chemin affiché pour cette raison, sur son titre ou celui de son groupe.
+    twin_path: Option<&'a Path>,
+    pub level: Level,
+    /// Le titre de son groupe.
+    group_name: Option<String>,
+    /// RG-562 : sa seule ligne le nomme, sans titre à replier. Une recherche n'y change rien.
+    pub is_alone: bool,
     pub entries: Vec<&'a Entry>,
 }
 
 impl Project<'_> {
+    pub fn fold(&self) -> Fold {
+        let folder = self.module.to_owned();
+        match self.level {
+            Level::GroupTitle => Fold::Group(folder),
+            _ => Fold::Project(folder),
+        }
+    }
+
+    /// RG-654 : les fichiers du dossier d'un groupe sont juste sous son titre.
+    pub fn has_title(&self) -> bool {
+        !self.is_alone && self.level != Level::GroupRoot
+    }
+
+    /// RG-659 : ce qui se lit à l'écran, du premier dossier au fichier. Sans fichier, pour un titre.
+    pub fn shown_path(&self, entry: Option<&Entry>) -> String {
+        let mut parts: Vec<String> = self.group_name.iter().cloned().collect();
+        parts.extend(self.folders.iter().cloned());
+        parts.extend(entry.map(Entry::file_name));
+        parts.join("/")
+    }
+
     pub fn bytes(&self) -> u64 {
         self.entries.iter().map(|entry| entry.bytes()).sum()
     }
@@ -182,6 +239,9 @@ pub struct ScanList {
     pub last_folder: Option<PathBuf>,
     /// RG-277 : les projets repliés, par leur dossier.
     collapsed: BTreeSet<PathBuf>,
+    /// RG-656 : les groupes repliés. Absents d'une liste de la 0.37.0.
+    #[serde(default)]
+    collapsed_groups: BTreeSet<PathBuf>,
     entries: Vec<Entry>,
 }
 
@@ -192,6 +252,7 @@ impl Default for ScanList {
             next: 1,
             last_folder: None,
             collapsed: BTreeSet::new(),
+            collapsed_groups: BTreeSet::new(),
             entries: Vec::new(),
         }
     }
@@ -254,16 +315,49 @@ impl ScanList {
         let modules: BTreeSet<_> = self.entries.iter().map(Entry::module).collect();
         self.collapsed
             .retain(|module| modules.contains(module.as_path()));
+        let groups = self.groups(None).into_iter();
+        let titles = groups.filter_map(|group| group.title);
+        let folders: BTreeSet<_> = titles.map(|title| title.module.to_owned()).collect();
+        self.collapsed_groups
+            .retain(|folder| folders.contains(folder));
     }
 
-    pub fn is_collapsed(&self, module: &Path) -> bool {
-        self.collapsed.contains(module)
-    }
-
-    pub fn toggle(&mut self, module: &Path) {
-        if !self.collapsed.remove(module) {
-            self.collapsed.insert(module.to_owned());
+    pub fn is_collapsed(&self, fold: &Fold) -> bool {
+        match fold {
+            Fold::Project(module) => self.collapsed.contains(module),
+            Fold::Group(folder) => self.collapsed_groups.contains(folder),
         }
+    }
+
+    pub fn toggle(&mut self, fold: Fold) {
+        let (folder, collapsed) = match fold {
+            Fold::Project(module) => (module, &mut self.collapsed),
+            Fold::Group(folder) => (folder, &mut self.collapsed_groups),
+        };
+        if !collapsed.remove(&folder) {
+            collapsed.insert(folder);
+        }
+    }
+
+    /// F-88 : les cartes de la liste. RG-659 : seulement les lignes trouvées, sans changer les groupes.
+    pub fn groups(&self, search: Option<&ListSearch>) -> Vec<Group<'_>> {
+        let mut groups = project_groups::of(self.projects());
+        if let Some(search) = search {
+            groups.iter_mut().for_each(|group| group.keep(search));
+            groups.retain(|group| !group.projects.is_empty());
+        }
+        groups
+    }
+
+    /// RG-661 : sur quoi portent les boutons de toute la liste.
+    pub fn shown(&self, search: Option<&ListSearch>) -> Vec<EntryId> {
+        if search.is_none() {
+            return self.entries.iter().map(|entry| entry.id).collect();
+        }
+        let groups = self.groups(search);
+        let projects = groups.iter().flat_map(|group| &group.projects);
+        let entries = projects.flat_map(|project| &project.entries);
+        entries.map(|entry| entry.id).collect()
     }
 
     /// RG-262 : triés par nom, puis par tag dans chaque projet.
@@ -283,6 +377,10 @@ impl ScanList {
                     name: project_name::name_of(module),
                     folders: project_name::folders_of(module),
                     has_twin: false,
+                    twin_path: None,
+                    level: Level::Card,
+                    group_name: None,
+                    is_alone: false,
                     entries,
                 }
             })
@@ -294,6 +392,11 @@ impl ScanList {
                 projects[index - 1].has_twin = true;
                 projects[index].has_twin = true;
             }
+        }
+        for project in &mut projects {
+            project.twin_path = project.has_twin.then_some(project.module);
+            // Sauf si seul son chemin le distingue d'un autre (RG-264).
+            project.is_alone = project.entries.len() == 1 && !project.has_twin;
         }
         projects
     }

@@ -143,6 +143,7 @@ fn show_group(ui: &mut Ui, name: &str, count: usize, is_folded: bool) -> bool {
     ui.add_space(GROUP_GAP);
     let size = vec2(ui.available_width(), GROUP_HEIGHT);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, !is_folded, name));
     let visuals = ui.visuals();
     let color = if response.hovered() {

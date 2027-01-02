@@ -43,9 +43,9 @@ const PASSWORD: &str = "faux-mot-de-passe";
 const FILE: &str = include_str!("../test_vaults/file-1.1.txt");
 const FILE_TEXT: &str = "utilisateur: test\nmot: valeur-fausse\n";
 const NAMED: &str = include_str!("../test_vaults/string-named.txt");
-/// RG-547 : le bouton, selon la forme actuelle.
-const FILE_FORM: &str = "Vault brut. Passer en « Valeur YAML »";
-const VALUE_FORM: &str = "Valeur YAML. Passer en « Vault brut »";
+/// RG-720 : les deux formes de « Chiffré ».
+const FILE_FORM: &str = "Brut";
+const VALUE_FORM: &str = "YAML";
 const BINARY: &str = include_str!("../test_vaults/binary.txt");
 
 /// Le même vault, avec une étiquette.
@@ -201,7 +201,7 @@ impl Bench {
 
     /// L'état affiché en haut de la page, avec son icône.
     fn has_state(&self, icon: &str, text: &str) -> bool {
-        self.shows(&format!("{icon} {text}"))
+        self.shows(&format!("{icon}{text}"))
     }
 }
 

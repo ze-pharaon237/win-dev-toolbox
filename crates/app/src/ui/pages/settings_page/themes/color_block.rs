@@ -1,17 +1,18 @@
-//! Un bloc de couleurs à choisir, dans Apparence ou dans la rubrique d'un outil (RG-602 à RG-607).
+//! Un groupe de couleurs à choisir, dans l'onglet « Couleurs » d'une rubrique (RG-602 à RG-607, RG-741).
 
-use eframe::egui::{TextEdit, Ui, WidgetInfo, accesskit::Role as WidgetRole};
+use eframe::egui::{CursorIcon, TextEdit, Ui, WidgetInfo, accesskit::Role as WidgetRole};
 
 use super::{ThemeEditing, color_history};
+use crate::ui::components::line_field;
 use crate::{
     core::{
         i18n::{ColorText, ColorTexts, Language},
         theme_contrast,
-        themes::{self, Rgb, Role, Rubric},
+        themes::{self, ColorGroup, Rgb, Role, Rubric},
     },
     ui::components::{
         messages::message,
-        settings::{setting_block, setting_row::row},
+        settings::{setting_block, setting_card, setting_row::row},
     },
 };
 
@@ -20,11 +21,9 @@ const CODE_WIDTH: f32 = 76.0;
 pub struct ColorBlock<'a> {
     /// Le thème à changer.
     pub id: &'a str,
-    pub title: &'a str,
-    /// Les couleurs à montrer, dans l'ordre du thème.
+    /// Les couleurs à montrer (RG-741).
+    pub group: ColorGroup,
     pub texts: &'a ColorTexts,
-    /// Une seule partie du thème.
-    pub section: Option<&'a str>,
     /// Toutes les couleurs, pour citer un fond par son nom (RG-607).
     pub rubrics: &'a [Rubric<'a>],
     pub language: Language,
@@ -36,12 +35,10 @@ impl ColorBlock<'_> {
             return;
         };
         let colors = theme.colors.clone();
-        setting_block::show(ui, self.title, |ui| {
-            for (role, rgb) in &colors {
-                if self.section.is_some_and(|section| section != role.section) {
-                    continue;
-                }
-                let Some(text) = self.texts.of(*role) else {
+        let show_rows = |ui: &mut Ui| {
+            for role in self.group.colors {
+                let found = colors.iter().find(|(it, _)| it == role);
+                let (Some((_, rgb)), Some(text)) = (found, self.texts.of(*role)) else {
                     continue;
                 };
                 row(ui, &text.name, &text.help, |ui| {
@@ -51,7 +48,8 @@ impl ColorBlock<'_> {
                 });
                 self.show_warning(ui, &colors, *role);
             }
-        });
+        };
+        setting_block::show(ui, self.group.title, |ui| setting_card::show(ui, show_rows));
         // RG-605 : une couleur est choisie quand la souris est relâchée.
         if !ui.input(|input| input.pointer.any_down()) {
             editing.keep();
@@ -90,7 +88,9 @@ impl ColorBlock<'_> {
             editing.preview(self.id, role, old);
         }
         let mut picked = rgb;
-        if ui.color_edit_button_srgb(&mut picked).changed() && picked != rgb {
+        let sample = ui.color_edit_button_srgb(&mut picked);
+        let sample = sample.on_hover_cursor(CursorIcon::PointingHand);
+        if sample.changed() && picked != rgb {
             editing.preview(self.id, role, picked);
         }
 
@@ -100,7 +100,7 @@ impl ColorBlock<'_> {
         let field = TextEdit::singleline(&mut code)
             .char_limit(7)
             .desired_width(CODE_WIDTH);
-        let response = ui.add(field);
+        let response = line_field::add(ui, field);
         response.widget_info(|| WidgetInfo::labeled(WidgetRole::TextInput, true, &text.name));
         if response.has_focus() {
             editing.typed = Some((role, code));

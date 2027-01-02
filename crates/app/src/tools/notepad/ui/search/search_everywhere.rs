@@ -2,9 +2,10 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use eframe::egui::{Context, Key, Modifiers, TextEdit, Ui, WidgetInfo, accesskit::Role};
+use eframe::egui::{Context, Key, Modifiers, Ui};
 
 use super::search_bar::NoteSearch;
+use crate::ui::components::{card, input_bar::SearchBar};
 use crate::{
     core::worker::{Cancel, Cancelled, Outcome, Worker},
     tools::notepad::{
@@ -73,12 +74,18 @@ pub enum Match {
 
 impl Everywhere {
     pub fn show(&mut self, ui: &mut Ui, texts: &Texts) {
-        let id = ui.make_persistent_id("search_everywhere");
-        let field = TextEdit::singleline(&mut self.text)
-            .id(id)
-            .hint_text(&texts.search_everywhere)
-            .desired_width(f32::INFINITY);
-        let response = ui.add(field);
+        let bar = SearchBar {
+            id: ui.make_persistent_id("search_everywhere"),
+            width: f32::INFINITY,
+            name: &texts.search_everywhere,
+            clear: &texts.common().clear_search,
+            most_chars: usize::MAX,
+        };
+        let response = ui.scope(|ui| {
+            card::use_page_fields(ui);
+            bar.show(ui, &mut self.text)
+        });
+        let response = response.inner;
         // `Échap` a déjà retiré le clavier au champ. Ici, elle le vide, et rien d'autre ne la reçoit.
         if response.lost_focus()
             && !self.text.is_empty()
@@ -87,8 +94,6 @@ impl Everywhere {
             self.text.clear();
             response.request_focus();
         }
-        let name = &texts.search_everywhere;
-        response.widget_info(|| WidgetInfo::labeled(Role::SearchInput, true, name));
     }
 
     /// Les notes à montrer, dans l'ordre : d'abord par nom, puis par contenu.

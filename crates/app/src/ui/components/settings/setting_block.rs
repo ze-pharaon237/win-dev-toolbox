@@ -1,34 +1,31 @@
-//! Un bloc de réglages : un titre, puis ses lignes dans une même carte (ADR 0052, RG-496).
+//! Un groupe de réglages : son titre, puis ses interrupteurs et ses cartes (ADR 0052, RG-496, RG-743).
 
-use eframe::egui::{Margin, RichText, Ui, UiBuilder, UiStackInfo};
+use eframe::egui::{Label, RichText, Ui, Widget as _, WidgetInfo, accesskit::Role};
 
-use crate::ui::{components::card, style};
+use crate::ui::style;
 
-const PADDING: Margin = Margin::symmetric(16, 12);
-/// Posée sur le bloc : une ligne sait ainsi qu'elle est dedans, et ne dessine pas sa propre carte.
-const TAG: &str = "setting_block";
+const TITLE_SIZE: f32 = 12.0;
+const LETTER_SPACING: f32 = 1.0;
 
 pub fn show<R>(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-    let card = card::frame(ui).inner_margin(PADDING);
-    let shown = card.show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        let tagged = UiBuilder::new().ui_stack_info(UiStackInfo::default().with_tag(TAG));
-        ui.scope_builder(tagged, content).inner
-    });
-    // L'espace avant le bloc suivant.
+    small_title(ui, title);
+    let shown = content(ui);
+    // L'espace avant le groupe suivant.
     ui.add_space(style::SECTION_SPACING);
-    shown.inner
+    shown
 }
 
-/// Vrai si `ui` est l'intérieur d'un bloc.
-pub fn is_inside(ui: &Ui) -> bool {
-    ui.stack().tags().contains(TAG)
+/// Petit, gris et en capitales. Aussi le nom d'une colonne d'un tableau.
+pub fn small_title(ui: &mut Ui, title: &str) {
+    let label = Label::new(small_text(title)).extend().ui(ui);
+    // Un lecteur d'écran peut épeler un mot en capitales.
+    label.widget_info(|| WidgetInfo::labeled(Role::Label, true, title));
 }
 
-/// Le trait entre deux lignes d'un bloc. Rien avant la première.
-pub fn separate(ui: &mut Ui) {
-    if ui.min_rect().height() > 0.0 {
-        ui.separator();
-    }
+pub fn small_text(title: &str) -> RichText {
+    RichText::new(title.to_uppercase())
+        .size(TITLE_SIZE)
+        .family(style::bold())
+        .extra_letter_spacing(LETTER_SPACING)
+        .weak()
 }

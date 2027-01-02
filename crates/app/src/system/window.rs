@@ -65,7 +65,7 @@ pub fn current_place(ctx: &egui::Context, last: Option<WindowPlace>) -> Option<W
         ) else {
             return last;
         };
-        // egui donne tout en points, y compris le zoom de `Ctrl` + `+`, qui n'est pas retenu.
+        // egui donne tout en points, y compris le zoom de l'appli (RG-694) : la taille retenue n'en dépend pas.
         let position = (outer.min * scale * zoom).round();
         let size = inner.size() * zoom;
         Some(WindowPlace {

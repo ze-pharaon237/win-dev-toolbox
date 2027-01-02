@@ -25,6 +25,7 @@ use crate::tools::notepad::{
     },
     texts::Texts,
 };
+use crate::ui::components::buttons::panel_button;
 
 const HEIGHT: f32 = 32.0;
 /// Au moins, avant la partie de droite.
@@ -244,14 +245,14 @@ impl NotepadTool {
 
     /// RG-570
     fn show_list_buttons(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
-        let (icon, name) = if self.panel.is_hidden {
-            (icons::CARET_DOUBLE_RIGHT, &texts.show_notes)
+        let is_open = !self.panel.is_hidden;
+        let name = if is_open {
+            &texts.hide_notes
         } else {
-            (icons::CARET_DOUBLE_LEFT, &texts.hide_notes)
+            &texts.show_notes
         };
-        let toggle = ui.add(Button::new(icon).min_size(LEAST_BUTTON));
-        toggle.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
-        if toggle.on_hover_text(name).clicked() {
+        // RG-729
+        if panel_button::show(ui, is_open, name) {
             actions.push(Action::Notes(NoteAction::TogglePanel));
         }
         let new = ui.add(Button::new(color_icons::NEW_NOTE).min_size(LEAST_BUTTON));

@@ -11,6 +11,7 @@ use std::{
 
 use eframe::egui::{Context, Ui};
 
+use crate::ui::components::buttons::radio_button;
 use crate::{
     core::logger::Event,
     system::{file_dialog, safe_file},
@@ -258,13 +259,13 @@ fn show_choices(ui: &mut Ui, texts: &Texts, export: &mut Export) {
     if export.selection.is_some() {
         ui.horizontal(|ui| {
             for (value, name) in [(false, &texts.whole_note), (true, &texts.selection)] {
-                ui.radio_value(&mut export.takes_selection, value, name);
+                radio_button::value(ui, &mut export.takes_selection, value, name);
             }
         });
         ui.add_space(8.0);
     }
     for format in ExportFormat::ALL {
-        ui.radio_value(&mut export.format, format, texts.format_name(format));
+        radio_button::value(ui, &mut export.format, format, texts.format_name(format));
         // RG-366 : ce que le format perd.
         ui.indent(format.extension(), |ui| {
             ui.weak(texts.format_help(format));

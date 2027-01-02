@@ -14,9 +14,10 @@ use super::domain::{
         keeping::Failure, note_files::ReadProblem, outside_file::FileFormat,
         protection::Protection, trash::Kept,
     },
-    settings::{MemoryLimit, NotepadSettings, PinDelay, ShortBlock, SizeLimit},
+    settings::{MemoryLimit, NotepadSettings, PinDelay, SizeLimit},
     shortcuts::{HeldKey, Shortcut},
     text::{
+        block_height::BlockHeight,
         code_indent::CodeIndent,
         line_kind::LineKind,
         style::{Formatting, Highlight, Size, TextColor},
@@ -183,6 +184,8 @@ pub struct Texts {
     json_incorrect: String,
     pub show_lines: String,
     pub show_fewer: String,
+    pub visible_lines: String,
+    pub reduces_block: String,
     pub show_source: String,
     pub leave_source: String,
     source_problem: String,
@@ -256,11 +259,29 @@ pub struct Texts {
     pub size_limit_help: String,
     pub short_block: String,
     pub short_block_help: String,
+    /// RG-747 : l'unité, pour 1 puis pour les autres nombres.
+    pub line_unit: String,
+    pub lines_unit: String,
     lines_shown: String,
     megabytes: String,
-    /// Les titres des blocs, dans les réglages.
+    /// RG-705 : les onglets des réglages, puis les titres de leurs blocs.
+    pub writing_tab: String,
+    pub styles_tab: String,
+    pub files_tab: String,
     pub saving_block: String,
-    pub writing_block: String,
+    /// RG-677, RG-690
+    pub styles_block: String,
+    pub styles_help: String,
+    pub day_accordion: String,
+    /// RG-746 : la première colonne de chaque tableau.
+    pub element: String,
+    pub title_level: String,
+    pub titles_block: String,
+    pub code_blocks: String,
+    pub titles_help: String,
+    pub title_bar: String,
+    /// RG-688
+    pub plain_zoom: String,
     pub keyboard_block: String,
     pub memory_block: String,
     pub storage_block: String,
@@ -333,6 +354,11 @@ pub struct Texts {
     pub unreachable_file: String,
     closing: String,
     closing_many: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub text_colors: String,
+    pub highlight_colors: String,
+    pub code_colors: String,
+    pub accordion_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }
@@ -540,7 +566,12 @@ impl Texts {
         self.counted(count, &self.one_line, &self.lines)
     }
 
-    /// RG-344
+    /// RG-671
+    pub fn visible_lines(&self, count: usize) -> String {
+        self.visible_lines.replace("{count}", &count.to_string())
+    }
+
+    /// RG-671
     pub fn show_lines(&self, count: usize) -> String {
         self.show_lines.replace("{count}", &count.to_string())
     }
@@ -684,11 +715,9 @@ impl Texts {
         }
     }
 
-    pub fn short_block_name(&self, block: ShortBlock) -> String {
-        match block.lines() {
-            Some(count) => self.lines_shown.replace("{count}", &count.to_string()),
-            None => self.common().all.clone(),
-        }
+    pub fn block_height_name(&self, height: BlockHeight) -> String {
+        let count = height.lines().to_string();
+        self.lines_shown.replace("{count}", &count)
     }
 
     pub fn kept_name(&self, kept: Kept) -> String {

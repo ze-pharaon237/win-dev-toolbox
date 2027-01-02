@@ -4,6 +4,7 @@
 use eframe::egui::{Align, Button, Label, Layout, RichText, ScrollArea, Ui};
 use egui_phosphor::regular as icons;
 
+use crate::ui::components::buttons::icon_button::Look;
 use crate::{
     tools::trivy::{
         TrivyTool,
@@ -145,7 +146,14 @@ impl TrivyTool {
                     ui.allocate_ui_with_layout(size, layout, |ui| {
                         let block = format!("{name}, {}", line.name);
                         let text = &texts.common().delete;
-                        if icon_button::show(ui, icons::TRASH, text, Some(&block), can_remove) {
+                        if icon_button::styled(
+                            ui,
+                            icons::TRASH,
+                            text,
+                            Some(&block),
+                            can_remove,
+                            Look::ListRemoval,
+                        ) {
                             actions.push(Action::Remove(kept.removal(vec![line.id])));
                         }
                         ui.label(texts.size(line.bytes));

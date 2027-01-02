@@ -126,6 +126,9 @@ pub struct HomeTexts {
 pub struct SettingsTexts {
     /// Le titre au-dessus des outils, dans le menu.
     pub tools: String,
+    /// RG-705 : l'onglet d'une rubrique qui ne nomme pas les siens, puis celui des couleurs (RG-707).
+    pub general_tab: String,
+    pub colors_tab: String,
     pub appearance: String,
     pub theme: String,
     pub theme_help: String,
@@ -135,11 +138,14 @@ pub struct SettingsTexts {
     pub dark_2: String,
     pub language: String,
     pub language_help: String,
+    /// RG-693
+    pub zoom: String,
+    pub zoom_help: String,
+    pub zoom_in: String,
+    pub zoom_out: String,
     pub log: String,
     pub log_enabled: String,
     pub log_enabled_help: String,
-    pub enabled: String,
-    pub disabled: String,
     pub log_level: String,
     pub log_level_help: String,
     pub level_error: String,
@@ -148,6 +154,7 @@ pub struct SettingsTexts {
     pub level_debug: String,
     pub log_days: String,
     pub log_days_help: String,
+    pub day: String,
     pub days: String,
     pub log_folder: String,
     pub log_folder_help: String,
@@ -155,20 +162,48 @@ pub struct SettingsTexts {
     pub updates: String,
     pub auto_update: String,
     pub auto_update_help: String,
-    pub at_startup: String,
-    pub check_update: String,
+    /// RG-748
+    pub update_interval: String,
+    pub update_interval_help: String,
+    pub only_at_startup: String,
+    pub every_hour: String,
+    pub every_six_hours: String,
+    pub every_day: String,
+    /// RG-749
+    pub on_update: String,
+    pub on_update_help: String,
+    pub only_tell: String,
+    pub download_first: String,
     pub check_update_help: String,
     pub check_now: String,
     pub checking: String,
     pub up_to_date: String,
     /// `{version}` est remplacé par le numéro.
     pub available: String,
+    /// RG-750
+    pub download_and_install: String,
     pub install: String,
     /// De même.
     pub downloading: String,
+    pub ready: String,
+    /// RG-752 : `{date}` est remplacé par un jour et son heure.
+    pub last_check: String,
     pub about: String,
+    pub application: String,
     pub version: String,
     pub app_folder: String,
+    pub open: String,
+    pub settings_file: String,
+    pub data: String,
+    /// RG-753
+    pub reset_block: String,
+    pub reset: String,
+    pub reset_help: String,
+    pub reset_button: String,
+    pub reset_title: String,
+    pub reset_text: String,
+    pub reset_kept: String,
+    pub reset_action: String,
 }
 
 /// Les thèmes personnalisés (evol-0009).
@@ -212,6 +247,10 @@ pub struct ThemeTexts {
     pub read_only: String,
     /// `{name}` est remplacé par le nom du thème.
     pub colors_of: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub surfaces_block: String,
+    pub texts_block: String,
+    pub messages_block: String,
     pub syntax_block: String,
     pub in_tools: String,
     pub history: String,
@@ -250,6 +289,8 @@ pub struct NoticeTexts {
     pub theme_missing: String,
     /// `{version}` est remplacé par le numéro.
     pub update_available: String,
+    /// De même. RG-750
+    pub update_ready: String,
     pub update_not_installed: String,
 }
 

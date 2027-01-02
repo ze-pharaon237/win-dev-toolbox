@@ -74,6 +74,7 @@ Ce qu'on ne devine pas en regardant l'écran. `Alt` est la touche par défaut.
 | Clic sur un lien | Copier son adresse |
 | Ctrl + Maj + V | Coller en texte brut |
 | Ctrl + S | Enregistrer la note immédiatement |
+| Ctrl + molette, ou Ctrl + + et Ctrl + - | Zoomer dans la note. Ctrl + 0 revient à 100 % |
 | Fichier .md ou .txt déposé sur la note | L'ouvrir, comme avec le bouton « Ouvrir » |
 | Clic sur « à faire » | Afficher seulement les tâches. Un clic sur l'une d'elles y mène |
 | Échap | Revenir à la note, depuis les tâches, un bloc agrandi ou la corbeille |

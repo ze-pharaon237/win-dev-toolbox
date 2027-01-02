@@ -85,7 +85,11 @@ pub fn arguments(step: Step<'_>, folders: &Folders) -> Vec<OsString> {
             }
             add(&["--output"]);
             arguments.push(report.into());
-            arguments.push(file.into());
+            arguments.push(match (kind, file.parent()) {
+                // RG-649 : Trivy doit voir aussi le `Project.toml`. Le dossier ne contient que les deux.
+                (FileKind::JuliaManifest, Some(folder)) => folder.into(),
+                _ => file.into(),
+            });
         }
     }
     arguments

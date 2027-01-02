@@ -220,7 +220,7 @@ fn the_clear_yaml_keeps_everything_else() {
     assert_eq!(list.binary_size(2), Some(5));
 }
 
-/// Deux étiquettes, chacune avec son mot de passe, sauf la dernière valeur « dev ».
+/// Deux étiquettes, chacune avec son mot de passe. La dernière valeur « dev » a celui de « prod ».
 fn labelled() -> String {
     [
         value("a: ", "dev", "un", PASSWORD),
@@ -230,24 +230,69 @@ fn labelled() -> String {
     .concat()
 }
 
-// RG-209 : le mot de passe de l'étiquette, puis les autres. Inversés, tout s'ouvre aussi.
+// RG-730, RG-731 : le mot de passe de l'étiquette, et aucun autre.
 #[test]
 fn each_label_has_its_password() {
     let text = labelled();
-    let expected = [Some("un"), Some("deux"), Some("trois")];
-    for passwords in [[PASSWORD, OTHER], [OTHER, PASSWORD]] {
-        let list = opened(&text, &passwords);
-        let labels: Vec<_> = list
-            .document
-            .labels
-            .iter()
-            .map(|label| &*label.name)
-            .collect();
-        assert_eq!(labels, ["dev", "prod"]);
-        assert_eq!(texts(&list), expected);
-    }
-    let list = opened(&text, &[PASSWORD, ""]);
+    let wrong = Some(&Problem::WrongPassword);
+    let list = opened(&text, &[PASSWORD, OTHER]);
+    let labels = list.document.labels.iter().map(|label| &*label.name);
+    assert_eq!(labels.collect::<Vec<_>>(), ["dev", "prod"]);
+    assert_eq!(texts(&list), [Some("un"), Some("deux"), None]);
+    assert_eq!(list.problem(2), wrong);
+    // Inversés, « prod » reste fermé.
+    let list = opened(&text, &[OTHER, PASSWORD]);
+    assert_eq!(texts(&list), [None, None, Some("trois")]);
+    // Un champ vide manque, il n'est pas incorrect.
+    let mut list = opened(&text, &[PASSWORD, ""]);
     assert_eq!(texts(&list), [Some("un"), None, None]);
+    assert!(list.problem(1).is_none() && list.problem(2) == wrong);
+    // Faux, puis vidé, puis bon.
+    follow(&mut list, &[PASSWORD, "faux"]);
+    assert_eq!(list.problem(1), wrong);
+    follow(&mut list, &[PASSWORD, ""]);
+    assert!(list.problem(1).is_none());
+    follow(&mut list, &[PASSWORD, OTHER]);
+    assert_eq!(list.text(1), Some("deux"));
+}
+
+// RG-730 : le même vault sous trois étiquettes ne s'ouvre qu'avec le bon champ.
+#[test]
+fn a_password_never_opens_another_label() {
+    let one = value("mot: ", "dev", "un", PASSWORD);
+    let text = ["dev", "prod", ""].map(|label| match label {
+        "" => one.replace(";dev", ""),
+        label => one.replace(";dev", &format!(";{label}")),
+    });
+    let text = text.concat();
+    for good in 0..3 {
+        let passwords = [0, 1, 2].map(|field| if field == good { PASSWORD } else { OTHER });
+        let list = opened(&text, &passwords);
+        assert_eq!(list.opened_count(), 1);
+        for index in 0..3 {
+            let problem = (index != good).then_some(&Problem::WrongPassword);
+            assert_eq!(list.problem(index), problem, "{good} {index}");
+        }
+    }
+}
+
+// Deux valeurs du même nom gardent chacune leur contenu, sous une étiquette ou deux.
+#[test]
+fn two_values_of_the_same_name_stay_apart() {
+    for (second, passwords) in [("dev", &[PASSWORD][..]), ("prod", &[PASSWORD, OTHER])] {
+        let password = passwords.last().expect("a password");
+        let text =
+            value("mot: ", "dev", "un", PASSWORD) + &value("mot: ", second, "deux", password);
+        let mut list = opened(&text, passwords);
+        assert_eq!(texts(&list), [Some("un"), Some("deux")]);
+        assert_eq!(list.write_clear(), "mot: un\nmot: deux\n");
+        list.set_text(1, "x");
+        follow(&mut list, passwords);
+        assert_eq!(
+            texts(&opened(&list.write(), passwords)),
+            [Some("un"), Some("x")]
+        );
+    }
 }
 
 // RG-214 : un deuxième mot de passe ouvre ce qui manque, sans rien modifier.
@@ -287,18 +332,18 @@ fn a_second_password_never_changes_the_file() {
     assert!(list.write() == text);
 }
 
-// RG-229 : une valeur suit le champ qui l'a ouverte, pas son étiquette.
+// RG-730 : changer le mot de passe d'une étiquette ne change pas les valeurs d'une autre.
 #[test]
-fn a_value_follows_the_field_that_opened_it() {
+fn a_new_password_only_changes_its_label() {
     let text = value("a: ", "dev", "un", OTHER) + &value("b: ", "prod", "deux", OTHER);
     let mut list = opened(&text, &["", OTHER]);
-    assert_eq!(list.opened_count(), 2);
-    // Remplir « dev » ne modifie rien.
+    assert_eq!(list.opened_count(), 1);
+    // Un mauvais mot de passe pour « dev » ne modifie rien.
     assert_eq!(follow(&mut list, &["autre-chose", OTHER]), State::Opened);
     assert!(list.write() == text);
-    // Changer « prod » change les deux.
-    assert_eq!(follow(&mut list, &["", "nouveau"]), State::NewPassword);
-    let changed = opened(&list.write(), &["nouveau", ""]);
+    assert_eq!(follow(&mut list, &[OTHER, OTHER]), State::Opened);
+    assert_eq!(follow(&mut list, &[OTHER, "nouveau"]), State::NewPassword);
+    let changed = opened(&list.write(), &[OTHER, "nouveau"]);
     assert_eq!(texts(&changed), [Some("un"), Some("deux")]);
     // RG-193 : les étiquettes restent.
     assert_eq!(changed.document.labels.len(), 2);

@@ -24,6 +24,8 @@ impl NoteEditor {
     ) {
         let color = formatted_text::highlight(visuals, Highlight::Yellow);
         for piece in shown {
+            let clip = piece.clip(painter.clip_rect(), frame.text.top());
+            let painter = painter.with_clip_rect(clip);
             let text = self.layout.text(piece.piece);
             let first = self.layout.place(piece.piece, 0);
             let from = found.partition_point(|found| found.end() <= first);

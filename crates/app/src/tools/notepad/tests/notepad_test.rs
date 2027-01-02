@@ -28,12 +28,14 @@ use super::{
 };
 use crate::{
     system::folder::AppFolder,
-    test_bench::{Drawn, TestFolder, ToolWindow, WindowBuilder, logger},
+    test_bench::{Drawn, TestFolder, ToolWindow, WindowBuilder, logger, show_all_settings},
     ui::theme,
 };
 
 #[path = "notepad_bar_test.rs"]
 mod notepad_bar_test;
+#[path = "notepad_block_scroll_test.rs"]
+mod notepad_block_scroll_test;
 #[path = "notepad_code_test.rs"]
 mod notepad_code_test;
 #[path = "notepad_drop_test.rs"]
@@ -68,8 +70,12 @@ mod notepad_settings_test;
 mod notepad_shortcuts_test;
 #[path = "notepad_source_test.rs"]
 mod notepad_source_test;
+#[path = "notepad_styles_test.rs"]
+mod notepad_styles_test;
 #[path = "notepad_views_test.rs"]
 mod notepad_views_test;
+#[path = "notepad_zoom_test.rs"]
+mod notepad_zoom_test;
 
 /// La place des numéros de ligne, jusqu'à 99 lignes (RG-581).
 const NUMBERS: f32 = 29.3;
@@ -296,6 +302,12 @@ impl Bench {
 
     /// La molette. Vers le bas si c'est négatif.
     fn scroll(&mut self, at: Pos2, points: f32) {
+        self.turn(at, points);
+        self.harness.run_steps(10);
+    }
+
+    /// Un cran de la molette, sans attendre la fin du défilement.
+    fn turn(&mut self, at: Pos2, points: f32) {
         self.harness.hover_at(at);
         self.harness.event(Input::MouseWheel {
             unit: MouseWheelUnit::Point,
@@ -304,7 +316,6 @@ impl Bench {
             source: MouseWheelSource::Wheel,
             modifiers: Modifiers::NONE,
         });
-        self.harness.run_steps(10);
     }
 
     fn drag(&mut self, from: Pos2, to: Pos2) {
@@ -661,7 +672,7 @@ fn a_button_repeats_the_last_choice() {
     assert_eq!(other.settings.last_highlight, Highlight::Green);
 }
 
-// RG-517, RG-519, RG-537 : un titre dans chaque type de ligne, jamais en gras. « Normal » l'enlève.
+// RG-517, RG-537, RG-691 : un titre dans chaque type de ligne, dont le gras n'est jamais écrit dans la note. « Normal » l'enlève.
 #[test]
 fn every_kind_of_line_can_be_a_title() {
     for (before, after) in [

@@ -8,6 +8,7 @@ use std::{
 
 use eframe::egui::{Grid, Ui};
 
+use crate::ui::components::buttons::{checkbox, radio_button};
 use crate::{
     system::{file_dialog, safe_file},
     tools::trivy::{
@@ -128,7 +129,7 @@ fn show_choices(ui: &mut Ui, texts: &Texts, export: &mut Export) {
     Grid::new("export_columns").show(ui, |ui| {
         for (index, column) in Column::ALL.into_iter().enumerate() {
             let mut is_checked = export.columns.contains(&column);
-            if ui.checkbox(&mut is_checked, texts.column(column)).changed() {
+            if checkbox::show(ui, &mut is_checked, texts.column(column)).changed() {
                 if is_checked {
                     export.columns.push(column);
                 } else {
@@ -147,7 +148,7 @@ fn show_choices(ui: &mut Ui, texts: &Texts, export: &mut Export) {
             (Separator::Semicolon, &texts.semicolon),
             (Separator::Comma, &texts.comma),
         ] {
-            ui.radio_value(&mut export.separator, separator, name);
+            radio_button::value(ui, &mut export.separator, separator, name);
         }
     });
     ui.weak(&texts.separator_help);

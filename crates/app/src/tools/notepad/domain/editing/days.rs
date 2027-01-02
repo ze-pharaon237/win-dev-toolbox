@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use chrono::NaiveDate;
 
-use super::{Editing, Selection};
+use super::{Editing, Selection, formatting::with_default};
 use crate::tools::notepad::domain::text::{
     line::Line,
     line_kind::{Accordion, LineKind},
@@ -33,7 +33,10 @@ impl Editing {
             is_open: true,
             date: Some(day),
         };
-        let title = Line::plain(title).with(LineKind::Accordion(accordion), 0);
+        let mut title = Line::plain(title).with(LineKind::Accordion(accordion), 0);
+        if let Some(default) = self.default_style(title.kind()) {
+            title = with_default(&title, default);
+        }
         let new = vec![Arc::new(title), Arc::new(Line::empty(LineKind::Text, 1))];
         // Dans une note vide, sa seule ligne ne sert à rien.
         let removed = usize::from(self.text.is_empty());

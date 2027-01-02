@@ -7,13 +7,12 @@ description = "Lire, créer et modifier un vault : un fichier complet ou une val
 encrypted = "Chiffré"
 clear_text = "Clair"
 password = "Mot de passe"
-vault_id = "Vault ID : {name}"
+vault_id = "Vault ID {name}"
 value_name = "Nom"
-file = "Vault brut"
-yaml_value = "Valeur YAML"
+file = "Brut"
+yaml_value = "YAML"
 
 # Boutons
-switch_form = "Passer en « {form} »"
 show_password = "Afficher le mot de passe"
 hide_password = "Masquer le mot de passe"
 erase = "Effacer"
@@ -69,6 +68,7 @@ one_opened = "{count} valeur déchiffrée sur {total}"
 values_opened = "{count} valeurs déchiffrées sur {total}"
 one_closed = "1 valeur reste chiffrée dans le YAML en clair."
 values_closed = "{count} valeurs restent chiffrées dans le YAML en clair."
+useless_password = "{name} : ce mot de passe n'ouvre aucune valeur."
 ignored_password = "{name} : ce mot de passe ne modifie pas le fichier, car toutes les valeurs ne sont pas déchiffrées."
 ignored_only_password = "Ce mot de passe ne modifie pas le fichier, car toutes les valeurs ne sont pas déchiffrées."
 folded_values = "Blocs écrits avec « > » : lignes {lines}. Ansible ne peut pas les lire : remplacer « > » par « | »."
@@ -86,6 +86,9 @@ keep_password_help = "Avec le contenu conservé, dans le dossier de l'applicatio
 encrypt_password = "Chiffrer le mot de passe conservé"
 encrypt_password_help = "Avec le compte Windows : illisible sur un autre compte ou un autre PC. Non : en clair"
 max_text_help = "Pour « Clair ». « Chiffré » accepte cinq fois plus"
+
+# Les titres des groupes de couleurs (RG-741)
+vault_colors = "Vault"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.vault]

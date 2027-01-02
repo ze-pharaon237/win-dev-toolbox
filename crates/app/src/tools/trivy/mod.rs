@@ -16,6 +16,7 @@ use crate::{
         i18n::{ColorTexts, Language},
         logger::Logger,
         notifications::News,
+        themes::ColorGroup,
         tool_settings::ToolSettings,
         worker::Worker,
     },
@@ -29,7 +30,10 @@ use crate::{
 use {
     domain::{
         bases::{Base, Folders},
-        files::folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        files::{
+            accepted_file::EXTENSIONS,
+            folder_search::{self, Answer as SearchAnswer, CurrentFolder},
+        },
         scan::{
             FreeSpace, Scanner,
             job::{self, Job, JobEnd},
@@ -44,9 +48,10 @@ use {
     texts::Texts,
     ui::{
         files::files_to_scan::FilesToScan,
+        project_list::search_field::SearchField,
         questions::Question,
         result_block::{OpenedResult, export_dialog::Exported},
-        settings_group::base_row::BaseEnd,
+        settings_group::{self, base_row::BaseEnd},
         space_panel::Space,
     },
 };
@@ -140,6 +145,8 @@ pub struct TrivyTool {
     pick: Arc<Pick>,
     /// La fenêtre de choix est ouverte.
     picking: Option<Receiver<Option<PathBuf>>>,
+    /// RG-650 : un dossier s'ouvre dans l'Explorateur. Reçoit son chemin s'il est introuvable.
+    opening_folder: Option<Receiver<Option<PathBuf>>>,
     searcher: Worker<Search, SearchAnswer>,
     /// RG-245 : le parcours en cours.
     searching: Option<Search>,
@@ -148,6 +155,8 @@ pub struct TrivyTool {
     /// RG-246 : ce qui est proposé avant un scan.
     choice: Option<FilesToScan>,
     question: Option<Question>,
+    /// F-89
+    list_search: SearchField,
     followed: Option<Followed>,
     is_scanning: bool,
     /// RG-318 : la base en cours de téléchargement, hors d'une série.
@@ -175,7 +184,7 @@ impl TrivyTool {
     /// `root` est vide si le dossier de l'appli n'est pas modifiable (RG-41).
     pub fn new(logger: Arc<Logger>, root: Option<&Path>) -> Self {
         let pick = |wanted: &Wanted| match wanted {
-            Wanted::File(name) => file_dialog::pick_file(name, &["json", "lockfile", "xml", "jar"]),
+            Wanted::File(name) => file_dialog::pick_file(name, &EXTENSIONS),
             Wanted::Folder(start) => file_dialog::pick_folder(start.as_deref()),
             Wanted::NewFile { filter, proposed } => {
                 file_dialog::pick_new_file(filter, "csv", proposed)
@@ -223,11 +232,13 @@ impl TrivyTool {
             free_space,
             pick,
             picking: None,
+            opening_folder: None,
             searcher,
             searching: None,
             tag: String::new(),
             choice: None,
             question: None,
+            list_search: SearchField::default(),
             followed: None,
             is_scanning: false,
             downloading: None,
@@ -294,6 +305,7 @@ impl Tool for TrivyTool {
         self.open_once();
         self.follow_choice(ui);
         self.follow_search(ui);
+        self.follow_folder(ui, texts);
         self.follow_opened(ui);
         self.follow_export();
         let actions = self.show(ui, texts);
@@ -321,12 +333,24 @@ impl Tool for TrivyTool {
         self.settings.load(values)
     }
 
-    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
-        self.show_settings_group(ui, Texts::of(language));
+    fn reset_settings(&mut self) {
+        *self.settings = TrivySettings::default();
+    }
+
+    fn settings_tabs(&self, language: Language) -> Vec<&'static str> {
+        settings_group::tabs(Texts::of(language))
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, tab: usize, language: Language) {
+        self.show_settings_group(ui, tab, Texts::of(language));
     }
 
     fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
         Some(&Texts::of(language).theme_colors)
+    }
+
+    fn color_groups(&self, language: Language) -> Vec<ColorGroup> {
+        themes::color_groups(Texts::of(language))
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

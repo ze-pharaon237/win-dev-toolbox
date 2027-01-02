@@ -43,9 +43,9 @@ fn a_whole_file_becomes_a_list() {
     for shown in ["mot", "valeur-fausse", "deux mots", "(vide)"] {
         assert!(bench.shows(shown), "{shown}");
     }
-    assert!(!bench.shows("Vault ID") && !bench.shows("Vault brut") && !bench.shows("Nom"));
-    // RG-547
-    let form = bench.harness.get_by_label(VALUE_FORM);
+    assert!(!bench.shows("Vault ID") && !bench.shows("Nom"));
+    // RG-720
+    let form = bench.harness.get_by_label(FILE_FORM);
     assert!(form.accesskit_node().is_disabled());
     assert!(bench.encrypted_text() == text);
 
@@ -56,6 +56,16 @@ fn a_whole_file_becomes_a_list() {
 }
 
 impl Bench {
+    /// RG-737 : « YAML » de « Clair ». Celui de « Chiffré » est grisé.
+    fn show_yaml(&mut self) {
+        let at = {
+            let mut choices = self.harness.get_all_by_label("YAML");
+            let choice = choices.find(|choice| !choice.accesskit_node().is_disabled());
+            choice.expect("the YAML view").rect().center()
+        };
+        self.click_at(at);
+    }
+
     fn encrypted_text(&self) -> &str {
         self.tool().encrypted.text()
     }
@@ -168,7 +178,7 @@ fn values_are_copied_privately() {
         bench.click("Copier : a");
         bench.click("Copier : b");
         bench.click("Copier tout");
-        bench.click("YAML");
+        bench.show_yaml();
         let at = bench.area("Clair").left_top() + vec2(60.0, 12.0);
         bench.click_with(at, PointerButton::Secondary);
         bench.click("Copier");
@@ -186,7 +196,7 @@ fn the_yaml_view_shows_the_same_values() {
     bench.open_value("mot");
     bench.type_in("mot, ligne 4", "changee");
     bench.settle();
-    bench.click("YAML");
+    bench.show_yaml();
     let shown = bench.tool().clear_yaml.text().to_owned();
     assert!(shown.contains("\nmot: changee\n") && shown.contains("- jeton: \"deux mots\""));
     assert!(shown == bench.list().write_clear());
@@ -223,7 +233,7 @@ fn each_label_has_its_field() {
         value("c: ", "dev", "trois", "troisieme"),
     ]
     .concat();
-    // Saisi avant le fichier, il va dans le champ de l'étiquette qu'il ouvre.
+    // RG-733 : saisi avant le fichier, il va dans le champ de l'étiquette qu'il ouvre.
     bench.paste("Mot de passe", OTHER);
     bench.paste("Chiffré", &text);
     let passwords = |bench: &Bench| {
@@ -257,6 +267,40 @@ fn each_label_has_its_field() {
     assert_eq!(passwords(&bench), ["troisieme", OTHER]);
     // RG-195 : chaque champ est masqué.
     assert!(!bench.shows("troisieme"));
+}
+
+// RG-732 : collé par-dessus, un texte ne reprend que les mots de passe de ses propres étiquettes.
+#[test]
+fn a_password_stays_with_its_label() {
+    let both = |first: &str, second: &str| {
+        value("a: ", first, "un", PASSWORD) + &value("b: ", second, "deux", PASSWORD)
+    };
+    let typed = |bench: &Bench| {
+        let rows = bench.tool().label_passwords.iter();
+        rows.map(|row| row.field.text().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let mut bench = Bench::new();
+    bench.paste("Chiffré", &both("dev", "prod"));
+    bench.paste("dev (1)", PASSWORD);
+    assert!(bench.shows("1 valeur déchiffrée sur 2"));
+    bench.paste_over("Chiffré", &both("test", "dev"));
+    assert_eq!(typed(&bench), ["", PASSWORD]);
+    bench.paste_over("Chiffré", &both("test", "prod"));
+    assert_eq!(typed(&bench), ["", ""]);
+
+    // D'une liste à un vault seul, puis l'inverse.
+    bench.paste("prod (1)", PASSWORD);
+    bench.paste_over("Chiffré", &value("a: ", "dev", "un", PASSWORD));
+    assert_eq!(bench.tool().password.text(), "");
+    bench.paste("Mot de passe", PASSWORD);
+    assert_eq!(bench.clear(), "un");
+    bench.paste_over("Chiffré", &both("prod", "test"));
+    assert_eq!(typed(&bench), ["", ""]);
+    bench.paste_over("Chiffré", &value("a: ", "dev", "un", PASSWORD));
+    bench.paste("Mot de passe", PASSWORD);
+    bench.paste_over("Chiffré", &both("prod", "dev"));
+    assert_eq!(typed(&bench), ["", PASSWORD]);
 }
 
 // RG-190, RG-225 : un vault tapé dans une valeur n'est pas chiffré, et rien ne se copie.
@@ -382,8 +426,17 @@ fn the_list_fits_in_the_smallest_window() {
     for language in Language::ALL {
         let mut bench = Bench::with(linked::run, &AppFolder::new(None), language);
         let texts = Texts::of(language);
-        bench.paste(&texts.password, &format!(" {PASSWORD}"));
         bench.paste(&texts.encrypted, &text);
+        for (index, label) in labels.iter().enumerate() {
+            // Un message sous le premier champ.
+            let space = if index == 0 { " " } else { "" };
+            // Les derniers champs sont plus bas que la partie visible : leur texte est mis sans la souris.
+            let row = &mut bench.harness.state_mut().label_passwords[index];
+            assert_eq!(row.name, *label);
+            row.field.set(format!("{space}{PASSWORD}"));
+        }
+        bench.harness.state_mut().is_abandoned = true;
+        bench.settle();
         assert_eq!(bench.list().opened_count(), 6);
         bench.open_value("un_x");
         let title = texts

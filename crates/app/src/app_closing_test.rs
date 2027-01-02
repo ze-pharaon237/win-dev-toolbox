@@ -58,7 +58,7 @@ impl Tool for AskingTool {
         self.0.borrow_mut().loaded = Some(values.clone());
         values.as_table().map(|_| ()).ok_or(InvalidSettings)
     }
-    fn show_settings(&mut self, ui: &mut egui::Ui, _language: Language) {
+    fn show_settings(&mut self, ui: &mut egui::Ui, _tab: usize, _language: Language) {
         ui.weak("réglage du bloc-notes");
     }
     fn changed_settings(&mut self) -> Option<toml::Value> {
@@ -274,18 +274,18 @@ fn wait_for(bench: &mut Bench, wanted: impl Fn(&App) -> bool) {
     panic!("nothing happened");
 }
 
-// RG-53 : installer une mise à jour pose la même question. « Annuler » la remet à plus tard.
+// RG-53, RG-750 : installer une mise à jour pose la même question. « Annuler » garde le fichier téléchargé.
 #[test]
 fn an_update_asks_the_same_question() {
     let folder = TestFolder::new();
     let mut bench = Bench::new(&folder, asking());
-    open_section(&mut bench.harness, "Mises à jour");
+    open_section(&mut bench.harness, "À propos");
     click(&mut bench.harness, "Rechercher maintenant");
     let is_available = |app: &App| matches!(app.updates.state(), State::Available(_));
     wait_for(&mut bench, is_available);
     bench.harness.run();
-    for is_accepted in [false, true] {
-        click(&mut bench.harness, "Installer");
+    for (is_accepted, button) in [(false, "Télécharger et installer"), (true, "Installer")] {
+        click(&mut bench.harness, button);
         wait_for(&mut bench, |app| app.question.is_some());
         bench.harness.run();
         assert!(bench.is_asking());
@@ -294,7 +294,8 @@ fn an_update_asks_the_same_question() {
             assert!(bench.answer("Conserver"));
         } else {
             assert!(!bench.answer("Annuler"));
-            assert!(is_available(bench.harness.state()));
+            let state = bench.harness.state().updates.state();
+            assert!(matches!(state, State::Ready(..)));
         }
     }
     assert_eq!(bench.installs(), 1);
@@ -344,7 +345,7 @@ fn the_jwt_tool_asks_and_keeps_its_pages() {
     };
     let mut harness = open();
     open_section(&mut harness, "JWT");
-    harness.get_by_label("Historique des tokens");
+    harness.get_by_role_and_label(Role::Switch, "Historique des tokens");
     click_tab(&mut harness, "JWT");
     let mut fields = harness.get_all_by_role(Role::MultilineTextInput);
     fields.next().expect("token field").focus();
@@ -409,7 +410,8 @@ fn the_settings_of_the_tools_fit_at_minimum_size() {
                     places.push(rect);
                 }
             }
-            assert!(places.len() > 20, "{index}");
+            // Le premier onglet seulement : `app_pointer_test.rs` les parcourt tous.
+            assert!(places.len() > 10, "{index}");
         }
     }
 }

@@ -4,6 +4,7 @@
 use eframe::egui::{Context, Key, TextEdit, WidgetInfo, accesskit::Role as WidgetRole};
 
 use super::{ThemeDialog, ThemeEditing, theme_button::native_name, theme_files::FileProblem};
+use crate::ui::components::line_field;
 use crate::{
     core::{
         i18n::Language,
@@ -124,7 +125,7 @@ fn ask_name(
         let field = TextEdit::singleline(typed)
             .char_limit(MAX_NAME)
             .desired_width(f32::INFINITY);
-        let response = ui.add(field);
+        let response = line_field::add(ui, field);
         response
             .widget_info(|| WidgetInfo::labeled(WidgetRole::TextInput, true, &texts.themes.name));
         is_entered = response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
@@ -166,7 +167,7 @@ fn show_delete(
         (false, &*texts.common.cancel),
     ];
     let title = &texts.themes.delete_title;
-    let is_confirmed = dialog::show(ctx, title, buttons, false, |ui| {
+    let is_confirmed = dialog::show_removal(ctx, title, buttons, false, |ui| {
         ui.label(text);
     })?;
     if is_confirmed && editing.themes.delete(id).is_err() {

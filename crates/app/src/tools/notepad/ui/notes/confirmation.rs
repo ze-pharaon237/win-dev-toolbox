@@ -61,7 +61,7 @@ impl NotepadTool {
             (true, action.as_str()),
             (false, texts.common().cancel.as_str()),
         ];
-        let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
+        let answer = dialog::show_removal(ui.ctx(), title, buttons, false, |ui| {
             ui.label(text);
         });
         let Some(is_confirmed) = answer else {

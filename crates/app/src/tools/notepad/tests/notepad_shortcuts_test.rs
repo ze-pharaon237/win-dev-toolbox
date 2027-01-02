@@ -148,7 +148,7 @@ fn today_opens_from_the_keyboard() {
     bench.harness.state_mut().today = Arc::new(move || day);
     bench.shortcut(ALT, 'J');
     bench.type_text("X");
-    let today = "<details open date=2026-12-23><summary>Mercredi 23 décembre 2026</summary>\nX\n</details>\nmot\n";
+    let today = "<details open date=2026-12-23><summary><s:h3>Mercredi 23 décembre 2026</s></summary>\nX\n</details>\nmot\n";
     assert_eq!(bench.body(), today);
     // RG-341 : après minuit, un autre.
     let next = day.succ_opt().expect("a date");
@@ -351,7 +351,7 @@ fn the_keys_are_chosen_in_the_settings() {
     let tool = NotepadTool::new(logger(&AppFolder::new(None)), None);
     let window = WindowBuilder::new().size(852.0, 1300.0);
     let mut harness = window.build(tool, |ui, tool: &mut NotepadTool| {
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
     assert!(harness.state().has_settings_group());
     harness

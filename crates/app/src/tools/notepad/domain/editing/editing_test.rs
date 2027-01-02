@@ -14,6 +14,8 @@ use crate::{
 mod accordions_test;
 #[path = "code_blocks_test.rs"]
 mod code_blocks_test;
+#[path = "new_styles_test.rs"]
+mod new_styles_test;
 #[path = "structure_test.rs"]
 mod structure_test;
 

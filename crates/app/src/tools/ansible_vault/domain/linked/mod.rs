@@ -64,6 +64,9 @@ impl Known {
 pub struct Passwords {
     /// Celui d'un vault seul.
     pub single: String,
+    /// RG-732 : l'étiquette de ce vault. Relue dans le vault à la réouverture.
+    #[serde(skip)]
+    pub single_label: String,
     /// RG-209 : l'étiquette et le mot de passe de chaque champ, si une liste est affichée.
     pub by_label: Vec<(String, String)>,
 }
@@ -186,7 +189,7 @@ impl Passwords {
         self.single.is_empty() && self.by_label.iter().all(|(_, text)| text.is_empty())
     }
 
-    /// En quittant une liste, celui de la même étiquette, ou le premier saisi.
+    /// RG-732 : en quittant une liste, celui de la même étiquette, et aucun autre.
     fn for_a_single_vault(self, encrypted: &str) -> String {
         if self.by_label.is_empty() {
             return self.single;
@@ -194,18 +197,21 @@ impl Passwords {
         let label = pasted_text::find(encrypted).map(|pasted| pasted.label);
         let is_same = |(name, _): &&(String, String)| label.as_ref() == Ok(name);
         let own = self.by_label.iter().find(is_same);
-        let first = || self.by_label.iter().find(|(_, text)| !text.is_empty());
-        let chosen = own.filter(|(_, text)| !text.is_empty()).or_else(first);
-        chosen.map(|(_, text)| text.clone()).unwrap_or_default()
+        own.map(|(_, text)| text.clone()).unwrap_or_default()
     }
 }
 
 fn read_list(
     mut list: List,
-    known: Passwords,
+    mut known: Passwords,
     progress: &Progress,
     cancel: &Cancel,
 ) -> Result<Report, Cancelled> {
+    // Celui d'un vault seul qui a une étiquette ne sert qu'à elle.
+    let has_label = known.by_label.is_empty() && !known.single_label.is_empty();
+    if has_label {
+        known.by_label = vec![(known.single_label, std::mem::take(&mut known.single))];
+    }
     let labels = &list.document.labels;
     let mut passwords: Vec<_> = labels
         .iter()
@@ -215,15 +221,11 @@ fn read_list(
             same.map(|(_, text)| text.clone()).unwrap_or_default()
         })
         .collect();
-    if passwords.iter().all(String::is_empty) {
-        // Aucune étiquette en commun, ou un mot de passe saisi avant le fichier.
-        let typed = known.by_label.into_iter().map(|(_, text)| text);
-        let typed = typed.chain([known.single]).find(|text| !text.is_empty());
-        if let Some(typed) = typed {
-            let field = list.field_for(&typed, cancel)?;
-            if let Some(password) = passwords.get_mut(field) {
-                *password = typed;
-            }
+    if known.by_label.is_empty() {
+        // RG-733 : saisi avant le fichier, il n'a pas encore d'étiquette.
+        let field = list.field_for(&known.single, cancel)?;
+        if let Some(password) = passwords.get_mut(field) {
+            *password = known.single;
         }
     }
     let state = list.follow(&passwords, progress, cancel)?;

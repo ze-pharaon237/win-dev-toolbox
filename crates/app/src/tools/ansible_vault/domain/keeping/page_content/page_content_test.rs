@@ -17,6 +17,7 @@ fn read(encrypted: &str) -> Report {
         encrypted: encrypted.to_owned(),
         passwords: Passwords {
             single: PASSWORD.to_owned(),
+            single_label: String::new(),
             by_label: Vec::new(),
         },
         progress: Arc::default(),

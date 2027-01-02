@@ -6,6 +6,7 @@ use std::{io, mem, sync::mpsc};
 use chrono::Utc;
 use eframe::egui::{
     Align, Button, Context, Id, Label, Layout, Popup, PopupCloseBehavior, RichText, ScrollArea, Ui,
+    WidgetInfo, accesskit::Role,
 };
 use egui_phosphor::regular as icons;
 
@@ -13,6 +14,7 @@ use super::{
     actions::{Action, Location},
     questions::{Question, Removal},
 };
+use crate::ui::components::buttons::text_button;
 use crate::{
     tools::trivy::{
         TrivyTool,
@@ -130,13 +132,21 @@ impl TrivyTool {
         // RG-557 : la date n'est plus que dans le panneau. Le bouton dit s'il faut la regarder.
         let base = self.space.base(Base::Vulnerabilities);
         let is_fresh = base.is_some_and(|base| !base.is_outdated(Utc::now()));
+        // RG-723 : seulement la taille. Le nom est au survol, et lu par un lecteur d'écran.
+        let size = self.space_size(texts);
         let text = if is_fresh {
-            RichText::new(format!("{total} {}", icons::CARET_DOWN)).weak()
+            RichText::new(format!(
+                "{} {size} {}",
+                icons::HARD_DRIVES,
+                icons::CARET_DOWN
+            ))
         } else {
-            let text = format!("{} {total} {}", icons::WARNING, icons::CARET_DOWN);
+            let text = format!("{} {size} {}", icons::WARNING, icons::CARET_DOWN);
             RichText::new(text).color(ui.visuals().warn_fg_color)
         };
         let button = ui.add(Button::new(text).frame_when_inactive(false));
+        button.widget_info(|| WidgetInfo::labeled(Role::Button, true, &total));
+        let button = button.on_hover_text(&total);
         if mem::take(&mut self.space.is_to_open) {
             Popup::open_id(ui.ctx(), id());
         }
@@ -158,12 +168,15 @@ impl TrivyTool {
     }
 
     fn total_space(&self, texts: &Texts) -> String {
+        texts.space.replace("{size}", &self.space_size(texts))
+    }
+
+    fn space_size(&self, texts: &Texts) -> String {
         let kept: u64 = match &self.scans {
             Some(scans) => scans.list().entries().iter().map(Entry::bytes).sum(),
             None => 0,
         };
-        let size = texts.size(self.space.bases() + kept);
-        texts.space.replace("{size}", &size)
+        texts.size(self.space.bases() + kept)
     }
 
     /// Le total, la place libre, et ce qui n'a pas marché. Aussi dans les réglages (RG-280).
@@ -239,7 +252,7 @@ impl TrivyTool {
                 // RG-280 : jamais pendant un scan, qui s'en sert.
                 let can_clean = is_present && self.can_change_list();
                 if ui
-                    .add_enabled(can_clean, Button::new(&texts.clean_up))
+                    .add_enabled(can_clean, text_button::removal(ui, &texts.clean_up))
                     .clicked()
                 {
                     actions.push(clean);

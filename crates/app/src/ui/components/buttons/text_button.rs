@@ -1,6 +1,11 @@
-//! La place d'un bouton avec un texte, pour choisir ce qui tient dans une barre.
+//! Un bouton avec un texte : celui qui supprime, et la place qu'il prend dans une barre.
 
-use eframe::egui::{TextStyle, Ui};
+use eframe::egui::{Button, RichText, TextStyle, Ui};
+
+/// RG-713 : ce qui supprime ou efface est écrit en rouge.
+pub fn removal(ui: &Ui, text: impl Into<String>) -> Button<'static> {
+    Button::new(RichText::new(text).color(ui.visuals().error_fg_color))
+}
 
 /// Avec l'espace qui le sépare du suivant.
 pub fn width(ui: &Ui, text: &str) -> f32 {

@@ -34,6 +34,7 @@ const SYSTEM_BOLD_FONT: &str = "Segoe UI Bold";
 const EMOJI_FONT: &str = "Segoe UI Emoji";
 /// Son nom dans `egui-phosphor`.
 const ICONS_FONT: &str = "phosphor";
+const FILLED_ICONS_FONT: &str = "phosphor-fill";
 /// Le milieu des icônes au-dessus de la ligne d'écriture, en part de leur taille : 448 sur 1024 dans leur
 /// police.
 const ICONS_CENTER: f32 = 0.4375;
@@ -43,6 +44,11 @@ const MEASURED_SIZE: f32 = 100.0;
 /// RG-329 : le gras d'un texte mis en forme. egui n'en a pas : c'est une autre police.
 pub fn bold() -> FontFamily {
     FontFamily::Name(SYSTEM_BOLD_FONT.into())
+}
+
+/// RG-714 : les icônes pleines. Elles ont les mêmes codes que les autres : c'est aussi une autre police.
+pub fn filled_icons() -> FontFamily {
+    FontFamily::Name(FILLED_ICONS_FONT.into())
 }
 
 pub fn install(ctx: &egui::Context) {
@@ -117,8 +123,12 @@ fn fonts(system: Option<Blob>, system_bold: Option<Blob>) -> FontDefinitions {
     }
     let icons_offset = icons_offset(&fonts);
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    if let Some(icons) = fonts.font_data.get_mut(ICONS_FONT) {
-        Arc::make_mut(icons).tweak.y_offset_factor = icons_offset;
+    let filled = egui_phosphor::Variant::Fill.font_bytes();
+    egui_phosphor::add_font_bytes_as_family(&mut fonts, FILLED_ICONS_FONT, filled);
+    for name in [ICONS_FONT, FILLED_ICONS_FONT] {
+        if let Some(icons) = fonts.font_data.get_mut(name) {
+            Arc::make_mut(icons).tweak.y_offset_factor = icons_offset;
+        }
     }
     let mut names = fonts.families[&FontFamily::Proportional].clone();
     if let Some(font) = system_bold {

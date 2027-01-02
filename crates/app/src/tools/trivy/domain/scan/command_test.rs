@@ -101,3 +101,11 @@ fn the_environment_only_keeps_the_proxy() {
     let temporary = value("TEMP");
     assert_eq!(temporary.as_deref(), Some("appli/.cache/trivy/tmp"));
 }
+
+// RG-649 : pour Julia, le dossier de la copie. Pour les autres, le fichier.
+#[test]
+fn julia_needs_the_whole_folder() {
+    let last = |kind| scan(kind, false, true).pop();
+    assert_eq!(last(FileKind::JuliaManifest).as_deref(), Some("copie"));
+    assert_eq!(last(FileKind::GoMod).as_deref(), Some("copie/fichier"));
+}

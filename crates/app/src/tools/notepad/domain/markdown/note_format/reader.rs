@@ -5,22 +5,23 @@ use std::sync::Arc;
 use chrono::NaiveDate;
 
 use super::{
-    BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, FIRST_WITH_QUOTES,
-    FormatError, HEADER, HEADER_END, INDENT, NAME, Note, OPEN, QUOTE, SHORTEST_FENCE, SOURCE,
-    SUMMARY, SUMMARY_END, TAB, TASK, base, encrypted, is_escapable,
+    BULLET, DATE, DATE_FORMAT, DETAILS, DETAILS_END, DONE_TASK, ENCRYPTED, FIRST_WITH_DAY_SIZES,
+    FIRST_WITH_QUOTES, FormatError, HEADER, HEADER_END, HEIGHT, INDENT, NAME, Note, OPEN, QUOTE,
+    REDUCES, SHORTEST_FENCE, SOURCE, SUMMARY, SUMMARY_END, TAB, TASK, VERSION, base, is_escapable,
     tags::{has_unknown_value, is_open, read_tag},
 };
 use crate::tools::notepad::domain::{
     markdown::source::{Problem, ProblemKind, Source, SourceFormat},
     notes::protection::Protection,
     text::{
+        block_height::BlockHeight,
         code_indent::CodeIndent,
         line::{Address, Line},
         line_kind::{Accordion, CodeLine, LineKind},
         links,
         note_text::Lines,
         outline::{self, DEEPEST},
-        style::Style,
+        style::{Size, Style},
     },
 };
 
@@ -37,7 +38,7 @@ pub fn read_header<'a>(lines: &mut impl Iterator<Item = &'a str>) -> Result<Head
     let version: u32 = version
         .and_then(|version| version.trim().parse().ok())
         .ok_or(FormatError::NotANote)?;
-    if version > encrypted::VERSION {
+    if version > VERSION {
         return Err(FormatError::Newer);
     }
     let mut header = Header {
@@ -70,6 +71,9 @@ pub fn read_body<'a>(header: Header, lines: impl Iterator<Item = &'a str>) -> No
     };
     let Some(format) = header.source else {
         (note.lines, _) = Reader::read(lines, header.version >= FIRST_WITH_QUOTES);
+        if header.version < FIRST_WITH_DAY_SIZES {
+            write_day_sizes(&mut note.lines);
+        }
         return note;
     };
     let source = Source::new(format, lines);
@@ -78,7 +82,27 @@ pub fn read_body<'a>(header: Header, lines: impl Iterator<Item = &'a str>) -> No
     // Une note a pu être corrigée dans un autre éditeur.
     let is_kept = problem.is_some() || format == SourceFormat::Markdown;
     note.source = is_kept.then_some(source);
+    // Un source gardé tel quel reste tel quel.
+    if header.version < FIRST_WITH_DAY_SIZES && !is_kept {
+        write_day_sizes(&mut note.lines);
+    }
     note
+}
+
+/// RG-684 : le titre d'un jour garde l'aspect qu'il avait.
+fn write_day_sizes(lines: &mut Lines) {
+    for line in lines {
+        if matches!(line.kind(), LineKind::Accordion(accordion) if accordion.date.is_some()) {
+            let sized = line.restyled(0..line.text().len(), |style| Style {
+                size: match style.size {
+                    Size::Normal => Size::H3,
+                    chosen => chosen,
+                },
+                ..style
+            });
+            *line = Arc::new(sized);
+        }
+    }
 }
 
 pub fn lines_of(text: &str) -> impl Iterator<Item = &str> {
@@ -186,7 +210,12 @@ impl Reader {
                 return self.close_fence();
             }
             let kind = LineKind::Code(fence.code.clone());
-            fence.code.starts_block = false;
+            // Le reste n'est que sur la première ligne.
+            fence.code = CodeLine {
+                language: fence.code.language.take(),
+                indent: fence.code.indent,
+                ..CodeLine::default()
+            };
             let line = Line::plain(source).with(kind, fence.level);
             return self.push(line);
         }
@@ -235,17 +264,34 @@ impl Reader {
     }
 }
 
-/// Un retrait inconnu fait partie du langage, qui reste tel quel (RG-378).
+/// Le langage, puis les choix de ce bloc. Un choix inconnu fait partie du langage, qui reste tel quel
+/// (RG-378).
 fn read_code_info(info: &str) -> CodeLine {
-    let (language, last) = info.rsplit_once(' ').unwrap_or(("", info));
-    let indent = last.strip_prefix(TAB).and_then(CodeIndent::find);
-    let language = if indent.is_some() { language } else { info };
-    CodeLine {
-        language: (!language.is_empty()).then(|| language.into()),
-        indent: indent.unwrap_or_default(),
+    let mut code = CodeLine {
         starts_block: true,
-        is_expanded: false,
+        ..CodeLine::default()
+    };
+    let (mut language, mut indent) = (info, None);
+    loop {
+        let (before, last) = language.rsplit_once(' ').unwrap_or(("", language));
+        if let Some(found) = last.strip_prefix(TAB).and_then(CodeIndent::find)
+            && indent.is_none()
+        {
+            indent = Some(found);
+        } else if let Some(found) = last.strip_prefix(HEIGHT).and_then(BlockHeight::find)
+            && code.height.is_none()
+        {
+            code.height = Some(found);
+        } else if last == REDUCES && !code.reduces {
+            code.reduces = true;
+        } else {
+            break;
+        }
+        language = before;
     }
+    code.indent = indent.unwrap_or_default();
+    code.language = (!language.is_empty()).then(|| language.into());
+    code
 }
 
 /// RG-359, RG-465 : mal écrite, la ligne est un simple texte, et l'erreur est rendue. Rien si ce n'est pas un

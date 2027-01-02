@@ -4,6 +4,7 @@
 use eframe::egui::Ui;
 
 use super::{actions::Planned, result_block::export_dialog::Export};
+use crate::ui::components::buttons::checkbox;
 use crate::{
     tools::trivy::{
         TrivyTool,
@@ -49,7 +50,11 @@ pub enum Removal {
 #[derive(Clone, Debug)]
 pub enum What {
     Project(String),
+    /// RG-655
+    Group(String),
     Everything,
+    /// RG-661 : ce que montre la recherche.
+    Shown,
     /// Les deux postes de l'espace occupé (RG-286).
     Copies,
     Results,
@@ -93,7 +98,7 @@ impl TrivyTool {
         let answer = dialog::show(ui.ctx(), &texts.maven_title, buttons, None, |ui| {
             ui.label(&texts.maven_text);
             ui.weak(&texts.maven_help);
-            ui.checkbox(&mut remembers, &texts.do_not_show);
+            checkbox::show(ui, &mut remembers, &texts.do_not_show);
         });
         match answer {
             None => {
@@ -181,7 +186,7 @@ impl TrivyTool {
             (false, &*texts.common().cancel),
         ];
         let bytes = self.space.base(base).map_or(0, |base| base.bytes);
-        let answer = dialog::show(ui.ctx(), title, buttons, false, |ui| {
+        let answer = dialog::show_removal(ui.ctx(), title, buttons, false, |ui| {
             ui.label(texts.clean_up_help.replace("{size}", &texts.size(bytes)));
         });
         match answer {
@@ -198,7 +203,12 @@ impl TrivyTool {
                 texts.remove_project.replace("{name}", name),
                 &texts.remove_help,
             ),
+            What::Group(name) => (
+                texts.remove_group.replace("{name}", name),
+                &texts.remove_help,
+            ),
             What::Everything => (texts.remove_everything.clone(), &texts.remove_help),
+            What::Shown => (texts.remove_shown.clone(), &texts.remove_help),
             What::Copies => (texts.clean_up_copies.clone(), &texts.clean_up_copies_help),
             What::Results => (texts.clean_up_results.clone(), &texts.clean_up_results_help),
         };
@@ -207,7 +217,10 @@ impl TrivyTool {
             (true, &*texts.common().delete),
             (false, &*texts.common().cancel),
         ];
-        let answer = dialog::show(ui.ctx(), &title, buttons, false, |ui| {
+        let answer = dialog::show_removal(ui.ctx(), &title, buttons, false, |ui| {
+            if let Removal::Lines(ids) = &removal {
+                ui.label(texts.files(ids.len()));
+            }
             ui.label(help.replace("{size}", &texts.size(bytes)));
         });
         match answer {

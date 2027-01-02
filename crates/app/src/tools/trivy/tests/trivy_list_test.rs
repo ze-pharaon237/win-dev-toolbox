@@ -22,6 +22,9 @@ use crate::tools::trivy::{
     *,
 };
 
+#[path = "trivy_groups_test.rs"]
+mod trivy_groups_test;
+
 const LOCK: &str = "common/common-test/gradle.lockfile";
 const JAR: &str = "common/common-test/build/libs/test.jar";
 const NPM: &str = "demo/front/package-lock.json";
@@ -31,6 +34,7 @@ const FRONT: &str = "demo.front:latest package-lock.json";
 const RESCAN: &str = "Rescanner la copie";
 const UPDATE: &str = "Mettre à jour depuis l'original";
 const REMOVE: &str = "Supprimer";
+const OPEN: &str = "Ouvrir le dossier";
 
 impl Bench {
     /// Écrit ces fichiers, puis dépose leur dossier.
@@ -192,8 +196,11 @@ fn scans_are_listed_by_project() {
         panic!("vulnerabilities expected");
     };
     let texts = Texts::of(Language::French);
-    let name = format!("{} {}", icons::SHIELD_WARNING, texts.severity_name(worst));
-    assert!(bench.has(&name));
+    // RG-724 : son nom n'est plus écrit, mais un lecteur d'écran le lit sur son icône.
+    let name = texts.severity_name(worst);
+    let marks = bench.harness.query_all_by_role_and_label(Role::Label, name);
+    assert!(marks.count() > 0);
+    assert!(!bench.painted().iter().any(|text| text.contains(name)));
     assert!(bench.has(&format!("{}/{}", summary.fixable, summary.total())));
     assert!(bench.has(CLEAN_STATE));
 }
@@ -515,6 +522,19 @@ fn the_list_fits_in_the_smallest_window() {
             let area = area(&bench, text);
             assert!(window.contains_rect(area), "{text} {area:?}");
         }
+        // RG-650 : entre la date et les trois autres boutons.
+        // Une seconde ou plus a pu passer depuis le scan.
+        let now = Utc::now();
+        let ages = (0..60).map(|seconds| texts.age(now - TimeDelta::seconds(seconds), now));
+        let shown = ages.into_iter().find(|age| {
+            let mut found = bench.harness.query_all_by_label(age);
+            found.next().is_some()
+        });
+        let date = area(&bench, &shown.expect("the age of the scan"));
+        let folder = area(&bench, &format!("{} :", texts.open_folder));
+        let rescan = area(&bench, &format!("{} :", texts.rescan));
+        assert!(date.right() <= folder.left(), "{date:?} {folder:?}");
+        assert!(folder.right() <= rescan.left(), "{folder:?} {rescan:?}");
     }
 }
 
@@ -711,4 +731,45 @@ fn the_age_of_a_scan_is_shown() {
     let area = shown(TimeDelta::days(3), &date);
     // La colonne fait 124 : à cette largeur, le texte serait coupé.
     assert!(area.width() < 123.0, "{area:?}");
+}
+
+// RG-650 à RG-652 : le dossier d'origine, même pendant un scan et sans copie. Absent, il n'est pas créé.
+#[test]
+fn the_original_folder_is_opened() {
+    let mut bench = Bench::new();
+    bench.scan_project();
+    // Le projet de deux fichiers n'a pas ce bouton sur son titre.
+    let count = bench.harness.query_all_by_label_contains(OPEN).count();
+    assert_eq!(count, 3);
+    let original = bench.fake.test.path().join("projet/demo/front");
+    let open = on(OPEN, FRONT);
+    let opened = |bench: &mut Bench| {
+        bench.click(&open);
+        bench.wait_until("never opened", |tool| tool.opening_folder.is_none());
+        !bench.has("Dossier introuvable")
+    };
+    // Le fichier a disparu, pas son dossier.
+    fs::remove_file(original.join("package-lock.json")).expect("removed");
+    assert!(opened(&mut bench));
+    let scans = bench.tool().scans.clone().expect("a list");
+    fs::remove_dir_all(scans.copies_folder()).expect("removed");
+    assert!(opened(&mut bench));
+    fs::remove_dir(&original).expect("removed");
+    assert!(!opened(&mut bench));
+    assert!(bench.has(&format!("inaccessible : {}.", original.display())));
+    assert!(!original.exists());
+}
+
+// RG-651
+#[test]
+fn the_folder_button_works_during_a_scan() {
+    let mut bench = Bench::new();
+    bench.scan_project();
+    bench.fake.answer("scan.wait", "");
+    bench.click(&on(RESCAN, FRONT));
+    bench.fake.wait_for("scan");
+    assert!(bench.tool().is_scanning && bench.is_disabled(&on(UPDATE, FRONT)));
+    assert!(!bench.is_disabled(&on(OPEN, FRONT)));
+    bench.fake.forget("scan.wait");
+    bench.settle();
 }

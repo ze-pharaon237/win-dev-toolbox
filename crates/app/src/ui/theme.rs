@@ -6,7 +6,7 @@ use std::{
     sync::LazyLock,
 };
 
-use eframe::egui::{self, Color32, Stroke, Visuals};
+use eframe::egui::{self, Color32, CursorIcon, Stroke, Visuals};
 use serde::{Deserialize, Deserializer, de::Error as _};
 
 use crate::core::{
@@ -252,23 +252,28 @@ fn visuals(theme: &Theme) -> Visuals {
     visuals.panel_fill = colors.background;
     visuals.window_fill = colors.surface;
     visuals.window_stroke = Stroke::new(1.0, colors.border);
-    visuals.extreme_bg_color = colors.surface;
+    // RG-712 : le fond d'un champ est celui de la page.
+    visuals.extreme_bg_color = colors.background;
     visuals.faint_bg_color = colors.surface_hover;
     visuals.weak_text_color = Some(colors.text_muted);
     visuals.hyperlink_color = colors.info;
     visuals.warn_fg_color = colors.warning;
     visuals.error_fg_color = colors.error;
+    // RG-739 : tous les boutons d'egui. Un élément dessiné à la main le fait lui-même.
+    visuals.interact_cursor = Some(CursorIcon::PointingHand);
     visuals.text_cursor.stroke.color = colors.accent;
     visuals.selection.bg_fill = colors.accent;
     visuals.selection.stroke = Stroke::new(1.0, colors.text_on_accent);
 
+    // RG-700, RG-712 : un bouton se voit à son fond. Sa bordure n'apparaît qu'avec le clavier.
+    let soft = colors.surface.lerp_to_gamma(colors.surface_hover, 0.5);
     let widgets = &mut visuals.widgets;
     for (widget, fill, outline) in [
         (&mut widgets.noninteractive, colors.surface, colors.border),
-        (&mut widgets.inactive, colors.surface, colors.border),
-        (&mut widgets.hovered, colors.surface_hover, colors.accent),
+        (&mut widgets.inactive, soft, NO_FILL),
+        (&mut widgets.hovered, colors.surface_hover, NO_FILL),
         (&mut widgets.active, colors.surface_hover, colors.accent),
-        (&mut widgets.open, colors.surface_hover, colors.border),
+        (&mut widgets.open, colors.surface_hover, NO_FILL),
     ] {
         widget.bg_fill = fill;
         widget.weak_bg_fill = fill;

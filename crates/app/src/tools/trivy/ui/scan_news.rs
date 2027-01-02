@@ -7,6 +7,7 @@ use crate::{
         TrivyTool,
         domain::{bases::Base, scan::series_summary},
         texts::Texts,
+        ui::settings_group::BASE_TAB,
     },
 };
 
@@ -34,8 +35,8 @@ impl TrivyTool {
             Outcome::Error
         };
         let mut news = self.news(outcome, |texts| texts.base_news(base, is_done));
-        // RG-321
-        news.is_in_settings = true;
+        // RG-321, RG-710
+        news.settings_tab = Some(BASE_TAB);
         news
     }
 

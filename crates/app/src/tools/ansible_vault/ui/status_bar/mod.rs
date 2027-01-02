@@ -1,7 +1,6 @@
-//! La barre du haut : l'état du vault, « Effacer », puis un ou plusieurs mots de passe (RG-200, RG-201,
-//! RG-511).
+//! La barre du haut : l'état, le mot de passe et « Effacer » (RG-201, RG-719, RG-734, RG-735).
 
-use eframe::egui::{Align, Layout, Ui, vec2};
+use eframe::egui::Ui;
 use egui_phosphor::regular as icons;
 
 use super::actions::Action;
@@ -12,22 +11,21 @@ use crate::{
         texts::Texts,
     },
     ui::components::{
-        buttons::icon_button,
+        buttons::icon_button::{self, Look},
         card,
+        sides::{self, Side},
         state_badge::{self, Tone},
-        text_field::line_height,
+        top_bar,
     },
 };
 
 pub mod label_passwords;
 pub mod password_row;
 
-/// RG-511 : à partir de cette largeur, l'état, le mot de passe et « Effacer » tiennent sur une ligne.
-const ONE_LINE_WIDTH: f32 = 1000.0;
+/// RG-734 : à partir de cette largeur, l'état, le mot de passe et « Effacer » tiennent sur une ligne.
+const ONE_LINE_WIDTH: f32 = 700.0;
 /// RG-550 : la place en plus pour l'avertissement.
 const WARNING_WIDTH: f32 = 220.0;
-/// Entre l'état et le mot de passe.
-const GAP: f32 = 16.0;
 
 impl VaultTool {
     pub(super) fn show_status_bar(
@@ -41,78 +39,85 @@ impl VaultTool {
         if self.ignored_label.0 != revision {
             self.ignored_label = (revision, has_ignored_label(self.encrypted.text()));
         }
-        // RG-500, RG-511
-        card::bar(ui, |ui| {
-            let has_several = self.label_passwords.len() > 1;
+        if self.label_passwords.len() > 1 {
+            // RG-735 : chaque champ a son fond, comme dans un bloc.
+            card::bar(ui, |ui| {
+                top_bar::line(ui, |ui| {
+                    sides::show(ui, |ui, side| match side {
+                        Side::Left => drop(self.show_states(ui, texts)),
+                        Side::Right => self.show_erase(ui, texts, actions),
+                    });
+                });
+                self.show_label_passwords(ui, texts, actions);
+            });
+            return;
+        }
+        top_bar::show(ui, |ui| {
             let warning = if self.ignored_label.1 {
                 WARNING_WIDTH
             } else {
                 0.0
             };
-            let is_one_line = !has_several && ui.available_width() >= ONE_LINE_WIDTH + warning;
-            self.show_first_line(ui, is_one_line, texts, actions);
-            if has_several {
-                self.show_label_passwords(ui, texts, actions);
-                return;
-            }
+            let is_one_line = ui.available_width() >= ONE_LINE_WIDTH + warning;
             if !is_one_line {
-                ui.horizontal(|ui| self.show_password_row(ui, texts, actions));
+                top_bar::line(ui, |ui| self.show_states(ui, texts));
             }
+            top_bar::line(ui, |ui| {
+                sides::show(ui, |ui, side| match side {
+                    Side::Left => {
+                        if is_one_line && self.show_states(ui, texts) {
+                            top_bar::separator(ui);
+                        }
+                        self.show_password(ui, texts, actions);
+                    }
+                    Side::Right => {
+                        self.show_eye_and_label(ui, texts);
+                        top_bar::separator(ui);
+                        self.show_erase(ui, texts, actions);
+                    }
+                });
+            });
             self.show_password_messages(ui, texts);
         });
     }
 
-    fn show_first_line(
-        &mut self,
-        ui: &mut Ui,
-        has_fields: bool,
-        texts: &Texts,
-        actions: &mut Vec<Action>,
-    ) {
-        let height = if has_fields {
-            line_height(ui)
-        } else {
-            ui.spacing().interact_size.y
-        };
-        let size = vec2(ui.available_width(), height);
-        let left_to_right = Layout::left_to_right(Align::Center);
-        ui.allocate_ui_with_layout(size, left_to_right, |ui| {
-            // Le bouton d'abord : l'état a la place qui reste.
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                // Des espaces dans le mot de passe s'effacent aussi.
-                let has_text = [&self.encrypted, &self.password, &self.clear, &self.name]
-                    .into_iter()
-                    .chain(self.label_passwords.iter().map(|row| &row.field))
-                    .any(|field| !field.text().is_empty());
-                if icon_button::show(ui, icons::ERASER, &texts.erase, None, has_text) {
-                    actions.push(Action::Erase);
-                }
-                ui.with_layout(left_to_right, |ui| {
-                    self.show_state(ui, texts);
-                    if self.ignored_label.1 && self.is_up_to_date() {
-                        let text = &texts.ignored_vault_id;
-                        state_badge::show(ui, Tone::Warning, icons::WARNING, text)
-                            .on_hover_text(&texts.ignored_vault_id_help);
-                    }
-                    if has_fields {
-                        ui.add_space(GAP);
-                        self.show_password_row(ui, texts, actions);
-                    }
-                });
-            });
-        });
+    fn show_erase(&self, ui: &mut Ui, texts: &Texts, actions: &mut Vec<Action>) {
+        // Des espaces dans le mot de passe s'effacent aussi.
+        let has_text = [&self.encrypted, &self.password, &self.clear, &self.name]
+            .into_iter()
+            .chain(self.label_passwords.iter().map(|row| &row.field))
+            .any(|field| !field.text().is_empty());
+        let (icon, look) = (icons::ERASER, Look::Removal);
+        if icon_button::styled(ui, icon, &texts.erase, None, has_text, look) {
+            actions.push(Action::Erase);
+        }
+    }
+
+    /// Un ou deux états, séparés par un trait. Rend faux s'il n'y a rien à dire.
+    fn show_states(&self, ui: &mut Ui, texts: &Texts) -> bool {
+        let has_state = self.show_state(ui, texts);
+        let has_warning = self.ignored_label.1 && self.is_up_to_date();
+        if has_warning {
+            if has_state {
+                top_bar::separator(ui);
+            }
+            let text = &texts.ignored_vault_id;
+            state_badge::show(ui, Tone::Warning, icons::WARNING, text)
+                .on_hover_text(&texts.ignored_vault_id_help);
+        }
+        has_state || has_warning
     }
 
     /// RG-201 : en toutes lettres, avec une couleur et une icône.
-    fn show_state(&self, ui: &mut Ui, texts: &Texts) {
+    fn show_state(&self, ui: &mut Ui, texts: &Texts) -> bool {
         // RG-213
         if self.is_cache_lost {
             state_badge::show(ui, Tone::Bad, icons::X_CIRCLE, &texts.cache_lost);
-            return;
+            return true;
         }
         if self.encrypted.is_blank() && (self.must_read || self.clear.text().is_empty()) {
             ui.weak(&texts.empty_page);
-            return;
+            return true;
         }
         // RG-508 : il attend une correction, ou « Réessayer ».
         let out_of_date = (Tone::Warning, icons::WARNING, &texts.out_of_date);
@@ -125,7 +130,7 @@ impl VaultTool {
             out_of_date
         } else {
             match &self.state {
-                State::Nothing => return,
+                State::Nothing => return false,
                 State::MissingPassword => (Tone::Neutral, icons::PASSWORD, &texts.missing_password),
                 // La raison est sous le vault.
                 State::Failed(_) | State::NoneOpened => (Tone::Bad, icons::PROHIBIT, &texts.failed),
@@ -140,7 +145,7 @@ impl VaultTool {
         let list = self.list.as_ref().filter(|_| self.is_up_to_date());
         let Some(list) = list else {
             state_badge::show(ui, tone, icon, text);
-            return;
+            return true;
         };
         // RG-206 : le total, qui remplace « Déchiffré ».
         let (count, total) = (list.opened_count(), list.len());
@@ -154,5 +159,6 @@ impl VaultTool {
             format!("{text} · {opened}")
         };
         state_badge::show(ui, tone, icon, &text);
+        true
     }
 }

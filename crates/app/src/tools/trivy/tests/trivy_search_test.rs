@@ -35,8 +35,8 @@ impl Bench {
         field.accesskit_node().value().unwrap_or_default()
     }
 
-    /// Combien de fonds de cette couleur sont derrière le texte du détail.
-    fn highlights(&self) -> usize {
+    /// Combien de fonds de cette couleur sont derrière les textes.
+    pub fn highlights(&self) -> usize {
         let mark = theme::tool_color(&self.harness.ctx.global_style().visuals, themes::FOUND);
         let shapes = self.harness.output().shapes.iter();
         let galleys = shapes.filter_map(|shape| match &shape.shape {
