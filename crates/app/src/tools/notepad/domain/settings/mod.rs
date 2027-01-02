@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     default_styles::{DefaultStyles, TitleLooks},
+    editing::days_order::DaysOrder,
     notes::trash::Kept,
     shortcuts::HeldKey,
     text::{
@@ -164,6 +165,8 @@ pub struct NotepadSettings {
     /// RG-461 : au-delà de cette limite, une note non enregistrée reste en mémoire.
     pub keeps_unsaved: bool,
     pub pin_delay: PinDelay,
+    /// RG-785 : le dernier ordre appliqué.
+    pub days_order: DaysOrder,
     /// RG-687 : le zoom de la note, en pour cent.
     #[serde(deserialize_with = "zoom::read_note")]
     pub zoom: u16,
@@ -190,6 +193,7 @@ impl Default for NotepadSettings {
             memory_limit: MemoryLimit::default(),
             keeps_unsaved: true,
             pin_delay: PinDelay::default(),
+            days_order: DaysOrder::default(),
             zoom: zoom::PLAIN,
             default_styles: DefaultStyles::default(),
             titles: TitleLooks::default(),

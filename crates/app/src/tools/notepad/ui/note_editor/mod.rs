@@ -21,6 +21,7 @@ use crate::{
         zoom::{self, ZoomMove},
     },
     tools::notepad::{
+        PasteRefusal,
         domain::{
             copied_text::CopiedText,
             default_styles::TitleLooks,
@@ -75,6 +76,8 @@ pub struct NoteEditor {
     row_end: Option<Place>,
     /// Le curseur doit être ramené à l'écran.
     follows_cursor: bool,
+    /// RG-757 : une ligne à montrer aussi, au-dessus de lui.
+    shown_first: Option<usize>,
     /// RG-740 : la hauteur cachée par la barre de recherche, en haut de la note.
     covered: f32,
     /// Après un clic dans la barre ou dans un menu, le clavier revient à la note.
@@ -125,8 +128,8 @@ pub enum NoteRequest {
     CodeCopied,
     /// RG-349
     LinkCopied,
-    /// RG-369
-    PasteRefused,
+    /// RG-369, RG-783
+    PasteRefused(PasteRefusal),
     /// RG-425 : le bouton reprendra ce langage.
     LanguageChosen(CodeLanguage),
     /// RG-441
@@ -209,6 +212,11 @@ impl NoteEditor {
     pub fn show_cursor(&mut self) {
         self.follows_cursor = true;
         self.takes_focus = true;
+    }
+
+    /// RG-757 : avant le curseur, le titre du jour qui vient d'être créé.
+    pub fn show_first(&mut self, line: Option<usize>) {
+        self.shown_first = line;
     }
 
     /// Amène le curseur à l'écran, sans prendre le clavier à la barre de recherche.
@@ -315,11 +323,15 @@ impl NoteEditor {
         // Avant de choisir les lignes à afficher : « Couper » peut en faire disparaître.
         response.context_menu(|ui| self.show_menu(ui, editing, copied, texts));
         if std::mem::take(&mut self.follows_cursor) {
-            self.reveal_in_block(ui, editing.selection().cursor);
-            let (piece, caret) = self.caret(ui, editing.selection().cursor);
-            let covered = self.covered;
-            self.scroll
-                .reveal(ui, &mut self.layout, piece, caret, covered, view);
+            let cursor = editing.selection().cursor;
+            self.reveal_in_block(ui, cursor);
+            let first = self.shown_first.take().map(|line| Place::new(line, 0));
+            for place in first.into_iter().chain([cursor]) {
+                let (piece, caret) = self.caret(ui, place);
+                let covered = self.covered;
+                self.scroll
+                    .reveal(ui, &mut self.layout, piece, caret, covered, view);
+            }
         }
         if self.layout.read_colors(editing.text()) {
             ui.ctx().request_repaint();

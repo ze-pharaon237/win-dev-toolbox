@@ -44,7 +44,7 @@ impl Editing {
             };
             self.set_shown_kind(line, LineKind::Accordion(accordion));
             // Le curseur ne reste pas sur une ligne cachée.
-            self.select(self.selection);
+            self.keep_visible(self.selection);
         }
     }
 
@@ -110,6 +110,7 @@ impl Editing {
     pub fn go_to(&mut self, line: usize) {
         let at = self.text.line(line).text().len();
         self.selection = Selection::at(Place::new(line, at));
+        self.is_cursor_placed = true;
         self.typing_style = None;
         self.history.close_group();
         self.show_cursor();
@@ -121,6 +122,7 @@ impl Editing {
             anchor: self.text.nearest(found.start()),
             cursor: self.text.nearest(found.end()),
         };
+        self.is_cursor_placed = true;
         self.typing_style = None;
         self.history.close_group();
         self.show_cursor();
@@ -134,13 +136,22 @@ impl Editing {
         let lines = self.text.lines();
         let line = self.selection.cursor.line;
         let here = &lines[line];
-        let is_empty = here.text().is_empty() && !outline::has_content(lines, line);
-        let is_title = matches!(here.kind(), LineKind::Accordion(_));
-        if is_empty && !is_title && !here.kind().is_code() {
+        if self.is_empty_line(line) {
             return (line..line + 1, here.level());
         }
         let end = outline::element(lines, line).end;
         (end..end, here.level())
+    }
+
+    /// Un nouvel élément peut prendre sa place.
+    pub(super) fn is_empty_line(&self, line: usize) -> bool {
+        let lines = self.text.lines();
+        let here = &lines[line];
+        let is_title = matches!(here.kind(), LineKind::Accordion(_));
+        here.text().is_empty()
+            && !outline::has_content(lines, line)
+            && !is_title
+            && !here.kind().is_code()
     }
 
     /// RG-382 : le bouton « Accordéon ».

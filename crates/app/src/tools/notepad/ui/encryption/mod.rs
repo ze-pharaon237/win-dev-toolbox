@@ -8,7 +8,7 @@ use super::files::loading::DiskEnd;
 use crate::{
     system::{
         clipboard,
-        windows_pin::{self, AppWindow, Verification},
+        windows_identity::{self, AppWindow, Method, Obstacle, Verification},
     },
     tools::notepad::{
         NotepadTool,
@@ -22,30 +22,38 @@ use crate::{
     },
     ui::components::messages::brief_message::BriefMessage,
 };
-use pin_request::PinRequest;
+use identity_check::{IdentityCheck, OtherMethod};
+use method_choice::MethodChoice;
 
 pub mod encryption_question;
+pub mod identity_check;
 pub mod locked_note;
-pub mod pin_request;
+pub mod method_choice;
 
 /// Le temps de lire l'avertissement.
 const WARNING_DURATION: f64 = 8.0;
 
 /// Affiche la demande de Windows devant l'appli, et attend ma réponse.
-type AskPin = dyn Fn(AppWindow, &str) -> Verification + Send + Sync;
+type Ask = dyn Fn(Method, AppWindow, &str) -> Verification + Send + Sync;
+
+/// RG-758 : pourquoi cette méthode ne peut pas servir. Rien si elle le peut.
+type FindObstacle = dyn Fn(Method) -> Option<Obstacle> + Send + Sync;
 
 /// Rend faux si la copie a échoué.
 type PrivateCopy = Box<dyn Fn(&str) -> bool>;
 
-/// Le chiffrement et le PIN. Le mode de chaque note est dans la liste.
+/// Le chiffrement et l'authentification. Le mode de chaque note est dans la liste.
 pub struct Encryption {
     /// RG-526 : la demande de Windows, qu'un test remplace, puis pourquoi elle n'a pas abouti.
-    pub ask_pin: Arc<AskPin>,
-    pub pin: Option<PinRequest>,
-    pub pin_problem: Option<Verification>,
-    /// RG-529 : cette version de Windows sait demander le PIN.
-    pub has_pin: bool,
-    /// Verrouillées, mais pas encore enregistrées, avec l'heure de leur PIN.
+    pub ask: Arc<Ask>,
+    pub check: Option<IdentityCheck>,
+    pub identity_problem: Option<(Method, Verification)>,
+    /// RG-758 : un test le remplace aussi.
+    pub find_obstacle: Arc<FindObstacle>,
+    pub method_choice: Option<MethodChoice>,
+    /// RG-764
+    pub other_method: Option<OtherMethod>,
+    /// Verrouillées, mais pas encore enregistrées, avec l'heure de leur vérification.
     pub locking: BTreeMap<NoteId, f64>,
     /// RG-525
     pub is_refused: bool,
@@ -56,10 +64,12 @@ pub struct Encryption {
 impl Default for Encryption {
     fn default() -> Self {
         Self {
-            ask_pin: Arc::new(windows_pin::ask),
-            pin: None,
-            pin_problem: None,
-            has_pin: windows_pin::is_supported(),
+            ask: Arc::new(windows_identity::ask),
+            check: None,
+            identity_problem: None,
+            find_obstacle: Arc::new(windows_identity::obstacle),
+            method_choice: None,
+            other_method: None,
             locking: BTreeMap::new(),
             is_refused: false,
             copy_private: Box::new(clipboard::copy_private),
@@ -84,7 +94,7 @@ impl NotepadTool {
         // Dès maintenant : tout ce qui sera écrit ensuite suit ce mode.
         list.set_protection(id, protection);
         // Son texte attendait peut-être d'être enregistré, déjà verrouillé.
-        if protection != Protection::Pin
+        if protection.method().is_none()
             && self.encryption.locking.remove(&id).is_some()
             && self.forget_locked_view(id)
         {
@@ -133,15 +143,15 @@ impl NotepadTool {
                         note.keeping.saved_on(file.modified);
                     }
                 }
-                // Elle était verrouillée, et ne demande plus le PIN.
+                // Elle était verrouillée, et ne demande plus rien.
                 if !self.is_locked(id) && self.forget_locked_view(id) {
                     self.show_current_tab(ctx);
                 }
                 false
             }
             // RG-528 : seule la partie chiffrée le disait.
-            Err(Failure::Locked) => {
-                list.set_protection(id, Protection::Pin);
+            Err(Failure::Locked(method)) => {
+                list.set_protection(id, Protection::with(method));
                 false
             }
             Err(failure) => {

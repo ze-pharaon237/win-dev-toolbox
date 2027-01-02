@@ -114,6 +114,8 @@ Function CheckFolder
       ${AndIf} $2 != "settings.invalid"
       ${AndIf} $1 != "session"
       ${AndIf} $1 != ".cache"
+      ; Une restauration en attente (ADR 0057).
+      ${AndIf} $1 != ".restore"
       ; Son nom jusqu'à la version 0.8.0 (ADR 0016).
       ${AndIf} $1 != "cache"
       ${AndIf} $1 != "logs"
@@ -266,6 +268,7 @@ Section /o "un.$(DATA)"
   Delete "$INSTDIR\settings.invalid*.toml"
   RMDir /r "$INSTDIR\session"
   RMDir /r "$INSTDIR\.cache"
+  RMDir /r "$INSTDIR\.restore"
   RMDir /r "$INSTDIR\cache"
   RMDir /r "$INSTDIR\logs"
 SectionEnd

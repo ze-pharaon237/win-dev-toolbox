@@ -1,13 +1,21 @@
 //! RG-05 : une seule fenêtre par dossier. Tout est en mémoire, aucun fichier n'est créé.
 
 use std::{
+    env,
     hash::{DefaultHasher, Hash as _, Hasher as _},
+    io,
     path::Path,
+    process::Command,
 };
 
 #[cfg(test)]
 #[path = "single_instance_test.rs"]
 mod single_instance_test;
+
+/// Relance l'appli, qui se ferme (RG-775). Le verrou doit déjà être rendu.
+pub fn open_again() -> io::Result<()> {
+    Command::new(env::current_exe()?).spawn().map(drop)
+}
 
 /// Un nom par dossier. Windows ne distingue pas les majuscules, et « \ » est interdit dans un nom :
 /// le chemin est donc remplacé par une empreinte.
@@ -83,6 +91,9 @@ mod windows_lock {
             })
         }
 
+        /// Avant la fin du programme. « self » sans « & » : le verrou est détruit ici.
+        pub fn release(self) {}
+
         /// Attend, sans consommer de CPU, qu'un second lancement appelle cette fenêtre.
         pub fn on_second_launch(&self, show: impl Fn() + Send + 'static) {
             let copy = self.signal.as_ref().map(OwnedHandle::try_clone);
@@ -123,6 +134,8 @@ impl Lock {
     pub fn acquire(_folder: &Path) -> Option<Self> {
         Some(Self)
     }
+
+    pub fn release(self) {}
 
     pub fn on_second_launch(&self, _show: impl Fn() + Send + 'static) {}
 }

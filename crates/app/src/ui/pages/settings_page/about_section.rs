@@ -1,5 +1,4 @@
-//! La rubrique À propos : l'appli, ses dossiers, ses mises à jour (F-16, RG-742) et la réinitialisation des
-//! réglages (F-99).
+//! La rubrique À propos : l'appli, ses dossiers et ses mises à jour (F-16, RG-742).
 
 use eframe::egui::{Align, Button, Label, Layout, RichText, Ui, vec2};
 
@@ -13,12 +12,9 @@ use crate::{
     },
     system::folder::{AppFolder, SESSION, SETTINGS_FILE},
     ui::{
-        components::{
-            buttons::text_button,
-            settings::{
-                setting_block, setting_card,
-                setting_row::{list_with_default, on_off, row},
-            },
+        components::settings::{
+            setting_block, setting_card,
+            setting_row::{list_with_default, on_off},
         },
         style,
     },
@@ -62,8 +58,6 @@ pub fn show(
     let asked = setting_block::show(ui, &texts.updates, |ui| {
         show_updates(ui, settings, language, folder, updates)
     });
-    let is_reset = setting_block::show(ui, &texts.reset_block, |ui| show_reset(ui, language));
-    let asked = asked.or(is_reset.then_some(Request::ResetSettings));
     request.or(asked)
 }
 
@@ -176,15 +170,4 @@ fn show_update_rows(ui: &mut Ui, settings: &mut Settings, language: Language) {
     if let Some(action) = list_with_default(ui, name, help, current, &actions, default) {
         settings.on_update = action;
     }
-}
-
-/// RG-753 : rend vrai si le bouton est cliqué. La confirmation vient ensuite.
-fn show_reset(ui: &mut Ui, language: Language) -> bool {
-    let texts = &language.texts().settings;
-    let mut is_clicked = false;
-    row(ui, &texts.reset, &texts.reset_help, |ui| {
-        let button = text_button::removal(ui, &*texts.reset_button);
-        is_clicked = ui.add(button).clicked();
-    });
-    is_clicked
 }

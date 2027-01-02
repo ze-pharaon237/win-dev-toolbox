@@ -8,6 +8,7 @@ use update_protocol::{Failure, Version};
 pub use self::{
     color_texts::{ColorText, ColorTexts},
     common_texts::CommonTexts,
+    data_texts::DataTexts,
     field_texts::{FieldTexts, KILOBYTE, MEGABYTE},
     gap_texts::GapTexts,
     locale_file::LocaleFile,
@@ -15,6 +16,7 @@ pub use self::{
 
 mod color_texts;
 mod common_texts;
+mod data_texts;
 mod field_texts;
 mod gap_texts;
 mod locale_file;
@@ -71,6 +73,7 @@ pub struct Texts {
     pub bar: BarTexts,
     pub home: HomeTexts,
     pub settings: SettingsTexts,
+    pub data: DataTexts,
     pub themes: ThemeTexts,
     /// RG-602 : les couleurs réglées dans Apparence.
     pub theme_colors: ColorTexts,
@@ -292,6 +295,9 @@ pub struct NoticeTexts {
     /// De même. RG-750
     pub update_ready: String,
     pub update_not_installed: String,
+    /// RG-775
+    pub restored: String,
+    pub put_back: String,
 }
 
 /// F-12 : la cloche et le message.
@@ -350,6 +356,8 @@ pub fn with_version(text: &str, version: Version) -> String {
 #[serde(deny_unknown_fields)]
 pub struct StartupTexts {
     pub display_error: String,
+    /// RG-775
+    pub restore_stuck: String,
 }
 
 fn parse(source: &str) -> Result<Texts, toml::de::Error> {

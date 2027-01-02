@@ -25,7 +25,7 @@ use crate::{
 #[path = "backups_test.rs"]
 mod backups_test;
 
-const BASE: &str = "base";
+pub(super) const BASE: &str = "base";
 /// Elle n'a jamais été enregistrée.
 const NO_BASE: &str = "none";
 
@@ -72,7 +72,7 @@ impl NoteFiles {
         let mut note = note_format::read(&bytes[end + 1..]).ok()?;
         // RG-524 : si un seul des deux fichiers a pu changer de mode, le plus protégé l'emporte.
         let (_, protection) = read_name(&self.path(id)).unwrap_or_default();
-        note.protection = note.protection.max(protection);
+        note.protection = note.protection.or_stricter(protection);
         Some(Backup { note, base })
     }
 
@@ -186,7 +186,7 @@ fn read_backup_name(path: &Path) -> Option<(String, Protection)> {
     note_format::read_name(&start[end + 1..]).ok()
 }
 
-fn write_base(base: Option<Stamp>) -> String {
+pub(super) fn write_base(base: Option<Stamp>) -> String {
     let Some(stamp) = base else {
         return format!("{BASE} {NO_BASE}");
     };
@@ -197,7 +197,7 @@ fn write_base(base: Option<Stamp>) -> String {
 }
 
 /// Rien si la ligne est abîmée.
-fn read_base(line: &str) -> Option<Option<Stamp>> {
+pub(super) fn read_base(line: &str) -> Option<Option<Stamp>> {
     let rest = line.strip_prefix(BASE)?.strip_prefix(' ')?;
     if rest == NO_BASE {
         return Some(None);

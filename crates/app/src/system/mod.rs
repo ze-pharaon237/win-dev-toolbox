@@ -14,4 +14,8 @@ pub mod single_instance;
 pub mod startup_error;
 pub mod user_secret;
 pub mod window;
-pub mod windows_pin;
+#[cfg(windows)]
+mod windows_hello;
+pub mod windows_identity;
+#[cfg(windows)]
+mod windows_password;

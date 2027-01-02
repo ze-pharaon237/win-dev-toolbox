@@ -59,6 +59,9 @@ ctr = { version = "=0.10.1", default-features = false }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 # F-39 : un nouveau sel à chaque chiffrement, demandé à Windows. Déjà utilisée par « rsa », même version.
 getrandom = "=0.4.4"
+# RG-762 : effacer de la mémoire ce qui contient un mot de passe. Un effacement ordinaire peut être retiré par
+# le compilateur. Déjà utilisée par « rsa », même version.
+zeroize = { version = "=1.9.2", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 # RG-17 : message Windows quand l'affichage ne démarre pas. RG-05 : mutex et signal en mémoire.
@@ -66,15 +69,21 @@ getrandom = "=0.4.4"
 # RG-257 : « JobObjects », arrêter Trivy avec l'appli. RG-291 : « FileSystem », la place libre du disque.
 # RG-526 : « SystemServices » et « SystemInformation », la version de Windows. « KeyboardAndMouse », la
 # fenêtre active.
+# RG-760 à RG-763 : « Credentials » et « Graphics_Gdi », la fenêtre du mot de passe. « Identity », son contrôle.
+# « Com », rendre la mémoire que Windows a donnée.
 # evol-0008 : « Memory », lire une police de Windows sans la copier en mémoire. RG-635 : avec « SystemServices »,
 # rendre à Windows la mémoire libérée.
 # Déjà utilisée par egui, même version.
 windows-sys = { version = "=0.61.2", features = [
     "Wdk_System_SystemServices",
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Security_Authentication_Identity",
+    "Win32_Security_Credentials",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_JobObjects",
     "Win32_System_Memory",
     "Win32_System_SystemInformation",

@@ -111,6 +111,8 @@ pub fn open_with_tools(
         started: Arc::default(),
         update_program,
         update_failed: false,
+        restored: Ending::Nothing,
+        restarts: Arc::default(),
     };
     // L'outil de test crée son propre contexte : il reprend le thème choisi par l'appli.
     let ctx = egui::Context::default();

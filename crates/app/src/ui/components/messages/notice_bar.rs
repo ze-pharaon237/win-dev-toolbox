@@ -1,5 +1,5 @@
 //! Le bandeau sous la barre de titre : ce que l'appli n'a pas pu lire ou enregistrer (RG-37, RG-41),
-//! et les mises à jour (RG-749, RG-52, RG-54).
+//! les mises à jour (RG-749, RG-52, RG-54), et la fin d'une restauration (RG-775).
 
 use std::borrow::Cow;
 
@@ -30,6 +30,9 @@ pub enum Notice {
     UpdateReady(Version),
     UpdateSearchFailed(Failure),
     UpdateNotInstalled,
+    /// RG-775
+    Restored,
+    PreviousDataPutBack,
 }
 
 impl Notice {
@@ -51,6 +54,8 @@ impl Notice {
             }
             Self::UpdateSearchFailed(failure) => language.texts().update_failures.of(failure),
             Self::UpdateNotInstalled => &texts.update_not_installed,
+            Self::Restored => &texts.restored,
+            Self::PreviousDataPutBack => &texts.put_back,
         };
         text.into()
     }
@@ -93,9 +98,9 @@ pub fn show(ui: &mut Ui, notices: &mut Vec<Notice>, language: Language) {
 /// Rend vrai si la croix est cliquée.
 fn row(ui: &mut Ui, notice: Notice, language: Language) -> bool {
     let text = notice.text(language);
-    // Une nouvelle version est une information, pas un problème.
+    // Une nouvelle version ou une restauration réussie est une information, pas un problème.
     let (icon, color) = match notice {
-        Notice::UpdateAvailable(_) | Notice::UpdateReady(_) => {
+        Notice::UpdateAvailable(_) | Notice::UpdateReady(_) | Notice::Restored => {
             (icons::INFO, ui.visuals().hyperlink_color)
         }
         _ => (icons::WARNING, ui.visuals().warn_fg_color),

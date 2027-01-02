@@ -1,16 +1,16 @@
 //! Les notes en mémoire : lire le dossier, afficher la note d'un onglet, libérer les autres (RG-350,
 //! RG-353, RG-360, RG-420). Le disque se lit dans le thread de l'outil : l'interface n'attend jamais.
 
-use std::time::Instant;
+use std::{path::PathBuf, time::Instant};
 
 use eframe::egui::Context;
 
 use crate::{
     core::logger::Event,
     tools::notepad::{
-        NAME, NotepadTool, OpenNote, TasksLeft, Undo, View,
+        Counts, NAME, NotepadTool, OpenNote, Undo, View,
         domain::{
-            editing::{Editing, Selection, history::History},
+            editing::{Editing, history::History},
             markdown::note_format::Note,
             notes::{
                 keeping::{Failure, Keeping},
@@ -34,7 +34,8 @@ pub enum DiskEnd {
     Copied {
         id: NoteId,
         result: Box<Result<Note, ReadProblem>>,
-        is_import: bool,
+        /// Le fichier importé. Rien pour une note dupliquée.
+        imported: Option<PathBuf>,
     },
     Saved(NoteId, Result<FileState, Failure>),
     /// RG-458 : vrai si la copie de secours est écrite.
@@ -235,21 +236,18 @@ impl NotepadTool {
         if is_loaded {
             return;
         }
-        // Le PIN n'est plus valable depuis que la lecture a commencé.
-        let is_locked = |stored: &Stored| {
-            let files = self.files.as_ref();
-            stored.note.protection == Protection::Pin
-                && files.is_none_or(|files| files.unlocked_at(id).is_none())
-        };
-        let result = match result {
-            Ok(stored) if is_locked(&stored) => Err(ReadProblem::Locked),
-            result => result,
-        };
+        // La vérification n'est plus valable depuis que la lecture a commencé.
+        let files = self.files.as_ref();
+        let is_locked = files.is_none_or(|files| files.unlocked_at(id).is_none());
+        let result = result.and_then(|stored| match stored.note.protection.method() {
+            Some(method) if is_locked => Err(ReadProblem::Locked(method)),
+            _ => Ok(stored),
+        });
         match result {
             // RG-526
-            Err(ReadProblem::Locked) => {
-                list.set_protection(id, Protection::Pin);
-                self.unreadable.insert(id, ReadProblem::Locked);
+            Err(ReadProblem::Locked(method)) => {
+                list.set_protection(id, Protection::with(method));
+                self.unreadable.insert(id, ReadProblem::Locked(method));
             }
             Ok(stored) => {
                 if !stored.note.name.trim().is_empty() {
@@ -377,7 +375,7 @@ impl OpenNote {
             problem: None,
             view: View::Note,
             last_source: None,
-            tasks_left: TasksLeft::default(),
+            counts: Counts::default(),
             selected: SelectedCount::default(),
             search: None,
             refused_paste: None,
@@ -407,7 +405,7 @@ impl OpenNote {
             note.editing.keep_to_markdown();
         }
         let cursor = note.editing.text().nearest(position.cursor());
-        note.editing.select(Selection::at(cursor));
+        note.editing.restore_cursor(cursor);
         note.open_source(stored.source);
         note
     }

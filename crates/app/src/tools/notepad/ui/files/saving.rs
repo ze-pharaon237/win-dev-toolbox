@@ -167,8 +167,8 @@ impl NotepadTool {
             DiskEnd::Copied {
                 id,
                 result,
-                is_import,
-            } => return self.was_copied(ctx, id, *result, is_import),
+                imported,
+            } => return self.was_copied(ctx, id, *result, imported),
             DiskEnd::Saved(id, result) => return self.was_saved(ctx, id, result),
             DiskEnd::BackedUp(id, is_written) => return self.was_backed_up(id, is_written),
             DiskEnd::BackupForgotten(id) => {
@@ -330,6 +330,23 @@ impl NotepadTool {
         self.worker.finish();
         self.follow_disk(ctx);
         self.apply_closing_answer(ctx);
+        self.save_all_now(ctx);
+        !self.loaded().any(|note| note.keeping.is_unsaved())
+    }
+
+    /// RG-767 : tout ce qui attend, sans rien fermer. Avec l'enregistrement manuel, la copie de secours. Rend
+    /// faux si le disque ou Windows a refusé.
+    pub(in crate::tools::notepad) fn save_all(&mut self, ctx: &Context) -> bool {
+        self.worker.finish();
+        self.follow_disk(ctx);
+        self.save_all_now(ctx);
+        !self.loaded().any(|note| {
+            let keeping = &note.keeping;
+            keeping.is_unsaved() && !(keeping.is_waiting_for_me() && keeping.is_backed_up())
+        })
+    }
+
+    fn save_all_now(&mut self, ctx: &Context) {
         // RG-357 : un dernier essai, même après un échec.
         for note in self.loaded_mut() {
             if note.keeping.is_unsaved() && !note.keeping.is_manual() {
@@ -341,7 +358,6 @@ impl NotepadTool {
         self.follow_disk(ctx);
         // L'index vient d'être confié au thread.
         self.worker.finish();
-        !self.loaded().any(|note| note.keeping.is_unsaved())
     }
 
     /// RG-457. Sans réponse, une note qui m'attend empêche de fermer.

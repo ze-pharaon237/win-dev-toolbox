@@ -350,7 +350,6 @@ impl NotepadTool {
                 is_pinned,
                 has_folder: self.files.is_some(),
                 is_locked: self.is_locked(id),
-                has_pin: self.encryption.has_pin,
             };
             menu.show(&response, group, actions);
         }

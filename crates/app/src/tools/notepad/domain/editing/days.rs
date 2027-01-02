@@ -1,6 +1,6 @@
-//! « Aujourd'hui » et sa flèche : les accordéons datés (RG-340, RG-341, RG-380, RG-406).
+//! « Aujourd'hui » et sa flèche : les accordéons datés (RG-340, RG-341, RG-380, RG-755, RG-756).
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use chrono::NaiveDate;
 
@@ -12,7 +12,7 @@ use crate::tools::notepad::domain::text::{
     outline,
 };
 
-fn date(line: &Line) -> Option<NaiveDate> {
+pub(super) fn date(line: &Line) -> Option<NaiveDate> {
     match line.kind() {
         LineKind::Accordion(accordion) => accordion.date,
         _ => None,
@@ -20,15 +20,16 @@ fn date(line: &Line) -> Option<NaiveDate> {
 }
 
 impl Editing {
-    /// Ouvre l'accordéon de ce jour, ou le crée avec ce titre. `today` décide de sa place.
-    pub fn open_day(&mut self, day: NaiveDate, today: NaiveDate, title: &str) {
+    /// Ouvre l'accordéon de ce jour, ou le crée avec ce titre. Rend la ligne du titre s'il vient d'être créé.
+    pub fn open_day(&mut self, day: NaiveDate, title: &str) -> Option<usize> {
         self.history.close_group();
         let lines = self.text.lines();
         // RG-341 : par sa date, même renommé ou placé dans un autre accordéon.
         if let Some(found) = lines.iter().position(|line| date(line) == Some(day)) {
-            return self.go_to_end_of(found);
+            self.go_to_end_of(found);
+            return None;
         }
-        let at = if day == today { 0 } else { self.place_for(day) };
+        let Range { start, end } = self.place_for_day();
         let accordion = Accordion {
             is_open: true,
             date: Some(day),
@@ -38,10 +39,9 @@ impl Editing {
             title = with_default(&title, default);
         }
         let new = vec![Arc::new(title), Arc::new(Line::empty(LineKind::Text, 1))];
-        // Dans une note vide, sa seule ligne ne sert à rien.
-        let removed = usize::from(self.text.is_empty());
-        let after = Selection::at(Place::new(at + 1, 0));
-        self.replace_lines(at, removed, new, None, after);
+        let after = Selection::at(Place::new(start + 1, 0));
+        self.replace_lines(start, end - start, new, None, after);
+        Some(start)
     }
 
     /// RG-340 : le curseur va à la fin de l'accordéon, ouvert.
@@ -61,18 +61,19 @@ impl Editing {
         self.move_to(end, false);
     }
 
-    /// RG-380 : du plus récent au plus ancien, parmi ceux du premier niveau qui ont une date.
-    fn place_for(&self, day: NaiveDate) -> usize {
+    /// Les lignes que remplace un nouveau jour, toujours au premier niveau : une ligne vide, ou aucune.
+    fn place_for_day(&self) -> Range<usize> {
         let lines = self.text.lines();
-        let mut last = None;
-        for (at, line) in lines.iter().enumerate() {
-            if let Some(other) = date(line).filter(|_| line.level() == 0) {
-                if other < day {
-                    return at;
-                }
-                last = Some(at);
-            }
-        }
-        last.map_or(0, |last| outline::element(lines, last).end)
+        // RG-756 : sans curseur, à la fin de la note.
+        let line = if self.is_cursor_placed {
+            self.selection.cursor.line
+        } else {
+            lines.len() - 1
+        };
+        // RG-755 : après l'élément du premier niveau qui contient cette ligne.
+        let top = outline::ancestors(lines, line).last().unwrap_or(line);
+        let is_empty = top == line && self.is_empty_line(line);
+        let end = outline::element(lines, top).end;
+        if is_empty { line..end } else { end..end }
     }
 }

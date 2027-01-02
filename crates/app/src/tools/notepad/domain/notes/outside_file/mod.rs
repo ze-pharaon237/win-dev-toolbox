@@ -16,7 +16,9 @@ mod markdown_lines;
 mod outside_file_test;
 
 /// Ce que la fenêtre de Windows propose (RG-443).
-pub const EXTENSIONS: [&str; 3] = ["md", "markdown", "txt"];
+pub const EXTENSIONS: [&str; 4] = ["md", "markdown", "txt", NOTE_EXTENSION];
+/// RG-781 : une note préparée ailleurs. Elle n'est jamais modifiée sur place.
+const NOTE_EXTENSION: &str = "ngbmd";
 const BYTE_ORDER_MARK: &str = "\u{feff}";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +33,12 @@ pub struct OutsideFile {
     /// Un texte, et non un `PathBuf` : il est écrit dans `index.json`.
     pub path: String,
     pub format: FileFormat,
+}
+
+/// RG-781
+pub fn is_note(path: &Path) -> bool {
+    let extension = path.extension().unwrap_or_default();
+    extension.eq_ignore_ascii_case(NOTE_EXTENSION)
 }
 
 impl FileFormat {

@@ -1,11 +1,12 @@
 //! La mise en forme pendant la frappe (RG-336, RG-390, RG-391, RG-394, RG-399, RG-424). Sans egui (RG-19).
-//! La liste est la même dans l'aide de l'outil (RG-401) et dans `docs/syntaxe-bloc-notes.md`, ce qu'un
+//! La liste est la même dans l'aide de l'outil (RG-401) et dans `docs/bloc-notes/saisie.md`, ce qu'un
 //! test vérifie.
 
 use super::text::{
     line::{Address, Line},
     line_kind::LineKind,
     links,
+    outline::DEEPEST,
     style::{Formatting, Size, Style},
 };
 
@@ -40,12 +41,18 @@ pub const LINE_STARTS: [(&str, Formatting); 6] = [
 ];
 /// RG-336 : au début d'une ligne, ce qui en change le type.
 pub const LINE_KINDS: [(&str, LineKind); 5] = [
-    ("[] ", LineKind::TASK),
+    (TASK, LineKind::TASK),
     ("- ", LineKind::Bullet),
     ("> ", LineKind::Quote),
     (">> ", LineKind::ACCORDION),
     (CODE_BLOCK, LineKind::CODE),
 ];
+/// RG-780 : aussi après des espaces.
+const TASK: &str = "[] ";
+/// RG-792 : à la fin d'une ligne, après un espace.
+pub const TASK_END: &str = "[]";
+/// RG-780 : les espaces d'un niveau.
+pub const SPACES_PER_LEVEL: usize = 2;
 /// Sans espace : il agit dès son dernier caractère.
 const CODE_BLOCK: &str = "```";
 /// RG-439 : le Markdown n'a pas de souligné, mais accepte ces balises.
@@ -110,8 +117,49 @@ fn kind_of(mark: &str, line: &Line) -> Option<LineKind> {
     is_changed.then(|| kind.clone())
 }
 
+/// RG-792, RG-793 : ce qui reste d'une ligne qui finit par `[]`. `int[]` n'est pas une tâche.
+pub fn without_task_end(text: &str) -> Option<&str> {
+    let rest = text.trim_end().strip_suffix(TASK_END)?;
+    let kept = rest.trim_end();
+    (rest.ends_with([' ', '\t']) && !kept.trim_start().is_empty()).then_some(kept)
+}
+
+/// RG-792 : la ligne, avec sa case au début. À appeler avec `Entrée`, quand la phrase est finie.
+pub fn convert_line_end(line: &Line) -> Option<Line> {
+    let kind = kind_of(TASK, line)?;
+    let kept = without_task_end(line.text())?.len();
+    let is_code = line.style_before(line.text().trim_end().len()).code;
+    (!is_code).then(|| line.slice(0..kept).with(kind, line.level()))
+}
+
+/// RG-780 : `[] ` après des espaces. Chaque paire compte pour un niveau : l'appelant le ramène à ce que
+/// permet la ligne du dessus.
+fn convert_indented_task(line: &Line, at: usize) -> Option<Conversion> {
+    let start = &line.text()[..at];
+    let mark = start.trim_start_matches(' ');
+    let spaces = start.len() - mark.len();
+    let style = line.style_before(at);
+    if spaces == 0 || *line.kind() != LineKind::Text {
+        return None;
+    }
+    if mark.strip_prefix(ESCAPE) == Some(TASK) {
+        return Some(without_escape(line, spaces, at, style));
+    }
+    let deeper = u8::try_from(spaces / SPACES_PER_LEVEL).unwrap_or(DEEPEST);
+    let level = line.level().saturating_add(deeper).min(DEEPEST);
+    let rest = || line.slice(at..line.text().len());
+    (mark == TASK).then(|| Conversion {
+        line: rest().with(LineKind::TASK, level),
+        at: 0,
+        style,
+    })
+}
+
 fn convert_line_start(line: &Line, at: usize) -> Option<Conversion> {
     let start = &line.text()[..at];
+    if start.starts_with(' ') {
+        return convert_indented_task(line, at);
+    }
     let style = line.style_before(at);
     if let Some(mark) = start.strip_prefix(ESCAPE) {
         let is_mark = LINE_STARTS.iter().any(|(known, _)| *known == mark);

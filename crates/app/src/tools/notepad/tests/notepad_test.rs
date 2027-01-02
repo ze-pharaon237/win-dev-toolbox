@@ -38,12 +38,18 @@ mod notepad_bar_test;
 mod notepad_block_scroll_test;
 #[path = "notepad_code_test.rs"]
 mod notepad_code_test;
+#[path = "notepad_days_order_test.rs"]
+mod notepad_days_order_test;
 #[path = "notepad_drop_test.rs"]
 mod notepad_drop_test;
 #[path = "notepad_encryption_test.rs"]
 mod notepad_encryption_test;
 #[path = "notepad_export_test.rs"]
 mod notepad_export_test;
+#[path = "notepad_identity_test.rs"]
+mod notepad_identity_test;
+#[path = "notepad_import_test.rs"]
+mod notepad_import_test;
 #[path = "notepad_lines_test.rs"]
 mod notepad_lines_test;
 #[path = "notepad_links_test.rs"]
@@ -58,8 +64,6 @@ mod notepad_memory_test;
 mod notepad_notes_test;
 #[path = "notepad_open_test.rs"]
 mod notepad_open_test;
-#[path = "notepad_pin_test.rs"]
-mod notepad_pin_test;
 #[path = "notepad_saving_test.rs"]
 mod notepad_saving_test;
 #[path = "notepad_search_test.rs"]
@@ -156,7 +160,7 @@ impl Bench {
         self.press(Modifiers::NONE, Key::Escape);
         self.note().editing = Editing::new(lines(body));
         self.note().editor = NoteEditor::at_line(0);
-        self.note().tasks_left = TasksLeft::default();
+        self.note().counts = Counts::default();
         self.harness.run_steps(4);
     }
 

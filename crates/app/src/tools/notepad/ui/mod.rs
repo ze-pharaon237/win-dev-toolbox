@@ -2,6 +2,7 @@
 
 pub mod actions;
 mod color_icons;
+pub mod days_order_dialog;
 pub mod encryption;
 pub mod files;
 mod formatted_text;

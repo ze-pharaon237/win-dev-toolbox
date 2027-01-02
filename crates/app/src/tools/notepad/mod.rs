@@ -22,6 +22,7 @@ use crate::{
     core::{
         i18n::{ColorTexts, Language},
         kept_data::KeptData,
+        kept_files::KeptFiles,
         logger::Logger,
         notifications::News,
         themes::ColorGroup,
@@ -33,11 +34,12 @@ use crate::{
 use {
     domain::{
         copied_text::CopiedText,
-        editing::Editing,
+        editing::{Editing, days_order},
+        markdown::source::Problem,
         notes::trash::Kept,
         notes::{
             keeping::{Failure, Keeping},
-            note_files::{NoteFiles, ReadProblem},
+            note_files::{NoteFiles, PortableNotes, ReadProblem},
             note_index::{Index, NoteId},
             note_list::NoteList,
             outside_file::FileFormat,
@@ -47,6 +49,7 @@ use {
     },
     texts::Texts,
     ui::{
+        days_order_dialog::DaysQuestion,
         encryption::Encryption,
         files::{
             export_dialog::Exports,
@@ -93,21 +96,37 @@ enum View {
     Source(Box<SourceView>),
 }
 
-/// RG-373 : le nombre de tâches non terminées, compté seulement quand la note change.
-#[derive(Default)]
-struct TasksLeft {
-    seen_revision: Option<u64>,
-    count: usize,
+/// Pourquoi un collage n'a pas donné ce qui était attendu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PasteRefusal {
+    /// RG-369 : rien n'a été collé.
+    TooLarge,
+    /// RG-783 : collé tel quel.
+    Format(Problem),
 }
 
-impl TasksLeft {
-    fn get(&mut self, editing: &Editing) -> usize {
+/// Ce que la barre compte dans la note, seulement quand elle change.
+#[derive(Default)]
+struct Counts {
+    seen_revision: Option<u64>,
+    /// RG-373 : les tâches non terminées.
+    tasks_left: usize,
+    /// RG-784 : les accordéons que « Ranger les jours » peut déplacer.
+    days: usize,
+}
+
+impl Counts {
+    fn of(&mut self, editing: &Editing) -> &Self {
         let revision = Some(editing.revision());
         if self.seen_revision != revision {
-            self.seen_revision = revision;
-            self.count = task_list::left(editing.text().lines());
+            let lines = editing.text().lines();
+            *self = Self {
+                seen_revision: revision,
+                tasks_left: task_list::left(lines),
+                days: days_order::count_days(lines),
+            };
         }
-        self.count
+        self
     }
 }
 
@@ -124,13 +143,13 @@ struct OpenNote {
     view: View,
     /// RG-466 : celui que je viens de quitter, avec son historique.
     last_source: Option<Box<SourceView>>,
-    tasks_left: TasksLeft,
+    counts: Counts,
     /// RG-586
     selected: SelectedCount,
     /// RG-426 : ouverte sous les boutons.
     search: Option<SearchBar>,
     /// RG-369 : la version de la note au moment du refus. Le message s'efface à la modification suivante.
-    refused_paste: Option<u64>,
+    refused_paste: Option<(u64, PasteRefusal)>,
     /// RG-445 : un fichier modifié sur place.
     outside: Option<FileFormat>,
     /// RG-353 : plus il est petit, plus son dernier affichage est ancien.
@@ -192,6 +211,8 @@ pub struct NotepadTool {
     today: Arc<dyn Fn() -> NaiveDate>,
     /// RG-380 : le jour encadré dans le calendrier, tant qu'il est ouvert.
     picked_day: Option<NaiveDate>,
+    /// RG-784
+    days_question: Option<DaysQuestion>,
     /// RG-422
     link_bubble: Option<LinkBubble>,
     searches: Searches,
@@ -255,6 +276,7 @@ impl NotepadTool {
             keys: ShortcutKeys::default(),
             today: Arc::new(|| Local::now().date_naive()),
             picked_day: None,
+            days_question: None,
             message: None,
             undo: None,
             is_loss_announced: false,
@@ -313,7 +335,7 @@ impl Tool for NotepadTool {
     fn ui(&mut self, ui: &mut Ui, language: Language) {
         let texts = Texts::of(language);
         self.open_once(ui.ctx());
-        self.follow_pin(ui.ctx(), texts);
+        self.follow_identity(ui.ctx(), texts);
         let (actions, copied) = private_copy::catch(ui, |ui| self.show(ui, texts));
         if let Some(text) = copied {
             self.copy(ui.ctx(), text, texts);
@@ -323,9 +345,12 @@ impl Tool for NotepadTool {
         }
         self.show_messages(ui, texts);
         self.show_confirmation(ui, texts);
+        self.show_method_choice(ui, texts);
+        self.show_other_method(ui, texts);
         self.show_unsaved_question(ui, texts);
         self.show_export(ui, texts);
         self.show_opening(ui, texts);
+        self.show_days_question(ui, texts);
     }
 
     /// RG-356 : aussi quand une autre page est affichée, ou la fenêtre réduite.
@@ -390,6 +415,14 @@ impl Tool for NotepadTool {
 
     /// RG-354 : aucune question, une note est toujours gardée. RG-357 : sauf si elle n'a pas pu l'être.
     /// RG-457 : ou si elle attend que je l'enregistre.
+    fn save_all(&mut self, ctx: &Context) -> bool {
+        self.save_all(ctx)
+    }
+
+    fn kept_files(&self) -> Option<Arc<dyn KeptFiles>> {
+        Some(Arc::new(PortableNotes))
+    }
+
     fn closing(&mut self, language: Language) -> Closing {
         let warning = Texts::of(language).closing(&self.losses());
         self.is_loss_announced = warning.is_some();

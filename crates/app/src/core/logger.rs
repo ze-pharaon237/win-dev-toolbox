@@ -18,7 +18,10 @@ use chrono::{Datelike as _, Local, NaiveDate, NaiveDateTime};
 use update_protocol::{Failure, Version};
 
 use crate::{
-    core::settings::{LogLevel, Settings},
+    core::{
+        backup_file,
+        settings::{LogLevel, Settings},
+    },
     system::folder::{AppFolder, LOGS},
 };
 
@@ -49,6 +52,15 @@ pub enum Event<'a> {
     InstallingUpdate(Version),
     /// RG-52 : l'ancienne version a été remise en place.
     UpdateRolledBack,
+    /// F-101
+    BackedUp,
+    BackupFailed(backup_file::Failure),
+    /// F-102 : préparée, puis terminée au lancement suivant (RG-775).
+    RestoreReady,
+    RestoreFailed(backup_file::Failure),
+    Restored,
+    PreviousDataPutBack,
+    NotRestarted(io::ErrorKind),
     /// RG-135 : un contenu à garder n'a pas pu être enregistré ou supprimé.
     ContentNotSaved {
         tool: &'static str,
@@ -87,6 +99,10 @@ impl Event<'_> {
             | Self::SettingsNotSaved(_)
             | Self::FolderNotOpened(_)
             | Self::UpdateRolledBack
+            | Self::BackupFailed(_)
+            | Self::RestoreFailed(_)
+            | Self::PreviousDataPutBack
+            | Self::NotRestarted(_)
             | Self::ContentNotSaved { .. }
             | Self::Task {
                 end: TaskEnd::Failed,
@@ -101,6 +117,9 @@ impl Event<'_> {
             | Self::UpdateFound(_)
             | Self::UpdateDownloaded(_)
             | Self::InstallingUpdate(_)
+            | Self::BackedUp
+            | Self::RestoreReady
+            | Self::Restored
             | Self::Task { .. } => LogLevel::Info,
             Self::SettingsSaved
             | Self::OldLogsDeleted(_)
@@ -130,6 +149,13 @@ impl fmt::Display for Event<'_> {
             Self::UpdateSearchFailed(failure) => write!(f, "update failed: {failure}"),
             Self::InstallingUpdate(version) => write!(f, "installing version {version}"),
             Self::UpdateRolledBack => write!(f, "update not installed, previous version restored"),
+            Self::BackedUp => write!(f, "data backed up"),
+            Self::BackupFailed(failure) => write!(f, "backup failed: {failure:?}"),
+            Self::RestoreReady => write!(f, "restore ready, restarting"),
+            Self::RestoreFailed(failure) => write!(f, "restore failed: {failure:?}"),
+            Self::Restored => write!(f, "backup restored"),
+            Self::PreviousDataPutBack => write!(f, "restore failed, previous data put back"),
+            Self::NotRestarted(kind) => write!(f, "app not restarted: {kind:?}"),
             Self::ContentNotSaved { tool } => write!(f, "content not saved tool={tool}"),
             Self::ContentSetAside { tool } => {
                 write!(f, "content unreadable, set aside tool={tool}")

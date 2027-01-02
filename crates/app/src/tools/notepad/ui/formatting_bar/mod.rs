@@ -17,6 +17,7 @@ use crate::{
     core::code_colors::CodeLanguage,
     tools::notepad::{
         domain::{
+            editing::days_order::LEAST_DAYS,
             markdown::source,
             notes::outside_file::FileFormat,
             settings::NotepadSettings,
@@ -43,6 +44,8 @@ pub mod language_menu;
 pub const LEAST_BUTTON: Vec2 = vec2(28.0, 28.0);
 /// RG-588 : la flèche d'un bouton avec un menu, dans le même cadre que lui.
 const ARROW_WIDTH: f32 = 21.0;
+/// RG-572 : quand les boutons sont serrés.
+const TIGHT_ARROW_WIDTH: f32 = 20.0;
 /// RG-400
 const CODE_LETTERS: &str = "`a`";
 const SIZE_WIDTH: f32 = 84.0;
@@ -84,7 +87,7 @@ pub fn spacing(is_tight: bool) -> f32 {
 
 /// RG-592 : un trait fin entre deux groupes de boutons.
 pub fn separator(ui: &mut Ui, is_tight: bool) {
-    let around = if is_tight { 3.0 } else { GROUP_SPACING };
+    let around = if is_tight { 0.5 } else { GROUP_SPACING };
     let size = vec2(2.0 * around + 1.0, SEPARATOR);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let line = ui.visuals().window_stroke;
@@ -148,9 +151,18 @@ pub fn show_other_buttons(ui: &mut Ui, bar: Bar<'_>, actions: &mut Vec<Action>) 
     help_bubble::show(ui, bar.texts, bar.settings);
 }
 
-/// RG-340, RG-380. Rend le bouton sous lequel s'ouvre le calendrier.
-pub fn show_days(ui: &mut Ui, bar: Bar<'_>, is_short: bool, actions: &mut Vec<Action>) -> Response {
-    bar.show_days(ui, is_short, actions)
+/// RG-340, RG-380. Rend le bouton sous lequel s'ouvre le calendrier. `days` : le nombre de jours que l'on peut
+/// ranger (RG-784).
+pub fn show_days(
+    ui: &mut Ui,
+    bar: Bar<'_>,
+    is_short: bool,
+    days: usize,
+    actions: &mut Vec<Action>,
+) -> Response {
+    let menu = bar.show_days(ui, is_short, actions);
+    bar.show_sort(ui, days, actions);
+    menu
 }
 
 /// RG-340. Aussi affiché seul, quand il n'y a aucune note (RG-416).
@@ -291,7 +303,11 @@ impl Bar<'_> {
             is_framed: false,
             are_enabled: [is_first_enabled, self.allows(shortcuts[1])],
             least: vec2(24.0, LEAST_BUTTON.y),
-            arrow_width: ARROW_WIDTH,
+            arrow_width: if self.is_tight {
+                TIGHT_ARROW_WIDTH
+            } else {
+                ARROW_WIDTH
+            },
             padding: ui.spacing().button_padding.x.min(5.0),
         };
         button.show(ui)
@@ -342,6 +358,26 @@ impl Bar<'_> {
             _ => Action::Day(DayAction::Pick),
         }));
         arrow
+    }
+
+    /// RG-784 : il n'a pas de raccourci.
+    fn show_sort(&self, ui: &mut Ui, days: usize, actions: &mut Vec<Action>) {
+        let texts = self.texts;
+        let has_days = self.allows(Shortcut::Today);
+        let is_enabled = has_days && days >= LEAST_DAYS;
+        let button = Button::new(icons::SORT_ASCENDING).min_size(LEAST_BUTTON);
+        let response = ui.add_enabled(is_enabled, button);
+        let name = &texts.sort_days;
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, is_enabled, name));
+        let refusal = if has_days {
+            &texts.sort_days_refused
+        } else {
+            name
+        };
+        let response = response.on_disabled_hover_text(refusal);
+        if response.on_hover_text(name).clicked() {
+            actions.push(Action::Day(DayAction::Sort));
+        }
     }
 
     // --- Taille, couleur et surlignage ---

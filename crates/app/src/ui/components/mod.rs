@@ -15,6 +15,7 @@ pub mod name_field;
 pub mod notifications;
 pub mod number_picker;
 pub mod private_copy;
+pub mod secret_field;
 pub mod selection;
 pub mod settings;
 pub mod sides;

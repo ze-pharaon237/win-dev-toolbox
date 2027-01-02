@@ -2,6 +2,8 @@
 //! Sans egui (RG-19).
 //! L'heure vient de l'appelant, en secondes.
 
+use crate::system::windows_identity::Method;
+
 #[cfg(test)]
 #[path = "keeping_test.rs"]
 mod keeping_test;
@@ -22,8 +24,8 @@ pub enum Failure {
     ChangedOutside,
     /// RG-525 : Windows a refusé de chiffrer. Rien n'a été écrit.
     NotEncrypted,
-    /// RG-527 : la note demande le PIN.
-    Locked,
+    /// RG-527 : Windows doit d'abord me reconnaître, avec cette méthode.
+    Locked(Method),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

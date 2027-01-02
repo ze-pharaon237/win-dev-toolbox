@@ -1,6 +1,7 @@
 //! La fenêtre de l'appli : la barre de titre en haut, la page choisie dessous (F-01).
 
 use std::{
+    mem,
     path::Path,
     sync::{
         Arc,
@@ -19,6 +20,7 @@ use crate::{
         i18n::Language,
         logger::{Event, Logger},
         notifications::Notifications,
+        restore::{self, Ending},
         settings::{LoadProblem, OnUpdate, Settings, SettingsStore},
         themes::{CustomTheme, NativeTheme, Themes},
         updates::{Origin, State, UpdateProgram, Updates},
@@ -41,7 +43,9 @@ use crate::{
         pages::{
             home_page,
             settings_page::{
-                Request, Section, SettingsPage, custom_theme, reset_dialog,
+                Request, Section, SettingsPage, custom_theme,
+                data_section::data_windows::{DataWindows, Wanted},
+                reset_dialog,
                 section_tabs::{self, LastTabs, NamedTab, Tab},
                 settings_menu,
                 themes::ThemeEditing,
@@ -51,6 +55,9 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+#[path = "app_backup_test.rs"]
+mod app_backup_test;
 #[cfg(test)]
 #[path = "app_closing_test.rs"]
 mod app_closing_test;
@@ -103,6 +110,10 @@ pub struct Setup {
     pub update_program: Arc<dyn UpdateProgram>,
     /// RG-52 : l'ancienne version vient d'être remise en place.
     pub update_failed: bool,
+    /// RG-775 : ce que ce lancement a trouvé à terminer.
+    pub restored: Ending,
+    /// Passe à vrai si l'appli doit se rouvrir une fois fermée.
+    pub restarts: Arc<AtomicBool>,
 }
 
 pub struct App {
@@ -125,8 +136,13 @@ pub struct App {
     searched_at: Instant,
     /// RG-753 : la confirmation est affichée.
     asks_to_reset: bool,
+    /// F-101, F-102. Rien sans dossier de l'appli.
+    data: Option<DataWindows>,
+    restarts: Arc<AtomicBool>,
     /// RG-102 : la question affichée avant de fermer.
     question: Option<Question>,
+    /// La question vient d'une restauration, et pas d'une fermeture.
+    asks_to_restore: bool,
     /// RG-53 : la mise à jour à installer une fois tout enregistré.
     install: Option<(Version, Digest)>,
     /// Tout est enregistré : plus rien ne retient la fenêtre.
@@ -172,6 +188,19 @@ impl App {
             notices.push(Notice::UpdateNotInstalled);
             setup.logger.write(Event::UpdateRolledBack);
         }
+        match setup.restored {
+            Ending::Restored => {
+                notices.push(Notice::Restored);
+                setup.logger.write(Event::Restored);
+            }
+            Ending::PutBack => {
+                notices.push(Notice::PreviousDataPutBack);
+                setup.logger.write(Event::PreviousDataPutBack);
+            }
+            Ending::Nothing | Ending::Stuck => {}
+        }
+        let owners = tools.iter().filter_map(|tool| tool.kept_files()).collect();
+        let data = DataWindows::new(setup.folder.root(), owners, Arc::clone(&setup.logger));
         Self {
             place: setup.store.values.window,
             tools,
@@ -190,7 +219,10 @@ impl App {
             updates: Updates::new(setup.update_program),
             searched_at: Instant::now(),
             asks_to_reset: false,
+            data,
+            restarts: setup.restarts,
             question: None,
+            asks_to_restore: false,
             install: None,
             may_close: false,
         }
@@ -250,8 +282,13 @@ impl App {
             tool.hidden(ui.ctx());
         }
         self.save_tool_settings();
+        // Une seule fenêtre à la fois, même dans l'image où la précédente se ferme.
+        let has_question = self.question.is_some();
         self.show_question(ui.ctx());
         self.show_reset_question(ui.ctx());
+        if !has_question {
+            self.show_data_windows(ui.ctx());
+        }
         window::resize_from_edges(ui, whole_window);
         self.follow_zoom_keys(ui.ctx());
     }
@@ -312,6 +349,12 @@ impl App {
                     Some(Request::CheckUpdate) => self.check_update(ui.ctx(), Origin::Click),
                     Some(Request::InstallUpdate) => self.install_update(ui.ctx()),
                     Some(Request::ResetSettings) => self.asks_to_reset = true,
+                    Some(Request::BackUp) => self.back_up(ui.ctx()),
+                    Some(Request::Restore) => {
+                        if let Some(data) = &mut self.data {
+                            data.restore(ui.ctx(), language);
+                        }
+                    }
                     None => {}
                 }
             }
@@ -379,6 +422,9 @@ impl App {
         self.clean_logs();
         if let Some(root) = self.folder.writable_root() {
             self.updates.clean(root.to_owned());
+            // RG-775 : les anciennes données d'une restauration terminée.
+            let root = root.to_owned();
+            thread::spawn(move || restore::clean(&root));
         }
         if self.searches_alone() {
             self.check_update(ctx, Origin::Startup);
@@ -525,6 +571,57 @@ impl App {
         self.apply_settings(ctx, &before);
     }
 
+    /// RG-767 : ce qui attend d'être enregistré l'est d'abord.
+    fn back_up(&mut self, ctx: &egui::Context) {
+        let mut is_saved = true;
+        if self.folder.writable_root().is_some() {
+            for tool in &mut self.tools {
+                is_saved &= tool.save_all(ctx);
+            }
+            self.take_tool_settings();
+            is_saved &= self.save_settings();
+        }
+        if let Some(data) = &mut self.data {
+            data.back_up(ctx, is_saved);
+        }
+    }
+
+    fn show_data_windows(&mut self, ctx: &egui::Context) {
+        let language = self.language();
+        let Some(data) = &mut self.data else { return };
+        match data.show(ctx, language) {
+            None => {}
+            Some(Wanted::BackUp) => self.back_up(ctx),
+            Some(Wanted::Restore) => self.ask_before_restoring(ctx),
+            Some(Wanted::Restart) => self.restart(ctx),
+        }
+    }
+
+    /// RG-457 : un fichier ouvert sur place n'est pas remplacé. Ses changements se perdraient sans question.
+    fn ask_before_restoring(&mut self, ctx: &egui::Context) {
+        let language = self.language();
+        let tools = self.tools.iter_mut();
+        let unsaved = tools.flat_map(|tool| tool.closing(language).unsaved);
+        let question = Question::new(unsaved.collect(), Vec::new(), Vec::new());
+        if question.is_needed() {
+            self.asks_to_restore = true;
+            self.question = Some(question);
+            ctx.request_repaint();
+        } else if let Some(data) = &mut self.data {
+            data.prepare(ctx);
+        }
+    }
+
+    /// RG-775 : ferme l'appli, que `main` rouvre. Si un contenu n'est pas en sûreté, rien ne change.
+    fn restart(&mut self, ctx: &egui::Context) {
+        if self.close_tools(ctx, None) {
+            self.restarts.store(true, Ordering::Relaxed);
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        } else if let Some(data) = &mut self.data {
+            data.stay();
+        }
+    }
+
     /// F-12 : ce que les outils viennent de terminer, affichés ou non.
     fn follow_tools(&mut self, ctx: &egui::Context) {
         let is_in_front = window::is_in_front(ctx);
@@ -618,6 +715,15 @@ impl App {
             }
         }
         self.question = None;
+        let is_restoring = mem::take(&mut self.asks_to_restore);
+        if is_restoring && let Some(data) = &mut self.data {
+            match decision {
+                Decision::Stay => data.stay(),
+                _ => data.prepare(ctx),
+            }
+            ctx.request_repaint();
+            return;
+        }
         match decision {
             Decision::Stay => self.stay_open(),
             Decision::Unsaved(_) => self.close(ctx, None),
@@ -656,6 +762,9 @@ impl App {
         self.save_tool_settings();
         if self.may_close {
             self.save_place();
+            if let Some(data) = &mut self.data {
+                data.close();
+            }
         } else {
             notice_bar::add(&mut self.notices, Notice::ContentNotSaved);
             self.stay_open();

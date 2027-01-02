@@ -20,8 +20,6 @@ pub enum Confirmation {
     EmptyTrash,
     /// RG-539, avec le choix du mode.
     Encrypt(NoteId),
-    /// La note est déjà chiffrée.
-    AddPin(NoteId),
 }
 
 impl NotepadTool {
@@ -50,12 +48,7 @@ impl NotepadTool {
                 texts.empty_trash_text(list.trash().len()),
                 &texts.empty_trash,
             ),
-            Confirmation::Encrypt(id) => {
-                return self.show_encryption_question(ui, id, false, texts);
-            }
-            Confirmation::AddPin(id) => {
-                return self.show_encryption_question(ui, id, true, texts);
-            }
+            Confirmation::Encrypt(id) => return self.show_encryption_question(ui, id, texts),
         };
         let buttons = [
             (true, action.as_str()),
@@ -76,8 +69,8 @@ impl NotepadTool {
                 self.remove_note(ui.ctx(), id, texts);
             }
             Confirmation::Erase(id) => self.erase_notes(ui.ctx(), vec![id]),
-            // Elles ont leur propre fenêtre.
-            Confirmation::Encrypt(_) | Confirmation::AddPin(_) => {}
+            // Elle a sa propre fenêtre.
+            Confirmation::Encrypt(_) => {}
             Confirmation::EmptyTrash => {
                 let removed = self.list.iter().flat_map(NoteList::trash);
                 let ids = removed.map(|removed| removed.entry.id).collect();

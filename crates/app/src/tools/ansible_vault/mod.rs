@@ -11,6 +11,7 @@ use crate::{
     core::{
         i18n::{ColorTexts, Language},
         kept_data::{self, KeptData},
+        kept_files::KeptFiles,
         logger::Logger,
         themes::ColorGroup,
         tool_settings::ToolSettings,
@@ -21,7 +22,10 @@ use crate::{
 };
 use {
     domain::{
-        keeping::{kept_page::KeptPage, page_cache::PageCache},
+        keeping::{
+            kept_page::{KeptPage, PortablePage},
+            page_cache::PageCache,
+        },
         linked::{self, Known, Report, Request, Secret, State},
         settings::VaultSettings,
         vault::{progress::Progress, shape::Form},
@@ -284,6 +288,14 @@ impl Tool for VaultTool {
     }
 
     /// RG-102, RG-199, RG-230, RG-232
+    fn save_all(&mut self, ctx: &Context) -> bool {
+        self.keep_now(ctx)
+    }
+
+    fn kept_files(&self) -> Option<Arc<dyn KeptFiles>> {
+        Some(Arc::new(PortablePage))
+    }
+
     fn closing(&mut self, language: Language) -> Closing {
         Closing {
             asks: self.asks_to_keep(),

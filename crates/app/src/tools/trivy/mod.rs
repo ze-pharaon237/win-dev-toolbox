@@ -358,6 +358,11 @@ impl Tool for TrivyTool {
     }
 
     /// RG-06, RG-53 : un scan sera perdu. RG-301 : le reste est gardé, sans question.
+    fn save_all(&mut self, _ctx: &Context) -> bool {
+        let scans = self.scans.as_ref();
+        scans.is_none_or(|scans| *scans.list() == ScanList::default() || scans.save().is_ok())
+    }
+
     fn closing(&mut self, language: Language) -> Closing {
         let texts = Texts::of(language);
         let warning = match self.downloading {

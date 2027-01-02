@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_bench::TestFolder;
+use crate::{core::kept_files::KeptFiles as _, test_bench::TestFolder};
 
 fn passwords() -> Passwords {
     Passwords {
@@ -34,4 +34,34 @@ fn the_passwords_follow_the_setting() {
     assert!(!path.exists());
     kept.write_passwords(passwords(), true).expect("written");
     assert!(kept.remove() && !path.exists());
+}
+
+// RG-767, RG-770, RG-776 : en clair dans une sauvegarde protégée, et chiffrés de nouveau à la restauration.
+#[test]
+fn the_passwords_can_move_to_another_pc() {
+    let folder = TestFolder::new();
+    let kept = KeptPage::new(Some(folder.path()));
+    let name = "session/ansible-vault/passwords.json";
+    let path = folder.path().join(name);
+    kept.write_passwords(passwords(), true).expect("written");
+    for keeps_encryption in [true, false] {
+        assert!(PortablePage.sealing(name, &path).is_some());
+        let taken = PortablePage.take_out(name, &path, keeps_encryption);
+        let taken = taken.expect("readable").expect("encrypted");
+        assert!(taken.is_sealed);
+        assert!(String::from_utf8_lossy(&taken.content).contains("faux-un"));
+        let sealed = PortablePage
+            .put_back(name, taken.content)
+            .expect("encrypted");
+        assert!(!String::from_utf8_lossy(&sealed).contains("faux-un"));
+        fs::write(&path, sealed).expect("written");
+        assert_eq!(kept.read_passwords(), Some(passwords()));
+    }
+    // Gardés en clair (RG-237), ou illisibles ici : copiés tels quels.
+    fs::write(&path, r#"{"encrypted":"YXV0cmU="}"#).expect("fake file");
+    assert!(PortablePage.sealing(name, &path).is_none());
+    kept.write_passwords(passwords(), false).expect("written");
+    assert!(PortablePage.sealing(name, &path).is_none());
+    let taken = PortablePage.take_out(name, &path, true);
+    assert!(taken.expect("readable").is_none());
 }

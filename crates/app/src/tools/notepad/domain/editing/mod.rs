@@ -8,6 +8,8 @@ use super::{
     markdown::{
         self,
         markdown_reader::{self, marks},
+        note_format,
+        source::Problem,
     },
     text::{
         code_indent::CodeIndent,
@@ -16,6 +18,7 @@ use super::{
         note_text::{Lines, NoteText, Place},
         outline,
         style::Style,
+        visible_lines,
     },
 };
 use formatting::with_default;
@@ -24,6 +27,7 @@ use history::{Change, Group, History, Splice};
 mod accordions;
 mod code_blocks;
 mod days;
+pub mod days_order;
 mod formatting;
 mod from_source;
 pub mod history;
@@ -79,6 +83,9 @@ pub enum Reach {
 pub struct Editing {
     text: NoteText,
     selection: Selection,
+    /// RG-756 : le curseur a été placé depuis l'ouverture de la note. Sinon, il est seulement là où il était
+    /// la dernière fois.
+    is_cursor_placed: bool,
     /// RG-329 : choisie sans sélection, pour ce que je tape ensuite.
     typing_style: Option<Style>,
     history: History,
@@ -103,6 +110,7 @@ impl Editing {
         Self {
             text: NoteText::new(lines),
             selection: Selection::default(),
+            is_cursor_placed: false,
             typing_style: None,
             history: History::default(),
             splices: Vec::new(),
@@ -263,13 +271,25 @@ impl Editing {
     }
 
     /// RG-440 : un texte venu d'ailleurs, lu comme du Markdown. Deux actions : `Ctrl` + `Z` rend le texte
-    /// tel qu'il était.
-    pub fn paste_markdown(&mut self, plain: Lines) {
+    /// tel qu'il était. RG-783 : ou lu comme une note `.ngbmd`. Avec une erreur, il est collé tel quel, et
+    /// elle est rendue.
+    pub fn paste_markdown(&mut self, plain: Lines) -> Option<Problem> {
         if self.is_in_code() {
-            return self.paste(plain);
+            self.paste(plain);
+            return None;
         }
         let texts: Vec<&str> = plain.iter().map(|line| line.text()).collect();
-        let (lines, takes_kind) = self.read_markdown(&texts.join("\n"));
+        let text = texts.join("\n");
+        // RG-446 : un fichier Markdown n'a pas d'accordéon.
+        let note = (!self.is_markdown_only).then(|| note_format::read_pasted(&text));
+        let (lines, takes_kind) = match note.flatten() {
+            Some(Err(problem)) => {
+                self.paste(plain);
+                return Some(problem);
+            }
+            Some(Ok(lines)) => self.fitted(lines, false),
+            None => self.read_markdown(&text),
+        };
         let (first, rest, lines) = self.placed(lines, takes_kind);
         let (new, cursor) = self.joined(first, &rest, lines);
 
@@ -277,9 +297,15 @@ impl Editing {
         self.paste(plain);
         let pasted = start..self.selection.cursor.line + 1;
         if self.text.lines()[pasted.clone()] != new[..] {
+            // RG-783 : un accordéon collé replié le reste. Le curseur va au bout de son titre.
+            let hidden_by = visible_lines::shown_instead(&new, cursor.line - start);
+            let cursor = hidden_by.map_or(cursor, |title| {
+                Place::new(start + title, new[title].text().len())
+            });
             let after = Selection::at(cursor);
             self.replace_lines(start, pasted.len(), new, None, after);
         }
+        None
     }
 
     /// Rend aussi vrai si la première ligne garde son type : elle arrive sur une ligne vide.
@@ -293,10 +319,17 @@ impl Editing {
             let line = line.with_addresses_linked(&whole).unwrap_or(line);
             return (vec![Arc::new(line)], false);
         }
-        let elements = markdown_reader::read(text);
+        let elements = markdown_reader::read_pasted(text);
         let starts_block = elements[0].before > 0;
         let lines = elements.into_iter().flat_map(|element| element.lines);
-        let mut lines: Lines = lines.map(Arc::new).collect();
+        self.fitted(lines.map(Arc::new).collect(), starts_block)
+    }
+
+    /// Ces lignes, prêtes pour l'endroit du curseur, et vrai si la première y garde son type.
+    /// `starts_block` : elle ne peut pas continuer une ligne déjà écrite.
+    fn fitted(&self, mut lines: Lines, starts_block: bool) -> (Lines, bool) {
+        let (first, rest) = self.around_selection();
+        let is_empty = first.text().is_empty() && rest.text().is_empty();
         let has_kind = *lines[0].kind() != LineKind::Text;
         // Une puce collée sur une puce vide n'en fait qu'une.
         let takes_kind = is_empty
@@ -319,11 +352,25 @@ impl Editing {
         if has_selection || line == self.selection.cursor.line {
             return;
         }
+        if at == self.text.line(line).text().len()
+            && let Some(task) = markdown::convert_line_end(self.text.line(line))
+        {
+            return self.make_tasks(line, task);
+        }
         if let Some(linked) = self.text.line(line).with_word_linked(at) {
             let style = self.typing_style;
             self.replace_lines(line, 1, vec![Arc::new(linked)], None, self.selection);
             self.typing_style = style;
         }
+    }
+
+    /// RG-792 : `line` finissait par `[]`, et `Entrée` vient d'ajouter celle du dessous. RG-779 : en une seule
+    /// action, pour que `Ctrl` + `Z` rende les caractères tapés.
+    fn make_tasks(&mut self, line: usize, task: Line) {
+        let next = self.text.line(line + 1);
+        let next = Line::clone(next).with(LineKind::TASK, next.level());
+        let after = Selection::at(Place::new(line + 1, 0));
+        self.replace_lines(line, 2, vec![Arc::new(task), Arc::new(next)], None, after);
     }
 
     /// `Retour arrière` et `Suppr`.
@@ -541,6 +588,8 @@ impl Editing {
         };
         self.history
             .record(start, old, added, group, [before, after]);
+        // Cocher une tâche, par exemple, ne déplace pas le curseur.
+        self.is_cursor_placed |= self.selection != after;
         self.selection = after;
         self.typing_style = None;
         self.changed(Splice {
@@ -571,6 +620,7 @@ impl Editing {
     fn follow_history(&mut self, change: Option<Change>) {
         if let Some(change) = change {
             self.selection = change.selection;
+            self.is_cursor_placed = true;
             self.typing_style = None;
             if change.file_text.is_some() {
                 self.file_text = change.file_text;

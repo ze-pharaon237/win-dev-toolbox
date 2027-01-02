@@ -6,14 +6,17 @@
 
 use std::{str, sync::Arc};
 
-use super::source::{Problem, Source};
+use super::source::{Problem, Source, SourceFormat};
 use crate::tools::notepad::domain::{notes::protection::Protection, text::note_text::Lines};
 use {
     reader::{Reader, lines_of, read_body, read_header},
-    writer::{write_clear, write_lines},
+    writer::write_lines,
 };
 
-pub use writer::fence_of;
+pub use {
+    encrypted::read_clear,
+    writer::{fence_of, write_clear},
+};
 
 mod encrypted;
 mod reader;
@@ -105,6 +108,40 @@ pub fn write_source(lines: &Lines) -> String {
 /// RG-465 : les lignes d'un source, et sa première erreur.
 pub fn read_source<'a>(source: impl Iterator<Item = &'a str>) -> (Lines, Option<Problem>) {
     Reader::read(source, true)
+}
+
+/// RG-783 : un texte collé, s'il est écrit comme une note : avec son en-tête, ou un accordéon. Rien sinon. La
+/// ligne d'une erreur compte depuis le début du texte.
+pub fn read_pasted(text: &str) -> Option<Result<Lines, Problem>> {
+    reader::read_pasted(text)
+}
+
+/// RG-781, RG-782 : une note préparée ailleurs. Mal écrite, elle garde son source tel quel. Sans en-tête, tout
+/// est son texte.
+pub fn read_import(bytes: &[u8]) -> Result<Note, FormatError> {
+    let text = str::from_utf8(bytes).map_err(|_| FormatError::NotANote)?;
+    if text.contains('\0') {
+        return Err(FormatError::NotANote);
+    }
+    let mut lines = lines_of(text);
+    let mut note = match read_header(&mut lines) {
+        Err(FormatError::NotANote) => {
+            lines = lines_of(text);
+            Note::default()
+        }
+        Err(problem) => return Err(problem),
+        Ok(_) => read(bytes)?,
+    };
+    if note.protection.is_encrypted() || note.source.is_some() {
+        return Ok(note);
+    }
+    let source = Source::new(SourceFormat::Note, lines);
+    let (read, problem) = source.read();
+    if note.lines.is_empty() {
+        note.lines = read;
+    }
+    note.source = problem.map(|_| source);
+    Ok(note)
 }
 
 /// Le nom d'une note et son chiffrement, sans lire son texte. `start` : le début du fichier, au moins `LONGEST_HEADER` octets

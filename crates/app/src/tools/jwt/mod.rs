@@ -18,6 +18,7 @@ use crate::{
         gap,
         i18n::{ColorTexts, Language},
         kept_data::{self, KeptData},
+        kept_files::KeptFiles,
         logger::{Event, Logger},
         themes::ColorGroup,
         tool_settings::ToolSettings,
@@ -30,6 +31,7 @@ use {
         analysis::{self, ContentKind, Report},
         pages::{
             old_tokens::OldTokens,
+            page_files::PortablePages,
             page_list::PageId,
             session::{Calculator, News, Session},
         },
@@ -426,6 +428,20 @@ impl Tool for JwtTool {
     }
 
     /// RG-121, RG-140
+    fn save_all(&mut self, _ctx: &Context) -> bool {
+        if self.opened.is_some() && self.session.has_files() && self.is_dirty() {
+            self.save_page();
+        }
+        // Les Réglages sont affichés : le calcul est déjà abandonné (RG-147).
+        self.worker.finish();
+        self.session.poll();
+        !self.session.holds_pages()
+    }
+
+    fn kept_files(&self) -> Option<Arc<dyn KeptFiles>> {
+        Some(Arc::new(PortablePages))
+    }
+
     fn closing(&mut self, language: Language) -> Closing {
         // RG-162. RG-41 : sans dossier modifiable, rien ne peut être gardé.
         if !self.was_shown || !self.session.has_files() {

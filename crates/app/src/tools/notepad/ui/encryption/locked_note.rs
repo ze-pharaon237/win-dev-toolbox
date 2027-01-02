@@ -7,6 +7,7 @@ use eframe::egui::{Context, RichText, Ui};
 use egui_phosphor::regular as icons;
 
 use crate::{
+    system::windows_identity::Method,
     tools::notepad::{
         NotepadTool, OpenNote,
         domain::notes::{
@@ -27,8 +28,8 @@ pub fn icon(protection: Protection, is_locked: bool) -> Option<&'static str> {
     match protection {
         Protection::None => None,
         Protection::Encrypted => Some(icons::LOCK_SIMPLE),
-        Protection::Pin if is_locked => Some(icons::LOCK_KEY),
-        Protection::Pin => Some(icons::LOCK_KEY_OPEN),
+        Protection::Hello | Protection::Password if is_locked => Some(icons::LOCK_KEY),
+        Protection::Hello | Protection::Password => Some(icons::LOCK_KEY_OPEN),
     }
 }
 
@@ -37,15 +38,16 @@ impl NotepadTool {
         &self,
         ui: &mut Ui,
         id: NoteId,
+        method: Method,
         texts: &Texts,
         actions: &mut Vec<Action>,
     ) {
         let name = self.list.as_ref().map_or("", |list| list.name(id));
         let title = format!("{} {name}", icons::LOCK_KEY);
         ui.label(RichText::new(title).size(style::SECTION_TITLE_SIZE));
-        ui.weak(&texts.locked_note);
+        ui.weak(texts.locked_note(method));
         // Une seule demande de Windows à la fois.
-        ui.add_enabled_ui(self.encryption.pin.is_none(), |ui| {
+        ui.add_enabled_ui(self.encryption.check.is_none(), |ui| {
             if ui.button(&texts.unlock).clicked() {
                 actions.push(Action::Notes(NoteAction::Unlock(id)));
             }
@@ -68,8 +70,9 @@ impl NotepadTool {
         self.resting.remove(&id);
         self.exports.asked.take_if(|export| export.is_of(id));
         self.searches.everywhere.search_again();
-        if self.list.as_ref().is_some_and(|list| list.has_tab(id)) {
-            self.unreadable.insert(id, ReadProblem::Locked);
+        let list = self.list.as_ref().filter(|list| list.has_tab(id));
+        if let Some(method) = list.and_then(|list| list.protection(id).method()) {
+            self.unreadable.insert(id, ReadProblem::Locked(method));
         }
         if self.others.contains_key(&id) {
             self.encryption.locking.insert(id, at);
@@ -78,7 +81,7 @@ impl NotepadTool {
 
     /// Rend vrai si « Déverrouiller » était affiché à la place de cette note.
     pub(super) fn forget_locked_view(&mut self, id: NoteId) -> bool {
-        let is_locked_view = self.unreadable.get(&id) == Some(&ReadProblem::Locked);
+        let is_locked_view = matches!(self.unreadable.get(&id), Some(ReadProblem::Locked(_)));
         is_locked_view && self.unreadable.remove(&id).is_some()
     }
 
@@ -95,7 +98,7 @@ impl NotepadTool {
             }
             let Some(list) = &self.list else { return };
             let is_open = list.has_tab(id) || self.others.contains_key(&id);
-            if list.protection(id) != Protection::Pin || !is_open {
+            if list.protection(id).method().is_none() || !is_open {
                 files.lock(id);
                 continue;
             }

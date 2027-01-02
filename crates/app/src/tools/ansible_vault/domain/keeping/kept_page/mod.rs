@@ -14,6 +14,10 @@ use crate::{
     tools::ansible_vault::domain::linked::Passwords,
 };
 
+pub use portable::PortablePage;
+
+mod portable;
+
 #[cfg(test)]
 #[path = "kept_page_test.rs"]
 mod kept_page_test;

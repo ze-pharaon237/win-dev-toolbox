@@ -16,7 +16,7 @@ use super::{
 use crate::{
     core::zoom,
     tools::notepad::{
-        NotepadTool, OpenNote, Undo, View,
+        NotepadTool, OpenNote, PasteRefusal, Undo, View,
         domain::{
             notes::{note_files::ReadProblem, note_list::NoteList},
             shortcuts::Shortcut,
@@ -71,8 +71,8 @@ impl NotepadTool {
             if self.encryption.is_refused {
                 message::error(ui, &texts.encryption_refused);
             }
-            if let Some(problem) = self.encryption.pin_problem {
-                message::error(ui, texts.pin_problem(problem));
+            if let Some((method, problem)) = self.encryption.identity_problem {
+                message::error(ui, &texts.identity_problem(method, problem));
             }
             if let Some(problem) = self.opens.problem {
                 message::error(ui, texts.read_problem(problem, true));
@@ -96,7 +96,9 @@ impl NotepadTool {
         let shown = self.list.as_ref().and_then(NoteList::shown);
         if let Some(id) = shown {
             match self.unreadable.get(&id) {
-                Some(ReadProblem::Locked) => self.show_locked_note(ui, id, texts, actions),
+                Some(ReadProblem::Locked(method)) => {
+                    self.show_locked_note(ui, id, *method, texts, actions);
+                }
                 // RG-359, RG-417
                 Some(problem) => message::error(
                     ui,
@@ -121,10 +123,18 @@ impl NotepadTool {
             .problem
             .map(|problem| (problem, note.outside.is_some()));
         note_messages::show(ui, texts, problem, &note.keeping, actions);
-        if note.refused_paste == Some(note.shown_editing().revision())
-            && let Some(limit) = self.settings.size_limit.megabytes()
-        {
-            message::error(ui, &texts.paste_refused(limit));
+        let limit = self.settings.size_limit.megabytes();
+        let revision = note.shown_editing().revision();
+        match note.refused_paste.filter(|refused| refused.0 == revision) {
+            Some((_, PasteRefusal::TooLarge)) => {
+                if let Some(limit) = limit {
+                    message::error(ui, &texts.paste_refused(limit));
+                }
+            }
+            Some((_, PasteRefusal::Format(problem))) => {
+                message::error(ui, &texts.pasted_as_is(problem));
+            }
+            None => {}
         }
         if let View::Source(source) = &mut note.view {
             source.show_problem(ui, texts);
@@ -215,7 +225,10 @@ impl NotepadTool {
         self.confirmation.is_some()
             || self.unsaved_question.is_some()
             || self.exports.asked.is_some()
+            || self.days_question.is_some()
             || self.opens.asked.is_some()
+            || self.encryption.method_choice.is_some()
+            || self.encryption.other_method.is_some()
     }
 
     /// Mise en forme, ou dans son source.

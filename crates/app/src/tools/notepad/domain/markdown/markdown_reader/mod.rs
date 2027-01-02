@@ -4,6 +4,7 @@
 
 use std::{ops::Range, sync::Arc};
 
+use super::{SPACES_PER_LEVEL, TASK_END, without_task_end};
 use crate::tools::notepad::domain::text::{
     line::Line,
     line_kind::{CodeLine, LineKind},
@@ -58,6 +59,8 @@ struct Reader {
     blanks: usize,
     /// L'élément précédent était du code en retrait.
     is_after_code: bool,
+    /// RG-794 : un texte collé. `[]` y est une tâche, comme à la frappe.
+    has_short_tasks: bool,
 }
 
 /// Ce qu'une ligne contient, sa marque enlevée.
@@ -69,6 +72,28 @@ struct Read<'a> {
     is_title: bool,
 }
 
+impl Read<'_> {
+    /// RG-792 : une ligne qui finit par `[]`. Rend vrai si c'en est une.
+    fn end_task(&mut self) -> bool {
+        let text = without_task_end(self.text).filter(|_| !self.is_literal);
+        let Some(text) = text else { return false };
+        (self.kind, self.text) = (LineKind::TASK, text);
+        true
+    }
+}
+
+/// RG-780, RG-794 : `[] ` au début de ce texte.
+fn read_short_task(content: &str) -> Option<Read<'_>> {
+    let text = content.strip_prefix(TASK_END)?;
+    text.starts_with([' ', '\t']).then(|| Read {
+        kind: LineKind::TASK,
+        text: text.trim_start(),
+        style: Style::default(),
+        is_literal: false,
+        is_title: false,
+    })
+}
+
 /// Les lignes de tout un fichier.
 pub fn read_lines(text: &str) -> Lines {
     let lines = read(text).into_iter().flat_map(|element| element.lines);
@@ -78,7 +103,19 @@ pub fn read_lines(text: &str) -> Lines {
 }
 
 pub fn read(text: &str) -> Vec<Element> {
-    let mut reader = Reader::default();
+    read_with(Reader::default(), text)
+}
+
+/// RG-794 : un texte collé, avec les tâches que la frappe connaît aussi.
+pub fn read_pasted(text: &str) -> Vec<Element> {
+    let reader = Reader {
+        has_short_tasks: true,
+        ..Reader::default()
+    };
+    read_with(reader, text)
+}
+
+fn read_with(mut reader: Reader, text: &str) -> Vec<Element> {
     for (at, source) in text.split('\n').enumerate() {
         reader.add(at, source);
     }
@@ -107,6 +144,14 @@ impl Reader {
         self.blanks = 0;
 
         let body = &source[without_columns(source, base)..];
+        if self.has_short_tasks
+            && let Some(read) = read_short_task(body.trim_start())
+        {
+            self.is_after_code = false;
+            // Ce qui suit, deux espaces plus loin, est placé dessous (RG-780).
+            self.items.push(columns + SPACES_PER_LEVEL);
+            return self.push_read(at, source, &read, level);
+        }
         self.is_after_code = is_apart && columns - base >= CODE_INDENT;
         if self.is_after_code {
             let line = linked(Line::plain(body)).with(LineKind::Text, level);
@@ -128,16 +173,27 @@ impl Reader {
                 let item = Line::empty(kind, level);
                 return self.push(at, vec![item], [source.len() - text.len(), 0]);
             }
-            let read = Read {
+            let mut read = Read {
                 kind,
                 text,
                 style: Style::default(),
                 is_literal: false,
                 is_title: false,
             };
+            if self.has_short_tasks && read.kind == LineKind::Bullet {
+                // À la frappe aussi, une puce devient une tâche.
+                if let Some(task) = read_short_task(text) {
+                    read = task;
+                } else {
+                    read.end_task();
+                }
+            }
             return self.push_read(at, source, &read, level);
         }
-        let read = self.read_block(body, content);
+        let mut read = self.read_block(body, content);
+        if self.has_short_tasks && read.kind == LineKind::Text && read.end_task() {
+            self.items.push(columns + SPACES_PER_LEVEL);
+        }
         self.push_read(at, source, &read, level);
     }
 
@@ -203,6 +259,7 @@ impl Reader {
         } else {
             trimmed
         };
+        // Un texte collé n'a pas besoin de sa place exacte : elle sert à réécrire un fichier.
         let before = source.len() - read.text.len();
         let line = if read.is_literal || text.len() > LONGEST_MARKED {
             Line::styled(text, read.style)
