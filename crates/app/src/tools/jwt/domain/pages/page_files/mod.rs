@@ -12,9 +12,12 @@ use super::{
     page::Page,
     page_list::{PageId, PageList},
 };
-use crate::system::{
-    folder::{CACHE, SESSION},
-    safe_file,
+use crate::{
+    core::kept_files::KeptFiles,
+    system::{
+        folder::{CACHE, SESSION},
+        safe_file,
+    },
 };
 
 #[cfg(test)]
@@ -43,6 +46,19 @@ pub struct Opening {
     pub is_restored: bool,
     /// RG-124 : le nombre de pages illisibles.
     pub set_aside: usize,
+}
+
+/// F-102 : ses pages se copient telles quelles. L'index de `.cache/` est refait (RG-136).
+pub struct PortablePages;
+
+impl KeptFiles for PortablePages {
+    fn owns(&self, name: &str) -> bool {
+        name.starts_with(&format!("{SESSION}/{TOOL}/"))
+    }
+
+    fn old_caches(&self) -> &'static [&'static str] {
+        &[".cache/jwt"]
+    }
 }
 
 #[derive(Clone)]

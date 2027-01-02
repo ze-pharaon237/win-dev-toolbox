@@ -25,6 +25,7 @@ fn names(texts: &Texts, is_hidden: bool, has_save: bool) -> Vec<String> {
         &texts.open_help,
         &texts.today,
         &texts.other_day,
+        &texts.sort_days,
         &format!("{} : {}", texts.size, texts.size_normal),
         &texts.bold,
         &texts.italic,
@@ -90,7 +91,7 @@ impl Bench {
         numbers
     }
 
-    fn margin_numbers(&self) -> Vec<usize> {
+    pub(super) fn margin_numbers(&self) -> Vec<usize> {
         self.numbers_between(0.0, 30.0)
     }
 }
@@ -193,7 +194,7 @@ fn the_bar_stays_without_a_note() {
     assert!(!bench.is_grey("Gras"));
     bench.click("Fermer : Note 1");
     bench.settle();
-    assert!(is_kept(&bench) && !bench.is_grey("Ouvrir un fichier .md ou .txt"));
+    assert!(is_kept(&bench) && !bench.is_grey("Ouvrir un fichier .md, .txt ou .ngbmd"));
 }
 
 // RG-588 : la même largeur sans la souris, sur une zone, sur l'autre, menu ouvert, et actif.
@@ -346,8 +347,24 @@ fn a_day_has_a_larger_title() {
     bench.click("Aujourd'hui");
     assert_eq!(height(&bench, "Vendredi 1er janvier 2027"), h3);
     assert!(bench.body().contains("<s:h3>Vendredi"));
-    bench.note().editing.select_line(0);
+    let title = bench.cursor().line - 1;
+    bench.note().editing.select_line(title);
     bench.note().editing.put(Formatting::Size(Size::Normal));
     bench.harness.run_steps(3);
     assert_eq!(height(&bench, "Vendredi 1er janvier 2027"), normal);
+}
+
+// RG-572, RG-784 : dans la plus petite fenêtre, tous les boutons sont encore sur une seule ligne.
+#[test]
+fn the_bar_keeps_one_line_in_the_smallest_window() {
+    for text in ["", "- [ ] un", &"- [ ] un\n".repeat(12)] {
+        let bench = Bench::of(text);
+        let top = |name: &str| bench.harness.get_by_label(name).rect().center().y;
+        for name in ["Ranger les jours", "Gras", "Exporter", "Aide"] {
+            assert!((top(name) - top("Nouvelle note")).abs() < 2.0, "{name}");
+        }
+        // La dernière partie est toujours à droite : les boutons ne sont pas devenus une seule suite.
+        let help = bench.harness.get_by_label("Aide").rect();
+        assert!(help.right() > bench.editor().right() - 150.0);
+    }
 }

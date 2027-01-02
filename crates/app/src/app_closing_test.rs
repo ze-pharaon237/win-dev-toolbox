@@ -77,6 +77,18 @@ impl Tool for AskingTool {
     }
 }
 
+/// Un outil où ceci n'est pas enregistré.
+pub fn unsaved_tool(name: &str) -> Box<dyn Tool> {
+    let script = Script {
+        closing: Closing {
+            unsaved: vec![name.to_owned()],
+            ..Closing::default()
+        },
+        ..Script::default()
+    };
+    Box::new(AskingTool(Rc::new(RefCell::new(script))))
+}
+
 struct Bench {
     script: Rc<RefCell<Script>>,
     program: Arc<FakeUpdater>,

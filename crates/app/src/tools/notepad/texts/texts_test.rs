@@ -22,7 +22,7 @@ fn a_day_is_written_in_each_language() {
 // RG-413 : la documentation cite les mêmes gestes que l'aide.
 #[test]
 fn the_documentation_lists_every_gesture() {
-    let docs = include_str!("../../../../../../docs/syntaxe-bloc-notes.md");
+    let docs = include_str!("../../../../../../docs/bloc-notes/saisie.md");
     let texts = Texts::of(Language::French);
     for (gesture, effect) in texts.gestures(&NotepadSettings::default()) {
         assert!(
@@ -82,7 +82,7 @@ fn a_tooltip_gives_the_shortcut() {
 // RG-518 : la documentation cite les mêmes titres que l'aide.
 #[test]
 fn the_documentation_lists_every_title() {
-    let docs = include_str!("../../../../../../docs/syntaxe-bloc-notes.md");
+    let docs = include_str!("../../../../../../docs/bloc-notes/saisie.md");
     let texts = Texts::of(Language::French);
     for (level, size) in (1..).zip(Size::TITLES) {
         let (marks, name) = ("#".repeat(level), texts.size_name(size));

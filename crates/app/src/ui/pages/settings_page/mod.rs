@@ -17,6 +17,7 @@ use crate::{
 mod about_section;
 mod appearance_tab;
 pub mod colors_tab;
+pub mod data_section;
 mod log_section;
 pub mod reset_dialog;
 pub mod section_tabs;
@@ -39,6 +40,10 @@ pub enum Request {
     InstallUpdate,
     /// RG-753
     ResetSettings,
+    /// F-101
+    BackUp,
+    /// F-102
+    Restore,
 }
 
 /// Une rubrique du menu. Un outil est désigné par sa place dans la liste.
@@ -48,19 +53,22 @@ pub enum Section {
     #[default]
     Appearance,
     Log,
+    /// RG-766
+    Data,
     About,
     Tool(usize),
 }
 
 impl Section {
-    /// RG-491, RG-742 : les réglages de l'appli, dans l'ordre du menu.
-    pub const APP: [Self; 3] = [Self::Appearance, Self::Log, Self::About];
+    /// RG-491, RG-766 : les réglages de l'appli, dans l'ordre du menu.
+    pub const APP: [Self; 4] = [Self::Appearance, Self::Log, Self::Data, Self::About];
 
     pub fn name(self, tools: &[Box<dyn Tool>], language: Language) -> &str {
         let texts = &language.texts().settings;
         match self {
             Self::Appearance => &texts.appearance,
             Self::Log => &texts.log,
+            Self::Data => &language.texts().data.section,
             Self::About => &texts.about,
             Self::Tool(index) => tools.get(index).map_or("", |tool| tool.name(language)),
         }
@@ -102,6 +110,7 @@ impl SettingsPage<'_> {
                 appearance_tab::show(ui, settings, themes, tools, language);
             }
             (Section::Log, _) => return log_section::show(ui, settings, language, folder),
+            (Section::Data, _) => return data_section::show(ui, language, folder),
             (Section::About, _) => {
                 return about_section::show(ui, settings, language, folder, updates);
             }

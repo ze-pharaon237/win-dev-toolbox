@@ -9,7 +9,7 @@ Appli Windows de bureau qui regroupe de petits outils de développement et fonct
 - **JWT** : lire un token, avec ses dates lisibles et son expiration, en générer un à partir d'un JSON, le modifier, le signer et vérifier sa signature. Algorithmes : `HS…`, `RS…`, `PS…`, `ES…`, `EdDSA` et `none`, avec un secret ou une clé PEM. Chaque token a sa page, qui se renomme, se duplique et s'épingle, avec la liste des tokens qu'elle a contenus. Les pages sont enregistrées pendant le travail, et retrouvées à l'ouverture suivante si on choisit de les garder.
 - **Ansible Vault** : coller un vault, fichier complet ou valeur `!vault` d'un YAML, et son mot de passe pour voir le texte clair. Modifier le texte ou le mot de passe met le vault à jour, et un texte seul donne un nouveau vault, lisible par `ansible-vault`. Un fichier YAML collé en entier donne la liste de toutes ses valeurs `!vault`, avec un mot de passe par vault ID : en modifier une ne change que son bloc. À la fermeture, le vault peut être gardé, au choix, avec son mot de passe chiffré par le compte Windows, en clair ou pas du tout. Les valeurs déchiffrées ne sont jamais gardées. Un secret se copie hors de l'historique du presse-papiers de Windows.
 - **Trivy** : chercher les vulnérabilités connues des bibliothèques d'un projet Node.js, Java, Python, Go, Rust, PHP, Dart, Swift ou Julia, à partir de son fichier de verrouillage (`package-lock.json`, `yarn.lock`, `pom.xml`, `requirements.txt`, `go.mod`…) ou d'un `.jar`. Le fichier est choisi ou déposé dans la fenêtre, ou cherché dans tout un dossier, WSL compris. Les scans sont gardés par projet et par tag, avec une copie de chaque fichier : ils se relancent sans rien choisir de nouveau. Les projets d'un même dossier sont groupés, et la liste se parcourt avec une recherche. Un résultat est rangé par bibliothèque, avec la version à installer. Il se filtre par gravité, se parcourt avec une recherche et s'exporte en CSV. L'étape en cours, les Mo reçus et les messages de Trivy sont visibles en direct. [Trivy](https://github.com/aquasecurity/trivy) est livré avec l'appli. Ses bases de vulnérabilités, 2 à 3,6 Go sur le disque, sont téléchargées avec ton accord. Elles se mettent à jour et se nettoient depuis les réglages, et l'espace occupé est toujours affiché.
-- **Bloc-notes** : écrire, mettre en forme au mot près et retrouver ses notes à l'ouverture suivante. La liste de gauche a deux groupes, les notes ouvertes et toutes les notes, avec les épinglées en haut, et l'ordre se change à la souris. Une note supprimée reste dans la corbeille, 30 jours si on ne change rien. Gras, italique, souligné, barré, code, couleur, surlignage et taille se mettent avec un bouton, ou [en tapant quelques marques](docs/syntaxe-bloc-notes.md), rappelées par le bouton « ? », avec les gestes utiles. La note se range en accordéons, tâches, puces et blocs de code, placés les uns dans les autres, et « Aujourd'hui » ouvre l'accordéon du jour. Une vue ne montre que les tâches. Le code est coloré dans 24 langages, avec une taille de tabulation par bloc, et le JSON se remet en page. Un clic sur un lien le copie. La recherche ignore les accents et les majuscules, dans la note ou dans toutes. Une note, ou une sélection, s'exporte en `.md`, `.txt` ou `.json`. Un fichier `.md` ou `.txt` s'ouvre aussi, avec le bouton ou en le déposant dans la fenêtre : l'appli en importe une copie, ou le modifie sur place. Le Markdown collé est mis en forme. Un bouton montre le code source de la note, qui se modifie aussi. Chaque bouton a un raccourci, affiché quand on maintient `Alt`. Une note peut être chiffrée avec le compte Windows : son fichier est alors illisible ailleurs, et rien ne permet de la récupérer si le compte est perdu. Sous Windows 11, elle peut aussi demander le PIN, l'empreinte ou le visage avant de s'afficher. Tout est enregistré pendant la frappe. Un réglage permet de choisir soi-même le moment, pour les notes ou pour les fichiers : une copie de secours protège alors ce qui n'est pas encore enregistré.
+- **Bloc-notes** : écrire, mettre en forme au mot près et retrouver ses notes à l'ouverture suivante. La liste de gauche a deux groupes, les notes ouvertes et toutes les notes, avec les épinglées en haut, et l'ordre se change à la souris. Une note supprimée reste dans la corbeille, 30 jours si on ne change rien. Gras, italique, souligné, barré, code, couleur, surlignage et taille se mettent avec un bouton, ou [en tapant quelques marques](docs/bloc-notes/saisie.md), rappelées par le bouton « ? », avec les gestes utiles. La note se range en accordéons, tâches, puces et blocs de code, placés les uns dans les autres, et « Aujourd'hui » ouvre l'accordéon du jour. Un autre bouton range les jours par date. Une vue ne montre que les tâches. Le code est coloré dans 24 langages, avec une taille de tabulation par bloc, et le JSON se remet en page. Un clic sur un lien le copie. La recherche ignore les accents et les majuscules, dans la note ou dans toutes. Une note, ou une sélection, s'exporte en `.md`, `.txt` ou `.json`. Un fichier `.md` ou `.txt` s'ouvre aussi, avec le bouton ou en le déposant dans la fenêtre : l'appli en importe une copie, ou le modifie sur place. Une note `.ngbmd` préparée ailleurs s'importe de la même façon, ou se colle. Le Markdown collé est mis en forme. Un bouton montre le code source de la note, qui se modifie aussi. Chaque bouton a un raccourci, affiché quand on maintient `Alt`. Une note peut être chiffrée avec le compte Windows : son fichier est alors illisible ailleurs, et rien ne permet de la récupérer si le compte est perdu. Elle peut aussi demander l'authentification Windows avant de s'afficher : le mot de passe du compte ou, sous Windows 11, le PIN, l'empreinte ou le visage. Tout est enregistré pendant la frappe. Un réglage permet de choisir soi-même le moment, pour les notes ou pour les fichiers : une copie de secours protège alors ce qui n'est pas encore enregistré.
 
 ## Installer
 
@@ -32,7 +32,13 @@ gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon23
 
 ### Mettre à jour
 
-Dans les réglages, rubrique « À propos », « Rechercher maintenant », puis « Télécharger et installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche automatique peut être activée : à chaque démarrage, puis toutes les heures, toutes les 6 heures ou une fois par jour tant que l'appli est ouverte. Au choix, elle prévient seulement, ou télécharge d'abord la nouvelle version. L'installation attend toujours un clic. La même rubrique remet tous les réglages à leur valeur par défaut, sans supprimer de fichier.
+Dans les réglages, rubrique « À propos », « Rechercher maintenant », puis « Télécharger et installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche automatique peut être activée : à chaque démarrage, puis toutes les heures, toutes les 6 heures ou une fois par jour tant que l'appli est ouverte. Au choix, elle prévient seulement, ou télécharge d'abord la nouvelle version. L'installation attend toujours un clic.
+
+### Changer de PC
+
+Dans les réglages, rubrique « Données », « Sauvegarder… » met les réglages, les thèmes, les notes et les contenus conservés dans un seul fichier `.ngbbackup`. « Restaurer… » remplace toutes les données par celles d'une sauvegarde, puis rouvre l'appli. Avec un mot de passe, le fichier est chiffré. Il est obligatoire si une note ou un mot de passe d'Ansible Vault est chiffré : copié à la main, ce contenu serait illisible sur un autre PC. Si le mot de passe de la sauvegarde est oublié, elle est perdue.
+
+La même rubrique remet tous les réglages à leur valeur par défaut, sans supprimer de fichier.
 
 L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle le font :
 
@@ -49,6 +55,7 @@ L'appli n'écrit que dans son propre dossier, celui de l'exe. Seules exceptions 
 | `logs/` | Journal, un fichier par jour, jamais le texte saisi. Il se désactive et son niveau se choisit dans les réglages |
 | `session/` | Contenu gardé d'une ouverture à l'autre, en clair : pages épinglées, ou gardées à la fermeture. Les secrets, les clés et le mot de passe d'Ansible Vault en font partie, sauf si on le refuse dans les réglages. Par défaut, ce mot de passe est chiffré par Windows, et donc à ressaisir sur un autre PC. La liste des scans de Trivy, les fichiers copiés et leurs résultats y sont toujours gardés, jusqu'à leur suppression dans l'outil. Les notes aussi, en clair sauf celles qui sont chiffrées, dans `session/notes/`, avec la corbeille dans `trash/` |
 | `.cache/` | Fichiers temporaires, mise à jour téléchargée, et contenu du travail en cours, en clair lui aussi. À supprimer quand l'appli est fermée : seul un contenu pas encore gardé est perdu |
+| `.restore/` | Données d'une restauration en attente, ou remplacées par elle. Supprimé à l'ouverture suivante |
 | `.cache/trivy/` | Bases de Trivy, jusqu'à 3,6 Go. Elles se nettoient depuis l'outil ou les réglages, et seront téléchargées de nouveau au besoin |
 
 ## Développer
@@ -88,7 +95,8 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Barre de titre, onglets, bouton « Mémoire » et son panneau, boutons de la fenêtre | `ui/components/title_bar/` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages : son menu à gauche, ses onglets, l'onglet « Couleurs », Apparence, Journal, À propos et la réinitialisation | `ui/pages/settings_page/` : `settings_menu.rs`, `section_tabs.rs`, `colors_tab.rs`, `appearance_tab.rs`, `log_section.rs`, `about_section.rs`, `reset_dialog.rs` |
+| Page Réglages : son menu à gauche, ses onglets, l'onglet « Couleurs », Apparence, Journal, Données, À propos et la réinitialisation | `ui/pages/settings_page/` : `settings_menu.rs`, `section_tabs.rs`, `colors_tab.rs`, `appearance_tab.rs`, `log_section.rs`, `about_section.rs`, `reset_dialog.rs` |
+| Sauvegarder et restaurer : les deux lignes des réglages, puis leurs fenêtres | `ui/pages/settings_page/data_section/` |
 | La liste des thèmes et le choix d'une couleur | `ui/pages/settings_page/themes/` |
 | Une barre d'onglets | `ui/components/tab_bar/` |
 | Un bloc de réglages : son titre, sa carte, une ligne ou un interrupteur, et un tableau. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/` : `setting_block.rs`, `setting_card.rs`, `setting_row.rs`, `setting_table.rs`, `calculation_rows.rs` |
@@ -106,7 +114,8 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Trivy, dans les réglages : la ligne d'une base, et ce qu'annonce la fin d'un scan | `tools/trivy/ui/settings_group/base_row.rs`, `tools/trivy/ui/scan_news.rs` |
 | Bloc-notes : liste des notes et une de ses lignes, là où elle touche la page, clic droit sur une note, corbeille, confirmations, bande des notes ouvertes trop lourdes | `tools/notepad/ui/notes/` |
 | Bloc-notes, barre du haut : ses trois parties, les boutons de la liste et les tâches restantes. Icônes en couleur | `tools/notepad/ui/top_bar.rs`, `color_icons.rs` |
-| Bloc-notes : question et risques du chiffrement, note verrouillée, demande du PIN | `tools/notepad/ui/encryption/` |
+| Bloc-notes : fenêtre « Ranger les jours » | `tools/notepad/ui/days_order_dialog.rs` |
+| Bloc-notes : question et risques du chiffrement, choix entre Windows Hello et le mot de passe, note verrouillée | `tools/notepad/ui/encryption/` |
 | Bloc-notes : barre de mise en forme et ses menus, choix d'une date, d'un langage ou de la tabulation | `tools/notepad/ui/formatting_bar/` |
 | Bloc-notes : aide « ? », bulle d'un lien, barre du bas et caractères sélectionnés, messages, lettres des raccourcis, barre sous un titre, réglages et leurs tableaux de styles | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `selected_count.rs`, `note_messages.rs`, `shortcut_keys.rs`, `heading_bar.rs`, `settings_group/` |
 | Bloc-notes : recherche dans la note et dans toutes | `tools/notepad/ui/search/` |
@@ -122,6 +131,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Texte à sélectionner d'une ligne à l'autre, sélection gardée au clic droit | `ui/components/selection/` |
 | Ligne d'un panneau, avec son épingle, et champ qui remplace un nom | `ui/components/list_row.rs`, `name_field.rs` |
 | Choix groupés dans un seul cadre, comme « Texte » et « Base64 » | `ui/components/grouped_choice/` |
+| Champ d'un mot de passe, qui n'affiche que des points | `ui/components/secret_field/` |
 | Interrupteur, sélecteur de nombre avec `−` et `+` | `ui/components/switch/`, `number_picker/` |
 | Barre de saisie : un champ et ses boutons dans un seul cadre, comme une recherche | `ui/components/input_bar/` |
 | Barre du haut d'un outil et le trait entre ses parties, ligne avec une partie contre le bord droit | `ui/components/top_bar.rs`, `sides.rs` |
@@ -133,8 +143,8 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | L'affichage d'un outil | `tools/<outil>/ui/`, par exemple `tools/jwt/ui/blocks/token_block/` |
 | Les règles d'un outil, sans affichage | `tools/<outil>/domain/` |
 | Les tests d'un outil entier, et ce que tous les tests partagent | `tools/<outil>/tests/`, `test_bench/` |
-| Réglages, langues, journal, calculs, notifications, mises à jour, limites du zoom, lecture des couleurs du code | `core/` |
-| Fenêtre Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, mémoire rendue à Windows, programme lancé par l'appli | `system/` |
+| Réglages, langues, journal, calculs, notifications, mises à jour, sauvegarde et restauration, limites du zoom, lecture des couleurs du code | `core/` |
+| Fenêtre Windows, authentification Windows, dossier de l'appli, instance unique, copie d'un secret, choix d'un fichier ou d'un dossier, espace libre, mémoire rendue à Windows, programme lancé par l'appli | `system/` |
 
 ### Ajouter un outil
 
@@ -151,7 +161,7 @@ L'accueil et la barre de titre l'affichent alors sans autre changement.
 - [JWT](docs/cadrage/02-jwt.md) : règles et critères de l'outil JWT.
 - [Ansible Vault](docs/cadrage/03-ansible-vault.md) : règles et critères de l'outil Ansible Vault.
 - [Trivy](docs/cadrage/04-trivy.md) : règles et critères de l'outil Trivy.
-- [Bloc-notes](docs/cadrage/05-bloc-notes.md) : règles et critères de l'outil Bloc-notes, et [ses syntaxes](docs/syntaxe-bloc-notes.md).
+- [Bloc-notes](docs/cadrage/05-bloc-notes.md) : règles et critères de l'outil Bloc-notes, avec [écrire dans l'appli](docs/bloc-notes/saisie.md) et [le format de ses fichiers](docs/bloc-notes/format-ngbmd.md).
 - [Évolutions](docs/evol/README.md) et [corrections](docs/fix/README.md) : ce qui a changé depuis ces fiches.
 
 ## Licence

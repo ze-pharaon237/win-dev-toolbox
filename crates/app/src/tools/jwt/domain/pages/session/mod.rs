@@ -347,6 +347,11 @@ impl Session {
         });
     }
 
+    /// RG-135 : des pages que le disque a refusées.
+    pub fn holds_pages(&self) -> bool {
+        !self.held.is_empty()
+    }
+
     /// RG-135 : réessaie d'enregistrer les pages qui sont encore en mémoire.
     pub fn save_held(&mut self, worker: &mut Calculator, keeps_secrets: bool, keeps_all: bool) {
         if self.files.is_none() {

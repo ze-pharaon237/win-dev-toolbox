@@ -1,4 +1,4 @@
-//! Les notes avec PIN : verrouillées tant que Windows ne m'a pas reconnu (RG-526 à RG-528). Le contrôle est
+//! Les notes avec authentification : verrouillées tant que Windows ne m'a pas reconnu (RG-526 à RG-528). Le contrôle est
 //! ici, là où un contenu est lu, pour qu'aucun chemin ne l'oublie.
 
 use std::{
@@ -7,15 +7,18 @@ use std::{
 };
 
 use super::{NoteFiles, ReadProblem};
-use crate::tools::notepad::domain::notes::{note_index::NoteId, protection::Protection};
+use crate::{
+    system::windows_identity::Method,
+    tools::notepad::domain::notes::{note_index::NoteId, protection::Protection},
+};
 
 /// Pourquoi ce contenu peut être lu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
     /// Seulement si la note n'est pas verrouillée.
     Usual,
-    /// Le PIN vient d'être accepté pour cette seule action (RG-527).
-    PinAccepted,
+    /// Windows vient de me reconnaître, pour cette seule action (RG-527).
+    IdentityAccepted,
 }
 
 impl NoteFiles {
@@ -23,7 +26,7 @@ impl NoteFiles {
         self.unlocked.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `at` : l'heure du PIN, en secondes.
+    /// `at` : l'heure de la vérification, en secondes.
     pub fn unlock(&self, id: NoteId, at: f64) {
         self.unlocked().insert(id, at);
     }
@@ -40,19 +43,24 @@ impl NoteFiles {
         self.unlocked().iter().map(|(id, at)| (*id, *at)).collect()
     }
 
+    /// La méthode avec laquelle Windows doit d'abord me reconnaître. Rien si la note peut être lue.
+    pub(super) fn needed_method(
+        &self,
+        id: NoteId,
+        protection: Protection,
+        access: Access,
+    ) -> Option<Method> {
+        let is_open = access == Access::IdentityAccepted || self.unlocked_at(id).is_some();
+        protection.method().filter(|_| !is_open)
+    }
+
     pub(super) fn check_lock(
         &self,
         id: NoteId,
         protection: Protection,
         access: Access,
     ) -> Result<(), ReadProblem> {
-        let is_locked = protection == Protection::Pin
-            && access == Access::Usual
-            && self.unlocked_at(id).is_none();
-        if is_locked {
-            Err(ReadProblem::Locked)
-        } else {
-            Ok(())
-        }
+        let needed = self.needed_method(id, protection, access);
+        needed.map_or(Ok(()), |method| Err(ReadProblem::Locked(method)))
     }
 }

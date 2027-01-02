@@ -1,9 +1,12 @@
 use chrono::NaiveDate;
 
 use super::*;
+use crate::core::code_colors::CodeLanguage;
 use crate::tools::notepad::domain::{
     random_test::{PIECES, Random},
     text::{
+        block_height::BlockHeight,
+        code_indent::CodeIndent,
         line::Line,
         line_kind::{Accordion, CodeLine, LineKind},
         style::{Formatting, Highlight, Size, Style, TextColor},
@@ -345,4 +348,111 @@ fn an_older_day_keeps_its_look() {
     }
     // « Normal » choisi depuis reste.
     assert_eq!(sizes(5), [vec![Size::Normal, Size::H1], vec![Size::Normal]]);
+}
+
+const DOCS: &str = include_str!("../../../../../../../../docs/bloc-notes/format-ngbmd.md");
+
+/// Les exemples de la documentation, entre deux lignes d'accents graves.
+fn documented_examples() -> Vec<String> {
+    let mut examples = Vec::new();
+    let mut lines = DOCS.lines();
+    while let Some(line) = lines.next() {
+        if let Some(fence) = line.strip_suffix("ngbmd")
+            && fence.len() >= SHORTEST_FENCE
+            && fence.bytes().all(|byte| byte == b'`')
+        {
+            let example = lines.by_ref().take_while(|line| *line != fence);
+            examples.push(example.collect::<Vec<_>>().join("\n"));
+        }
+    }
+    examples
+}
+
+// RG-359, RG-465 : chaque exemple de la documentation se lit sans erreur, et rien n'y reste une balise.
+#[test]
+fn the_documented_examples_are_read() {
+    let examples = documented_examples();
+    assert!(examples.len() > 10, "{}", examples.len());
+    for example in examples {
+        let body = if example.starts_with(HEADER) {
+            assert!(read(example.as_bytes()).is_ok(), "{example}");
+            body(&example)
+        } else {
+            &example
+        };
+        let (lines, problem) = read_source(body.lines());
+        assert_eq!(problem, None, "{example}");
+        for line in lines.iter().filter(|line| !line.kind().is_code()) {
+            let text = line.text();
+            assert!(!text.contains(['<', '`', '\\']), "{text}");
+            assert!(!text.starts_with([' ', '>', '[', '#']), "{text}");
+        }
+    }
+}
+
+// La documentation cite toutes les valeurs du format, et sa version.
+#[test]
+fn the_documentation_lists_every_value() {
+    let indents = CodeIndent::ALL.map(|indent| indent.written().to_owned());
+    let heights = BlockHeight::ALL.map(|height| height.lines().to_string());
+    let languages = CodeLanguage::ALL.into_iter();
+    let languages = languages.filter_map(|language| language.written().map(str::to_owned));
+    for value in languages.chain(indents).chain(heights) {
+        assert!(DOCS.contains(&format!("`{value}`")), "{value}");
+    }
+    let values = |tag: &str| {
+        let (_, part) = DOCS
+            .split_once(&format!("`<{tag}:…>` … `</{tag}>`\n"))
+            .expect("its own title");
+        part.split("\n#").next().unwrap_or_default()
+    };
+    let colors = TextColor::ALL.map(|color| ("c", tags::color_name(color)));
+    let highlights = Highlight::ALL.map(|highlight| ("m", tags::highlight_name(highlight)));
+    let sizes = Size::ALL.into_iter().filter_map(Size::written_name);
+    let sizes = sizes.map(|name| ("s", name));
+    for (tag, name) in colors.into_iter().chain(highlights).chain(sizes) {
+        assert!(
+            values(tag).contains(&format!("| `{name}` |")),
+            "{tag}:{name}"
+        );
+    }
+    for word in [SOURCE, ENCRYPTED, NAME, HEADER, TAB, HEIGHT, REDUCES, DATE] {
+        assert!(DOCS.contains(&format!("`{}", word.trim_end())), "{word}");
+    }
+    for protection in [
+        Protection::Encrypted,
+        Protection::Hello,
+        Protection::Password,
+    ] {
+        let mark = protection.mark().expect("a mark");
+        assert!(DOCS.contains(&format!("`{ENCRYPTED}{mark}`")), "{mark}");
+    }
+    assert!(DOCS.contains(&format!("`{HEADER}{VERSION}`")));
+    assert!(DOCS.contains(&format!("\n| {VERSION} |")));
+}
+
+// Ce que la documentation dit des caractères à protéger.
+#[test]
+fn the_documented_escapes_are_right() {
+    for (written, shown) in [
+        ("2 \\* 3 et 4 \\* 5", "2 * 3 et 4 * 5"),
+        ("2 * 3 et 4 * 5", "2  3 et 4  5"),
+        ("`a*b*c`", "abc"),
+        ("\\~\\~", "~~"),
+        ("\\- un", "- un"),
+        ("\\> un", "> un"),
+        ("\\<u>, \\</details>", "<u>, </details>"),
+        ("\\\\\\\\serveur\\partage", "\\\\serveur\\partage"),
+        (
+            "C:\\temp, #3, un_nom, ~5 et <div>",
+            "C:\\temp, #3, un_nom, ~5 et <div>",
+        ),
+        (">> un", ">> un"),
+        ("[] un", "[] un"),
+        ("# un", "# un"),
+    ] {
+        let (lines, problem) = read_source([written].into_iter());
+        assert_eq!((lines[0].text(), problem), (shown, None), "{written}");
+        assert_eq!(*lines[0].kind(), LineKind::Text, "{written}");
+    }
 }

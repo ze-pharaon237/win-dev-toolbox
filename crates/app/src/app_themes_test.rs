@@ -277,9 +277,10 @@ fn the_colors_tab_follows_the_theme() {
     let names = |harness: &Harness<'_, App>| -> Vec<String> {
         tabs(harness).into_iter().map(|tab| tab.0).collect()
     };
-    let sections: [(&str, &[&str]); 7] = [
+    let sections: [(&str, &[&str]); 8] = [
         ("Apparence", &[]),
         ("Journal", &[]),
+        ("Données", &[]),
         ("À propos", &[]),
         ("JWT", &[]),
         ("Ansible Vault", &[]),
@@ -295,7 +296,7 @@ fn the_colors_tab_follows_the_theme() {
     for (section, native) in sections {
         open_section(&mut harness, section);
         let expected = match (section, native) {
-            ("Journal" | "À propos", _) => Vec::new(),
+            ("Journal" | "Données" | "À propos", _) => Vec::new(),
             (_, []) => vec!["Général", "Couleurs"],
             (_, native) => [native, &["Couleurs"]].concat(),
         };

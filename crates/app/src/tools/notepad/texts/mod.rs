@@ -28,7 +28,7 @@ use crate::{
         code_colors::CodeLanguage,
         i18n::{ColorTexts, CommonTexts, FieldTexts, Language},
     },
-    system::windows_pin::Verification,
+    system::windows_identity::{Method, Obstacle, Verification},
 };
 
 #[cfg(test)]
@@ -70,19 +70,31 @@ pub struct Texts {
     encrypted_note: String,
     pub encrypt_file: String,
     pub encrypt_file_help: String,
-    pub encrypt_with_pin: String,
-    pub encrypt_with_pin_help: String,
-    pub encrypt_with_pin_title: String,
-    pub stop_asking_pin: String,
-    pin_note: String,
+    pub encrypt_with_windows: String,
+    pub encrypt_with_windows_help: String,
+    pub encrypt_with_windows_title: String,
+    pub stop_asking_identity: String,
+    identity_note: String,
     pub lock: String,
     pub unlock: String,
-    pub locked_note: String,
-    pin_message: String,
-    pin_missing: String,
-    pin_too_many_tries: String,
-    pin_unavailable: String,
-    pub pin_needs_windows_11: String,
+    locked_by_hello: String,
+    locked_by_password: String,
+    identity_message: String,
+    pub method_question: String,
+    hello_method: String,
+    password_method: String,
+    pub password_help: String,
+    method_impossible: String,
+    too_many_tries: String,
+    not_configured: String,
+    disabled_by_admin: String,
+    absent_from_pc: String,
+    needs_windows_11: String,
+    windows_failed: String,
+    pub other_method_title: String,
+    pub other_method_help: String,
+    use_hello: String,
+    use_password: String,
     pub encryption_block: String,
     pub pin_delay: String,
     pub pin_delay_help: String,
@@ -149,6 +161,28 @@ pub struct Texts {
     pub next_month: String,
     pub day_title: String,
     pub first_day: String,
+    pub sort_days: String,
+    pub sort_days_refused: String,
+    pub days_order: String,
+    pub oldest_first: String,
+    pub newest_first: String,
+    pub days_part: String,
+    pub above_cursor: String,
+    pub below_cursor: String,
+    dated_accordions: String,
+    same_date: String,
+    dates_of_month: String,
+    dates_of_year: String,
+    dates: String,
+    one_day_moves: String,
+    days_move: String,
+    pub days_in_order: String,
+    one_nested_day: String,
+    nested_days: String,
+    one_between: String,
+    between: String,
+    line_and_text: String,
+    pub sort: String,
     pub weekdays: [String; 7],
     pub months: [String; 12],
     pub accordion: String,
@@ -242,8 +276,10 @@ pub struct Texts {
     pub drop_here: String,
     pub drop_one_file: String,
     pub drop_not_accepted: String,
+    undecipherable_file: String,
     pub drop_read_only: String,
     paste_refused: String,
+    pasted_as_is: String,
     pub to_do: String,
     pub tasks_left: String,
     pub tasks_of: String,
@@ -430,21 +466,57 @@ impl Texts {
         match protection {
             Protection::None => age,
             Protection::Encrypted => self.encrypted_note.replace("{age}", &age),
-            Protection::Pin => self.pin_note.replace("{age}", &age),
+            Protection::Hello | Protection::Password => self.identity_note.replace("{age}", &age),
         }
     }
 
     /// Ce que Windows affiche au-dessus de sa demande.
-    pub fn pin_message(&self, name: &str) -> String {
-        self.pin_message.replace("{name}", name)
+    pub fn identity_message(&self, name: &str) -> String {
+        self.identity_message.replace("{name}", name)
     }
 
-    /// RG-529
-    pub fn pin_problem(&self, problem: Verification) -> &str {
-        match problem {
-            Verification::NotConfigured => &self.pin_missing,
-            Verification::TooManyTries => &self.pin_too_many_tries,
-            _ => &self.pin_unavailable,
+    /// RG-758
+    pub fn method_name(&self, method: Method) -> &str {
+        match method {
+            Method::Hello => &self.hello_method,
+            Method::Password => &self.password_method,
+        }
+    }
+
+    /// RG-758 : pourquoi une méthode est grisée.
+    pub fn obstacle(&self, obstacle: Obstacle) -> &str {
+        match obstacle {
+            Obstacle::NotConfigured => &self.not_configured,
+            Obstacle::Disabled => &self.disabled_by_admin,
+            Obstacle::Absent => &self.absent_from_pc,
+            Obstacle::OldWindows => &self.needs_windows_11,
+            Obstacle::Failed => &self.windows_failed,
+        }
+    }
+
+    /// RG-763, RG-764
+    pub fn identity_problem(&self, method: Method, problem: Verification) -> String {
+        let Verification::Impossible(obstacle) = problem else {
+            return self.too_many_tries.clone();
+        };
+        let text = &self.method_impossible;
+        text.replace("{method}", self.method_name(method))
+            .replace("{reason}", self.obstacle(obstacle))
+    }
+
+    /// RG-764
+    pub fn use_method(&self, method: Method) -> &str {
+        match method {
+            Method::Hello => &self.use_hello,
+            Method::Password => &self.use_password,
+        }
+    }
+
+    /// RG-759 : le message nomme la méthode de la note.
+    pub fn locked_note(&self, method: Method) -> &str {
+        match method {
+            Method::Hello => &self.locked_by_hello,
+            Method::Password => &self.locked_by_password,
         }
     }
 
@@ -530,10 +602,7 @@ impl Texts {
 
     pub fn day_title(&self, date: NaiveDate) -> String {
         let weekday = date.weekday().num_days_from_monday() as usize;
-        let day = match date.day() {
-            1 => self.first_day.clone(),
-            day => day.to_string(),
-        };
+        let day = self.day(date);
         let title = self.day_title.replace("{weekday}", &self.weekdays[weekday]);
         let title = title.replace("{month}", self.month(date));
         let title = title.replace("{day}", &day);
@@ -542,6 +611,61 @@ impl Texts {
 
     pub fn month_title(&self, date: NaiveDate) -> String {
         format!("{} {}", self.month(date), date.year())
+    }
+
+    /// RG-787 : « 12 accordéons datés, du 3 au 23 décembre 2026 ».
+    pub fn dated_accordions(&self, count: usize, first: NaiveDate, last: NaiveDate) -> String {
+        let is_same_year = first.year() == last.year();
+        let dates = if first == last {
+            &self.same_date
+        } else if is_same_year && first.month() == last.month() {
+            &self.dates_of_month
+        } else if is_same_year {
+            &self.dates_of_year
+        } else {
+            &self.dates
+        };
+        let mut text = self.dated_accordions.replace("{dates}", dates);
+        for (date, names) in [
+            (first, ["{day}", "{month}", "{year}"]),
+            (last, ["{last_day}", "{last_month}", "{last_year}"]),
+        ] {
+            let [day, month, year] = names;
+            text = text.replace(day, &self.day(date));
+            text = text.replace(month, self.month(date));
+            text = text.replace(year, &date.year().to_string());
+        }
+        text.replace("{count}", &count.to_string())
+    }
+
+    /// RG-787
+    pub fn days_move(&self, count: usize) -> String {
+        self.counted(count, &self.one_day_moves, &self.days_move)
+    }
+
+    /// RG-789
+    pub fn nested_days(&self, count: usize) -> String {
+        self.counted(count, &self.one_nested_day, &self.nested_days)
+    }
+
+    /// RG-791
+    pub fn between(&self, count: usize) -> String {
+        self.counted(count, &self.one_between, &self.between)
+    }
+
+    /// RG-791 : le numéro affiché dans la marge de la note (fix-0020).
+    pub fn line_and_text(&self, line: usize, text: &str) -> String {
+        let whole = self
+            .line_and_text
+            .replace("{line}", &(line + 1).to_string());
+        whole.replace("{text}", text)
+    }
+
+    fn day(&self, date: NaiveDate) -> String {
+        match date.day() {
+            1 => self.first_day.clone(),
+            day => day.to_string(),
+        }
     }
 
     fn month(&self, date: NaiveDate) -> &str {
@@ -695,6 +819,12 @@ impl Texts {
     // --- Réglages (F-75) ---
 
     /// RG-369 : `limit` en Mo.
+    /// RG-783
+    pub fn pasted_as_is(&self, problem: Problem) -> String {
+        let problem = self.source_problem(problem);
+        self.pasted_as_is.replace("{problem}", &problem)
+    }
+
     pub fn paste_refused(&self, limit: usize) -> String {
         self.paste_refused.replace("{count}", &limit.to_string())
     }
@@ -805,7 +935,7 @@ impl Texts {
             Failure::Other => &self.write_failed,
             Failure::ChangedOutside => &self.file_changed,
             Failure::NotEncrypted => &self.not_encrypted,
-            Failure::Locked => &self.locked_note,
+            Failure::Locked(method) => self.locked_note(method),
         }
     }
 
@@ -878,7 +1008,10 @@ impl Texts {
     pub fn read_problem(&self, problem: ReadProblem, is_outside: bool) -> &str {
         match problem {
             ReadProblem::NotText => &self.not_text,
-            ReadProblem::Locked => &self.locked_note,
+            ReadProblem::Locked(method) => self.locked_note(method),
+            ReadProblem::Format(FormatError::Undecipherable) if is_outside => {
+                &self.undecipherable_file
+            }
             ReadProblem::Unreachable if is_outside => &self.unreachable_file,
             ReadProblem::Format(FormatError::NotANote) => &self.not_a_note,
             ReadProblem::Format(FormatError::Newer) => &self.newer_note,

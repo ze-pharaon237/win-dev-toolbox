@@ -148,13 +148,71 @@ fn today_opens_from_the_keyboard() {
     bench.harness.state_mut().today = Arc::new(move || day);
     bench.shortcut(ALT, 'J');
     bench.type_text("X");
-    let today = "<details open date=2026-12-23><summary><s:h3>Mercredi 23 décembre 2026</s></summary>\nX\n</details>\nmot\n";
+    let today = "mot\n<details open date=2026-12-23><summary><s:h3>Mercredi 23 décembre 2026</s></summary>\nX\n</details>\n";
     assert_eq!(bench.body(), today);
     // RG-341 : après minuit, un autre.
     let next = day.succ_opt().expect("a date");
     bench.harness.state_mut().today = Arc::new(move || next);
     bench.click("Aujourd'hui");
-    assert!(bench.body().starts_with("<details open date=2026-12-24>"));
+    assert!(
+        bench
+            .body()
+            .contains("</details>\n<details open date=2026-12-24>")
+    );
+}
+
+/// Une note bien plus longue que l'écran, et le jour choisi.
+fn long_journal() -> Bench {
+    let mut bench = Bench::of(&"une ligne de texte\n".repeat(300));
+    let day = NaiveDate::from_ymd_opt(2026, 12, 23).expect("a date");
+    bench.harness.state_mut().today = Arc::new(move || day);
+    bench
+}
+
+// RG-756, RG-757 : sans toucher à la note, le jour se crée à la fin, et la vue le suit.
+#[test]
+fn a_new_day_is_shown_at_the_end() {
+    for by_keyboard in [false, true] {
+        let mut bench = long_journal();
+        assert_eq!(bench.note().editor.top_line(), 0);
+        if by_keyboard {
+            bench.shortcut(ALT, 'J');
+        } else {
+            bench.click("Aujourd'hui");
+        }
+        bench.harness.run_steps(3);
+        assert_eq!(bench.cursor(), Place::new(301, 0));
+        assert!(bench.shows("Mercredi 23 décembre 2026"));
+        bench.type_text("X");
+        assert!(bench.body().ends_with("\nX\n</details>\n"));
+    }
+}
+
+// RG-755, RG-757 : le curseur est placé, puis la note défile plus bas : le titre revient à l'écran aussi.
+#[test]
+fn a_new_day_is_shown_above_the_view() {
+    let mut bench = long_journal();
+    let place = bench.row(10, 10.0);
+    bench.click_at(place);
+    let line = bench.cursor().line;
+    let center = bench.editor().center();
+    bench.scroll(center, -3000.0);
+    bench.harness.run_steps(20);
+    assert!(bench.note().editor.top_line() > 50);
+    bench.click("Aujourd'hui");
+    bench.harness.run_steps(3);
+    assert_eq!(bench.cursor(), Place::new(line + 2, 0));
+    // En entier, et pas seulement le bas de ses lettres.
+    let mut title = None;
+    bench.harness.each_shape(|shape| {
+        if let Shape::Text(text) = shape
+            && text.galley.text().starts_with("Mercredi 23")
+        {
+            title = Some(text.pos.y);
+        }
+    });
+    let (title, top) = (title.expect("a painted title"), bench.editor().top());
+    assert!(title >= top, "{title} {top}");
 }
 
 // RG-371, RG-372 : un tiers de seconde, et seulement la touche seule.
@@ -281,21 +339,22 @@ fn another_day_is_chosen_from_the_menu() {
         let dates = body.split("date=").skip(1);
         dates.map(|rest| rest[8..10].to_owned()).collect()
     };
-    assert_eq!(dates(&mut bench), ["24", "22"]);
+    // RG-755 : dans l'ordre où ils sont créés.
+    assert_eq!(dates(&mut bench), ["22", "24"]);
 
     bench.click("Un autre jour");
     bench.click("Choisir une date…");
     bench.press(Modifiers::NONE, Key::ArrowUp);
     bench.press(Modifiers::NONE, Key::ArrowLeft);
     bench.press(Modifiers::NONE, Key::Enter);
-    assert_eq!(dates(&mut bench), ["24", "22", "15"]);
+    assert_eq!(dates(&mut bench), ["22", "24", "15"]);
     assert!(!bench.has("Mois suivant"));
 
     bench.click("Un autre jour");
     bench.click("Choisir une date…");
     bench.click("Mois suivant");
     bench.click("Vendredi 1er janvier 2027");
-    assert_eq!(dates(&mut bench), ["01", "24", "22", "15"]);
+    assert_eq!(dates(&mut bench), ["22", "24", "15", "01"]);
 
     let before = bench.body();
     bench.click("Un autre jour");

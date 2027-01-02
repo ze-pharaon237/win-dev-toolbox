@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::{
-    system::user_secret::REFUSED,
+    system::{user_secret::REFUSED, windows_identity::Method},
     test_bench::TestFolder,
     tools::notepad::domain::{
         notes::note_index::{Position, Tab},
@@ -427,7 +427,7 @@ fn a_locked_note_gives_nothing() {
     let folder = TestFolder::new();
     let files = NoteFiles::new(folder.path());
     let secret = |text: &str| Note {
-        protection: Protection::Pin,
+        protection: Protection::Hello,
         ..note(text)
     };
     files.save(1, &secret("repere-fichier")).expect("saved");
@@ -436,9 +436,9 @@ fn a_locked_note_gives_nothing() {
         .expect("backed up");
     assert!(!everything(&folder).contains("repere-"));
     let opening = files.open(day(1), Kept::Month);
-    assert_eq!(opening.notes[0].protection, Protection::Pin);
+    assert_eq!(opening.notes[0].protection, Protection::Hello);
 
-    // L'en-tête, puis seulement la partie chiffrée, disent que le PIN est demandé.
+    // L'en-tête, puis seulement la partie chiffrée, disent que Windows doit me reconnaître.
     for changes_header in [false, true] {
         if changes_header {
             for path in [
@@ -450,17 +450,28 @@ fn a_locked_note_gives_nothing() {
                 fs::write(path, changed).expect("written");
             }
         }
-        assert_eq!(files.load(1).expect_err("locked"), ReadProblem::Locked);
-        assert_eq!(files.take(1).expect_err("locked"), ReadProblem::Locked);
+        assert_eq!(
+            files.load(1).expect_err("locked"),
+            ReadProblem::Locked(Method::Hello)
+        );
+        assert_eq!(
+            files.take(1).expect_err("locked"),
+            ReadProblem::Locked(Method::Hello)
+        );
         let copy = files.read_copy(1, Access::Usual);
-        assert_eq!(copy.expect_err("locked"), ReadProblem::Locked);
-        let copy = files.read_copy(1, Access::PinAccepted).expect("a note");
+        assert_eq!(
+            copy.expect_err("locked"),
+            ReadProblem::Locked(Method::Hello)
+        );
+        let copy = files
+            .read_copy(1, Access::IdentityAccepted)
+            .expect("a note");
         assert_eq!(copy.lines[0].text(), "repere-secours");
     }
     // Sans la copie de secours, dont l'état de départ ne correspond plus au fichier changé à la main.
     files.forget_backup(1);
     let refused = files.protect(1, Protection::None, false, Access::Usual);
-    assert_eq!(refused, Err(Failure::Locked));
+    assert_eq!(refused, Err(Failure::Locked(Method::Hello)));
 
     files.unlock(1, 0.0);
     assert_eq!(text(&files, 1), "repere-fichier");
@@ -468,5 +479,8 @@ fn a_locked_note_gives_nothing() {
     files.remove(1, None).expect("removed");
     assert!(!everything(&folder).contains("repere-"));
     files.restore(1).expect("restored");
-    assert_eq!(files.load(1).expect_err("locked"), ReadProblem::Locked);
+    assert_eq!(
+        files.load(1).expect_err("locked"),
+        ReadProblem::Locked(Method::Hello)
+    );
 }

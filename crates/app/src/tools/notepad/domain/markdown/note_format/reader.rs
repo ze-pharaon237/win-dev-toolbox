@@ -105,6 +105,45 @@ fn write_day_sizes(lines: &mut Lines) {
     }
 }
 
+/// Voir `note_format::read_pasted`.
+pub fn read_pasted(text: &str) -> Option<Result<Lines, Problem>> {
+    let (skipped, version) = match read_header(&mut lines_of(text)) {
+        // Illisible ici, ou ce n'est pas le texte d'une note.
+        Ok(header) if header.protection.is_encrypted() || header.source.is_some() => return None,
+        Ok(header) => {
+            let end = lines_of(text).position(|line| line == HEADER_END);
+            (end.map_or(0, |end| end + 1), header.version)
+        }
+        Err(_) if has_accordion(text) => (0, VERSION),
+        Err(_) => return None,
+    };
+    let lines = lines_of(text).skip(skipped);
+    let (mut lines, problem) = Reader::read(lines, version >= FIRST_WITH_QUOTES);
+    if let Some(Problem { line, kind }) = problem {
+        let line = line + skipped;
+        return Some(Err(Problem { line, kind }));
+    }
+    if version < FIRST_WITH_DAY_SIZES {
+        write_day_sizes(&mut lines);
+    }
+    Some(Ok(lines))
+}
+
+/// RG-783 : `<details…><summary>` au début d'une ligne. Dans un bloc de code, ce n'est qu'un exemple.
+fn has_accordion(text: &str) -> bool {
+    let mut fence: Option<&str> = None;
+    lines_of(text).map(str::trim).any(|line| {
+        if let Some(marks) = fence {
+            fence.take_if(|_| line == marks);
+            return false;
+        }
+        fence = read_fence(line).map(|(marks, _)| marks);
+        let details = line.strip_prefix(DETAILS);
+        let title = details.and_then(|rest| rest.split_once('>'));
+        title.is_some_and(|(_, title)| title.starts_with(SUMMARY))
+    })
+}
+
 pub fn lines_of(text: &str) -> impl Iterator<Item = &str> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     // Un éditeur de Windows a pu changer toutes les fins de ligne.

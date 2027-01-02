@@ -68,7 +68,7 @@ fn every_way_of_creating_takes_the_style() {
     }
     let mut editing = styled("");
     let day = NaiveDate::from_ymd_opt(2026, 12, 23).expect("a valid date");
-    editing.open_day(day, day, "Mercredi");
+    editing.open_day(day, "Mercredi");
     let style = DefaultStyles::default().day.style();
     assert_eq!(runs(&editing, 0), [run("Mercredi", style)]);
     // Le texte de l'accordéon n'est pas son titre.

@@ -108,6 +108,16 @@ impl VaultTool {
         self.kept.write(self.encrypted.text()).is_ok() && self.keep_passwords()
     }
 
+    /// RG-767 : le contenu est gardé à la fermeture, si je l'ai choisi. Une sauvegarde le garde dès maintenant.
+    pub(in crate::tools::ansible_vault) fn keep_now(&mut self, ctx: &Context) -> bool {
+        let is_wanted = self.was_shown && self.settings.on_close == OnClose::Keep;
+        if !is_wanted || !self.kept.can_keep() || !self.leftover().can_be_kept {
+            return true;
+        }
+        self.come_back_now(ctx);
+        self.kept.write(self.encrypted.text()).is_ok() && self.keep_passwords()
+    }
+
     /// RG-239 : met ce qui est déjà gardé en accord avec les réglages. Rend faux en cas d'échec.
     pub(in crate::tools::ansible_vault) fn apply_password_settings(&self) -> bool {
         let result = if self.settings.keep_password {

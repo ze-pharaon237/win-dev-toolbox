@@ -30,6 +30,8 @@ use crate::ui::components::buttons::panel_button;
 const HEIGHT: f32 = 32.0;
 /// Au moins, avant la partie de droite.
 const GAP: f32 = 12.0;
+/// RG-572 : quand les boutons sont serrés.
+const TIGHT_GAP: f32 = 4.0;
 /// Entre les boutons et le trait.
 const LINE_GAP: f32 = 5.0;
 
@@ -126,7 +128,8 @@ impl NotepadTool {
                 self.show_part(&mut ui, part, fit, texts, asked, actions);
                 bar.parts[at] = ui.min_rect().width().ceil();
             }
-            bar.measured(bar.parts.iter().sum::<f32>() + GAP);
+            let gap = if fit == Fit::Tight { TIGHT_GAP } else { GAP };
+            bar.measured(bar.parts.iter().sum::<f32>() + gap);
         }
         if fit != Fit::Wrapped && bar.whole[bar.fit] > room {
             bar.fit += 1;
@@ -169,8 +172,10 @@ impl NotepadTool {
                 self.show_list_buttons(ui, texts, actions);
                 formatting_bar::separator(ui, is_tight);
                 let is_short = fit >= Fit::ShortToday;
+                let note = self.note.as_mut();
+                let days = note.map_or(0, |note| note.counts.of(&note.editing).days);
                 let bar = self.bar(texts, asked, is_tight);
-                let day_menu = formatting_bar::show_days(ui, bar, is_short, actions);
+                let day_menu = formatting_bar::show_days(ui, bar, is_short, days, actions);
                 let today = (self.today)();
                 if let Some(day) = &mut self.picked_day {
                     match day_picker::show(ui, &day_menu, texts, day, today) {
@@ -283,7 +288,7 @@ impl NotepadTool {
         let Some(note) = self.note.as_mut().filter(|_| !self.panel.is_trash_shown) else {
             return;
         };
-        let count = note.tasks_left.get(&note.editing);
+        let count = note.counts.of(&note.editing).tasks_left;
         let label = texts.to_do(count);
         let is_open = matches!(note.view, View::Tasks(_));
         let text = if is_short {

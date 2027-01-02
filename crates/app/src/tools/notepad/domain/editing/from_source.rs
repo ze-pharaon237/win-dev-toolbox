@@ -37,7 +37,10 @@ impl Editing {
         }
         let after = Selection::at(self.shown_in(&lines, self.selection.cursor));
         let new = lines.drain(start..lines.len() - end).collect();
+        // RG-756 : il n'a pas été placé dans la mise en forme.
+        let is_cursor_placed = self.is_cursor_placed;
         self.replace_lines(start, removed, new, None, after);
+        self.is_cursor_placed = is_cursor_placed;
         if let Some(texts) = texts {
             self.file_text = Some(Arc::clone(&texts[1]));
             self.history.add_file_texts(texts);

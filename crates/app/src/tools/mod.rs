@@ -9,6 +9,7 @@ use crate::{
     core::{
         i18n::{ColorTexts, Language},
         kept_data::KeptData,
+        kept_files::KeptFiles,
         logger::Logger,
         notifications::News,
         themes::{ColorGroup, ToolColors},
@@ -90,6 +91,16 @@ pub trait Tool {
     }
     /// Sa section, si elle a changé depuis le dernier appel.
     fn changed_settings(&mut self) -> Option<toml::Value> {
+        None
+    }
+
+    /// RG-767 : enregistre maintenant ce qui est à garder, sans rien fermer ni demander. Rend faux en cas
+    /// d'échec.
+    fn save_all(&mut self, _ctx: &egui::Context) -> bool {
+        true
+    }
+    /// F-101, F-102 : ce qu'il sait de ses fichiers. `None` : ils se copient tels quels.
+    fn kept_files(&self) -> Option<Arc<dyn KeptFiles>> {
         None
     }
 

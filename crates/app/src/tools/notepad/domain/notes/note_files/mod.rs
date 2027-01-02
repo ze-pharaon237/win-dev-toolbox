@@ -16,7 +16,7 @@ use super::{
     keeping::Failure,
     note_index::{Index, NoteId},
     note_list::Entry,
-    outside_file::{FileFormat, Original, OutsideFile},
+    outside_file::{self, FileFormat, Original, OutsideFile},
     protection::Protection,
     trash::{self, Kept, RemovedNote},
 };
@@ -24,6 +24,7 @@ use crate::{
     system::{
         folder::{CACHE, SESSION},
         safe_file,
+        windows_identity::Method,
     },
     tools::notepad::domain::{
         markdown::{
@@ -33,12 +34,13 @@ use crate::{
         text::note_text::Lines,
     },
 };
-pub use locks::Access;
 use {backups::Backup, old_files::OLD_EXTENSION};
+pub use {locks::Access, portable::PortableNotes};
 
 mod backups;
 mod locks;
 mod old_files;
+mod portable;
 
 #[cfg(test)]
 #[path = "note_files_test.rs"]
@@ -121,8 +123,8 @@ pub enum ReadProblem {
     NotText,
     /// Le disque ou les droits.
     Unreachable,
-    /// RG-526 : elle demande le PIN.
-    Locked,
+    /// RG-526, RG-759 : Windows doit d'abord me reconnaître, avec cette méthode.
+    Locked(Method),
 }
 
 /// Ce qui est trouvé à l'ouverture de l'outil. Le texte des notes n'est pas lu.
@@ -234,10 +236,32 @@ impl NoteFiles {
         }
     }
 
-    /// RG-444 : le contenu d'une nouvelle note.
-    pub fn import(&self, path: &Path) -> Result<Note, ReadProblem> {
-        let original = read_original(path)?;
+    /// RG-444 : le contenu d'une nouvelle note. RG-781 : un `.ngbmd` garde son nom et son chiffrement, et se
+    /// déverrouille d'abord (RG-526).
+    pub fn import(&self, path: &Path, access: Access) -> Result<Note, ReadProblem> {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        if outside_file::is_note(path) {
+            let bytes = fs::read(path).map_err(|_| ReadProblem::Unreachable)?;
+            let note = note_format::read_import(&bytes).map_err(|problem| match problem {
+                FormatError::NotANote => ReadProblem::NotText,
+                problem => ReadProblem::Format(problem),
+            })?;
+            if let Some(method) = note.protection.method()
+                && access == Access::Usual
+            {
+                return Err(ReadProblem::Locked(method));
+            }
+            let is_named = !note.name.trim().is_empty();
+            return Ok(Note {
+                name: if is_named {
+                    note.name
+                } else {
+                    name.into_owned()
+                },
+                ..note
+            });
+        }
+        let original = read_original(path)?;
         Ok(Note {
             name: name.into_owned(),
             lines: original.copy(FileFormat::of(path)),
@@ -376,7 +400,7 @@ impl NoteFiles {
         }
         match followed {
             None => read_note(&self.path(id)),
-            Some(followed) => self.import(followed.file.path()),
+            Some(followed) => self.import(followed.file.path(), Access::Usual),
         }
     }
 
@@ -458,8 +482,9 @@ impl NoteFiles {
     ) -> Result<Option<FileState>, Failure> {
         self.change(id, is_open, |note| {
             // RG-527
-            self.check_lock(id, note.protection, access)
-                .map_err(|_| Failure::Locked)?;
+            if let Some(method) = self.needed_method(id, note.protection, access) {
+                return Err(Failure::Locked(method));
+            }
             note.protection = protection;
             Ok(())
         })
@@ -527,7 +552,9 @@ impl NoteFiles {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             stamp => stamp.map_err(|error| failure(&error))?,
         };
-        let note = self.import(path).map_err(|_| Failure::Other)?;
+        let note = self
+            .import(path, Access::Usual)
+            .map_err(|_| Failure::Other)?;
         self.save(other, &note)?;
         // Cette version est à l'abri : la mienne peut la remplacer.
         self.known().insert(id, stamp);

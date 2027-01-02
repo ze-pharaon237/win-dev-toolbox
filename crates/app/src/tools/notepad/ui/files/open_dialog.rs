@@ -16,14 +16,14 @@ use eframe::egui::{Context, Ui};
 use super::{dropped_file::DropRefusal, loading::DiskEnd};
 use crate::ui::components::buttons::radio_button;
 use crate::{
-    system::{file_dialog, folder},
+    system::{file_dialog, folder, windows_identity::Method},
     tools::notepad::{
         NotepadTool,
         domain::notes::{
-            note_files::ReadProblem,
+            note_files::{Access, ReadProblem},
             note_index::NoteId,
             note_list::{Entry, NoteList},
-            outside_file::{EXTENSIONS, FileFormat, OutsideFile},
+            outside_file::{self, EXTENSIONS, FileFormat, OutsideFile},
         },
         texts::Texts,
     },
@@ -53,6 +53,8 @@ pub struct Opens {
     pub asked: Option<FileToOpen>,
     /// RG-448 : le fichier à importer n'a pas pu l'être.
     pub problem: Option<ReadProblem>,
+    /// RG-781 : une note verrouillée. Windows doit me reconnaître avant de l'importer.
+    pub locked: Option<(PathBuf, Method)>,
     /// RG-454
     pub drop_refusal: Option<DropRefusal>,
 }
@@ -64,6 +66,7 @@ impl Default for Opens {
             picking: None,
             asked: None,
             problem: None,
+            locked: None,
             drop_refusal: None,
         }
     }
@@ -105,6 +108,10 @@ impl NotepadTool {
 
     /// Choisi dans la fenêtre de Windows, ou déposé (RG-453).
     pub(super) fn receive_file(&mut self, ctx: &Context, path: &Path) {
+        if outside_file::is_note(path) {
+            // RG-781 : il n'y a rien à choisir.
+            return self.import(ctx, path.to_owned(), Access::Usual);
+        }
         let Some(file) = OutsideFile::new(path) else {
             self.has_failed_action = true;
             return;
@@ -135,7 +142,7 @@ impl NotepadTool {
         match answer {
             None => self.opens.asked = Some(to_open),
             Some(true) if to_open.is_in_place => self.open_in_place(ui.ctx(), to_open.file),
-            Some(true) => self.import(ui.ctx(), &to_open.file),
+            Some(true) => self.import(ui.ctx(), to_open.file.path().to_owned(), Access::Usual),
             Some(false) => {
                 if let Some(note) = &mut self.note {
                     note.take_focus();
@@ -144,18 +151,22 @@ impl NotepadTool {
         }
     }
 
-    /// RG-444 : une nouvelle note, au nom du fichier.
-    fn import(&mut self, ctx: &Context, file: &OutsideFile) {
+    /// RG-444 : une nouvelle note, au nom du fichier. RG-781 : ou à celui que donne un `.ngbmd`.
+    pub(in crate::tools::notepad::ui) fn import(
+        &mut self,
+        ctx: &Context,
+        path: PathBuf,
+        access: Access,
+    ) {
         let Some(list) = &mut self.list else { return };
-        let path = file.path().to_owned();
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         let id = list.create(name.into_owned(), Local::now().timestamp());
         // Avant de l'afficher : elle n'a pas de fichier à lire.
         self.reading.insert(id);
         self.queue(ctx, move |files| DiskEnd::Copied {
             id,
-            result: Box::new(files.import(&path)),
-            is_import: true,
+            result: Box::new(files.import(&path, access)),
+            imported: Some(path),
         });
         self.show_note(ctx, id);
     }

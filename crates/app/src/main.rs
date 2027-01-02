@@ -19,11 +19,16 @@ use crate::{
     core::{
         i18n::Language,
         logger::{self, Event, Logger},
+        restore::{self, Ending},
         settings::SettingsStore,
         updates::Updater,
         window_place::MIN_SIZE,
     },
-    system::{folder::AppFolder, single_instance::Lock, startup_error, window},
+    system::{
+        folder::AppFolder,
+        single_instance::{self, Lock},
+        startup_error, window,
+    },
 };
 
 mod app;
@@ -77,16 +82,26 @@ fn main() -> ExitCode {
         None => None,
     };
 
+    // RG-775 : avant de lire la moindre donnée.
+    let restored = folder
+        .writable_root()
+        .map_or(Ending::Nothing, restore::finish);
+    // RG-59 : tant que je n'ai pas choisi, la langue est celle de Windows.
+    let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
+    if restored == Ending::Stuck {
+        startup_error::show(APP_NAME, &system_language.texts().startup.restore_stuck);
+        return ExitCode::FAILURE;
+    }
+
     let (store, problem) = SettingsStore::load(&folder);
     let logger = Arc::new(Logger::new(&folder, &store.values));
     logger::log_crashes(&logger);
     logger.write(Event::Started);
 
-    // RG-59 : tant que je n'ai pas choisi, la langue est celle de Windows.
-    let system_language = Language::from_locale(sys_locale::get_locale().as_deref());
     let language = store.values.language.unwrap_or(system_language);
     let place = store.values.window;
     let started = Arc::new(AtomicBool::new(false));
+    let restarts = Arc::new(AtomicBool::new(false));
     let tools = tools::all(&logger, &folder);
     let setup = Setup {
         update_program: Arc::new(Updater::new(&folder)),
@@ -98,6 +113,8 @@ fn main() -> ExitCode {
         logger: Arc::clone(&logger),
         system_language,
         started: Arc::clone(&started),
+        restored,
+        restarts: Arc::clone(&restarts),
     };
     let options = eframe::NativeOptions {
         viewport: viewport(),
@@ -129,5 +146,14 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     logger.write(Event::Stopped);
+    if restarts.load(Ordering::Relaxed) {
+        // RG-05 : sinon, le nouveau lancement se croirait en double et s'arrêterait.
+        if let Some(lock) = lock {
+            lock.release();
+        }
+        if let Err(error) = single_instance::open_again() {
+            logger.write(Event::NotRestarted(error.kind()));
+        }
+    }
     ExitCode::SUCCESS
 }

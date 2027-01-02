@@ -29,6 +29,14 @@ pub fn show(ui: &mut Ui, is_chosen: bool, text: &str) -> Response {
     response
 }
 
+/// Une précision sous son texte, et alignée avec lui.
+pub fn show_detail(ui: &mut Ui, text: &str) {
+    ui.horizontal(|ui| {
+        ui.add_space(SIZE + ui.spacing().icon_spacing - ui.spacing().item_spacing.x);
+        ui.vertical(|ui| ui.weak(text));
+    });
+}
+
 /// Le même, qui change lui-même la valeur choisie.
 pub fn value<T: PartialEq>(ui: &mut Ui, current: &mut T, value: T, text: &str) -> Response {
     let response = show(ui, *current == value, text);

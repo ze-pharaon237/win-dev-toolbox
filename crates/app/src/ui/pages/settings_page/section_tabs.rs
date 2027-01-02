@@ -49,7 +49,7 @@ pub fn of(
     let texts = &language.texts().settings;
     let (names, has_colors) = match section {
         Section::Appearance => (Vec::new(), true),
-        Section::Log | Section::About => (Vec::new(), false),
+        Section::Log | Section::Data | Section::About => (Vec::new(), false),
         Section::Tool(index) => tools.get(index).map_or((Vec::new(), false), |tool| {
             let has_colors = tool.theme_colors(language).is_some();
             (tool.settings_tabs(language), has_colors)

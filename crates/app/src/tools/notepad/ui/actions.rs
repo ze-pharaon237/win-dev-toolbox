@@ -74,6 +74,8 @@ pub enum DayAction {
     /// Ouvre le calendrier.
     Pick,
     Open(NaiveDate),
+    /// RG-784 : ouvre la fenêtre « Ranger les jours ».
+    Sort,
 }
 
 /// Ce qui occupe la place de la note.
@@ -175,9 +177,13 @@ impl NotepadTool {
         if action == DayAction::Today && self.has_no_note() {
             self.create_note(ctx, texts.journal.clone());
         }
+        if action == DayAction::Sort {
+            return self.ask_to_sort_days();
+        }
         let today = (self.today)();
         let Some(note) = &mut self.note else { return };
         let day = match action {
+            DayAction::Sort => None,
             DayAction::Today => Some(today),
             DayAction::Yesterday => today.checked_sub_days(Days::new(1)),
             DayAction::Tomorrow => today.checked_add_days(Days::new(1)),
@@ -189,7 +195,8 @@ impl NotepadTool {
         };
         if let Some(day) = day {
             self.picked_day = None;
-            note.editing.open_day(day, today, &texts.day_title(day));
+            let created = note.editing.open_day(day, &texts.day_title(day));
+            note.editor.show_first(created);
         }
         note.editor.show_cursor();
     }
@@ -247,9 +254,9 @@ impl NotepadTool {
             NoteRequest::LinkCopied => {
                 self.message = Some(BriefMessage::new(ctx, &texts.link_copied));
             }
-            NoteRequest::PasteRefused => {
+            NoteRequest::PasteRefused(refusal) => {
                 if let Some(note) = &mut self.note {
-                    note.refused_paste = Some(note.shown_editing().revision());
+                    note.refused_paste = Some((note.shown_editing().revision(), refusal));
                 }
             }
             NoteRequest::Enlarge(line) => {

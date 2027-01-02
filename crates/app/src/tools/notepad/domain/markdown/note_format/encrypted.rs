@@ -42,14 +42,23 @@ pub(super) fn read<'a>(
         .ok()
         .and_then(|sealed| user_secret::unprotect(&sealed));
     let clear = clear.and_then(|clear| String::from_utf8(clear).ok());
-    let clear = clear.ok_or(FormatError::Undecipherable)?;
-    let mut lines = lines_of(&clear);
-    let inside = read_header(&mut lines)?;
+    let inside = read_clear(clear.ok_or(FormatError::Undecipherable)?.as_bytes())?;
     Ok(Note {
         // Celui de la liste.
         name: header.name,
         // RG-528 : le mode chiffré avec le texte compte, pas celui qui est lisible.
-        protection: inside.protection.max(header.protection),
-        ..read_body(inside, lines)
+        protection: inside.protection.or_stricter(header.protection),
+        ..inside
+    })
+}
+
+/// Ce que rend `write_clear` : le texte d'une note chiffrée, avec son mode dans l'en-tête.
+pub fn read_clear(clear: &[u8]) -> Result<Note, FormatError> {
+    let clear = str::from_utf8(clear).map_err(|_| FormatError::NotANote)?;
+    let mut lines = lines_of(clear);
+    let header = read_header(&mut lines)?;
+    Ok(Note {
+        protection: header.protection,
+        ..read_body(header, lines)
     })
 }

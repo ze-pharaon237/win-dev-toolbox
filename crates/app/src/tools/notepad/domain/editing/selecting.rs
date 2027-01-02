@@ -9,6 +9,17 @@ use crate::{
 
 impl Editing {
     pub fn select(&mut self, selection: Selection) {
+        self.is_cursor_placed = true;
+        self.keep_visible(selection);
+    }
+
+    /// RG-355 : là où était le curseur à la dernière ouverture. RG-756 : personne ne l'a encore placé.
+    pub fn restore_cursor(&mut self, cursor: Place) {
+        self.keep_visible(Selection::at(cursor));
+    }
+
+    /// La sélection, hors de ce qui est caché.
+    pub(super) fn keep_visible(&mut self, selection: Selection) {
         let selection = Selection {
             anchor: self.visible(selection.anchor),
             cursor: self.visible(selection.cursor),
@@ -36,6 +47,7 @@ impl Editing {
             anchor: Place::default(),
             cursor: self.text.end(),
         };
+        self.is_cursor_placed = true;
         self.typing_style = None;
         self.history.close_group();
     }

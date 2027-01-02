@@ -52,7 +52,7 @@ fn the_risks_are_shown_before_encrypting() {
         for text in [
             &texts.encrypt_loss,
             &texts.encrypt_file_help,
-            &texts.encrypt_with_pin_help,
+            &texts.encrypt_with_windows_help,
         ] {
             assert!(bench.has(text));
         }

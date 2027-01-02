@@ -193,3 +193,20 @@ fn a_failed_write_keeps_the_previous_version() {
     );
     assert!(files.read(1).ok() == Some(first));
 }
+
+// F-102 : l'index reste dans `.cache/`, qui n'est pas sauvegardé. La page gardée suffit à tout retrouver.
+#[test]
+fn a_kept_page_is_complete_without_the_index() {
+    let (folder, other) = (TestFolder::new(), TestFolder::new());
+    let mut list = three_pages(&PageFiles::new(folder.path()), true);
+    let before = list.get_mut(2).expect("a page").clone();
+    let to = other.path().join("session/jwt");
+    fs::create_dir_all(&to).expect("created");
+    let from = folder.path().join("session/jwt/2.json");
+    fs::copy(from, to.join("2.json")).expect("copied");
+    let mut opening = PageFiles::new(other.path()).open();
+    assert!(!opening.is_restored && opening.set_aside == 0);
+    let after = opening.list.get_mut(2).expect("a page").clone();
+    assert!(after.is_kept && after.name == before.name);
+    assert!(after.is_pinned == before.is_pinned && after.summary == before.summary);
+}

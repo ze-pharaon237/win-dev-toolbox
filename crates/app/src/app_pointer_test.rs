@@ -14,9 +14,10 @@ use crate::{
     tools,
 };
 
-const SECTIONS: [[&str; 2]; 7] = [
+const SECTIONS: [[&str; 2]; 8] = [
     ["Apparence", "Appearance"],
     ["Journal", "Log"],
+    ["Données", "Data"],
     ["À propos", "About"],
     ["JWT", "JWT"],
     ["Ansible Vault", "Ansible Vault"],

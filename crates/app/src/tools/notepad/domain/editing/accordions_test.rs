@@ -165,45 +165,122 @@ fn a_whole_accordion_is_removed_then_restored() {
 #[test]
 fn today_is_created_once_then_found_by_its_date() {
     let mut editing = Editing::new(lines("a\n"));
-    editing.open_day(day(23), day(23), "Mercredi");
+    editing.open_day(day(23), "Mercredi");
     editing.type_text("un");
     let first =
-        "<details open date=2026-12-23><summary><s:h3>Mercredi</s></summary>\nun\n</details>\na\n";
+        "a\n<details open date=2026-12-23><summary><s:h3>Mercredi</s></summary>\nun\n</details>\n";
     assert_eq!(body(&editing), first);
-    editing.select_line(0);
+    editing.select_line(1);
     editing.type_text("Renommé");
-    editing.toggle_fold(0);
-    editing.move_to(Place::new(2, 0), false);
-    editing.open_day(day(23), day(23), "Mercredi");
-    assert_eq!(editing.selection().cursor, Place::new(1, 2));
+    editing.toggle_fold(1);
+    editing.move_to(Place::new(0, 0), false);
+    editing.open_day(day(23), "Mercredi");
+    assert_eq!(editing.selection().cursor, Place::new(2, 2));
     assert_eq!(body(&editing), first.replace("Mercredi", "Renommé"));
-    editing.open_day(day(24), day(24), "Jeudi");
-    assert!(body(&editing).starts_with("<details open date=2026-12-24>"));
+    editing.open_day(day(24), "Jeudi");
+    assert!(body(&editing).contains("</details>\n<details open date=2026-12-24>"));
     // Vidé, il reçoit une ligne où écrire.
     let mut editing = Editing::new(lines(
         "<details date=2026-12-23><summary>a</summary>\n</details>\n",
     ));
-    editing.open_day(day(23), day(23), "Mercredi");
+    editing.open_day(day(23), "Mercredi");
     editing.type_text("X");
     assert!(body(&editing).contains("</summary>\nX\n</details>"));
 }
 
-// RG-380, RG-406 : du plus récent au plus ancien, sauf « Aujourd'hui », toujours en haut.
-#[test]
-fn other_days_are_sorted() {
-    let mut editing = Editing::new(lines("haut\n"));
-    let today = day(20);
-    for number in [20, 19, 21, 10, 15] {
-        editing.open_day(day(number), today, &number.to_string());
+const NEW_DAY: &str =
+    "<details open date=2026-12-23><summary><s:h3>jour</s></summary>\n\n</details>\n";
+
+/// La note après la création d'un jour, curseur à la fin de cette ligne. Sans ligne : jamais placé. `NEW` :
+/// le nouveau jour.
+fn assert_new_day(source: &str, cursor: Option<usize>, expected: &str) {
+    let mut editing = Editing::new(lines(source));
+    // Là où il était la dernière fois : cela ne compte pas (RG-756).
+    editing.restore_cursor(Place::default());
+    if let Some(line) = cursor {
+        editing.select(Selection::at(Place::new(
+            line,
+            editing.text().line(line).text().len(),
+        )));
     }
-    let titles = |editing: &Editing| -> Vec<String> {
-        let lines = editing.text().lines().iter();
-        let titles = lines.filter(|line| matches!(line.kind(), LineKind::Accordion(_)));
-        titles.map(|line| line.text().to_owned()).collect()
-    };
-    assert_eq!(titles(&editing), ["21", "20", "19", "15", "10"]);
-    editing.open_day(day(18), day(18), "18");
-    assert_eq!(titles(&editing)[0], "18");
+    let before = body(&editing);
+    let created = editing.open_day(day(23), "jour").expect("a new day");
+    let message = format!("{cursor:?} in\n{source}");
+    assert_eq!(
+        body(&editing),
+        expected.replace("NEW\n", NEW_DAY),
+        "{message}"
+    );
+    let after = Selection::at(Place::new(created + 1, 0));
+    assert_eq!(editing.selection(), after, "{message}");
+    assert_eq!(editing.text().line(created).level(), 0, "{message}");
+    editing.undo();
+    assert_eq!(body(&editing), before, "{message}");
+}
+
+// RG-755 : au curseur, et toujours au premier niveau.
+#[test]
+fn a_day_is_created_at_the_cursor() {
+    for (source, line, expected) in [
+        ("a\n\nb\n", 1, "a\nNEW\nb\n"),
+        ("a\n\nb\n", 0, "a\nNEW\n\nb\n"),
+        ("- [ ] a\n  - b\n- c\n", 0, "- [ ] a\n  - b\nNEW\n- c\n"),
+        ("- [ ] a\n  - b\n- c\n", 1, "- [ ] a\n  - b\nNEW\n- c\n"),
+        ("```\na\nb\n```\nc\n", 0, "```\na\nb\n```\nNEW\nc\n"),
+    ] {
+        assert_new_day(source, Some(line), expected);
+    }
+    // Un titre ouvert ou replié, puis l'intérieur, sur une ligne vide ou dans un accordéon imbriqué.
+    let inner = "<details open><summary>c</summary>\nd\n</details>";
+    let open =
+        format!("<details open date=2026-12-22><summary>a</summary>\nb\n\n{inner}\n</details>\n");
+    for line in 0..=4 {
+        assert_new_day(
+            &format!("{open}e\n"),
+            Some(line),
+            &format!("{open}NEW\ne\n"),
+        );
+    }
+    assert_new_day(
+        &format!("{CLOSED}e\n"),
+        Some(0),
+        &format!("{CLOSED}NEW\ne\n"),
+    );
+}
+
+// RG-756 : à la fin tant que le curseur n'a pas été placé.
+#[test]
+fn a_day_is_created_at_the_end_without_a_cursor() {
+    for (source, expected) in [
+        ("\n", "NEW\n"),
+        ("a\nb\n", "a\nb\nNEW\n"),
+        ("a\n\n", "a\nNEW\n"),
+        (CLOSED, &format!("{CLOSED}NEW\n")),
+    ] {
+        assert_new_day(source, None, expected);
+    }
+    let mut editing = Editing::new(lines(&format!("- [ ] a\n{CLOSED}b\n")));
+    // Ni l'un ni l'autre ne place le curseur.
+    editing.toggle_done(0);
+    editing.toggle_fold(1);
+    assert_eq!(editing.open_day(day(23), "jour"), Some(4));
+    // Le même endroit, mais choisi.
+    let mut editing = Editing::new(lines("a\nb\n"));
+    editing.move_to(Place::default(), false);
+    assert_eq!(editing.open_day(day(23), "jour"), Some(1));
+}
+
+// RG-755 : aucun tri par date.
+#[test]
+fn days_are_not_sorted() {
+    let mut editing = Editing::new(lines("haut\n"));
+    for number in [20, 19, 21, 10, 15] {
+        editing.open_day(day(number), &number.to_string());
+    }
+    let lines = editing.text().lines().iter();
+    let titles = lines.filter(|line| matches!(line.kind(), LineKind::Accordion(_)));
+    let titles: Vec<&str> = titles.map(|line| line.text()).collect();
+    assert_eq!(titles, ["20", "19", "21", "10", "15"]);
 }
 
 // RG-375

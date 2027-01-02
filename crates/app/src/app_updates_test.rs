@@ -354,6 +354,8 @@ fn a_rolled_back_update_is_announced() {
         started: Arc::default(),
         update_program: FakeUpdater::answering([]),
         update_failed: true,
+        restored: Ending::Nothing,
+        restarts: Arc::default(),
     };
     let app = App::new(&egui::Context::default(), Vec::new(), setup);
     assert_eq!(app.notices, [Notice::UpdateNotInstalled]);

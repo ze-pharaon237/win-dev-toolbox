@@ -10,7 +10,7 @@ use super::{
 use crate::test_bench::FakeDrop;
 
 impl Bench {
-    fn drop_files(&mut self, files: &[&Path]) {
+    pub(super) fn drop_files(&mut self, files: &[&Path]) {
         let files = files
             .iter()
             .map(|file| Arc::new(FakeDrop(file.to_path_buf())) as _);
@@ -51,7 +51,7 @@ fn other_drops_are_refused() {
     let good = outside(&elsewhere, "a.md", "un");
     let image = outside(&elsewhere, "a.png", "un");
     let mut bench = reopen(&folder);
-    let wrong = "Seuls les fichiers .md, .markdown et .txt s'ouvrent dans le bloc-notes.";
+    let wrong = "Seuls les fichiers .md, .markdown, .txt et .ngbmd s'ouvrent dans le bloc-notes.";
     for (files, message) in [
         (vec![&*good, &*image], "Déposer un seul fichier à la fois."),
         (vec![&*image], wrong),

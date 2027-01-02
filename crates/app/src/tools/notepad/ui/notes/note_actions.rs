@@ -21,7 +21,7 @@ use crate::{
             },
         },
         texts::Texts,
-        ui::{encryption::pin_request::AfterPin, files::loading::DiskEnd},
+        ui::{encryption::identity_check::AfterCheck, files::loading::DiskEnd},
     },
 };
 
@@ -49,6 +49,8 @@ pub enum NoteAction {
     Pin(NoteId, bool),
     /// RG-522 : avec la fenêtre des risques avant de chiffrer (RG-539).
     AskToProtect(NoteId, Protection),
+    /// RG-758 : elle est déjà chiffrée, l'authentification s'ajoute.
+    ChooseMethod(NoteId),
     /// RG-361 : avec une confirmation si elle est épinglée.
     AskToRemove(NoteId),
     TogglePanel,
@@ -63,7 +65,7 @@ impl NotepadTool {
     fn forget_problems(&mut self) {
         self.has_failed_action = false;
         self.encryption.is_refused = false;
-        self.encryption.pin_problem = None;
+        self.encryption.identity_problem = None;
         self.exports.has_failed = false;
         self.opens.problem = None;
         self.opens.drop_refusal = None;
@@ -90,7 +92,7 @@ impl NotepadTool {
                 self.show_note(ctx, id);
                 self.searches.wanted = Some((id, self.searches.everywhere.text.clone()));
             }
-            NoteAction::Export(id) => self.with_pin(ctx, id, AfterPin::Export, texts),
+            NoteAction::Export(id) => self.with_identity(ctx, id, AfterCheck::Export, texts),
             NoteAction::CloseTab(id) => self.close_tab(ctx, id),
             NoteAction::Move(group, id, to) => {
                 if let Some(list) = &mut self.list {
@@ -115,8 +117,8 @@ impl NotepadTool {
                 self.rename_note(ctx, id, &name);
                 self.focus_note();
             }
-            NoteAction::Duplicate(id) => self.with_pin(ctx, id, AfterPin::Duplicate, texts),
-            NoteAction::Unlock(id) => self.with_pin(ctx, id, AfterPin::Show, texts),
+            NoteAction::Duplicate(id) => self.with_identity(ctx, id, AfterCheck::Duplicate, texts),
+            NoteAction::Unlock(id) => self.with_identity(ctx, id, AfterCheck::Show, texts),
             NoteAction::Lock(id) => self.lock_note(ctx, id),
             NoteAction::Pin(id, is_pinned) => {
                 if let Some(list) = &mut self.list {
@@ -130,11 +132,11 @@ impl NotepadTool {
                     (Some(Protection::None), _) => {
                         self.confirmation = Some(Confirmation::Encrypt(id));
                     }
-                    (_, Protection::Pin) => self.confirmation = Some(Confirmation::AddPin(id)),
                     // Moins protégée : les risques ont déjà été acceptés.
-                    _ => self.with_pin(ctx, id, AfterPin::Protect(protection), texts),
+                    _ => self.with_identity(ctx, id, AfterCheck::Protect(protection), texts),
                 }
             }
+            NoteAction::ChooseMethod(id) => self.choose_method(ctx, id),
             NoteAction::AskToRemove(id) => {
                 let is_pinned = self.list.as_ref().is_some_and(|list| list.is_pinned(id));
                 if self.format_of(id).is_some() {
@@ -281,9 +283,9 @@ impl NotepadTool {
         if let Some(files) = self
             .files
             .as_ref()
-            .filter(|_| list.protection(id) == Protection::Pin)
+            .filter(|_| list.protection(id).method().is_some())
         {
-            // Son texte est affiché : le délai part du même PIN que l'originale (RG-567).
+            // Son texte est affiché : le délai part de la même vérification que l'originale (RG-567).
             let now = ctx.input(|input| input.time);
             files.unlock(copy, files.unlocked_at(id).unwrap_or(now));
         }
@@ -297,7 +299,7 @@ impl NotepadTool {
         self.queue(ctx, move |files| DiskEnd::Copied {
             id: copy,
             result: Box::new(files.read_copy(id, access)),
-            is_import: false,
+            imported: None,
         });
         self.show_note(ctx, copy);
     }
@@ -314,7 +316,7 @@ impl NotepadTool {
         ctx: &Context,
         id: NoteId,
         result: Result<Note, ReadProblem>,
-        is_import: bool,
+        imported: Option<PathBuf>,
     ) -> bool {
         let is_listed = self
             .list
@@ -323,11 +325,29 @@ impl NotepadTool {
         match result {
             // Supprimée avant même d'être lue.
             Ok(_) if !is_listed => {}
-            Ok(note) => self.add_copy(ctx, id, OpenNote::of(id, note)),
+            Ok(note) => {
+                if let Some(list) = self.list.as_mut().filter(|_| imported.is_some()) {
+                    // RG-781 : ceux que le fichier donne. Sans quoi, elle serait enregistrée en clair.
+                    list.rename(id, &note.name);
+                    list.set_protection(id, note.protection);
+                    let is_checked = note.protection.method().is_some();
+                    if let Some(files) = self.files.as_ref().filter(|_| is_checked) {
+                        // Windows vient de me reconnaître (RG-526).
+                        files.unlock(id, ctx.input(|input| input.time));
+                    }
+                }
+                self.add_copy(ctx, id, OpenNote::of(id, note));
+            }
+            Err(ReadProblem::Locked(method)) if imported.is_some() => {
+                self.reading.remove(&id);
+                self.list.as_mut().and_then(|list| list.take(id));
+                self.opens.locked = imported.map(|path| (path, method));
+                self.show_current_tab(ctx);
+            }
             Err(problem) => {
                 self.reading.remove(&id);
                 self.list.as_mut().and_then(|list| list.take(id));
-                if is_import {
+                if imported.is_some() {
                     self.opens.problem = Some(problem);
                     self.logger.write(Event::ContentUnreadable { tool: NAME });
                 } else {

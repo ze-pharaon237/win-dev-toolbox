@@ -3,10 +3,13 @@
 use eframe::egui::{Event, EventFilter, ImeEvent, Key, Modifiers, Ui, ViewportCommand, vec2};
 
 use super::{EditorOptions, NoteEditor, NoteRequest};
-use crate::tools::notepad::domain::{
-    copied_text::CopiedText,
-    editing::{self, Editing, Reach},
-    text::note_text::Place,
+use crate::tools::notepad::{
+    PasteRefusal,
+    domain::{
+        copied_text::CopiedText,
+        editing::{self, Editing, Reach},
+        text::note_text::Place,
+    },
 };
 
 /// Le presse-papiers répond à l'image suivante. Passé ce délai, il était vide.
@@ -250,12 +253,14 @@ impl NoteEditor {
             let size = editing.size_after_paste(&lines);
             // RG-369 : une note déjà trop grande peut toujours rétrécir.
             if size > limit && size > editing.text().size() {
-                self.request = Some(NoteRequest::PasteRefused);
+                self.request = Some(NoteRequest::PasteRefused(PasteRefusal::TooLarge));
                 return;
             }
         }
         if options.converts_markdown && !is_plain && !copied.is_mine(text) {
-            editing.paste_markdown(lines);
+            let problem = editing.paste_markdown(lines);
+            let refusal = problem.map(PasteRefusal::Format);
+            self.request = refusal.map(NoteRequest::PasteRefused);
         } else {
             editing.paste(lines);
         }

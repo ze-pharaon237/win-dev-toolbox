@@ -217,7 +217,7 @@ fn a_mark_at_the_start_of_a_line_sets_its_kind() {
 // RG-401 : la documentation cite les mêmes syntaxes que l'aide de l'outil.
 #[test]
 fn the_documentation_lists_every_syntax() {
-    let docs = include_str!("../../../../../../../docs/syntaxe-bloc-notes.md");
+    let docs = include_str!("../../../../../../../docs/bloc-notes/saisie.md");
     for (mark, _) in MARKS {
         let code = format!("{mark}texte{mark}");
         // Un accent grave se cite avec deux accents graves autour.

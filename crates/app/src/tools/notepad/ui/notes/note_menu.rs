@@ -22,8 +22,6 @@ pub struct NoteMenu<'a> {
     pub has_folder: bool,
     /// RG-526
     pub is_locked: bool,
-    /// RG-529 : cette version de Windows sait demander le PIN.
-    pub has_pin: bool,
 }
 
 impl NoteMenu<'_> {
@@ -71,7 +69,7 @@ impl NoteMenu<'_> {
     fn show_protections(self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let (texts, id) = (self.texts, self.entry.id);
         let current = self.entry.protection;
-        if current == Protection::Pin {
+        if current.method().is_some() {
             let (text, action) = if self.is_locked {
                 (&texts.unlock, NoteAction::Unlock(id))
             } else {
@@ -79,44 +77,38 @@ impl NoteMenu<'_> {
             };
             item(ui, text, self.entry.is_readable, action, actions);
         }
-        let encrypt = if current == Protection::Pin {
-            &texts.stop_asking_pin
+        let encrypt = if current.method().is_some() {
+            &texts.stop_asking_identity
         } else {
             &texts.encrypt
         };
         // Un fichier modifié sur place doit rester lisible par les autres programmes.
         let is_possible = self.has_folder && self.entry.is_readable && self.entry.outside.is_none();
-        for (protection, text) in [
-            (Protection::Encrypted, encrypt),
-            (Protection::Pin, &texts.encrypt_with_pin),
-            (Protection::None, &texts.stop_encrypting),
-        ] {
-            // En clair, « Chiffrer » suffit : sa fenêtre propose les deux modes.
-            let is_in_window = current == Protection::None && protection == Protection::Pin;
-            if protection == current || is_in_window {
-                continue;
-            }
-            let has_pin = protection != Protection::Pin || self.has_pin;
-            let action = NoteAction::AskToProtect(id, protection);
-            let response = item(ui, text, is_possible && has_pin, action, actions);
-            if !has_pin {
-                response.on_disabled_hover_text(&texts.pin_needs_windows_11);
-            }
+        if current != Protection::Encrypted {
+            let action = NoteAction::AskToProtect(id, Protection::Encrypted);
+            item(ui, encrypt, is_possible, action, actions);
+        }
+        // En clair, « Chiffrer » suffit : sa fenêtre propose les deux modes.
+        if current == Protection::Encrypted {
+            let action = NoteAction::ChooseMethod(id);
+            item(
+                ui,
+                &texts.encrypt_with_windows,
+                is_possible,
+                action,
+                actions,
+            );
+        }
+        if current != Protection::None {
+            let action = NoteAction::AskToProtect(id, Protection::None);
+            item(ui, &texts.stop_encrypting, is_possible, action, actions);
         }
     }
 }
 
-fn item(
-    ui: &mut Ui,
-    text: &str,
-    is_enabled: bool,
-    action: NoteAction,
-    actions: &mut Vec<Action>,
-) -> Response {
-    let response = ui.add_enabled(is_enabled, Button::new(text));
-    if response.clicked() {
+fn item(ui: &mut Ui, text: &str, is_enabled: bool, action: NoteAction, actions: &mut Vec<Action>) {
+    if ui.add_enabled(is_enabled, Button::new(text)).clicked() {
         actions.push(Action::Notes(action));
         ui.close();
     }
-    response
 }

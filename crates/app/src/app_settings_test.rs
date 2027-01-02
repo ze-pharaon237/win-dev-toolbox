@@ -85,7 +85,14 @@ fn the_menu_lists_the_app_then_the_tools() {
     let mut harness = harness();
     click(&mut harness, "Réglages");
     let names: Vec<String> = menu(&harness).into_iter().map(|row| row.0).collect();
-    let expected = ["Apparence", "Journal", "À propos", "Alpha", "Beta"];
+    let expected = [
+        "Apparence",
+        "Journal",
+        "Données",
+        "À propos",
+        "Alpha",
+        "Beta",
+    ];
     assert_eq!(names, expected);
     let title = top(&harness, "Outils");
     let rows = harness.get_all_by_role_and_label(Role::Button, "Alpha");
@@ -110,6 +117,7 @@ fn only_the_chosen_section_is_shown() {
     let shown = [
         ("Apparence", "Thème"),
         ("Journal", "Durée de conservation"),
+        ("Données", "Sauvegarder les données"),
         ("À propos", "Version"),
         ("Alpha", "Alpha 0"),
         ("Beta", "Beta 0"),
@@ -277,7 +285,8 @@ fn a_setting_has_one_card_or_none() {
         ("Journal", "", "Durée de conservation", 1),
         ("À propos", "", "Recherche automatique", 0),
         ("À propos", "", "Fréquence", 1),
-        ("À propos", "", "Réinitialiser les réglages", 1),
+        ("Données", "", "Sauvegarder les données", 1),
+        ("Données", "", "Réinitialiser les réglages", 1),
         ("Trivy", "Scan", "Version proposée", 0),
         ("Trivy", "Scan", "Dépôts Maven pour les pom.xml", 1),
         ("Trivy", "Bases et espace", "Mise à jour des bases", 0),
@@ -438,7 +447,7 @@ fn long_settings_are_grouped_in_blocks() {
                         "Enregistrer les fichiers automatiquement",
                     ],
                 ),
-                ("Notes chiffrées", &["Redemander le PIN après"]),
+                ("Notes chiffrées", &["Redemander l'authentification après"]),
                 (
                     "Corbeille et dossier",
                     &["Conserver les notes supprimées", "Dossier des notes"],
@@ -628,7 +637,7 @@ fn all_settings_can_be_reset() {
     };
     let mut harness = open();
     let before = harness.state().store.values.clone();
-    open_section(&mut harness, "À propos");
+    open_section(&mut harness, "Données");
     click(&mut harness, "Réinitialiser…");
     click(&mut harness, "Annuler");
     assert_eq!(harness.state().store.values, before);

@@ -16,10 +16,10 @@ pub(super) fn outside(folder: &TestFolder, name: &str, text: impl AsRef<[u8]>) -
 
 impl Bench {
     /// La fenêtre de Windows répond ce fichier.
-    fn pick(&mut self, file: &Path) {
+    pub(super) fn pick(&mut self, file: &Path) {
         let file = file.to_owned();
         self.harness.state_mut().opens.pick = Arc::new(move |_: &str| Some(file.clone()));
-        self.click("Ouvrir un fichier .md ou .txt");
+        self.click("Ouvrir un fichier .md, .txt ou .ngbmd");
         self.wait(|tool| tool.opens.picking.is_none());
         self.harness.run_steps(3);
     }
