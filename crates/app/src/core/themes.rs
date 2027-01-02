@@ -105,6 +105,12 @@ pub struct Rubric<'a> {
     pub colors: &'a ColorTexts,
 }
 
+/// RG-741 : des couleurs du même sujet, réglées ensemble.
+pub struct ColorGroup {
+    pub title: &'static str,
+    pub colors: &'static [Role],
+}
+
 /// `#rrggbb`
 pub fn to_hex([red, green, blue]: Rgb) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}")

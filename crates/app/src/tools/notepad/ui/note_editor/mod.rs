@@ -52,7 +52,7 @@ mod keyboard;
 mod line_buttons;
 mod line_colors;
 mod line_layout;
-mod line_room;
+pub mod line_room;
 mod link_click;
 mod mouse;
 mod scroll;

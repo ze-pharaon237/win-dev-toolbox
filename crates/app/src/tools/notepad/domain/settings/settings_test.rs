@@ -53,10 +53,15 @@ fn every_choice_is_read_back() {
     }
 }
 
-// RG-434 : « Toutes » n'existe plus. Un ancien fichier se lit quand même.
+// RG-747 : un nombre libre. « Toutes » n'existe plus. Un ancien fichier se lit quand même.
 #[test]
 fn an_old_block_height_is_still_read() {
-    for (written, lines) in [("all", 100), ("10_lines", 10), ("50_lines", 50)] {
+    for (written, lines) in [
+        ("all", 100),
+        ("10_lines", 10),
+        ("12_lines", 12),
+        ("50_lines", 50),
+    ] {
         let settings: NotepadSettings =
             toml::from_str(&format!("short_block = \"{written}\"")).expect("a TOML");
         assert_eq!(settings.short_block.lines(), lines);

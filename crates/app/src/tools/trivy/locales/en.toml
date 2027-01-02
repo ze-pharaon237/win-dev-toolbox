@@ -177,7 +177,9 @@ scan_offline = "Scan offline"
 do_not_show = "Do not show again"
 
 # Réglages
-scan_block = "Scan"
+scan_tab = "Scan"
+base_tab = "Databases and space"
+scan_block = "Analysis"
 result_block = "Results"
 base_block = "Trivy and its databases"
 space_block = "Disk space"
@@ -281,6 +283,10 @@ many_critical = "{count} critical"
 one_high = "1 high"
 many_high = "{count} high"
 none_serious = "{found}, none critical or high"
+
+# Les titres des groupes de couleurs (RG-741)
+severity_colors = "Severities"
+mark_colors = "Severity markers"
 
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.severity]

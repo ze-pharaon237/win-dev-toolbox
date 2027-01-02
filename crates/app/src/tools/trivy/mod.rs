@@ -16,6 +16,7 @@ use crate::{
         i18n::{ColorTexts, Language},
         logger::Logger,
         notifications::News,
+        themes::ColorGroup,
         tool_settings::ToolSettings,
         worker::Worker,
     },
@@ -50,7 +51,7 @@ use {
         project_list::search_field::SearchField,
         questions::Question,
         result_block::{OpenedResult, export_dialog::Exported},
-        settings_group::base_row::BaseEnd,
+        settings_group::{self, base_row::BaseEnd},
         space_panel::Space,
     },
 };
@@ -332,12 +333,24 @@ impl Tool for TrivyTool {
         self.settings.load(values)
     }
 
-    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
-        self.show_settings_group(ui, Texts::of(language));
+    fn reset_settings(&mut self) {
+        *self.settings = TrivySettings::default();
+    }
+
+    fn settings_tabs(&self, language: Language) -> Vec<&'static str> {
+        settings_group::tabs(Texts::of(language))
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, tab: usize, language: Language) {
+        self.show_settings_group(ui, tab, Texts::of(language));
     }
 
     fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
         Some(&Texts::of(language).theme_colors)
+    }
+
+    fn color_groups(&self, language: Language) -> Vec<ColorGroup> {
+        themes::color_groups(Texts::of(language))
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

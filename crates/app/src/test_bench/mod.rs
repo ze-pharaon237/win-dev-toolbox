@@ -3,21 +3,25 @@
 
 use std::sync::Arc;
 
+use eframe::egui::Ui;
+
 use crate::{
     core::{
+        i18n::Language,
         logger::Logger,
         settings::Settings,
         theme_contrast::{LEAST, contrast},
         themes::{NativeTheme, Role},
     },
     system::folder::AppFolder,
+    tools::Tool,
 };
 
 pub use self::{
     dropped_file::FakeDrop,
     random::{PIECES, Random},
     test_folder::TestFolder,
-    tool_window::{Drawn, ToolWindow, WindowBuilder},
+    tool_window::{Drawn, ToolWindow, WindowBuilder, each_shape},
 };
 
 pub mod pointer;
@@ -26,6 +30,14 @@ mod dropped_file;
 mod random;
 mod test_folder;
 mod tool_window;
+
+/// Tous les onglets des réglages d'un outil, les uns sous les autres (RG-705).
+pub fn show_all_settings(ui: &mut Ui, tool: &mut impl Tool, language: Language) {
+    let count = tool.settings_tabs(language).len().max(1);
+    for tab in 0..count {
+        tool.show_settings(ui, tab, language);
+    }
+}
 
 /// Le journal de ce dossier, avec les réglages de départ.
 pub fn logger(folder: &AppFolder) -> Arc<Logger> {

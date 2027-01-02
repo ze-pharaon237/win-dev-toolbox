@@ -1,10 +1,9 @@
-//! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-434,
-//! RG-450, RG-459, RG-461, RG-496, RG-567).
+//! Le groupe « Bloc-notes » de la page Réglages (F-75, RG-363, RG-369, RG-395, RG-397, RG-398, RG-450,
+//! RG-459, RG-461, RG-496, RG-567, RG-747).
 
-use eframe::egui::{ComboBox, Context, Ui, WidgetInfo, accesskit::Role};
+use eframe::egui::{Context, Ui};
 
-use super::{files::loading::DiskEnd, formatting_bar::formatted};
-use crate::ui::components::{buttons::checkbox, dropdown};
+use super::files::loading::DiskEnd;
 use crate::{
     core::logger::Event,
     system::folder,
@@ -14,50 +13,91 @@ use crate::{
             notes::trash::Kept,
             settings::{MemoryLimit, PinDelay, SizeLimit},
             shortcuts::HeldKey,
-            text::{
-                block_height::BlockHeight,
-                style::{Size, Style},
-            },
+            text::block_height::BlockHeight,
         },
         texts::Texts,
     },
-    ui::components::settings::{
-        setting_block,
-        setting_row::{choices, list, on_off, row, styled_row},
+    ui::components::{
+        number_picker::NumberPicker,
+        settings::{
+            setting_block, setting_card,
+            setting_row::{choices, default_button, list, on_off, row},
+        },
     },
 };
 
-/// Celle de la liste des tailles.
-const SIZE_WIDTH: f32 = 80.0;
+mod style_tables;
+
+/// Les places des onglets dans `tabs`. « Fichiers » est le dernier.
+const WRITING_TAB: usize = 0;
+const STYLES_TAB: usize = 1;
+
+/// RG-705
+pub fn tabs(texts: &'static Texts) -> Vec<&'static str> {
+    vec![&texts.writing_tab, &texts.styles_tab, &texts.files_tab]
+}
 
 impl NotepadTool {
     /// RG-496 : un bloc par sujet.
-    pub(in crate::tools::notepad) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
-        self.measure_notes(ui.ctx());
-        setting_block::show(ui, &texts.saving_block, |ui| {
-            self.show_saving_rows(ui, texts)
-        });
-        setting_block::show(ui, &texts.writing_block, |ui| {
-            self.show_writing_rows(ui, texts);
-        });
-        setting_block::show(ui, &texts.styles_block, |ui| {
-            self.show_style_rows(ui, texts);
-        });
-        setting_block::show(ui, &texts.titles_block, |ui| {
-            self.show_title_rows(ui, texts);
+    pub(in crate::tools::notepad) fn show_settings_group(
+        &mut self,
+        ui: &mut Ui,
+        tab: usize,
+        texts: &Texts,
+    ) {
+        match tab {
+            WRITING_TAB => self.show_writing_tab(ui, texts),
+            STYLES_TAB => self.show_styles_tab(ui, texts),
+            _ => self.show_files_tab(ui, texts),
+        }
+    }
+
+    fn show_writing_tab(&mut self, ui: &mut Ui, texts: &Texts) {
+        setting_block::show(ui, &texts.common().typing_block, |ui| {
+            let (name, help) = (&texts.converts, &texts.converts_help);
+            if let Some(converts) = on_off(ui, name, help, self.settings.converts_markdown) {
+                self.settings.converts_markdown = converts;
+            }
         });
         setting_block::show(ui, &texts.keyboard_block, |ui| {
-            self.show_keyboard_rows(ui, texts);
+            setting_card::show(ui, |ui| self.show_keyboard_rows(ui, texts));
         });
-        setting_block::show(ui, &texts.memory_block, |ui| {
-            self.show_memory_rows(ui, texts)
+    }
+
+    fn show_styles_tab(&mut self, ui: &mut Ui, texts: &Texts) {
+        setting_block::show(ui, &texts.styles_block, |ui| {
+            ui.weak(&texts.styles_help);
+            setting_card::show(ui, |ui| self.show_style_table(ui, texts));
+        });
+        setting_block::show(ui, &texts.titles_block, |ui| {
+            ui.weak(&texts.titles_help);
+            setting_card::show(ui, |ui| self.show_title_table(ui, texts));
+        });
+        setting_block::show(ui, &texts.code_blocks, |ui| {
+            self.show_code_row(ui, texts);
+        });
+    }
+
+    fn show_files_tab(&mut self, ui: &mut Ui, texts: &Texts) {
+        self.measure_notes(ui.ctx());
+        setting_block::show(ui, &texts.saving_block, |ui| {
+            self.show_saving_rows(ui, texts);
         });
         setting_block::show(ui, &texts.encryption_block, |ui| {
             self.show_pin_row(ui, texts);
         });
         setting_block::show(ui, &texts.storage_block, |ui| {
-            self.show_trash_row(ui, texts);
-            self.show_notes_folder(ui, texts);
+            setting_card::show(ui, |ui| {
+                self.show_trash_row(ui, texts);
+                self.show_notes_folder(ui, texts);
+            });
+        });
+        setting_block::show(ui, &texts.memory_block, |ui| {
+            setting_card::show(ui, |ui| self.show_memory_rows(ui, texts));
+            let (name, help) = (&texts.keeps_unsaved, &texts.keeps_unsaved_help);
+            if let Some(keeps) = on_off(ui, name, help, self.settings.keeps_unsaved) {
+                self.settings.keeps_unsaved = keeps;
+            }
         });
     }
 
@@ -82,73 +122,29 @@ impl NotepadTool {
         }
     }
 
-    fn show_writing_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+    fn show_code_row(&mut self, ui: &mut Ui, texts: &Texts) {
         let settings = &mut self.settings;
-        let (name, help) = (&texts.converts, &texts.converts_help);
-        if let Some(converts) = on_off(ui, name, help, settings.converts_markdown) {
-            settings.converts_markdown = converts;
-        }
-
-        let blocks = BlockHeight::ALL.map(|height| (height, texts.block_height_name(height)));
-        let blocks = blocks.iter().map(|(block, name)| (*block, &**name));
+        let current = settings.short_block;
+        let common = texts.common();
         let (name, help) = (&texts.short_block, &texts.short_block_help);
-        if let Some(block) = choices(
-            ui,
-            name,
-            help,
-            settings.short_block,
-            blocks.collect::<Vec<_>>(),
-        ) {
-            settings.short_block = block;
-        }
-    }
-
-    /// RG-677
-    fn show_style_rows(&mut self, ui: &mut Ui, texts: &Texts) {
-        ui.weak(&texts.styles_help);
-        let styles = &mut self.settings.default_styles;
-        for (name, style) in [
-            (&texts.accordion, &mut styles.accordion),
-            (&texts.day_accordion, &mut styles.day),
-            (&texts.quote, &mut styles.quote),
-        ] {
-            let shown = formatted(ui, name, style.style());
-            styled_row(ui, shown.into(), "", |ui| {
-                // De droite à gauche.
-                checkbox::show(ui, &mut style.strike, &texts.strike);
-                checkbox::show(ui, &mut style.underline, &texts.underline);
-                checkbox::show(ui, &mut style.italic, &texts.italic);
-                checkbox::show(ui, &mut style.bold, &texts.bold);
-                let list = ComboBox::from_id_salt(name)
-                    .width(SIZE_WIDTH)
-                    .selected_text(texts.size_name(style.size));
-                let list = dropdown::show(ui, list, |ui| {
-                    for size in Size::ALL {
-                        ui.selectable_value(&mut style.size, size, texts.size_name(size));
-                    }
-                });
-                let info = || WidgetInfo::labeled(Role::ComboBox, true, name);
-                list.response.widget_info(info);
-            });
-        }
-    }
-
-    /// RG-690
-    fn show_title_rows(&mut self, ui: &mut Ui, texts: &Texts) {
-        ui.weak(&texts.titles_help);
-        let looks = self.settings.titles.all_mut();
-        for (size, look) in Size::TITLES.into_iter().zip(looks) {
-            let style = Style {
-                size,
-                bold: look.bold,
-                ..Style::default()
+        row(ui, name, help, |ui| {
+            // De droite à gauche.
+            let is_default = current == BlockHeight::default();
+            if default_button(ui, &common.by_default, name, is_default) {
+                settings.short_block = BlockHeight::default();
+            }
+            let picker = NumberPicker {
+                value: u32::try_from(current.lines()).unwrap_or(u32::MAX),
+                limits: BlockHeight::LIMITS,
+                step: 1,
+                units: [&texts.line_unit, &texts.lines_unit],
+                less: &common.less,
+                more: &common.more,
             };
-            let shown = formatted(ui, texts.size_name(size), style);
-            styled_row(ui, shown.into(), "", |ui| {
-                checkbox::show(ui, &mut look.bar, &texts.title_bar);
-                checkbox::show(ui, &mut look.bold, &texts.bold);
-            });
-        }
+            if let Some(lines) = picker.show(ui, name) {
+                settings.short_block = BlockHeight::new(lines);
+            }
+        });
     }
 
     fn show_keyboard_rows(&mut self, ui: &mut Ui, texts: &Texts) {
@@ -198,10 +194,6 @@ impl NotepadTool {
         ) {
             settings.memory_limit = limit;
         }
-        let (name, help) = (&texts.keeps_unsaved, &texts.keeps_unsaved_help);
-        if let Some(keeps) = on_off(ui, name, help, settings.keeps_unsaved) {
-            settings.keeps_unsaved = keeps;
-        }
     }
 
     fn show_pin_row(&mut self, ui: &mut Ui, texts: &Texts) {
@@ -243,7 +235,7 @@ impl NotepadTool {
         });
     }
 
-    /// À chaque arrivée sur la page Réglages, dans le thread de l'outil (RG-360).
+    /// À chaque arrivée sur l'onglet « Fichiers », dans le thread de l'outil (RG-360).
     fn measure_notes(&mut self, ctx: &Context) {
         let frame = ctx.cumulative_frame_nr();
         let last = std::mem::replace(&mut self.settings_frame, frame);

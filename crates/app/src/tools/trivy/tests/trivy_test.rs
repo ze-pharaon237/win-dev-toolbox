@@ -28,7 +28,7 @@ use super::{
     ui::trivy_messages,
     *,
 };
-use crate::test_bench::{Drawn, FakeDrop, ToolWindow, WindowBuilder, logger};
+use crate::test_bench::{Drawn, FakeDrop, ToolWindow, WindowBuilder, logger, show_all_settings};
 
 #[path = "trivy_detail_test.rs"]
 mod trivy_detail_test;
@@ -96,7 +96,7 @@ impl Bench {
             // Comme l'appli, avant chaque image.
             received.borrow_mut().extend(tool.follow(ui.ctx()));
             if is_settings.get() {
-                tool.show_settings(ui, language);
+                show_all_settings(ui, tool, language);
             } else {
                 tool.ui(ui, language);
             }
@@ -591,7 +591,7 @@ fn settings_change_the_next_scan() {
     let tool = TrivyTool::new(logger(&bench.fake.test.app_folder()), None);
     let window = WindowBuilder::new().size(720.0, 1900.0);
     let mut page = window.build(tool, |ui, tool: &mut TrivyTool| {
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
     for choice in ["Manuelle", "Jamais"] {
         page.get_by_label(choice).click();

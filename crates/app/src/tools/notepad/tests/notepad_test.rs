@@ -28,7 +28,7 @@ use super::{
 };
 use crate::{
     system::folder::AppFolder,
-    test_bench::{Drawn, TestFolder, ToolWindow, WindowBuilder, logger},
+    test_bench::{Drawn, TestFolder, ToolWindow, WindowBuilder, logger, show_all_settings},
     ui::theme,
 };
 

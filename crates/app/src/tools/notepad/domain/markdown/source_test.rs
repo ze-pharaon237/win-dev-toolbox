@@ -223,7 +223,7 @@ fn the_choices_of_a_block_do_not_change_a_markdown_file() {
     let original = Original::read(text.as_bytes()).expect("some text");
     let mut editing = Editing::new(original.lines(FileFormat::Markdown));
     editing.keep_to_markdown();
-    editing.set_block_height(0, BlockHeight::Three);
+    editing.set_block_height(0, BlockHeight::new(3));
     editing.set_reducing(0, true);
     let kind = editing.text().line(0).kind().clone();
     assert_eq!(original.markdown(editing.text().lines(), None), text);

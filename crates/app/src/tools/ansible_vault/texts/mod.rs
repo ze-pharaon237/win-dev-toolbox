@@ -88,6 +88,8 @@ pub struct Texts {
     pub encrypt_password: String,
     pub encrypt_password_help: String,
     pub max_text_help: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub vault_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

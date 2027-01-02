@@ -1,11 +1,13 @@
 //! La fenêtre de l'appli : la barre de titre en haut, la page choisie dessous (F-01).
 
 use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
     thread,
+    time::Instant,
 };
 
 use chrono::Local;
@@ -17,9 +19,9 @@ use crate::{
         i18n::Language,
         logger::{Event, Logger},
         notifications::Notifications,
-        settings::{LoadProblem, Settings, SettingsStore},
+        settings::{LoadProblem, OnUpdate, Settings, SettingsStore},
         themes::{CustomTheme, NativeTheme, Themes},
-        updates::{self, UpdateProgram, Updates},
+        updates::{Origin, State, UpdateProgram, Updates},
         window_place::WindowPlace,
         zoom,
     },
@@ -38,7 +40,12 @@ use crate::{
         },
         pages::{
             home_page,
-            settings_page::{Request, Section, SettingsPage, settings_menu, themes::ThemeEditing},
+            settings_page::{
+                Request, Section, SettingsPage, custom_theme, reset_dialog,
+                section_tabs::{self, LastTabs, NamedTab, Tab},
+                settings_menu,
+                themes::ThemeEditing,
+            },
         },
         style, theme,
     },
@@ -103,6 +110,8 @@ pub struct App {
     view: View,
     /// RG-494 : la rubrique affichée dans les Réglages, retenue jusqu'à la fermeture.
     section: Section,
+    /// RG-709
+    last_tabs: LastTabs,
     folder: AppFolder,
     store: SettingsStore,
     themes: ThemeEditing,
@@ -112,6 +121,10 @@ pub struct App {
     notifications: Notifications,
     started: Arc<AtomicBool>,
     updates: Updates,
+    /// RG-748 : la dernière recherche, ou l'ouverture de l'appli.
+    searched_at: Instant,
+    /// RG-753 : la confirmation est affichée.
+    asks_to_reset: bool,
     /// RG-102 : la question affichée avant de fermer.
     question: Option<Question>,
     /// RG-53 : la mise à jour à installer une fois tout enregistré.
@@ -165,6 +178,7 @@ impl App {
             // RG-01 : l'appli s'ouvre sur l'accueil, sans outil choisi.
             view: View::Home,
             section: Section::default(),
+            last_tabs: LastTabs::default(),
             folder: setup.folder,
             store: setup.store,
             themes: ThemeEditing::new(themes),
@@ -174,6 +188,8 @@ impl App {
             notifications: Notifications::default(),
             started: setup.started,
             updates: Updates::new(setup.update_program),
+            searched_at: Instant::now(),
+            asks_to_reset: false,
             question: None,
             install: None,
             may_close: false,
@@ -206,11 +222,13 @@ impl App {
             .fill(ui.visuals().panel_fill)
             .inner_margin(Margin::same(margin.unwrap_or(style::PAGE_MARGIN)));
         CentralPanel::default().frame(frame).show(ui, |ui| {
-            // Chaque page a sa propre position de défilement, et chaque rubrique des Réglages (RG-492).
+            // RG-708 : le titre et les onglets des Réglages ne défilent pas.
+            let tab = (self.view == View::Settings).then(|| self.show_settings_header(ui));
+            // Chaque page a sa propre position de défilement, et chaque onglet des Réglages (RG-492, RG-708).
             ScrollArea::vertical()
                 .id_salt(match self.view {
                     View::Home => "home".to_owned(),
-                    View::Settings => format!("settings_{:?}", self.section),
+                    View::Settings => format!("settings_{:?}_{tab:?}", self.section),
                     View::Tool(index) => format!("tool_{index}"),
                 })
                 .auto_shrink(false)
@@ -233,6 +251,7 @@ impl App {
         }
         self.save_tool_settings();
         self.show_question(ui.ctx());
+        self.show_reset_question(ui.ctx());
         window::resize_from_edges(ui, whole_window);
         self.follow_zoom_keys(ui.ctx());
     }
@@ -249,14 +268,32 @@ impl App {
         }
     }
 
+    /// RG-705, RG-707 : les onglets de la rubrique choisie.
+    fn section_tabs(&self) -> Vec<NamedTab> {
+        let has_custom_theme = custom_theme(&self.store.values, &self.themes).is_some();
+        section_tabs::of(self.section, &self.tools, has_custom_theme, self.language())
+    }
+
+    fn shown_tab(&self) -> Tab {
+        self.last_tabs.current(self.section, &self.section_tabs())
+    }
+
+    fn show_settings_header(&mut self, ui: &mut egui::Ui) -> Tab {
+        let (section, tabs) = (self.section, self.section_tabs());
+        let title = section.name(&self.tools, self.language());
+        section_tabs::show(ui, section, title, &tabs, &mut self.last_tabs)
+    }
+
     fn page(&mut self, ui: &mut egui::Ui) {
         let language = self.language();
         match self.view {
             View::Home => home_page::show(ui, &mut self.view, &self.tools, language),
             View::Settings => {
                 let before = self.store.values.clone();
+                let tab = self.shown_tab();
                 let page = SettingsPage {
                     section: self.section,
+                    tab,
                     settings: &mut self.store.values,
                     themes: &mut self.themes,
                     language,
@@ -271,11 +308,10 @@ impl App {
                 self.follow_theme(ui.ctx());
                 match request {
                     Some(Request::OpenLogs) => self.open_logs(),
-                    Some(Request::CheckUpdate) => self.check_update(ui.ctx(), false),
-                    Some(Request::InstallUpdate) => {
-                        self.forget_update_notices();
-                        self.updates.download(wake(ui.ctx()));
-                    }
+                    Some(Request::OpenAppFolder) => self.open_app_folder(),
+                    Some(Request::CheckUpdate) => self.check_update(ui.ctx(), Origin::Click),
+                    Some(Request::InstallUpdate) => self.install_update(ui.ctx()),
+                    Some(Request::ResetSettings) => self.asks_to_reset = true,
                     None => {}
                 }
             }
@@ -342,25 +378,63 @@ impl App {
     fn after_opening(&mut self, ctx: &egui::Context) {
         self.clean_logs();
         if let Some(root) = self.folder.writable_root() {
-            let root = root.to_owned();
-            thread::spawn(move || updates::clean(&root));
+            self.updates.clean(root.to_owned());
         }
-        // RG-49 : une fois par jour au plus, et seulement si le jour peut être noté.
-        let today = Some(Local::now().date_naive());
-        let values = &self.store.values;
-        if values.auto_update
-            && values.last_update_check != today
-            && self.folder.writable_root().is_some()
-        {
-            self.check_update(ctx, true);
+        if self.searches_alone() {
+            self.check_update(ctx, Origin::Startup);
         }
     }
 
-    fn check_update(&mut self, ctx: &egui::Context, automatic: bool) {
+    /// RG-748. RG-41 : sans dossier modifiable, rien ne pourrait être installé.
+    fn searches_alone(&self) -> bool {
+        self.store.values.auto_update && self.folder.writable_root().is_some()
+    }
+
+    fn check_update(&mut self, ctx: &egui::Context, origin: Origin) {
         self.forget_update_notices();
-        self.store.values.last_update_check = Some(Local::now().date_naive());
-        if self.save_settings() || !automatic {
-            self.updates.check(automatic, wake(ctx));
+        self.searched_at = Instant::now();
+        let now = Local::now().naive_local();
+        self.store.values.note_update_check(now);
+        self.save_settings();
+        self.updates.check(origin, wake(ctx));
+    }
+
+    /// RG-748 : appelé aussi quand la fenêtre est réduite. Entre deux recherches, l'appli dort.
+    fn follow_interval(&mut self, ctx: &egui::Context) {
+        let interval = self.store.values.update_interval.duration();
+        let Some(interval) = interval.filter(|_| self.searches_alone()) else {
+            return;
+        };
+        // RG-751
+        if !self.updates.can_search_again() {
+            return;
+        }
+        let left = interval.saturating_sub(self.searched_at.elapsed());
+        if left.is_zero() {
+            self.check_update(ctx, Origin::Interval);
+        } else {
+            ctx.request_repaint_after(left);
+        }
+    }
+
+    /// RG-750 : une version déjà téléchargée s'installe tout de suite.
+    fn install_update(&mut self, ctx: &egui::Context) {
+        self.forget_update_notices();
+        match self.updates.state() {
+            State::Ready(version, digest) => self.start_install(ctx, version, digest),
+            _ => self.updates.download_to_install(wake(ctx)),
+        }
+    }
+
+    /// RG-53 : la même question que pour fermer. L'installation vient ensuite.
+    fn start_install(&mut self, ctx: &egui::Context, version: Version, digest: Digest) {
+        // Un second clic pendant la fermeture ne lance pas une seconde installation.
+        if self.may_close {
+            return;
+        }
+        self.install = Some((version, digest));
+        if self.ask_before_closing(ctx) {
+            self.close(ctx, None);
         }
     }
 
@@ -380,29 +454,44 @@ impl App {
             }
             Reply::Available(version) => {
                 self.logger.write(Event::UpdateFound(version));
-                Some(Notice::UpdateAvailable(version))
+                // RG-749 : le message attend que le fichier soit prêt.
+                if self.searches_alone() && self.store.values.on_update == OnUpdate::Download {
+                    self.updates.download(wake(ctx));
+                    None
+                } else {
+                    Some(Notice::UpdateAvailable(version))
+                }
             }
             Reply::Failed(failure) => {
                 self.logger.write(Event::UpdateSearchFailed(failure));
-                Some(Notice::UpdateSearchFailed(failure))
+                // RG-751 : un PC hors ligne aurait le même message toutes les heures.
+                let is_shown = self.updates.origin() != Origin::Interval;
+                is_shown.then_some(Notice::UpdateSearchFailed(failure))
             }
-            Reply::Ready(version, digest) => {
-                // RG-53 : la même question que pour fermer. L'installation vient ensuite.
-                self.install = Some((version, digest));
-                if self.ask_before_closing(ctx) {
-                    self.close(ctx, None);
-                }
+            Reply::Ready(version, digest) if self.updates.installs_next() => {
+                self.start_install(ctx, version, digest);
                 None
+            }
+            Reply::Ready(version, _) => {
+                self.logger.write(Event::UpdateDownloaded(version));
+                Some(Notice::UpdateReady(version))
             }
         };
         // Une recherche demandée affiche son résultat dans les réglages, là où je viens de cliquer.
-        if let Some(notice) = notice.filter(|_| self.updates.is_automatic()) {
+        if let Some(notice) = notice.filter(|_| self.updates.origin() != Origin::Click) {
             notice_bar::add(&mut self.notices, notice);
         }
     }
 
     /// ADR 0014 : un réglage d'outil suit le même chemin que les autres.
     fn save_tool_settings(&mut self) {
+        if self.take_tool_settings() {
+            self.save_settings();
+        }
+    }
+
+    /// Rend vrai si la section d'un outil a changé.
+    fn take_tool_settings(&mut self) -> bool {
         let mut has_changed = false;
         for tool in &mut self.tools {
             if let (Some(name), Some(section)) = (tool.settings_name(), tool.changed_settings()) {
@@ -410,26 +499,48 @@ impl App {
                 has_changed = true;
             }
         }
-        if has_changed {
-            self.save_settings();
+        has_changed
+    }
+
+    fn show_reset_question(&mut self, ctx: &egui::Context) {
+        if !self.asks_to_reset {
+            return;
         }
+        if let Some(is_confirmed) = reset_dialog::show(ctx, self.language()) {
+            self.asks_to_reset = false;
+            if is_confirmed {
+                self.reset_settings(ctx);
+            }
+        }
+    }
+
+    /// RG-753
+    fn reset_settings(&mut self, ctx: &egui::Context) {
+        let before = self.store.values.clone();
+        self.store.values.reset();
+        for tool in &mut self.tools {
+            tool.reset_settings();
+        }
+        self.take_tool_settings();
+        self.apply_settings(ctx, &before);
     }
 
     /// F-12 : ce que les outils viennent de terminer, affichés ou non.
     fn follow_tools(&mut self, ctx: &egui::Context) {
         let is_in_front = window::is_in_front(ctx);
         let view = self.view;
-        // RG-321, RG-495 : ce que je peux voir en ce moment, la rubrique de l'outil comprise.
-        let section = (view == View::Settings).then_some(self.section);
-        let is_shown = |tool: usize, is_in_settings: bool| {
-            let is_in_section = is_in_settings && section == Some(Section::Tool(tool));
-            is_in_front && (view == View::Tool(tool) || is_in_section)
+        // RG-321, RG-495, RG-710 : ce que je peux voir en ce moment, l'onglet de ses réglages compris.
+        let in_settings = (view == View::Settings).then(|| (self.section, self.shown_tab()));
+        let is_shown = |tool: usize, tab: Option<usize>| {
+            let place = tab.map(|tab| (Section::Tool(tool), Tab::Content(tab)));
+            let is_in_settings = place.is_some() && place == in_settings;
+            is_in_front && (view == View::Tool(tool) || is_in_settings)
         };
         for (index, tool) in self.tools.iter_mut().enumerate() {
             let Some(news) = tool.follow(ctx) else {
                 continue;
             };
-            if is_shown(index, news.is_in_settings) {
+            if is_shown(index, news.settings_tab) {
                 continue;
             }
             // RG-34
@@ -450,6 +561,7 @@ impl App {
             tool.tick(ctx);
         }
         self.follow_tools(ctx);
+        self.follow_interval(ctx);
         self.place = window::current_place(ctx, self.place);
         let is_closing = ctx.input(|input| input.viewport().close_requested());
         if !is_closing || self.may_close {
@@ -559,18 +671,28 @@ impl App {
         }
     }
 
-    /// La mise à jour attendra un autre clic sur « Installer ».
+    /// RG-750 : la mise à jour, déjà téléchargée, attendra un autre clic sur « Installer ».
     fn stay_open(&mut self) {
-        if self.install.take().is_some() {
-            self.updates.postpone();
-        }
+        self.install = None;
     }
 
     fn open_logs(&mut self) {
         let Some(root) = self.folder.writable_root() else {
             return;
         };
-        if let Err(error) = folder::open(&root.join(LOGS)) {
+        let logs = root.join(LOGS);
+        self.open_folder(&logs);
+    }
+
+    /// RG-742 : même si rien ne peut y être écrit.
+    fn open_app_folder(&mut self) {
+        if let Some(root) = self.folder.root().map(Path::to_owned) {
+            self.open_folder(&root);
+        }
+    }
+
+    fn open_folder(&mut self, path: &Path) {
+        if let Err(error) = folder::open(path) {
             self.logger.write(Event::FolderNotOpened(error.kind()));
             notice_bar::add(&mut self.notices, Notice::FolderNotOpened);
         }

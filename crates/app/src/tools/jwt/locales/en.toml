@@ -131,6 +131,9 @@ keep_secrets = "Also keep secrets and keys"
 keep_secrets_help = "In clear text, in the app folder"
 max_text_help = "Over 250 KB, a text opens as read-only"
 
+# Les titres des groupes de couleurs (RG-741)
+token_colors = "Parts of the token"
+
 # Les couleurs d'un thème (RG-604), celles de cet outil seulement (RG-603)
 [theme_colors.token]
 header = { name = "Header", help = "The first part of the token" }

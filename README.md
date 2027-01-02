@@ -32,7 +32,7 @@ gh attestation verify NgBlays-DevToolBox-<version>-setup.exe --repo ze-pharaon23
 
 ### Mettre à jour
 
-Dans les réglages, « Rechercher maintenant », puis « Installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche au démarrage, une fois par jour au plus, peut être activée : elle annonce une nouvelle version sans la télécharger.
+Dans les réglages, rubrique « À propos », « Rechercher maintenant », puis « Télécharger et installer ». L'appli se ferme, se met à jour et se rouvre, en gardant les réglages. Si l'installation échoue, l'ancienne version est remise en place. Une recherche automatique peut être activée : à chaque démarrage, puis toutes les heures, toutes les 6 heures ou une fois par jour tant que l'appli est ouverte. Au choix, elle prévient seulement, ou télécharge d'abord la nouvelle version. L'installation attend toujours un clic. La même rubrique remet tous les réglages à leur valeur par défaut, sans supprimer de fichier.
 
 L'appli elle-même n'utilise jamais le réseau. Deux programmes à côté d'elle le font :
 
@@ -88,8 +88,10 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Barre de titre, onglets, bouton « Mémoire » et son panneau, boutons de la fenêtre | `ui/components/title_bar/` |
 | Cloche et son panneau, message de fin d'un traitement, leur texte | `ui/components/notifications/` |
 | Accueil, et la carte d'un outil | `ui/pages/home_page.rs`, `ui/components/tool_card.rs` |
-| Page Réglages, son menu à gauche, la liste des thèmes et leurs couleurs, et une de ses lignes | `ui/pages/settings_page/`, `ui/components/settings/setting_row.rs` |
-| Un bloc de réglages : son titre et sa carte. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/setting_block.rs`, `calculation_rows.rs` |
+| Page Réglages : son menu à gauche, ses onglets, l'onglet « Couleurs », Apparence, Journal, À propos et la réinitialisation | `ui/pages/settings_page/` : `settings_menu.rs`, `section_tabs.rs`, `colors_tab.rs`, `appearance_tab.rs`, `log_section.rs`, `about_section.rs`, `reset_dialog.rs` |
+| La liste des thèmes et le choix d'une couleur | `ui/pages/settings_page/themes/` |
+| Une barre d'onglets | `ui/components/tab_bar/` |
+| Un bloc de réglages : son titre, sa carte, une ligne ou un interrupteur, et un tableau. Les lignes communes à JWT et Ansible Vault | `ui/components/settings/` : `setting_block.rs`, `setting_card.rs`, `setting_row.rs`, `setting_table.rs`, `calculation_rows.rs` |
 | Les réglages d'un outil | `tools/<outil>/ui/settings_group.rs`, ou le dossier `settings_group/` |
 | Question à la fermeture, et une fenêtre de question en général | `ui/components/dialogs/` |
 | JWT : panneau des pages, une de ses lignes, liste des anciens tokens | `tools/jwt/ui/pages/` |
@@ -106,7 +108,7 @@ Chaque élément affiché porte le nom de ce qu'on voit. C'est un fichier, ou un
 | Bloc-notes, barre du haut : ses trois parties, les boutons de la liste et les tâches restantes. Icônes en couleur | `tools/notepad/ui/top_bar.rs`, `color_icons.rs` |
 | Bloc-notes : question et risques du chiffrement, note verrouillée, demande du PIN | `tools/notepad/ui/encryption/` |
 | Bloc-notes : barre de mise en forme et ses menus, choix d'une date, d'un langage ou de la tabulation | `tools/notepad/ui/formatting_bar/` |
-| Bloc-notes : aide « ? », bulle d'un lien, barre du bas et caractères sélectionnés, messages, lettres des raccourcis, réglages | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `selected_count.rs`, `note_messages.rs`, `shortcut_keys.rs`, `settings_group.rs` |
+| Bloc-notes : aide « ? », bulle d'un lien, barre du bas et caractères sélectionnés, messages, lettres des raccourcis, barre sous un titre, réglages et leurs tableaux de styles | `tools/notepad/ui/help_bubble/`, `link_bubble.rs`, `state_bar.rs`, `selected_count.rs`, `note_messages.rs`, `shortcut_keys.rs`, `heading_bar.rs`, `settings_group/` |
 | Bloc-notes : recherche dans la note et dans toutes | `tools/notepad/ui/search/` |
 | Bloc-notes : export, ouverture ou dépôt d'un fichier, bouton « Enregistrer », notes non enregistrées | `tools/notepad/ui/files/` |
 | Bloc-notes : vue des tâches, code source de la note, bloc de code agrandi | `tools/notepad/ui/views/` |

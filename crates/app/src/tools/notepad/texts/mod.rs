@@ -259,16 +259,25 @@ pub struct Texts {
     pub size_limit_help: String,
     pub short_block: String,
     pub short_block_help: String,
+    /// RG-747 : l'unité, pour 1 puis pour les autres nombres.
+    pub line_unit: String,
+    pub lines_unit: String,
     lines_shown: String,
     megabytes: String,
-    /// Les titres des blocs, dans les réglages.
+    /// RG-705 : les onglets des réglages, puis les titres de leurs blocs.
+    pub writing_tab: String,
+    pub styles_tab: String,
+    pub files_tab: String,
     pub saving_block: String,
-    pub writing_block: String,
     /// RG-677, RG-690
     pub styles_block: String,
     pub styles_help: String,
     pub day_accordion: String,
+    /// RG-746 : la première colonne de chaque tableau.
+    pub element: String,
+    pub title_level: String,
     pub titles_block: String,
+    pub code_blocks: String,
     pub titles_help: String,
     pub title_bar: String,
     /// RG-688
@@ -345,6 +354,11 @@ pub struct Texts {
     pub unreachable_file: String,
     closing: String,
     closing_many: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub text_colors: String,
+    pub highlight_colors: String,
+    pub code_colors: String,
+    pub accordion_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

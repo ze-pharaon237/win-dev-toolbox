@@ -12,6 +12,7 @@ use crate::{
         i18n::{ColorTexts, Language},
         kept_data::{self, KeptData},
         logger::Logger,
+        themes::ColorGroup,
         tool_settings::ToolSettings,
         worker::Worker,
     },
@@ -258,12 +259,24 @@ impl Tool for VaultTool {
         Ok(())
     }
 
-    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
+    fn reset_settings(&mut self) {
+        *self.settings = VaultSettings::default();
+        self.columns = page::columns(&self.settings.sizes);
+        self.value_rows = page::value_rows(&self.settings.sizes);
+        // RG-239 : un échec est repris et signalé à la fermeture.
+        let _ = self.apply_password_settings();
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, _tab: usize, language: Language) {
         self.show_settings_group(ui, Texts::of(language));
     }
 
     fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
         Some(&Texts::of(language).theme_colors)
+    }
+
+    fn color_groups(&self, language: Language) -> Vec<ColorGroup> {
+        themes::color_groups(Texts::of(language))
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

@@ -122,7 +122,9 @@ pub struct Texts {
     pub allow: String,
     pub scan_offline: String,
     pub do_not_show: String,
-    /// Les titres des blocs, dans les réglages.
+    /// RG-705 : les onglets des réglages, puis les titres de leurs blocs.
+    pub scan_tab: String,
+    pub base_tab: String,
     pub scan_block: String,
     pub result_block: String,
     pub base_block: String,
@@ -274,6 +276,9 @@ pub struct Texts {
     pub one_high: String,
     pub many_high: String,
     pub none_serious: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub severity_colors: String,
+    pub mark_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

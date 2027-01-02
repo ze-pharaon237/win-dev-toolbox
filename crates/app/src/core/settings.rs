@@ -4,9 +4,10 @@ use std::{
     fs, io,
     num::NonZeroU16,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Timelike as _};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{
@@ -59,6 +60,40 @@ pub enum LogLevel {
     Debug,
 }
 
+/// RG-748 : quand chercher une mise à jour, en plus de chaque démarrage.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateInterval {
+    OnlyAtStartup,
+    Hour,
+    SixHours,
+    #[default]
+    Day,
+}
+
+impl UpdateInterval {
+    pub const ALL: [Self; 4] = [Self::OnlyAtStartup, Self::Hour, Self::SixHours, Self::Day];
+
+    pub fn duration(self) -> Option<Duration> {
+        let hours = match self {
+            Self::OnlyAtStartup => return None,
+            Self::Hour => 1,
+            Self::SixHours => 6,
+            Self::Day => 24,
+        };
+        Some(Duration::from_secs(hours * 3600))
+    }
+}
+
+/// RG-749 : ce que fait l'appli d'une nouvelle version. L'installation attend toujours un clic.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnUpdate {
+    #[default]
+    Tell,
+    Download,
+}
+
 /// Un réglage absent du fichier prend sa valeur par défaut. Un réglage inconnu est ignoré (ADR 0008).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,10 +116,14 @@ pub struct Settings {
     pub log_enabled: bool,
     pub log_level: LogLevel,
     pub log_days: NonZeroU16,
-    /// RG-49 : recherche une mise à jour au démarrage.
+    /// RG-748 : recherche une mise à jour sans qu'on le demande.
     pub auto_update: bool,
-    /// RG-49 : une recherche automatique par jour au plus.
+    /// RG-752 : la dernière recherche. L'heure est à part : une version plus ancienne de l'appli ne sait lire
+    /// qu'un jour.
     pub last_update_check: Option<NaiveDate>,
+    pub last_update_time: Option<NaiveTime>,
+    pub update_interval: UpdateInterval,
+    pub on_update: OnUpdate,
     /// RG-694 : celui de toute l'appli, en pour cent.
     #[serde(deserialize_with = "zoom::read_app")]
     pub zoom: u16,
@@ -109,6 +148,9 @@ impl Default for Settings {
             log_days: DEFAULT_LOG_DAYS,
             auto_update: false,
             last_update_check: None,
+            last_update_time: None,
+            update_interval: UpdateInterval::default(),
+            on_update: OnUpdate::default(),
             zoom: zoom::PLAIN,
             window: None,
             tools: toml::Table::new(),
@@ -136,6 +178,27 @@ impl Settings {
         self.theme = Some(base);
         self.theme_variant = None;
         self.custom_theme = Some(id);
+    }
+
+    /// RG-752
+    pub fn note_update_check(&mut self, now: NaiveDateTime) {
+        self.last_update_check = Some(now.date());
+        // À la seconde : `settings.toml` se lit aussi à la main.
+        self.last_update_time = now.time().with_nanosecond(0);
+    }
+
+    /// RG-753, RG-754 : les valeurs de départ, sauf ce qui n'est pas un choix, et ce qui ferait supprimer des
+    /// journaux. Chaque outil s'occupe de sa section.
+    pub fn reset(&mut self) {
+        let start = Self::default();
+        *self = Self {
+            log_days: self.log_days.max(start.log_days),
+            last_update_check: self.last_update_check,
+            last_update_time: self.last_update_time,
+            window: self.window,
+            tools: std::mem::take(&mut self.tools),
+            ..start
+        };
     }
 
     /// RG-610

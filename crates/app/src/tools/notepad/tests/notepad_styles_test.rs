@@ -97,22 +97,20 @@ fn the_styles_are_chosen_in_the_settings() {
     let window = WindowBuilder::new().size(852.0, 1600.0);
     let tool = bench.harness.into_tool();
     let mut harness = window.build(tool, |ui, tool: &mut NotepadTool| {
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
-    let mut click = |role, name: &str, nth: usize| {
-        let mut found = harness.get_all_by_role_and_label(role, name);
-        found.nth(nth).expect("a widget").click();
-        drop(found);
+    let mut click = |role, name: &str| {
+        harness.get_by_role_and_label(role, name).click();
         harness.run_steps(4);
     };
-    // Les trois premières lignes : accordéon, accordéon du jour, citation. Puis les titres.
-    click(Role::CheckBox, "Souligné", 0);
-    click(Role::CheckBox, "Italique", 2);
-    click(Role::CheckBox, "Barré", 1);
-    click(Role::CheckBox, "Gras", 3);
-    click(Role::CheckBox, "Barre dessous", 5);
-    click(Role::ComboBox, "Citation", 0);
-    click(Role::Button, "H4", 0);
+    // RG-746 : la colonne, puis la ligne.
+    click(Role::CheckBox, "Souligné : Accordéon");
+    click(Role::CheckBox, "Italique : Citation");
+    click(Role::CheckBox, "Barré : Accordéon du jour");
+    click(Role::CheckBox, "Gras : H1");
+    click(Role::CheckBox, "Barre dessous : H6");
+    click(Role::ComboBox, "Citation");
+    click(Role::Button, "H4");
     let settings = &harness.state().settings;
     let styles = settings.default_styles;
     assert!(styles.accordion.underline && styles.quote.italic && styles.day.strike);
@@ -122,6 +120,51 @@ fn the_styles_are_chosen_in_the_settings() {
         (Size::H4, Size::Normal)
     );
     assert!(!settings.titles.h1.bold && settings.titles.h2.bold && settings.titles.h6.bar);
+}
+
+// RG-746 : le nom d'une colonne n'est écrit qu'une fois, au-dessus de ses cases, et un titre montre sa barre.
+#[test]
+fn the_styles_are_in_two_tables() {
+    let bench = Bench::new("");
+    let window = WindowBuilder::new().size(646.0, 1600.0);
+    let mut harness = window.build(bench.harness.into_tool(), |ui, tool: &mut NotepadTool| {
+        tool.show_settings(ui, 1, Language::French);
+    });
+    harness.run_steps(3);
+    let rect = |role, name: &str| harness.get_by_role_and_label(role, name).rect();
+    for (title, rows) in [
+        ("Souligné", ["Accordéon", "Citation"]),
+        ("Barre dessous", ["H1", "H6"]),
+    ] {
+        let title_place = rect(Role::Label, title);
+        let sizes = rect(Role::ComboBox, "Citation").center().x;
+        assert!((sizes - rect(Role::Label, "Taille").center().x).abs() < 1.5);
+        for row in rows {
+            let cell = rect(Role::CheckBox, &format!("{title} : {row}"));
+            assert!((cell.center().x - title_place.center().x).abs() < 1.5);
+            assert!(cell.top() > title_place.bottom());
+        }
+    }
+    let bars = |harness: &ToolWindow<NotepadTool>, name: &str| {
+        let text = harness.get_by_role_and_label(Role::Label, name).rect();
+        let mut count = 0;
+        harness.each_shape(|shape| {
+            if let Shape::LineSegment { points: [a, b], .. } = shape
+                && a.y == b.y
+                && a.x == text.left()
+                && (text.bottom()..text.bottom() + 6.0).contains(&a.y)
+            {
+                count += 1;
+            }
+        });
+        count
+    };
+    assert_eq!((bars(&harness, "H1"), bars(&harness, "H6")), (1, 0));
+    for name in ["Barre dessous : H1", "Barre dessous : H6"] {
+        harness.get_by_label(name).click();
+        harness.run_steps(3);
+    }
+    assert_eq!((bars(&harness, "H1"), bars(&harness, "H6")), (0, 1));
 }
 
 // F-92 : le réglage agit dans la note, avec « Aujourd'hui » aussi.

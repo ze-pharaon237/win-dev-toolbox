@@ -11,7 +11,7 @@ use crate::{
         kept_data::KeptData,
         logger::Logger,
         notifications::News,
-        themes::ToolColors,
+        themes::{ColorGroup, ToolColors},
         tool_settings::InvalidSettings,
     },
     system::folder::AppFolder,
@@ -70,11 +70,23 @@ pub trait Tool {
     fn load_settings(&mut self, _values: &toml::Value) -> Result<(), InvalidSettings> {
         Ok(())
     }
-    /// Les lignes de son groupe, dans la page Réglages.
-    fn show_settings(&mut self, _ui: &mut egui::Ui, _language: Language) {}
-    /// RG-603 : les couleurs du thème qui n'appartiennent qu'à lui, réglées sous son groupe.
+    /// RG-753 : revient aux valeurs de départ, que `changed_settings` rend ensuite. RG-754 : sans rien faire
+    /// supprimer.
+    fn reset_settings(&mut self) {}
+    /// RG-705 : les noms de ses onglets dans la page Réglages. La page ajoute « Couleurs » (RG-707). Vide :
+    /// un seul onglet.
+    fn settings_tabs(&self, _language: Language) -> Vec<&'static str> {
+        Vec::new()
+    }
+    /// Les réglages d'un de ses onglets, désigné par sa place dans `settings_tabs`.
+    fn show_settings(&mut self, _ui: &mut egui::Ui, _tab: usize, _language: Language) {}
+    /// RG-603 : les couleurs du thème qui n'appartiennent qu'à lui.
     fn theme_colors(&self, _language: Language) -> Option<&'static ColorTexts> {
         None
+    }
+    /// RG-741 : les mêmes, rangées par sujet.
+    fn color_groups(&self, _language: Language) -> Vec<ColorGroup> {
+        Vec::new()
     }
     /// Sa section, si elle a changé depuis le dernier appel.
     fn changed_settings(&mut self) -> Option<toml::Value> {

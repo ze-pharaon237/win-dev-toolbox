@@ -12,6 +12,9 @@ fn chosen() -> Settings {
         log_days: NonZeroU16::new(30).expect("not zero"),
         auto_update: true,
         last_update_check: NaiveDate::from_ymd_opt(2026, 12, 28),
+        last_update_time: NaiveTime::from_hms_opt(3, 21, 7),
+        update_interval: UpdateInterval::SixHours,
+        on_update: OnUpdate::Download,
         zoom: 130,
         window: Some(WindowPlace {
             x: -1200.0,
@@ -58,7 +61,8 @@ fn saved_settings_are_read_back() {
 fn the_file_format_is_stable() {
     let text = "theme = \"light\"\nlanguage = \"fr\"\nlog_enabled = false\n\
                 log_level = \"debug\"\nlog_days = 30\nauto_update = true\n\
-                last_update_check = \"2026-12-28\"\nzoom = 130\n\n[window]\nx = -1200.0\ny = 40.0\n\
+                last_update_check = \"2026-12-28\"\nlast_update_time = \"03:21:07\"\n\
+                update_interval = \"six_hours\"\non_update = \"download\"\nzoom = 130\n\n[window]\nx = -1200.0\ny = 40.0\n\
                 width = 1100.5\nheight = 720.0\nmaximized = true\n";
     assert_eq!(toml::to_string(&chosen()).expect("valid settings"), text);
 }
@@ -231,4 +235,44 @@ fn a_window_place_accepts_whole_numbers() {
     let (store, _) = SettingsStore::load(&test.app_folder());
     let place = store.values.window.expect("window place read");
     assert_eq!((place.x, place.width), (-10.0, 1100.0));
+}
+
+// RG-748, RG-752 : un fichier d'avant, sans l'heure ni les nouveaux choix, se lit encore.
+#[test]
+fn a_file_without_the_new_update_settings_is_read() {
+    let test = TestFolder::new();
+    write(
+        &test,
+        "auto_update = true\nlast_update_check = \"2026-12-28\"",
+    );
+    let (store, problem) = SettingsStore::load(&test.app_folder());
+    let values = store.values;
+    assert_eq!(problem, None);
+    assert!(values.auto_update && values.last_update_check.is_some());
+    assert_eq!(values.last_update_time, None);
+    assert_eq!(values.update_interval, UpdateInterval::Day);
+    assert_eq!(values.on_update, OnUpdate::Tell);
+}
+
+// RG-753, RG-754 : tout revient au départ, sauf ce qui n'est pas un choix. Une durée n'est jamais raccourcie.
+#[test]
+fn a_reset_gives_the_defaults_without_shortening_the_log() {
+    for (days, expected) in [(7, 14), (14, 14), (30, 30)] {
+        let before = Settings {
+            log_days: NonZeroU16::new(days).expect("not zero"),
+            tools: toml::from_str("[jwt]\nhistory = false").expect("a section"),
+            ..chosen()
+        };
+        let mut values = before.clone();
+        values.reset();
+        let kept = Settings {
+            log_days: NonZeroU16::new(expected).expect("not zero"),
+            last_update_check: before.last_update_check,
+            last_update_time: before.last_update_time,
+            window: before.window,
+            tools: before.tools,
+            ..Settings::default()
+        };
+        assert_eq!(values, kept);
+    }
 }

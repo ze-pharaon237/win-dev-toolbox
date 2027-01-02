@@ -132,7 +132,7 @@ fn the_language_of_an_enlarged_block_comes_back() {
 fn the_choices_of_a_block_are_kept() {
     let code = "x\n".repeat(30);
     let mut editing = Editing::new(lines(&format!("a\n```java tab=2\n{code}```\n")));
-    editing.set_block_height(20, BlockHeight::Five);
+    editing.set_block_height(20, BlockHeight::new(5));
     editing.set_reducing(3, true);
     editing.toggle_expanded(10);
     let written = body(&editing);
@@ -144,7 +144,7 @@ fn the_choices_of_a_block_are_kept() {
     };
     assert_eq!(first.language.as_deref(), Some("java"));
     assert!(first.reduces && !first.is_expanded);
-    assert_eq!(first.height, Some(BlockHeight::Five));
+    assert_eq!(first.height, Some(BlockHeight::new(5)));
     // Ils survivent à un changement de langage, à `Entrée` et au bloc agrandi.
     editing.set_language(5, CodeLanguage::Php);
     editing.select(Selection::at(Place::new(1, 1)));

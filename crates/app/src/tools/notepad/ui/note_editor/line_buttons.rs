@@ -2,7 +2,7 @@
 //! case d'une tâche, l'en-tête et la dernière rangée d'un bloc de code (RG-337, RG-339, RG-384, RG-392, RG-671).
 
 use eframe::egui::{
-    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rect, Response, Sense, Stroke, TextStyle,
+    Align2, CursorIcon, FontId, Id, Painter, Popup, Pos2, Rangef, Rect, Response, Sense, TextStyle,
     Ui, WidgetInfo, accesskit::Role, pos2, vec2,
 };
 use egui_phosphor::regular as icons;
@@ -12,8 +12,8 @@ use super::{
     card_frames::left_of,
     line_layout::{LineLayout, Piece},
     line_room::{
-        CARD_GAP, CODE_FOOTER, CODE_HEADER, CODE_MARGIN, ROW_PADDING, TASK_MARGIN, TITLE_BAR_SPACE,
-        TITLE_BUTTONS, TITLE_MARGIN, TITLE_RIGHT,
+        CARD_GAP, CODE_FOOTER, CODE_HEADER, CODE_MARGIN, ROW_PADDING, TASK_MARGIN, TITLE_BUTTONS,
+        TITLE_MARGIN, TITLE_RIGHT,
     },
     scroll::Shown,
     scroll_bar::Bar,
@@ -29,7 +29,7 @@ use crate::{
             },
         },
         texts::Texts,
-        ui::formatting_bar::language_menu,
+        ui::{formatting_bar::language_menu, heading_bar},
     },
     ui::components::buttons::checkbox::Checkbox,
 };
@@ -41,7 +41,6 @@ const ROW: f32 = 28.0;
 const ICON: f32 = 16.0;
 const RADIUS: f32 = 4.0;
 const QUOTE_BAR: f32 = 3.0;
-const TITLE_BAR: f32 = 1.0;
 const BULLET_RADIUS: f32 = 2.5;
 /// Une case devant son texte, et l'écart entre les deux.
 const CHOICE: f32 = 22.0;
@@ -592,10 +591,9 @@ pub fn paint_marks(
         if editor.layout.has_bar(line) && editor.layout.is_last_of_line(piece.piece) {
             let origin = frame.text.min + piece.text;
             let right = frame.text.right() - editor.layout.room(line).right;
-            let y = origin.y + piece.galley.size().y + TITLE_BAR_SPACE * zoom / 2.0;
-            let color = visuals.widgets.noninteractive.bg_stroke.color;
-            let bar = Stroke::new(TITLE_BAR, color);
-            painter.hline(origin.x..=right, y, bar);
+            let bottom = origin.y + piece.galley.size().y;
+            let across = Rangef::new(origin.x, right);
+            heading_bar::paint(painter, visuals, across, bottom, zoom);
         }
         if is_quote(line) {
             let origin = frame.text.min;

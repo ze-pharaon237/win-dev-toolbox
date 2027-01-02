@@ -6,7 +6,8 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
 };
 
-const CLICKABLE: [Role; 6] = [
+const CLICKABLE: [Role; 7] = [
+    Role::Tab,
     Role::Button,
     Role::CheckBox,
     Role::RadioButton,

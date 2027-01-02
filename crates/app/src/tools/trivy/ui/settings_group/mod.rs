@@ -16,7 +16,7 @@ use crate::{
     ui::components::{
         number_picker::NumberPicker,
         settings::{
-            setting_block,
+            setting_block, setting_card,
             setting_row::{choices, number, on_off, row},
         },
     },
@@ -24,14 +24,30 @@ use crate::{
 
 pub mod base_row;
 
+/// RG-710 : la place de « Bases et espace » dans `tabs`.
+pub const BASE_TAB: usize = 1;
+
+/// RG-705
+pub fn tabs(texts: &'static Texts) -> Vec<&'static str> {
+    vec![&texts.scan_tab, &texts.base_tab]
+}
+
 impl TrivyTool {
     /// RG-496 : un bloc par sujet.
-    pub(in crate::tools::trivy) fn show_settings_group(&mut self, ui: &mut Ui, texts: &Texts) {
+    pub(in crate::tools::trivy) fn show_settings_group(
+        &mut self,
+        ui: &mut Ui,
+        tab: usize,
+        texts: &Texts,
+    ) {
+        if tab == BASE_TAB {
+            self.show_bases_and_space(ui, texts);
+            return;
+        }
         setting_block::show(ui, &texts.scan_block, |ui| self.show_scan_rows(ui, texts));
         setting_block::show(ui, &texts.result_block, |ui| {
             self.show_result_rows(ui, texts);
         });
-        self.show_bases_and_space(ui, texts);
     }
 
     fn show_scan_rows(&mut self, ui: &mut Ui, texts: &Texts) {
@@ -108,10 +124,11 @@ impl TrivyTool {
         }
     }
 
-    /// RG-280 : la version de Trivy, les bases, puis le même détail de l'espace que dans l'outil.
+    /// RG-280 : la version de Trivy, les bases, puis le même détail de l'espace que dans l'outil. Lu seulement
+    /// quand cet onglet est affiché.
     fn show_bases_and_space(&mut self, ui: &mut Ui, texts: &Texts) {
         self.open_once();
-        // À chaque arrivée sur la page, les tailles et les dates sont relues.
+        // À chaque arrivée sur l'onglet, les tailles et les dates sont relues.
         let frame = ui.ctx().cumulative_frame_nr();
         let last = self.settings_frame.replace(frame);
         if last.is_none_or(|last| frame > last + 1) {
@@ -121,20 +138,25 @@ impl TrivyTool {
 
         let mut actions = Vec::new();
         setting_block::show(ui, &texts.base_block, |ui| {
-            row(ui, &texts.trivy_version, &texts.trivy_version_help, |ui| {
-                ui.label(TRIVY_VERSION);
-            });
             self.show_base_updates_row(ui, texts);
-            for base in Base::ALL {
-                self.show_base_row(ui, texts, base, &mut actions);
-            }
-            self.show_base_end(ui, texts);
+            setting_card::show(ui, |ui| {
+                row(ui, &texts.trivy_version, &texts.trivy_version_help, |ui| {
+                    ui.label(TRIVY_VERSION);
+                });
+                for base in Base::ALL {
+                    self.show_base_row(ui, texts, base, &mut actions);
+                }
+                self.show_base_end(ui, texts);
+            });
         });
-        setting_block::show(ui, &texts.space_block, |ui| {
+        let show_space = |ui: &mut Ui| {
             self.show_free_space_row(ui, texts);
-            setting_block::separate(ui);
+            setting_card::separate(ui);
             self.show_space_title(ui, texts);
             self.show_space_items(ui, texts, false, &mut actions);
+        };
+        setting_block::show(ui, &texts.space_block, |ui| {
+            setting_card::show(ui, show_space);
         });
         for action in actions {
             self.act(ui, texts, action);

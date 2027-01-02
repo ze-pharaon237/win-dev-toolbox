@@ -24,6 +24,7 @@ use crate::{
         kept_data::KeptData,
         logger::Logger,
         notifications::News,
+        themes::ColorGroup,
         tool_settings::ToolSettings,
         worker::Worker,
     },
@@ -33,6 +34,7 @@ use {
     domain::{
         copied_text::CopiedText,
         editing::Editing,
+        notes::trash::Kept,
         notes::{
             keeping::{Failure, Keeping},
             note_files::{NoteFiles, ReadProblem},
@@ -57,6 +59,7 @@ use {
         notes::{confirmation::Confirmation, notes_panel::PanelState, removing::Removing},
         search::{search_bar::SearchBar, search_everywhere::Searches},
         selected_count::SelectedCount,
+        settings_group,
         shortcut_keys::ShortcutKeys,
         views::{enlarged_block::EnlargedBlock, source_view::SourceView, task_view::TaskView},
     },
@@ -356,12 +359,29 @@ impl Tool for NotepadTool {
         self.settings.load(values)
     }
 
-    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
-        self.show_settings_group(ui, Texts::of(language));
+    fn reset_settings(&mut self) {
+        // RG-754 : une durée plus courte effacerait des notes de la corbeille.
+        let trash_kept = self.settings.trash_kept.longest(Kept::default());
+        *self.settings = NotepadSettings {
+            trash_kept,
+            ..NotepadSettings::default()
+        };
+    }
+
+    fn settings_tabs(&self, language: Language) -> Vec<&'static str> {
+        settings_group::tabs(Texts::of(language))
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, tab: usize, language: Language) {
+        self.show_settings_group(ui, tab, Texts::of(language));
     }
 
     fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
         Some(&Texts::of(language).theme_colors)
+    }
+
+    fn color_groups(&self, language: Language) -> Vec<ColorGroup> {
+        themes::color_groups(Texts::of(language))
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

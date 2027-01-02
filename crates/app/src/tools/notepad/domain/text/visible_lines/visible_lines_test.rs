@@ -32,12 +32,12 @@ fn a_long_block_hides_nothing_from_the_cursor() {
     let long = lines(&text);
     assert_eq!(walk(&long).len(), 51);
     assert_eq!(
-        block_height(&long, 0, BlockHeight::Fifty),
-        BlockHeight::Five
+        block_height(&long, 0, BlockHeight::new(50)),
+        BlockHeight::new(5)
     );
     let long = lines(&text.replace(" lines=5", ""));
     assert_eq!(
-        block_height(&long, 0, BlockHeight::Fifty),
-        BlockHeight::Fifty
+        block_height(&long, 0, BlockHeight::new(50)),
+        BlockHeight::new(50)
     );
 }

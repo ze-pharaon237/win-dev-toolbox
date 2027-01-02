@@ -1,5 +1,5 @@
 //! Le bandeau sous la barre de titre : ce que l'appli n'a pas pu lire ou enregistrer (RG-37, RG-41),
-//! et les mises à jour (RG-50, RG-52, RG-54).
+//! et les mises à jour (RG-749, RG-52, RG-54).
 
 use std::borrow::Cow;
 
@@ -26,6 +26,8 @@ pub enum Notice {
     /// RG-610
     ThemeMissing,
     UpdateAvailable(Version),
+    /// RG-750
+    UpdateReady(Version),
     UpdateSearchFailed(Failure),
     UpdateNotInstalled,
 }
@@ -44,6 +46,9 @@ impl Notice {
             Self::UpdateAvailable(version) => {
                 return with_version(&texts.update_available, version).into();
             }
+            Self::UpdateReady(version) => {
+                return with_version(&texts.update_ready, version).into();
+            }
             Self::UpdateSearchFailed(failure) => language.texts().update_failures.of(failure),
             Self::UpdateNotInstalled => &texts.update_not_installed,
         };
@@ -54,7 +59,10 @@ impl Notice {
     pub fn is_about_updates(self) -> bool {
         matches!(
             self,
-            Self::UpdateAvailable(_) | Self::UpdateSearchFailed(_) | Self::UpdateNotInstalled
+            Self::UpdateAvailable(_)
+                | Self::UpdateReady(_)
+                | Self::UpdateSearchFailed(_)
+                | Self::UpdateNotInstalled
         )
     }
 }
@@ -87,7 +95,9 @@ fn row(ui: &mut Ui, notice: Notice, language: Language) -> bool {
     let text = notice.text(language);
     // Une nouvelle version est une information, pas un problème.
     let (icon, color) = match notice {
-        Notice::UpdateAvailable(_) => (icons::INFO, ui.visuals().hyperlink_color),
+        Notice::UpdateAvailable(_) | Notice::UpdateReady(_) => {
+            (icons::INFO, ui.visuals().hyperlink_color)
+        }
         _ => (icons::WARNING, ui.visuals().warn_fg_color),
     };
     let dismiss = &language.texts().common.hide_message;

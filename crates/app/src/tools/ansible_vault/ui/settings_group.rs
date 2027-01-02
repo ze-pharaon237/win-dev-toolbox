@@ -4,7 +4,9 @@ use eframe::egui::Ui;
 
 use crate::{
     tools::ansible_vault::{VaultTool, texts::Texts},
-    ui::components::settings::{calculation_rows, setting_row::on_off},
+    ui::components::settings::{
+        calculation_rows, setting_block, setting_card, setting_row::on_off,
+    },
 };
 
 impl VaultTool {
@@ -13,6 +15,16 @@ impl VaultTool {
         ui: &mut Ui,
         texts: &Texts,
     ) {
+        let common = &texts.language.texts().common;
+        setting_block::show(ui, &common.keeping_block, |ui| {
+            self.show_keeping_rows(ui, texts);
+        });
+        setting_block::show(ui, &common.typing_block, |ui| {
+            setting_card::show(ui, |ui| self.show_typing_rows(ui, texts));
+        });
+    }
+
+    fn show_keeping_rows(&mut self, ui: &mut Ui, texts: &Texts) {
         // RG-230
         let (common, current) = (texts.language.texts(), self.settings.on_close);
         let on_close = calculation_rows::on_close(ui, common, &texts.on_close_help, current);
@@ -35,7 +47,10 @@ impl VaultTool {
                 let _ = self.apply_password_settings();
             }
         }
+    }
 
+    fn show_typing_rows(&mut self, ui: &mut Ui, texts: &Texts) {
+        let common = texts.language.texts();
         let current = self.settings.update_delay_ms;
         if let Some(delay) = calculation_rows::update_delay(ui, common, current) {
             self.settings.update_delay_ms = delay;

@@ -128,7 +128,7 @@ fn dragging_the_bar_keeps_the_block_in_place() {
 fn the_height_of_one_block_is_chosen() {
     let text = format!("```\n{0}```\na\n```\n{0}```\n", code(30));
     let mut bench = Bench::of(&text);
-    bench.harness.state_mut().settings.short_block = BlockHeight::Five;
+    bench.harness.state_mut().settings.short_block = BlockHeight::new(5);
     bench.harness.run_steps(3);
     let button = |count: usize| format!("Lignes visibles : {count} {}", icons::CARET_DOWN);
     bench.click_nth(&button(5), 0);

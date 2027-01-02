@@ -23,11 +23,15 @@ pub fn show(ui: &mut Ui, text: &str) -> (Rect, Response) {
         place.left_center() + vec2(SIZE / 2.0, 0.0),
         vec2(SIZE, SIZE),
     );
-    if response.has_focus() {
-        // RG-703
-        let (edge, inside) = (ui.visuals().widgets.active.bg_stroke, StrokeKind::Outside);
-        let around = mark.expand(FOCUS_GAP);
-        ui.painter().rect_stroke(around, 5.0, edge, inside);
-    }
+    show_focus(ui, mark, &response);
     (mark, response)
+}
+
+/// RG-703 : autour de la marque, quand elle a le clavier.
+pub fn show_focus(ui: &Ui, mark: Rect, response: &Response) {
+    if response.has_focus() {
+        let (edge, outside) = (ui.visuals().widgets.active.bg_stroke, StrokeKind::Outside);
+        let around = mark.expand(FOCUS_GAP);
+        ui.painter().rect_stroke(around, 5.0, edge, outside);
+    }
 }

@@ -129,7 +129,7 @@ impl Bench {
     fn show_settings(tool: JwtTool) -> ToolWindow<JwtTool> {
         let window = WindowBuilder::new().size(852.0, 700.0);
         window.build(tool, |ui, tool: &mut JwtTool| {
-            tool.show_settings(ui, Language::French);
+            show_all_settings(ui, tool, Language::French);
         })
     }
 }

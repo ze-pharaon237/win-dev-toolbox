@@ -19,6 +19,7 @@ use crate::{
         i18n::{ColorTexts, Language},
         kept_data::{self, KeptData},
         logger::{Event, Logger},
+        themes::ColorGroup,
         tool_settings::ToolSettings,
         worker::Worker,
     },
@@ -396,7 +397,17 @@ impl Tool for JwtTool {
         Ok(())
     }
 
-    fn show_settings(&mut self, ui: &mut Ui, language: Language) {
+    fn reset_settings(&mut self) {
+        let kept_secrets = self.settings.keep_secrets;
+        *self.settings = JwtSettings {
+            keep_secrets: kept_secrets,
+            ..JwtSettings::default()
+        };
+        self.splitters = Splitters::new(&self.settings.sizes);
+        self.keep_secrets(JwtSettings::default().keep_secrets);
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, _tab: usize, language: Language) {
         self.session.poll();
         self.show_settings_group(ui, Texts::of(language));
         self.log_news();
@@ -404,6 +415,10 @@ impl Tool for JwtTool {
 
     fn theme_colors(&self, language: Language) -> Option<&'static ColorTexts> {
         Some(&Texts::of(language).theme_colors)
+    }
+
+    fn color_groups(&self, language: Language) -> Vec<ColorGroup> {
+        themes::color_groups(Texts::of(language))
     }
 
     fn changed_settings(&mut self) -> Option<toml::Value> {

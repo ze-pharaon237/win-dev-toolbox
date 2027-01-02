@@ -131,6 +131,8 @@ pub struct Texts {
     pub keep_secrets: String,
     pub keep_secrets_help: String,
     pub max_text_help: String,
+    /// RG-741 : les titres des groupes de couleurs.
+    pub token_colors: String,
     /// RG-603
     pub theme_colors: ColorTexts,
 }

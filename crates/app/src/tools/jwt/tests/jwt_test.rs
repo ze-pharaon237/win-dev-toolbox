@@ -30,7 +30,7 @@ use crate::{
         worker::{Cancel, Cancelled},
     },
     system::folder::{AppFolder, LOGS},
-    test_bench::{TestFolder, ToolWindow, WindowBuilder, logger},
+    test_bench::{TestFolder, ToolWindow, WindowBuilder, logger, show_all_settings},
     ui::{components::text_field::EDIT_LIMIT, theme},
 };
 

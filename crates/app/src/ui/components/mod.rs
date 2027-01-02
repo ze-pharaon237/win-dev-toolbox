@@ -21,6 +21,7 @@ pub mod sides;
 pub mod splitter;
 pub mod state_badge;
 pub mod switch;
+pub mod tab_bar;
 pub mod text_field;
 pub mod title_bar;
 pub mod tool_card;

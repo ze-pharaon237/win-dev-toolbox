@@ -8,7 +8,7 @@ use eframe::egui::{
 #[path = "switch_test.rs"]
 mod switch_test;
 
-const WIDTH: f32 = 38.0;
+pub const WIDTH: f32 = 38.0;
 const HEIGHT: f32 = 20.0;
 const KNOB_RADIUS: f32 = 7.0;
 /// Entre le bord et le rond.

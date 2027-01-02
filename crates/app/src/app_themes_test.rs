@@ -10,7 +10,7 @@ use egui_kittest::{
 };
 
 use super::{
-    app_test::{click, is_selected, open_section, open_with_tools},
+    app_test::{click, is_selected, open_section, open_tab, open_with_tools, tabs},
     *,
 };
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
     },
     test_bench::TestFolder,
     tools,
-    ui::pages::settings_page::rubrics,
+    ui::pages::settings_page::{colors_tab, rubrics},
 };
 
 const TEXT: ColorRole = ColorRole {
@@ -103,7 +103,7 @@ fn type_in(harness: &mut Harness<'_, App>, field: &str, text: &str) {
 }
 
 /// « + », le nom, puis `Entrée`.
-fn create(harness: &mut Harness<'_, App>, name: &str) {
+pub fn create(harness: &mut Harness<'_, App>, name: &str) {
     click(harness, PLUS);
     type_in(harness, "Nom du thème", name);
     harness.key_press(Key::Enter);
@@ -172,9 +172,13 @@ fn a_new_theme_copies_the_active_one() {
     assert!(is_selected(&harness, "Nuit") && !is_selected(&harness, "Sombre 2"));
     let theme = harness.state().themes.themes.get("Nuit").expect("a theme");
     assert_eq!(theme.colors, NativeTheme::Dark2.colors());
+    // RG-707 : les couleurs ont leur onglet, dans chaque rubrique qui en a.
+    assert!(!shows(&harness, "Coloration du code"));
+    open_tab(&mut harness, "Couleurs");
     assert!(shows(&harness, "Coloration du code"));
     for section in ["Apparence"].into_iter().chain(colored) {
         open_section(&mut harness, section);
+        open_tab(&mut harness, "Couleurs");
         assert!(shows(&harness, "Couleurs de « Nuit »"), "{section}");
     }
     open_section(&mut harness, "Journal");
@@ -218,6 +222,7 @@ fn a_typed_color_applies_and_can_be_put_back() {
     let mut harness = open(&folder);
     click(&mut harness, "Sombre");
     create(&mut harness, "Nuit");
+    open_tab(&mut harness, "Couleurs");
     let start = color(&harness, "Nuit");
     assert!(!is_enabled(&harness, "Valeurs précédentes de « Texte »"));
     assert!(!shows(&harness, "Peu lisible"));
@@ -239,6 +244,70 @@ fn a_typed_color_applies_and_can_be_put_back() {
     click_button(&mut harness, "#e6e8ec");
     assert_eq!(color(&harness, "Nuit"), start);
     assert!(!shows(&harness, "Peu lisible"));
+}
+
+// RG-741 : chaque couleur d'un thème se règle dans un groupe, et un seul.
+#[test]
+fn every_color_is_in_one_group() {
+    let folder = TestFolder::new();
+    let harness = open(&folder);
+    for language in Language::ALL {
+        let of_tools = harness.state().tools.iter();
+        let of_tools = of_tools.flat_map(|tool| tool.color_groups(language));
+        let groups = colors_tab::app_groups(language).into_iter().chain(of_tools);
+        let mut grouped: Vec<ColorRole> = Vec::new();
+        for group in groups {
+            assert!(!group.title.is_empty());
+            grouped.extend(group.colors);
+        }
+        for (role, _) in NativeTheme::Dark.colors() {
+            let count = grouped.iter().filter(|it| **it == role).count();
+            assert_eq!(count, 1, "{role:?}");
+        }
+        assert_eq!(grouped.len(), NativeTheme::Dark.colors().len());
+    }
+}
+
+// RG-706, RG-707, RG-709 : sans thème personnalisé, plus d'onglet « Couleurs », et jamais de page vide.
+#[test]
+fn the_colors_tab_follows_the_theme() {
+    let folder = TestFolder::new();
+    let mut harness = open(&folder);
+    click(&mut harness, "Sombre");
+    let names = |harness: &Harness<'_, App>| -> Vec<String> {
+        tabs(harness).into_iter().map(|tab| tab.0).collect()
+    };
+    let sections: [(&str, &[&str]); 7] = [
+        ("Apparence", &[]),
+        ("Journal", &[]),
+        ("À propos", &[]),
+        ("JWT", &[]),
+        ("Ansible Vault", &[]),
+        ("Trivy", &["Scan", "Bases et espace"]),
+        ("Bloc-notes", &["Écriture", "Styles", "Fichiers"]),
+    ];
+    for (section, expected) in sections {
+        open_section(&mut harness, section);
+        assert_eq!(names(&harness), expected, "{section}");
+    }
+    open_section(&mut harness, "Apparence");
+    create(&mut harness, "Nuit");
+    for (section, native) in sections {
+        open_section(&mut harness, section);
+        let expected = match (section, native) {
+            ("Journal" | "À propos", _) => Vec::new(),
+            (_, []) => vec!["Général", "Couleurs"],
+            (_, native) => [native, &["Couleurs"]].concat(),
+        };
+        assert_eq!(names(&harness), expected, "{section}");
+    }
+    open_tab(&mut harness, "Couleurs");
+    assert!(shows(&harness, "Couleurs de « Nuit »"));
+    open_section(&mut harness, "Apparence");
+    click(&mut harness, "Clair");
+    open_section(&mut harness, "Bloc-notes");
+    assert_eq!(tabs(&harness)[0], ("Écriture".to_owned(), true));
+    assert!(shows(&harness, "Touche des raccourcis"));
 }
 
 // RG-608 : le même surlignage au départ, puis chacun le sien.
@@ -268,6 +337,7 @@ fn a_tool_color_is_only_used_by_its_tool() {
         ("Trivy", "trivy", "found", "#040506", (first, second)),
     ] {
         open_section(&mut harness, tool);
+        open_tab(&mut harness, "Couleurs");
         let role = ColorRole { section, key };
         let tools = harness.state().tools.iter();
         let mut texts = tools.filter_map(|it| it.theme_colors(Language::French)?.of(role));
@@ -536,10 +606,14 @@ fn the_theme_page_fits_the_smallest_window() {
     let mut harness = open(&folder);
     create(&mut harness, &"W".repeat(40));
     harness.set_size(egui::vec2(900.0, 600.0));
-    for language in ["Français", "English"] {
+    for (language, names) in [
+        ("Français", ["Couleurs", "Général"]),
+        ("English", ["Colors", "General"]),
+    ] {
         click(&mut harness, language);
-        let page = harness.ctx.content_rect();
-        for role in [Role::Button, Role::TextInput] {
+        for (tab, role) in names.into_iter().zip([Role::TextInput, Role::Button]) {
+            open_tab(&mut harness, tab);
+            let page = harness.ctx.content_rect();
             for node in harness.get_all_by_role(role) {
                 let rect = node.rect();
                 assert!(rect.right() <= page.right(), "{language} {rect:?}");

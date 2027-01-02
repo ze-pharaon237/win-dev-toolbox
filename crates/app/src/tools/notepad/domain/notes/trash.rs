@@ -32,6 +32,15 @@ impl Kept {
             Self::Always => None,
         }
     }
+
+    pub fn longest(self, other: Self) -> Self {
+        let days = |kept: Self| kept.days().unwrap_or(i64::MAX);
+        if days(other) > days(self) {
+            other
+        } else {
+            self
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

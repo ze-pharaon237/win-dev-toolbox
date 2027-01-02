@@ -194,6 +194,22 @@ pub fn open_section(harness: &mut Harness<'_, App>, label: &str) {
     harness.run_steps(3);
 }
 
+/// RG-705 : ouvre un onglet de la rubrique affichée.
+pub fn open_tab(harness: &mut Harness<'_, App>, label: &str) {
+    harness.get_by_role_and_label(Role::Tab, label).click();
+    harness.run_steps(3);
+}
+
+/// Les onglets de la rubrique affichée, et si chacun est choisi.
+pub fn tabs(harness: &Harness<'_, App>) -> Vec<(String, bool)> {
+    let tabs = harness.query_all_by_role(Role::Tab).map(|tab| {
+        let tab = tab.accesskit_node();
+        let is_shown = tab.toggled() == Some(Toggled::True);
+        (tab.label().unwrap_or_default(), is_shown)
+    });
+    tabs.collect()
+}
+
 pub fn is_selected(harness: &Harness<'_, App>, label: &str) -> bool {
     let node = harness
         .get_all_by_label(label)
@@ -561,14 +577,17 @@ fn every_update_state_fits_at_minimum_size() {
         State::UpToDate,
         State::Available(long_version()),
         State::Downloading(long_version()),
+        State::Ready(long_version(), Digest([7; 32])),
     ];
     states.extend(failures.map(State::Failed));
     for language in Language::ALL {
         for state in &states {
-            check_section(language, Section::Updates, *state);
+            check_section(language, Section::About, *state);
         }
-        let version = [Notice::UpdateAvailable(long_version())];
-        check_layout(language, View::Home, &version, State::Idle);
+        for notice in [Notice::UpdateAvailable, Notice::UpdateReady] {
+            let notice = [notice(long_version())];
+            check_layout(language, View::Home, &notice, State::Idle);
+        }
         let failures = failures.map(Notice::UpdateSearchFailed);
         check_layout(language, View::Home, &failures, State::Idle);
     }

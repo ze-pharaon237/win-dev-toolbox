@@ -200,17 +200,8 @@ impl<T> ToolWindow<T> {
         self.harness.event(Event::Paste(text.to_owned()));
     }
 
-    /// Chaque forme dessinée, même dans un groupe.
-    pub fn each_shape(&self, mut visit: impl FnMut(&Shape)) {
-        fn walk(shape: &Shape, visit: &mut impl FnMut(&Shape)) {
-            match shape {
-                Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, visit)),
-                shape => visit(shape),
-            }
-        }
-        for clipped in &self.harness.output().shapes {
-            walk(&clipped.shape, &mut visit);
-        }
+    pub fn each_shape(&self, visit: impl FnMut(&Shape)) {
+        each_shape(&self.harness, visit);
     }
 
     /// Les rangées affichées d'un champ, de haut en bas : chacune est dessinée à part (RG-630). `text` est
@@ -293,5 +284,18 @@ impl<T> ToolWindow<T> {
 
     pub fn shows(&self, part: &str) -> bool {
         self.painted().iter().any(|text| text.contains(part))
+    }
+}
+
+/// Chaque forme dessinée, même dans un groupe.
+pub fn each_shape<T>(harness: &Harness<'_, T>, mut visit: impl FnMut(&Shape)) {
+    fn walk(shape: &Shape, visit: &mut impl FnMut(&Shape)) {
+        match shape {
+            Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, visit)),
+            shape => visit(shape),
+        }
+    }
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut visit);
     }
 }

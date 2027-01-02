@@ -351,7 +351,7 @@ fn the_keys_are_chosen_in_the_settings() {
     let tool = NotepadTool::new(logger(&AppFolder::new(None)), None);
     let window = WindowBuilder::new().size(852.0, 1300.0);
     let mut harness = window.build(tool, |ui, tool: &mut NotepadTool| {
-        tool.show_settings(ui, Language::French);
+        show_all_settings(ui, tool, Language::French);
     });
     assert!(harness.state().has_settings_group());
     harness

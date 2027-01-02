@@ -44,6 +44,7 @@ pub enum Event<'a> {
     CalledBySecondLaunch,
     UpToDate,
     UpdateFound(Version),
+    UpdateDownloaded(Version),
     UpdateSearchFailed(Failure),
     InstallingUpdate(Version),
     /// RG-52 : l'ancienne version a été remise en place.
@@ -98,6 +99,7 @@ impl Event<'_> {
             Self::Started
             | Self::Stopped
             | Self::UpdateFound(_)
+            | Self::UpdateDownloaded(_)
             | Self::InstallingUpdate(_)
             | Self::Task { .. } => LogLevel::Info,
             Self::SettingsSaved
@@ -124,6 +126,7 @@ impl fmt::Display for Event<'_> {
             Self::CalledBySecondLaunch => write!(f, "window called by a second launch"),
             Self::UpToDate => write!(f, "no newer version"),
             Self::UpdateFound(version) => write!(f, "newer version found: {version}"),
+            Self::UpdateDownloaded(version) => write!(f, "version {version} downloaded"),
             Self::UpdateSearchFailed(failure) => write!(f, "update failed: {failure}"),
             Self::InstallingUpdate(version) => write!(f, "installing version {version}"),
             Self::UpdateRolledBack => write!(f, "update not installed, previous version restored"),
